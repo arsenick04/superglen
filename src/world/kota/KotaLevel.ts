@@ -36,6 +36,8 @@ import { AaraFollower } from './AaraFollower';
 import { mountGlenHomeCar } from './GlenHomeCar';
 import { CheetahPortal, CHEETAH_RETURN_SPOT } from './CheetahPortal';
 import { Chapter9, SavanaCityGate, SAVANA_RETURN_SPOT } from './Chapter9';
+import { Chapter10, OrchardCityGate, ORCHARD_RETURN_SPOT } from './Chapter10';
+import { GiraffePortal, GIRAFFE_RETURN_SPOT } from './GiraffePortal';
 
 /** Recipes are CPU-only and identical on every visit: built once per page. */
 let BUILT: BuiltCity | null = null;
@@ -95,8 +97,11 @@ export class KotaLevel implements Level {
   private forestAara: AaraActor | null = null;
   private forestAaraFollower: AaraFollower | null = null;
   private cheetahPortal: CheetahPortal | null = null;
+  private giraffePortal: GiraffePortal | null = null;
   private savanaGate: SavanaCityGate | null = null;
+  private orchardGate: OrchardCityGate | null = null;
   private ch9: Chapter9 | null = null;
+  private ch10: Chapter10 | null = null;
 
   private ctx!: LevelContext;
   /** The city's shared lit material (small story models use it: no new shader). */
@@ -186,6 +191,10 @@ export class KotaLevel implements Level {
       this.spawn = { ...CHEETAH_RETURN_SPOT };
     } else if (arrival === 'savanaGate') {
       this.spawn = { ...SAVANA_RETURN_SPOT };
+    } else if (arrival === 'orchardGate') {
+      this.spawn = { ...ORCHARD_RETURN_SPOT };
+    } else if (arrival === 'giraffeArch') {
+      this.spawn = { ...GIRAFFE_RETURN_SPOT };
     }
     else if (!sandbox && !bab1) this.spawn = { ...CITY_LAYOUT.chapter1.start };
     const P = CITY.playHalf;
@@ -319,15 +328,24 @@ export class KotaLevel implements Level {
       this.d3 = new CityD3(ctx, mats.lit, this.cityMap, freeActivityOk, this.crowd);
     }
     const ch9Preview = new URLSearchParams(window.location.search).get('ch9') === '1';
+    const ch10Preview = new URLSearchParams(window.location.search).get('ch10') === '1';
     const part1Done = ctx.save.isChapterDone('ending');
     const bab9Done = ctx.save.isChapterDone('bab9');
-    // Quick replay arch in Alun-Alun appears only AFTER Chapter 9 story is completed (or debug free-roam).
+    const bab10Done = ctx.save.isChapterDone('bab10');
+    // Quick replay arches in Alun-Alun appear only AFTER each chapter story is completed (or debug free-roam).
     if (sandbox || bab9Done) {
       this.cheetahPortal = new CheetahPortal(ctx, () => sandbox || freeActivityOk());
+    }
+    if (sandbox || bab10Done) {
+      this.giraffePortal = new GiraffePortal(ctx, () => sandbox || freeActivityOk());
     }
     // East Road gateway to Padang Savana opens once Part 1 is complete (or ?ch9=1 / ?free=1).
     if (sandbox || part1Done || ch9Preview) {
       this.savanaGate = new SavanaCityGate(ctx, () => sandbox || bab9Done || (this.ch9?.gateReady ?? false));
+    }
+    // West Road gateway to Kebun Buah Bukit opens once Chapter 9 is complete (or ?ch10=1 / ?free=1).
+    if (sandbox || bab9Done || ch10Preview) {
+      this.orchardGate = new OrchardCityGate(ctx, () => sandbox || bab10Done || (this.ch10?.gateReady ?? false));
     }
 
     this.life = new CityLife(ctx, this.crowd);
@@ -403,6 +421,9 @@ export class KotaLevel implements Level {
     } else if ((!sandbox && part1Done && !bab9Done) || ch9Preview) {
       this.ch9 = new Chapter9(ctx, mats.lit, (g) => this.setGoal(g), (label, color) => this.hud.show(label, color, true));
       this.ch9.start();
+    } else if ((!sandbox && bab9Done && !bab10Done) || ch10Preview) {
+      this.ch10 = new Chapter10(ctx, mats.lit, (g) => this.setGoal(g), (label, color) => this.hud.show(label, color, true));
+      this.ch10.start();
     }
 
     const info = game.debugInfo;
@@ -782,8 +803,11 @@ export class KotaLevel implements Level {
     this.elangIntro?.update(dt);
     this.forestAara?.update(dt);
     this.cheetahPortal?.update(dt);
+    this.giraffePortal?.update(dt);
     this.savanaGate?.update(dt);
+    this.orchardGate?.update(dt);
     this.ch9?.update(dt);
+    this.ch10?.update(dt);
     this.lampPool?.position.set(p.x, p.y + 4.5, p.z);
     this.stars?.update(dt, p.x, p.z);
     const info = this.ctx.game.debugInfo;
