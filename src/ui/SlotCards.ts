@@ -21,7 +21,7 @@ export const ModeIcons = {
 };
 
 export function chapterLabel(s: SlotSummary): string {
-  return s.ended ? `Tamat · ${s.place}` : `Chapter ${s.chapter} · ${s.place}`;
+  return s.ended ? `Part 1 Selesai · ${s.place}` : `Chapter ${s.chapter} · ${s.place}`;
 }
 
 /** "1j 12m" / "35m" / "<1m". */
