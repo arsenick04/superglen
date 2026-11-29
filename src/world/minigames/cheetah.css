@@ -9,6 +9,19 @@
   -webkit-user-select: none;
 }
 
+.sg-race-speed {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  background: radial-gradient(ellipse at center, transparent 54%, rgba(255, 209, 102, 0.34) 86%, rgba(0, 245, 212, 0.42) 100%);
+}
+
+.sg-race-speed.on {
+  opacity: 1;
+}
+
 .sg-race-top {
   position: absolute;
   top: max(12px, env(safe-area-inset-top));

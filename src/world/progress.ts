@@ -47,7 +47,13 @@ export type Arrival =
   /** City: beside the Savanna Race Arch in Alun-Alun after Balapan Cheetah Cepat. */
   | 'cheetahArch'
   /** Training room: beside the Balapan Cheetah Cepat portal. */
-  | 'trainingCheetah';
+  | 'trainingCheetah'
+  /** City: beside the East Road gate leading to Padang Savana. */
+  | 'savanaGate'
+  /** Padang Savana: entering from Kota Botanica. */
+  | 'savanaFromKota'
+  /** Padang Savana: returning after completing Balapan Cheetah Cepat. */
+  | 'savanaAfterRace';
 
 let pending: { level: string; arrival: Arrival } | null = null;
 
@@ -100,17 +106,22 @@ export function backToTraining(game: LevelGame): Promise<void> {
   return travel(game, 'training-room', 'trainingBack');
 }
 
-/** Where exiting Balapan Cheetah Cepat returns (Alun-Alun Kota Botanica by default, or Ruang Latihan if entered from there). */
-let cheetahReturn: { level: 'kota' | 'training-room'; arrival: Arrival } = { level: 'kota', arrival: 'cheetahArch' };
+/** Where exiting Balapan Cheetah Cepat returns (Savana hub, Alun-Alun Kota Botanica, or Ruang Latihan). */
+let cheetahReturn: { level: 'kota' | 'training-room' | 'savana'; arrival: Arrival } = { level: 'savana', arrival: 'savanaAfterRace' };
+export let cheetahStoryMode = false;
 
-export function startCheetahRace(game: LevelGame, from: 'kota' | 'training-room'): Promise<void> {
+export function startCheetahRace(game: LevelGame, from: 'kota' | 'training-room' | 'savana', story = false): Promise<void> {
+  cheetahStoryMode = story;
   cheetahReturn = from === 'training-room'
     ? { level: 'training-room', arrival: 'trainingCheetah' }
-    : { level: 'kota', arrival: 'cheetahArch' };
+    : from === 'savana'
+      ? { level: 'savana', arrival: 'savanaAfterRace' }
+      : { level: 'kota', arrival: 'cheetahArch' };
   return game.loadLevel('cheetah-race');
 }
 
 export function leaveCheetahRace(game: LevelGame): Promise<void> {
+  cheetahStoryMode = false;
   return travel(game, cheetahReturn.level, cheetahReturn.arrival);
 }
 
