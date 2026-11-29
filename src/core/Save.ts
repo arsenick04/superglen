@@ -217,6 +217,8 @@ export interface SaveData {
   tips: string[];
   /** Shown on the slot card: when this was last written and how long the child has played (seconds). */
   meta: { savedAt: number; playSec: number };
+  /** Mini-game personal best times (seconds; 0 = no record yet). */
+  records: { cheetahSec: number };
 }
 
 /** Equipment slots: Superglen costume, Glen outfit, Glen's own bike paint, and which vehicle the ride button uses. */
@@ -348,6 +350,7 @@ function defaults(): SaveData {
     hearts: Combat.hearts.max,
     tips: [],
     meta: { savedAt: 0, playSec: 0 },
+    records: { cheetahSec: 0 },
   };
 }
 
@@ -423,6 +426,12 @@ function sanitize(raw: unknown): SaveData {
     const m = r.meta as Record<string, unknown>;
     out.meta.savedAt = nat(m.savedAt, 1e15);
     out.meta.playSec = nat(m.playSec, 1e9);
+  }
+  if (typeof r.records === 'object' && r.records !== null) {
+    const rec = r.records as Record<string, unknown>;
+    if (typeof rec.cheetahSec === 'number' && Number.isFinite(rec.cheetahSec) && rec.cheetahSec > 0 && rec.cheetahSec < 3600) {
+      out.records.cheetahSec = Math.round(rec.cheetahSec * 100) / 100;
+    }
   }
   if (Array.isArray(r.tips)) out.tips = [...new Set(r.tips.filter((x): x is string => typeof x === 'string' && x.length < 40))].slice(0, 100);
   if (typeof r.hearts === 'number' && Number.isInteger(r.hearts) && r.hearts >= 1 && r.hearts <= Combat.hearts.max) out.hearts = r.hearts;
@@ -717,6 +726,17 @@ export class SaveStore {
     if (n <= 0) return;
     this.data.quiz.coins += n;
     this.persist();
+  }
+
+  /** Save a faster mini-game time (seconds, 2 decimals). Returns true when a new personal best is set. */
+  recordBestTime(key: keyof SaveData['records'], sec: number): boolean {
+    if (!Number.isFinite(sec) || sec <= 0 || sec >= 3600) return false;
+    const rounded = Math.round(sec * 100) / 100;
+    const prev = this.data.records[key];
+    if (prev > 0 && rounded >= prev) return false;
+    this.data.records[key] = rounded;
+    this.persist();
+    return true;
   }
 
   /** Parents' page: easy jump mode (default on). */

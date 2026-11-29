@@ -7,7 +7,8 @@ import { column, lathe, ring, tube, rbox } from '../bab1/Round';
 import { NinoActor } from '../bab2/NinoActor';
 import { enemyModels, type EnemyId } from '../kota/EnemyModels';
 import { camoBallGeo } from '../kota/SnakeBoss';
-import { flow, startPractice, takeArrival, travel, practice, type PracticeKind } from '../progress';
+import { flow, startCheetahRace, startPractice, takeArrival, travel, practice, type PracticeKind } from '../progress';
+import { CheetahModel } from '../minigames/CheetahModel';
 import { Holo, makeHologramMaterial } from './Hologram';
 
 /**
@@ -137,6 +138,7 @@ export class TrainingRoomLevel implements Level {
   private mat!: ReturnType<typeof makeHologramMaterial>;
   private readonly slots: Slot[] = [];
   private readonly pads: THREE.Mesh[] = [];
+  private cheetahMini: CheetahModel | null = null;
   private time = 0;
   private recheck = 0;
   private launching = false;
@@ -269,10 +271,50 @@ export class TrainingRoomLevel implements Level {
 
     this.nino = new NinoActor(ctx, -3.2, 3.2);
 
+    // Side mini-game station: Balapan Cheetah Cepat (keeps the 5 boss hologram pedestals untouched).
+    {
+      const cx = 9.4, cz = 4.6;
+      const miniPad = new THREE.Mesh(padGeo, padMat);
+      miniPad.position.set(cx - 1.8, 0.07, cz);
+      const miniRing = new THREE.Mesh(ringGeo, ringMat);
+      miniRing.position.set(cx - 1.8, 0.02, cz);
+      const miniSign = nameSign('Balapan Cheetah', '#ffd23f');
+      miniSign.position.set(cx, 2.35, cz);
+      miniSign.scale.set(2.1, 1.15, 1);
+      this.cheetahMini = new CheetahModel(0.85);
+      this.cheetahMini.root.position.set(cx, 0, cz);
+      this.cheetahMini.root.rotation.y = -Math.PI / 2;
+      ctx.root.add(miniPad, miniRing, miniSign, this.cheetahMini.root);
+      this.pads.push(miniPad);
+      ctx.onDispose(() => {
+        this.cheetahMini?.dispose();
+        this.cheetahMini = null;
+        miniSign.material.map?.dispose();
+        miniSign.material.dispose();
+      });
+      ctx.interactions.add({
+        position: new THREE.Vector3(cx - 1.8, 0.4, cz),
+        radius: 1.8,
+        icon: 'press',
+        promptHeight: 1.3,
+        enabled: () => !this.launching,
+        onInteract: () => {
+          if (this.launching) return;
+          this.launching = true;
+          ctx.sfx.coin();
+          ctx.fx.sparkles.burst(cx - 1.8, 0.4, cz, 26, 2.6, 0xffd23f, { life: 0.8, up: 2, gravity: 2 });
+          void startCheetahRace(ctx.game, 'training-room');
+        },
+      });
+    }
+
     // Back from a practice fight: stand in front of that opponent's button.
     if (arrival === 'trainingBack' && practice.kind) {
       const s = this.slots.find((x) => x.kind === practice.kind);
       if (s) { this.spawn.x = s.x; this.spawn.z = s.z + 4.6; }
+    } else if (arrival === 'trainingCheetah') {
+      this.spawn.x = 6.0;
+      this.spawn.z = 4.6;
     }
     // Nino's tutorial: the first time only (not after a practice fight, not on later visits).
     ctx.game.debugInfo.trainingSigns = this.slots.length;
@@ -348,6 +390,7 @@ export class TrainingRoomLevel implements Level {
       s.group.rotation.y = Math.sin(this.time * 0.5 + i) * Holo.sway;
     });
     for (let i = 0; i < this.pads.length; i++) this.pads[i].scale.y = 1 + 0.12 * Math.sin(this.time * 3 + i);
+    this.cheetahMini?.updateIdle(dt);
     this.nino.update(dt);
   }
 

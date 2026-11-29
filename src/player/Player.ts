@@ -400,7 +400,61 @@ export class Player {
     this.carryZ = dz;
   }
 
+  /** Optional external locomotion override (used by lane-runner mini-games). Cleared on level load via placeAt or clearExternalPose. */
+  private externalDrive = false;
+  private extTiltZ = 0;
+
+  /**
+   * Drive the player's pose directly from a mini-game (skipping the Rapier character controller)
+   * while preserving 60 Hz interpolation, Avatar running/jumping animations, aura, and ground shadow.
+   */
+  setExternalPose(
+    x: number,
+    feetY: number,
+    z: number,
+    yaw: number,
+    speed: number,
+    airborne: boolean,
+    vy: number,
+    tiltZ = 0,
+    snap = false,
+  ): void {
+    this.externalDrive = true;
+    const cy = feetY + CENTER_TO_FEET + C.skinOffset;
+    if (snap) {
+      this.prevPos.set(x, cy, z);
+      this.prevFacing = yaw;
+    } else {
+      this.prevPos.copy(this.currPos);
+      this.prevFacing = this.facing;
+    }
+    this.currPos.set(x, cy, z);
+    this.facing = yaw;
+    this.next.x = x;
+    this.next.y = cy;
+    this.next.z = z;
+    this.body.setNextKinematicTranslation(this.next);
+    if (snap) this.body.setTranslation(this.next, true);
+    this.velocity.set(Math.sin(yaw) * speed, 0, Math.cos(yaw) * speed);
+    this.verticalVelocity = vy;
+    this.grounded = !airborne;
+    this.hasGround = true;
+    this.groundY = 0;
+    this.airHeight = Math.max(0, feetY);
+    this.extTiltZ = tiltZ;
+  }
+
+  /** Restore normal Rapier character controller movement after an external-pose mini-game. */
+  clearExternalPose(): void {
+    this.externalDrive = false;
+    this.extTiltZ = 0;
+  }
+
   fixedUpdate(dt: number, cameraYaw: number): void {
+    if (this.externalDrive) {
+      this.simTime += dt;
+      return;
+    }
     const T = this.tuning;
     this.simTime += dt;
     this.mantle.tick(dt);
@@ -1211,7 +1265,7 @@ export class Player {
         gm.emissiveIntensity = this.bodyMat.emissiveIntensity * (this.glowing ? 1 : RIG_FILL);
       }
     }
-    this.spinGroup.rotation.set(this.spinAngle + F.tiltX, 0, F.tiltZ);
+    this.spinGroup.rotation.set(this.spinAngle + F.tiltX, 0, F.tiltZ + this.extTiltZ);
     this.spinGroup.position.y = CENTER_TO_FEET + F.bob + this.rideLift;
 
     // Blob shadow on the ground below: shrinks and fades with height.
@@ -1284,6 +1338,8 @@ export class Player {
    * Rapier's scene queries must know the colliders: call Physics.refreshQueries() after building a level.
    */
   placeAt(x: number, feetY: number, z: number, yaw: number = this.facing): void {
+    this.externalDrive = false;
+    this.extTiltZ = 0;
     const floor = this.resolveFloor(x, feetY, z);
     const cy = floor + CENTER_TO_FEET + C.skinOffset;
     this.teleport(x, cy, z);
