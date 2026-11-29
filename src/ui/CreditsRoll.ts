@@ -31,10 +31,7 @@ export function runCredits(stage: HTMLElement, audio: AudioManager | null): Prom
 
     const wait = (s: number): Promise<void> => new Promise((r) => { timer = window.setTimeout(r, s * 1000); });
 
-    const showLine = (text: string, seconds: number, kind: 'title' | 'head' | 'text'): Promise<void> => new Promise((r) => {
-      const el = document.createElement('p');
-      el.className = `credit-line credit-${kind}`;
-      el.textContent = text;
+    const animateCard = (el: HTMLElement, seconds: number): Promise<void> => new Promise((r) => {
       stage.appendChild(el);
       const t0 = performance.now();
       const fade = Math.min(Ending.fadeSeconds, seconds / 3);
@@ -53,8 +50,31 @@ export function runCredits(stage: HTMLElement, audio: AudioManager | null): Prom
       raf = requestAnimationFrame(tick);
     });
 
+    const showLine = (text: string, seconds: number, kind: 'title' | 'head' | 'text'): Promise<void> => {
+      const el = document.createElement('p');
+      el.className = `credit-line credit-${kind}`;
+      el.textContent = text;
+      return animateCard(el, seconds);
+    };
+
+    const showLogo = async (seconds: number): Promise<void> => {
+      const wrap = document.createElement('div');
+      wrap.className = 'credit-line credit-title credit-logo-wrap';
+      const img = document.createElement('img');
+      img.className = 'credit-logo';
+      img.alt = 'Superglen';
+      img.draggable = false;
+      img.src = `${import.meta.env.BASE_URL}${Ending.titleLogo}`;
+      wrap.appendChild(img);
+      try {
+        await Promise.race([img.decode(), new Promise((r) => window.setTimeout(r, 1500))]);
+      } catch { /* show immediately if decode unavailable */ }
+      if (done) return;
+      await animateCard(wrap, seconds);
+    };
+
     void (async () => {
-      // Fonts first (bounded wait: a slow or blocked font never holds the roll back), then the music and the title card.
+      // Fonts first (bounded wait: a slow or blocked font never holds the roll back), then the music and the logo card.
       try {
         await Promise.race([
           Promise.all(["700 48px 'Cinzel'", "500 32px 'Cinzel'", "italic 500 32px 'Cormorant Garamond'", "500 32px 'Cormorant Garamond'"].map((f) => document.fonts.load(f, 'SUPERGLEN'))),
@@ -63,7 +83,7 @@ export function runCredits(stage: HTMLElement, audio: AudioManager | null): Prom
       } catch { /* system serif fallback */ }
       if (done) return;
       audio?.music.setScene('kredit', Ending.musicFadeIn);
-      await showLine(Ending.titleText, Ending.titleSeconds, 'title');
+      await showLogo(Ending.titleSeconds);
       skipOk = true;
       if (done) return;
       await wait(Ending.gapSeconds);

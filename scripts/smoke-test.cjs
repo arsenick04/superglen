@@ -12057,10 +12057,10 @@ async function endingScenario(page, check, touch) {
   await page.waitForFunction(() => !!document.querySelector('.credit-line'), null, { timeout: 40000 }).catch(() => {});
   await sleep(1500);
   const a = await page.evaluate(() => {
-    const L = document.querySelector('.cinematic-layer'), line = document.querySelector('.credit-line');
-    return { shown: !!L && !L.hidden, sky: !!L && L.classList.contains('cinematic-sky'), text: line ? line.textContent : null, op: line ? Number(line.style.opacity) : -1, st: window.__superglen.levelInfo.ending, lvl: window.__superglen.level };
+    const L = document.querySelector('.cinematic-layer'), line = document.querySelector('.credit-line'), logo = line ? line.querySelector('img.credit-logo') : null;
+    return { shown: !!L && !L.hidden, sky: !!L && L.classList.contains('cinematic-sky'), hasLogo: !!logo && logo.complete && logo.naturalWidth > 0, alt: logo ? logo.alt : null, op: line ? Number(line.style.opacity) : -1, st: window.__superglen.levelInfo.ending, lvl: window.__superglen.level };
   });
-  check(`ending ${tag}: the credit roll opens with the SUPERGLEN title card over the held film (sky gradient when the film cannot play)`, a.shown && a.text === 'SUPERGLEN', JSON.stringify({ ...a, req }));
+  check(`ending ${tag}: the credit roll opens with the Superglen logo card over the held film (sky gradient when the film cannot play)`, a.shown && a.hasLogo, JSON.stringify({ ...a, req }));
   const fonts = await page.evaluate(async () => {
     await document.fonts.ready;
     const el = document.querySelector('.credit-line');
