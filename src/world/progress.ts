@@ -61,7 +61,17 @@ export type Arrival =
   /** City: beside the Orchard Replay Arch in Alun-Alun. */
   | 'giraffeArch'
   /** Training room: beside the Petik Buah Jerapah station. */
-  | 'trainingGiraffe';
+  | 'trainingGiraffe'
+  /** City: beside the South Road gate leading to Pantai Botanica. */
+  | 'beachGate'
+  /** Pantai Botanica: entering from Kota Botanica. */
+  | 'beachFromKota'
+  /** Pantai Botanica: returning after completing Balap Renang vs Hiu Kilat. */
+  | 'beachAfterSwim'
+  /** City: beside the Shark Swim Replay Arch in Alun-Alun. */
+  | 'sharkArch'
+  /** Training room: beside the Balap Renang Hiu Kilat station. */
+  | 'trainingShark';
 
 let pending: { level: string; arrival: Arrival } | null = null;
 
@@ -150,6 +160,25 @@ export function startOrchardHarvest(game: LevelGame, from: 'orchardGate' | 'kota
 export function leaveOrchardHarvest(game: LevelGame): Promise<void> {
   orchardAutoStart = false;
   return travel(game, orchardReturn.level, orchardReturn.arrival);
+}
+
+/** Where exiting Balap Renang vs Hiu Kilat returns (Pantai Botanica, Alun-Alun Replay Arch, or Ruang Latihan). */
+let sharkReturn: { level: 'kota' | 'training-room' | 'pantai'; arrival: Arrival } = { level: 'pantai', arrival: 'beachAfterSwim' };
+export let sharkStoryMode = false;
+
+export function startSharkSwim(game: LevelGame, from: 'kota' | 'training-room' | 'pantai', story = false): Promise<void> {
+  sharkStoryMode = story;
+  sharkReturn = from === 'training-room'
+    ? { level: 'training-room', arrival: 'trainingShark' }
+    : from === 'pantai'
+      ? { level: 'pantai', arrival: 'beachAfterSwim' }
+      : { level: 'kota', arrival: 'sharkArch' };
+  return game.loadLevel('shark-swim');
+}
+
+export function leaveSharkSwim(game: LevelGame): Promise<void> {
+  sharkStoryMode = false;
+  return travel(game, sharkReturn.level, sharkReturn.arrival);
 }
 
 /** Remember where the next build of `level` should put the player. */

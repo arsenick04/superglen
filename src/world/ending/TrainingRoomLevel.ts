@@ -7,9 +7,10 @@ import { column, lathe, ring, tube, rbox } from '../bab1/Round';
 import { NinoActor } from '../bab2/NinoActor';
 import { enemyModels, type EnemyId } from '../kota/EnemyModels';
 import { camoBallGeo } from '../kota/SnakeBoss';
-import { flow, startCheetahRace, startOrchardHarvest, startPractice, takeArrival, travel, practice, type PracticeKind } from '../progress';
+import { flow, startCheetahRace, startOrchardHarvest, startSharkSwim, startPractice, takeArrival, travel, practice, type PracticeKind } from '../progress';
 import { CheetahModel } from '../minigames/CheetahModel';
 import { GiraffeModel } from '../minigames/GiraffeModel';
+import { SharkModel } from '../minigames/SharkModel';
 import { Holo, makeHologramMaterial } from './Hologram';
 
 /**
@@ -141,6 +142,7 @@ export class TrainingRoomLevel implements Level {
   private readonly pads: THREE.Mesh[] = [];
   private cheetahMini: CheetahModel | null = null;
   private giraffeMini: GiraffeModel | null = null;
+  private sharkMini: SharkModel | null = null;
   private time = 0;
   private recheck = 0;
   private launching = false;
@@ -347,6 +349,43 @@ export class TrainingRoomLevel implements Level {
       });
     }
 
+    // Side mini-game station 3: Balap Renang vs Hiu Kilat — unlocked ONLY after Chapter 11 story is finished!
+    if (ctx.save.isChapterDone('bab11')) {
+      const sx = 9.4, sz = 9.2;
+      const sPad = new THREE.Mesh(padGeo, padMat);
+      sPad.position.set(sx - 1.8, 0.07, sz);
+      const sRing = new THREE.Mesh(ringGeo, ringMat);
+      sRing.position.set(sx - 1.8, 0.02, sz);
+      const sSign = nameSign('Balap Renang', '#72efdd');
+      sSign.position.set(sx, 2.55, sz);
+      sSign.scale.set(2.15, 1.15, 1);
+      this.sharkMini = new SharkModel(0.76);
+      this.sharkMini.root.position.set(sx, 0.25, sz);
+      this.sharkMini.root.rotation.y = -Math.PI / 2;
+      ctx.root.add(sPad, sRing, sSign, this.sharkMini.root);
+      this.pads.push(sPad);
+      ctx.onDispose(() => {
+        this.sharkMini?.dispose();
+        this.sharkMini = null;
+        sSign.material.map?.dispose();
+        sSign.material.dispose();
+      });
+      ctx.interactions.add({
+        position: new THREE.Vector3(sx - 1.8, 0.4, sz),
+        radius: 1.8,
+        icon: 'press',
+        promptHeight: 1.3,
+        enabled: () => !this.launching,
+        onInteract: () => {
+          if (this.launching) return;
+          this.launching = true;
+          ctx.sfx.coin();
+          ctx.fx.sparkles.burst(sx - 1.8, 0.4, sz, 26, 2.6, 0x00f5d4, { life: 0.8, up: 2, gravity: 2 });
+          void startSharkSwim(ctx.game, 'training-room', false);
+        },
+      });
+    }
+
     // Back from a practice fight: stand in front of that opponent's button.
     if (arrival === 'trainingBack' && practice.kind) {
       const s = this.slots.find((x) => x.kind === practice.kind);
@@ -357,6 +396,9 @@ export class TrainingRoomLevel implements Level {
     } else if (arrival === 'trainingGiraffe') {
       this.spawn.x = -6.0;
       this.spawn.z = 4.6;
+    } else if (arrival === 'trainingShark') {
+      this.spawn.x = 6.0;
+      this.spawn.z = 9.2;
     }
     // Nino's tutorial: the first time only (not after a practice fight, not on later visits).
     ctx.game.debugInfo.trainingSigns = this.slots.length;
@@ -434,6 +476,7 @@ export class TrainingRoomLevel implements Level {
     for (let i = 0; i < this.pads.length; i++) this.pads[i].scale.y = 1 + 0.12 * Math.sin(this.time * 3 + i);
     this.cheetahMini?.updateIdle(dt);
     this.giraffeMini?.updateIdle(dt);
+    this.sharkMini?.updateIdle(dt);
     this.nino.update(dt);
   }
 
