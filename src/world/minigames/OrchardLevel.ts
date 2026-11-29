@@ -160,7 +160,7 @@ function makeGateBanner(title: string, sub: string, bg: string, border: string):
 
 /**
  * Map 2 (Part 2): Kebun Buah Bukit HD (`?level=kebun-buah`).
- * Seamless open tropical orchard + Lomba Petik Buah vs sculpted PBR Jerapah Jangkung!
+ * Seamless open tropical orchard + Lomba Petik Buah vs sculpted PBR Jerapah Serakah!
  * Uses HDRI Sky, real sun shadows, PBR wildflower meadow textures, Quaternius 3D trees/bushes/flowers/rocks,
  * bouncy Barongsai harvest drums, Aara with her translator, Chapter 10 story intro/outro, and Best Harvest records.
  */
@@ -227,6 +227,7 @@ export class OrchardLevel implements Level {
   private statGiraffeEl!: HTMLElement;
   private statCoinsEl!: HTMLElement;
   private backBtnEl!: HTMLButtonElement;
+  private againBtnEl!: HTMLButtonElement;
 
   build(ctx: LevelContext): void {
     this.ctx = ctx;
@@ -570,7 +571,7 @@ export class OrchardLevel implements Level {
   private buildCharactersAndGates(ctx: LevelContext): void {
     const root = ctx.root;
 
-    // Sculpted PBR Jerapah Jangkung + Aara in the sunny orchard center!
+    // Sculpted PBR Jerapah Serakah + Aara in the sunny orchard center!
     this.giraffe = new GiraffeModel(0.95);
     this.giraffe.root.position.set(this.gX, 0, this.gZ);
     this.giraffe.root.rotation.y = this.gYaw;
@@ -690,6 +691,7 @@ export class OrchardLevel implements Level {
     this.statGiraffeEl = root.querySelector('.sg-h-fg')!;
     this.statCoinsEl = root.querySelector('.sg-h-fcoins')!;
     this.backBtnEl = root.querySelector('.sg-harv-cta.back')!;
+    this.againBtnEl = root.querySelector('.sg-harv-cta.again')!;
 
     const bindAction = (el: Element, fn: () => void): void => {
       el.addEventListener('pointerdown', (e) => {
@@ -709,7 +711,7 @@ export class OrchardLevel implements Level {
       this.finishEl.addEventListener(ev, (e) => e.stopPropagation());
     }
     bindAction(root.querySelector('.sg-harv-exit')!, () => this.exitOrchard());
-    bindAction(root.querySelector('.sg-harv-cta.again')!, () => this.startHarvestCountdown(false));
+    bindAction(this.againBtnEl, () => this.startHarvestCountdown(false));
     bindAction(this.backBtnEl, () => this.exitOrchard());
 
     this.refreshBestLabel();
@@ -756,7 +758,7 @@ export class OrchardLevel implements Level {
       if (isStory) {
         this.aara.emote('wave', 2.5);
         await ctx.dialog.say(
-          { id: 'bab10_meet_1', speaker: 'aara', text: 'Lihat di pucuk pohon, {nama}! Buah Bintang untuk Pesta Kota Botanica ada di atas sana—dan Jerapah Jangkung sedang memanen semuanya!' },
+          { id: 'bab10_meet_1', speaker: 'aara', text: 'Lihat di pucuk pohon, {nama}! Buah Bintang untuk Pesta Kota Botanica ada di atas sana—dan Jerapah Serakah sedang memanen semuanya!' },
           { lockControls: true },
         );
         await ctx.dialog.say(
@@ -944,15 +946,17 @@ export class OrchardLevel implements Level {
 
     this.finishTitleEl.textContent = won ? '🏆 MENANG! Panen Terbanyak!' : '🌟 HEBAT! Keranjang Penuh Buah!';
     this.finishSubEl.textContent = firstStoryClear
-      ? 'Jerapah Jangkung sekarang jadi sahabat kita! Semua buah dibagikan ke Kota Botanica, dan Ruang Latihan terbuka!'
+      ? 'Jerapah Serakah sekarang jadi sahabat kita! Semua buah dibagikan ke Kota Botanica, dan Ruang Latihan terbuka!'
       : won
-        ? 'Jerapah Jangkung kagum melihat Superglen memetik buah secepat kilat!'
-        : 'Seru sekali! Ayo lompat & terbang lagi untuk mengalahkan Jerapah Jangkung!';
+        ? 'Jerapah Serakah kagum melihat Superglen memetik buah secepat kilat!'
+        : 'Seru sekali! Ayo lompat & terbang lagi untuk mengalahkan Jerapah Serakah!';
     this.finishBadgeEl.style.display = isNewRecord ? 'inline-block' : 'none';
     this.statPlayerEl.textContent = String(this.playerScore);
     this.statGiraffeEl.textContent = String(this.giraffeScore);
     this.statCoinsEl.textContent = `+${coins}`;
     this.backBtnEl.textContent = firstStoryClear ? 'Kembali ke Kota' : 'Kembali';
+    // First story clear: only one big button, so a 5-year-old continues the story instead of replaying by accident.
+    this.againBtnEl.style.display = firstStoryClear ? 'none' : '';
     this.finishEl.classList.add('show');
   }
 

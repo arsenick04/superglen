@@ -58,7 +58,7 @@ function makeOrchardBanner(bestScore: number): THREE.CanvasTexture {
 }
 
 /**
- * Festive Orchard Replay Arch + sculpted PBR Jerapah Jangkung in Alun-Alun Kota Botanica.
+ * Festive Orchard Replay Arch + sculpted PBR Jerapah Serakah in Alun-Alun Kota Botanica.
  * Unlocked only after Chapter 10 story is completed (or debug free-roam).
  */
 export class GiraffePortal {

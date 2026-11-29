@@ -2457,6 +2457,141 @@
     "category": "tips"
   },
   {
+    "id": "bab9_clue_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Jejak pertama! Wah, jejak cakar emas Cheetah Lincah ini mengarah lurus ke jalan timur!",
+    "tts": "[excited] Jejak pertama! Wah, jejak cakar emas Cheetah Lincah ini mengarah lurus ke jalan timur!",
+    "source": "audio/dialog.json",
+    "category": "bab9"
+  },
+  {
+    "id": "bab9_clue_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Jejak kedua! Debunya masih berputar—Cheetah Lincah baru saja lewat sini!",
+    "tts": "[curious] Jejak kedua! Debunya masih berputar—Cheetah Lincah baru saja lewat sini!",
+    "source": "audio/dialog.json",
+    "category": "bab9"
+  },
+  {
+    "id": "bab9_meet_1",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Wah, itu dia si pelari kilat! Ternyata seekor Cheetah Lincah! Alat penerjemahku menyala, dengarkan ya!",
+    "tts": "[amazed] Wah, itu dia si pelari kilat! Ternyata seekor Cheetah Lincah! [cheerful] Alat penerjemahku menyala, dengarkan ya!",
+    "source": "audio/dialog.json",
+    "category": "bab9"
+  },
+  {
+    "id": "bab9_meet_2",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Cheetah bilang: \"Hihi, aku pelari tercepat di Padang Savana! Kalau Superglen bisa menyalipku sampai finis, aku janji tidak ngebut sembarangan di kota lagi!\"",
+    "tts": "[playful] Cheetah bilang: Hihi, aku pelari tercepat di Padang Savana! Kalau Superglen bisa menyalipku sampai finis, aku janji tidak ngebut sembarangan di kota lagi!",
+    "source": "audio/dialog.json",
+    "category": "bab9"
+  },
+  {
+    "id": "bab9_outro_1",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Horeee! Cheetah Lincah kagum sekali pada Superglen! Dia bilang sekarang kita sahabat balap!",
+    "tts": "[excited] Horeee! Cheetah Lincah kagum sekali pada Superglen! [cheerful] Dia bilang sekarang kita sahabat balap!",
+    "source": "audio/dialog.json",
+    "category": "bab9"
+  },
+  {
+    "id": "bab10_intro_3",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Aku menyusul ke Kebun Buah dengan alat penerjemahku ya! Siapkan kekuatan Lompat Irama dan Terbang Superglen!",
+    "tts": "[cheerful] Aku menyusul ke Kebun Buah dengan alat penerjemahku ya! Siapkan kekuatan Lompat Irama dan Terbang Superglen!",
+    "source": "audio/dialog.json",
+    "category": "bab10"
+  },
+  {
+    "id": "bab10_clue_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Buah pertama! Wah, apel dan mangga segar ini jatuh di Jalan Barat!",
+    "tts": "[cheerful] Buah pertama! Wah, apel dan mangga segar ini jatuh di Jalan Barat!",
+    "source": "audio/dialog.json",
+    "category": "bab10"
+  },
+  {
+    "id": "bab10_clue_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Buah kedua! Baunya harum sekali—jalan ini mengarah ke bukit kebun buah!",
+    "tts": "[warm] Buah kedua! Baunya harum sekali—jalan ini mengarah ke bukit kebun buah!",
+    "source": "audio/dialog.json",
+    "category": "bab10"
+  },
+  {
+    "id": "bab10_meet_2",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Jerapah bilang: \"Hahaha, leherku paling tinggi di bukit ini! Kalau Superglen bisa memetik buah lebih banyak dariku, semua buah ini kita bagikan ke Kota Botanica!\"",
+    "tts": "[playful] Jerapah bilang: Hahaha, leherku paling tinggi di bukit ini! Kalau Superglen bisa memetik buah lebih banyak dariku, semua buah ini kita bagikan ke Kota Botanica!",
+    "source": "audio/dialog.json",
+    "category": "bab10"
+  },
+  {
+    "id": "bab11_kota_2",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Dia meninggalkan jejak kerang berkilau di sepanjang Jalan Selatan untuk mengajak Superglen balap renang!",
+    "tts": "[excited] Dia meninggalkan jejak kerang berkilau di sepanjang Jalan Selatan untuk mengajak Superglen balap renang!",
+    "source": "audio/dialog.json",
+    "category": "bab11"
+  },
+  {
+    "id": "bab11_clue_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Wah, kerang laut berkilau! Hiu Biru pasti menunggu di selatan!",
+    "tts": "[amazed] Wah, kerang laut berkilau! Hiu Biru pasti menunggu di selatan!",
+    "source": "audio/dialog.json",
+    "category": "bab11"
+  },
+  {
+    "id": "bab11_clue_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Kerang kedua! Suara ombak Pantai Botanica sudah mulai terdengar!",
+    "tts": "[cheerful] Kerang kedua! Suara ombak Pantai Botanica sudah mulai terdengar!",
+    "source": "audio/dialog.json",
+    "category": "bab11"
+  },
+  {
+    "id": "bab11_clue_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Kerang ketiga! Gerbang Pantai Botanica ada tepat di depan kita!",
+    "tts": "[excited] Kerang ketiga! Gerbang Pantai Botanica ada tepat di depan kita!",
+    "source": "audio/dialog.json",
+    "category": "bab11"
+  },
+  {
+    "id": "bab11_meet_2",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Hiu Biru bilang: \"Splash! Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!\"",
+    "tts": "[playful] Hiu Biru bilang: Splash! Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!",
+    "source": "audio/dialog.json",
+    "category": "bab11"
+  },
+  {
+    "id": "bab11_outro_1",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Horeee! Hiu Biru senang sekali berenang bersama Superglen! Dia bilang kita sekarang sahabat lautan!",
+    "tts": "[excited] Horeee! Hiu Biru senang sekali berenang bersama Superglen! [cheerful] Dia bilang kita sekarang sahabat lautan!",
+    "source": "audio/dialog.json",
+    "category": "bab11"
+  },
+  {
     "id": "quiz_hitung_001",
     "speaker": "nino",
     "lang": "id",
@@ -14668,5 +14803,293 @@
     "tts": "[cheerful] Selamat datang di Ruang Latihan, Superglen! Semua lawanmu jadi hologram di sini.",
     "source": "audio/name-lines.json",
     "category": "tips"
+  },
+  {
+    "id": "bab9_intro_1_g",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Glen! Tadi ada bayangan kuning secepat kilat melesat lewat Alun-Alun! Topi warga sampai beterbangan!",
+    "tts": "[excited] Glen! Tadi ada bayangan kuning secepat kilat melesat lewat Alun-Alun! [amazed] Topi warga sampai beterbangan!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab9_intro_1_sg",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Superglen! Tadi ada bayangan kuning secepat kilat melesat lewat Alun-Alun! Topi warga sampai beterbangan!",
+    "tts": "[excited] Superglen! Tadi ada bayangan kuning secepat kilat melesat lewat Alun-Alun! [amazed] Topi warga sampai beterbangan!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab9_intro_2_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Sensor Lab mendeteksi jejak energi lari menuju timur kota, Glen! Ikuti 3 jejak cakar emasnya ke arah Padang Savana!",
+    "tts": "[cheerful] Sensor Lab mendeteksi jejak energi lari menuju timur kota, Glen! Ikuti tiga jejak cakar emasnya ke arah Padang Savana!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab9_intro_2_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Sensor Lab mendeteksi jejak energi lari menuju timur kota, Superglen! Ikuti 3 jejak cakar emasnya ke arah Padang Savana!",
+    "tts": "[cheerful] Sensor Lab mendeteksi jejak energi lari menuju timur kota, Superglen! Ikuti tiga jejak cakar emasnya ke arah Padang Savana!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab9_intro_3_g",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Aku tunggu di Padang Savana bersama alat penerjemahku ya, Glen! Hati-hati!",
+    "tts": "[warm] Aku tunggu di Padang Savana bersama alat penerjemahku ya, Glen! Hati-hati!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab9_intro_3_sg",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Aku tunggu di Padang Savana bersama alat penerjemahku ya, Superglen! Hati-hati!",
+    "tts": "[warm] Aku tunggu di Padang Savana bersama alat penerjemahku ya, Superglen! Hati-hati!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab9_clue_3_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Jejak ketiga! Lihat ke depan, Glen—jejaknya masuk ke Gerbang Padang Savana!",
+    "tts": "[excited] Jejak ketiga! Lihat ke depan, Glen—jejaknya masuk ke Gerbang Padang Savana!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab9_clue_3_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Jejak ketiga! Lihat ke depan, Superglen—jejaknya masuk ke Gerbang Padang Savana!",
+    "tts": "[excited] Jejak ketiga! Lihat ke depan, Superglen—jejaknya masuk ke Gerbang Padang Savana!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab9_meet_3_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Ayo Glen! Tunjukkan kecepatan Superglen—dan pilih jalur jawaban yang benar di Gerbang Pintar supaya dapat Turbo!",
+    "tts": "[excited] Ayo Glen! Tunjukkan kecepatan Superglen—dan pilih jalur jawaban yang benar di Gerbang Pintar supaya dapat Turbo!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab9_meet_3_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Ayo Superglen! Tunjukkan kecepatan Superglen—dan pilih jalur jawaban yang benar di Gerbang Pintar supaya dapat Turbo!",
+    "tts": "[excited] Ayo Superglen! Tunjukkan kecepatan Superglen—dan pilih jalur jawaban yang benar di Gerbang Pintar supaya dapat Turbo!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab9_outro_2_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Keren, Glen! Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu untuk petualangan berikutnya!",
+    "tts": "[proud] Keren, Glen! [cheerful] Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu untuk petualangan berikutnya!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab9_outro_2_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Keren, Superglen! Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu untuk petualangan berikutnya!",
+    "tts": "[proud] Keren, Superglen! [cheerful] Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu untuk petualangan berikutnya!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab10_intro_1_g",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Glen! Pesta Buah Kota Botanica sebentar lagi dimulai, tapi buah-buah terbaik ada di puncak pohon tinggi di Kebun Buah Bukit!",
+    "tts": "[excited] Glen! Pesta Buah Kota Botanica sebentar lagi dimulai, [curious] tapi buah-buah terbaik ada di puncak pohon tinggi di Kebun Buah Bukit!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab10_intro_1_sg",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Superglen! Pesta Buah Kota Botanica sebentar lagi dimulai, tapi buah-buah terbaik ada di puncak pohon tinggi di Kebun Buah Bukit!",
+    "tts": "[excited] Superglen! Pesta Buah Kota Botanica sebentar lagi dimulai, [curious] tapi buah-buah terbaik ada di puncak pohon tinggi di Kebun Buah Bukit!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab10_intro_2_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Sensor Lab mendeteksi seekor Jerapah Serakah sedang memanen di sana! Ikuti 3 buah jatuh di Jalan Barat menuju Gerbang Kebun Buah Bukit, Glen!",
+    "tts": "[cheerful] Sensor Lab mendeteksi seekor Jerapah Serakah sedang memanen di sana! Ikuti tiga buah jatuh di Jalan Barat menuju Gerbang Kebun Buah Bukit, Glen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab10_intro_2_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Sensor Lab mendeteksi seekor Jerapah Serakah sedang memanen di sana! Ikuti 3 buah jatuh di Jalan Barat menuju Gerbang Kebun Buah Bukit, Superglen!",
+    "tts": "[cheerful] Sensor Lab mendeteksi seekor Jerapah Serakah sedang memanen di sana! Ikuti tiga buah jatuh di Jalan Barat menuju Gerbang Kebun Buah Bukit, Superglen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab10_clue_3_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Buah ketiga! Itu dia Gerbang Kebun Buah Bukit di depan, Glen! Ayo masuk!",
+    "tts": "[excited] Buah ketiga! Itu dia Gerbang Kebun Buah Bukit di depan, Glen! Ayo masuk!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab10_clue_3_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Buah ketiga! Itu dia Gerbang Kebun Buah Bukit di depan, Superglen! Ayo masuk!",
+    "tts": "[excited] Buah ketiga! Itu dia Gerbang Kebun Buah Bukit di depan, Superglen! Ayo masuk!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab10_meet_1_g",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Lihat di pucuk pohon, Glen! Buah Bintang untuk Pesta Kota Botanica ada di atas sana—dan Jerapah Serakah sedang memanen semuanya!",
+    "tts": "[amazed] Lihat di pucuk pohon, Glen! Buah Bintang untuk Pesta Kota Botanica ada di atas sana—dan Jerapah Serakah sedang memanen semuanya!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab10_meet_1_sg",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Lihat di pucuk pohon, Superglen! Buah Bintang untuk Pesta Kota Botanica ada di atas sana—dan Jerapah Serakah sedang memanen semuanya!",
+    "tts": "[amazed] Lihat di pucuk pohon, Superglen! Buah Bintang untuk Pesta Kota Botanica ada di atas sana—dan Jerapah Serakah sedang memanen semuanya!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab10_meet_3_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Pakai drum Lompat Irama dan kekuatan Terbang Superglen, Glen! Incar Pesanan Buah dan Buah Bintang Emas (+3)!",
+    "tts": "[excited] Pakai drum Lompat Irama dan kekuatan Terbang Superglen, Glen! Incar Pesanan Buah dan Buah Bintang Emas bonus tiga poin!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab10_meet_3_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Pakai drum Lompat Irama dan kekuatan Terbang Superglen, Superglen! Incar Pesanan Buah dan Buah Bintang Emas (+3)!",
+    "tts": "[excited] Pakai drum Lompat Irama dan kekuatan Terbang Superglen, Superglen! Incar Pesanan Buah dan Buah Bintang Emas bonus tiga poin!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab11_kota_1_g",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Halo Glen! Nelayan mengirim kabar—ada Hiu Biru yang sangat lincah sedang bermain ombak di Pantai Botanica di selatan kota!",
+    "tts": "[cheerful] Halo Glen! Nelayan mengirim kabar—ada Hiu Biru yang sangat lincah sedang bermain ombak di Pantai Botanica di selatan kota!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab11_kota_1_sg",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Halo Superglen! Nelayan mengirim kabar—ada Hiu Biru yang sangat lincah sedang bermain ombak di Pantai Botanica di selatan kota!",
+    "tts": "[cheerful] Halo Superglen! Nelayan mengirim kabar—ada Hiu Biru yang sangat lincah sedang bermain ombak di Pantai Botanica di selatan kota!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab11_kota_3_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Ayo ikuti 3 kerang berkilau di Jalan Selatan menuju Gerbang Pantai Botanica, Glen!",
+    "tts": "[cheerful] Ayo ikuti tiga kerang berkilau di Jalan Selatan menuju Gerbang Pantai Botanica, Glen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab11_kota_3_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Ayo ikuti 3 kerang berkilau di Jalan Selatan menuju Gerbang Pantai Botanica, Superglen!",
+    "tts": "[cheerful] Ayo ikuti tiga kerang berkilau di Jalan Selatan menuju Gerbang Pantai Botanica, Superglen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab11_meet_1_g",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Lihat di ujung dermaga itu, Glen! Itu Hiu Biru—dia memakai rompi kulit keren sekali!",
+    "tts": "[amazed] Lihat di ujung dermaga itu, Glen! Itu Hiu Biru—dia memakai rompi kulit keren sekali!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab11_meet_1_sg",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Lihat di ujung dermaga itu, Superglen! Itu Hiu Biru—dia memakai rompi kulit keren sekali!",
+    "tts": "[amazed] Lihat di ujung dermaga itu, Superglen! Itu Hiu Biru—dia memakai rompi kulit keren sekali!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab11_meet_3_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Geser jalur, lompati papan ombak, menyelam di bawah tali pelampung, ambil Gelembung Turbo, dan pilih angka Bahasa Inggris yang benar di Gerbang Pintar, Glen!",
+    "tts": "[excited] Geser jalur, lompati papan ombak, menyelam di bawah tali pelampung, ambil Gelembung Turbo, dan pilih angka Bahasa Inggris yang benar di Gerbang Pintar, Glen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab11_meet_3_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Geser jalur, lompati papan ombak, menyelam di bawah tali pelampung, ambil Gelembung Turbo, dan pilih angka Bahasa Inggris yang benar di Gerbang Pintar, Superglen!",
+    "tts": "[excited] Geser jalur, lompati papan ombak, menyelam di bawah tali pelampung, ambil Gelembung Turbo, dan pilih angka Bahasa Inggris yang benar di Gerbang Pintar, Superglen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab11_outro_2_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Hebat, Glen! Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu! Kamu juga bisa latihan renang lagi di Ruang Latihan kapan saja!",
+    "tts": "[proud] Hebat, Glen! [cheerful] Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu! Kamu juga bisa latihan renang lagi di Ruang Latihan kapan saja!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab11_outro_2_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Hebat, Superglen! Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu! Kamu juga bisa latihan renang lagi di Ruang Latihan kapan saja!",
+    "tts": "[proud] Hebat, Superglen! [cheerful] Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu! Kamu juga bisa latihan renang lagi di Ruang Latihan kapan saja!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
   }
 ]

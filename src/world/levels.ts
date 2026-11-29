@@ -19,6 +19,8 @@ import { PracticeGorilla } from './ending/PracticeGorilla';
 import { CheetahRaceLevel } from './minigames/CheetahRaceLevel';
 import { SavanaHubLevel } from './minigames/SavanaHubLevel';
 import { OrchardLevel } from './minigames/OrchardLevel';
+import { BeachHubLevel } from './minigames/BeachHubLevel';
+import { SharkSwimLevel } from './minigames/SharkSwimLevel';
 
 /**
  * Level that loads when the URL has no (valid) `?level=<id>` and nothing is saved yet (Chapter 1 starts in the city).
@@ -50,10 +52,14 @@ export const LEVELS: Readonly<Record<string, LevelFactory>> = {
   'practice-gorilla': () => new PracticeGorilla(),
   /** Part 2 Map 1: Padang Savana clearing (Chapter 9 story hub + race gate). */
   savana: () => new SavanaHubLevel(),
-  /** Chapter 9 / Mini-game 1: 3-lane savanna sprint vs Cheetah Cepat with Gerbang Pintar & Rekor Waktu. */
+  /** Chapter 9 / Mini-game 1: 3-lane savanna sprint vs Cheetah Lincah with Gerbang Pintar & Rekor Waktu. */
   'cheetah-race': () => new CheetahRaceLevel(),
-  /** Part 2 Map 2: Kebun Buah Bukit (Chapter 10 story + Lomba Petik Buah vs Jerapah Jangkung). */
+  /** Part 2 Map 2: Kebun Buah Bukit (Chapter 10 story + Lomba Petik Buah vs Jerapah Serakah). */
   'kebun-buah': () => new OrchardLevel(),
+  /** Part 2 Map 3: Pantai Botanica HD (Chapter 11 story hub + Balap Renang pier gate). */
+  pantai: () => new BeachHubLevel(),
+  /** Chapter 11 / Mini-game 3: 3-lane ocean swimming race vs Hiu Biru with Gerbang Pintar Inggris & Rekor Waktu. */
+  'shark-swim': () => new SharkSwimLevel(),
   /** Inside the old Barongsai building: the rest of Chapter 1, Nino's lab. */
   lab: () => new Bab1Level('lab'),
   bab2: () => new Bab2Level(),

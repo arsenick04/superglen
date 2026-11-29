@@ -1,0 +1,441 @@
+/* Balap Renang vs Hiu Biru — Ocean HUD, 4-way controls (L/R/Jump/Dive), Fokus Pintar, & iOS-safe Finish Modal */
+.sg-swim {
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 25;
+  font-family: system-ui, "Arial Rounded MT Bold", -apple-system, sans-serif;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.sg-swim-speed {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 180ms ease;
+  background: radial-gradient(ellipse at center, transparent 52%, rgba(0, 245, 212, 0.32) 85%, rgba(14, 165, 233, 0.44) 100%);
+}
+
+.sg-swim-speed.on {
+  opacity: 1;
+}
+
+.sg-swim-top {
+  position: absolute;
+  top: max(12px, env(safe-area-inset-top));
+  left: max(66px, calc(env(safe-area-inset-left) + 56px));
+  right: max(12px, env(safe-area-inset-right));
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sg-swim-pill {
+  background: rgba(8, 35, 58, 0.82);
+  border: 2px solid rgba(114, 239, 221, 0.78);
+  color: #fff;
+  border-radius: 999px;
+  padding: 6px 13px;
+  font-weight: 800;
+  font-size: clamp(13px, 2.2vw, 17px);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+  backdrop-filter: blur(4px);
+}
+
+.sg-swim-pill.gold {
+  border-color: #ffd166;
+  color: #ffe28a;
+}
+
+.sg-swim-pill.best {
+  border-color: #72efdd;
+  color: #b8fff5;
+}
+
+.sg-swim-progress {
+  flex: 1 1 170px;
+  min-width: 145px;
+  max-width: 340px;
+  height: 26px;
+  background: rgba(8, 35, 58, 0.8);
+  border: 2px solid rgba(255, 255, 255, 0.48);
+  border-radius: 999px;
+  position: relative;
+  overflow: visible;
+  padding: 0 14px;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.25);
+}
+
+.sg-swim-track-line {
+  position: absolute;
+  left: 14px;
+  right: 26px;
+  top: 50%;
+  height: 6px;
+  transform: translateY(-50%);
+  background: rgba(255, 255, 255, 0.24);
+  border-radius: 999px;
+}
+
+.sg-swim-fill {
+  position: absolute;
+  left: 0;
+  top: 0;
+  bottom: 0;
+  width: 0%;
+  background: linear-gradient(90deg, #00bbf9, #00f5d4);
+  border-radius: 999px;
+}
+
+.sg-swim-marker {
+  position: absolute;
+  top: 50%;
+  transform: translate(-50%, -50%);
+  font-size: 18px;
+  line-height: 1;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
+  transition: left 80ms linear;
+}
+
+.sg-swim-marker.shark {
+  z-index: 1;
+}
+
+.sg-swim-marker.glen {
+  z-index: 2;
+}
+
+.sg-swim-flag {
+  position: absolute;
+  right: 7px;
+  top: 50%;
+  transform: translateY(-50%);
+  font-size: 15px;
+}
+
+.sg-swim-exit {
+  pointer-events: auto;
+  margin-left: auto;
+  background: rgba(220, 53, 69, 0.9);
+  border: 2px solid #fff;
+  color: #fff;
+  border-radius: 999px;
+  padding: 7px 14px;
+  font-weight: 800;
+  font-size: clamp(13px, 2.2vw, 16px);
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.28);
+}
+
+.sg-swim-exit:active {
+  transform: scale(0.95);
+}
+
+/* Gerbang Pintar Inggris prompt */
+.sg-swim-gate-prompt {
+  position: absolute;
+  top: max(68px, calc(env(safe-area-inset-top) + 56px));
+  left: 50%;
+  transform: translateX(-50%) scale(0.92);
+  background: linear-gradient(135deg, #0c4a6e, #082f49);
+  border: 3px solid #ffd166;
+  color: #fff;
+  border-radius: 20px;
+  padding: 8px 22px;
+  font-weight: 900;
+  font-size: clamp(20px, 4.4vw, 32px);
+  letter-spacing: 0.5px;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
+  opacity: 0;
+  transition: opacity 180ms ease, transform 180ms ease;
+  text-align: center;
+  white-space: nowrap;
+}
+
+.sg-swim-gate-prompt.show {
+  opacity: 1;
+  transform: translateX(-50%) scale(1);
+}
+
+.sg-swim-gate-prompt.focus {
+  border-color: #00f5d4;
+  box-shadow: 0 0 0 4px rgba(0, 245, 212, 0.35), 0 10px 28px rgba(0, 0, 0, 0.44);
+}
+
+.sg-swim-gate-prompt small {
+  display: block;
+  font-size: 12px;
+  color: #ffd166;
+  font-weight: 800;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+
+/* Active ocean power-up pill */
+.sg-swim-power {
+  position: absolute;
+  top: max(64px, calc(env(safe-area-inset-top) + 52px));
+  right: max(12px, env(safe-area-inset-right));
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #0284c7, #06b6d4);
+  border: 2.5px solid #fff;
+  color: #fff;
+  font-weight: 900;
+  font-size: clamp(13px, 2.6vw, 17px);
+  box-shadow: 0 6px 16px rgba(6, 182, 212, 0.45);
+  display: none;
+  white-space: nowrap;
+}
+
+.sg-swim-power.show {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Pop toast */
+.sg-swim-toast {
+  position: absolute;
+  top: 26%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.85);
+  padding: 10px 24px;
+  border-radius: 999px;
+  font-weight: 900;
+  font-size: clamp(18px, 4vw, 27px);
+  color: #fff;
+  background: linear-gradient(135deg, #0284c7, #00bbf9);
+  border: 3px solid #fff;
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  transition: opacity 150ms ease, transform 180ms cubic-bezier(0.2, 1.3, 0.4, 1);
+  white-space: nowrap;
+}
+
+.sg-swim-toast.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+.sg-swim-toast.good {
+  background: linear-gradient(135deg, #16a34a, #22c55e);
+}
+
+.sg-swim-toast.oops {
+  background: linear-gradient(135deg, #ea580c, #f97316);
+}
+
+/* Countdown 3-2-1-RENANG! */
+.sg-swim-count {
+  position: absolute;
+  top: 44%;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(0.7);
+  font-size: clamp(50px, 12vw, 108px);
+  font-weight: 900;
+  color: #ffe066;
+  text-shadow: 0 6px 0 #0369a1, 0 12px 28px rgba(0, 0, 0, 0.5);
+  opacity: 0;
+  transition: opacity 140ms ease, transform 180ms cubic-bezier(0.2, 1.4, 0.4, 1);
+  pointer-events: none;
+}
+
+.sg-swim-count.show {
+  opacity: 1;
+  transform: translate(-50%, -50%) scale(1);
+}
+
+/* Big kid-friendly controls: Left/Right on left, Jump & Dive on right */
+.sg-swim-controls {
+  position: absolute;
+  left: max(16px, env(safe-area-inset-left));
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  pointer-events: none;
+}
+
+.sg-swim-lr,
+.sg-swim-ud {
+  display: flex;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.sg-swim-btn {
+  pointer-events: auto;
+  width: clamp(62px, 14vw, 80px);
+  height: clamp(62px, 14vw, 80px);
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.88);
+  background: rgba(8, 35, 58, 0.68);
+  color: #fff;
+  font-size: clamp(24px, 5.5vw, 32px);
+  font-weight: 900;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.35);
+  cursor: pointer;
+  touch-action: manipulation;
+  backdrop-filter: blur(4px);
+}
+
+.sg-swim-btn.jump {
+  background: linear-gradient(145deg, rgba(255, 196, 0, 0.9), rgba(249, 115, 22, 0.92));
+  border-color: #fff7d6;
+}
+
+.sg-swim-btn.dive {
+  background: linear-gradient(145deg, rgba(6, 182, 212, 0.9), rgba(2, 132, 199, 0.92));
+  border-color: #cffafe;
+}
+
+.sg-swim-btn:active {
+  transform: scale(0.9);
+}
+
+.sg-swim-hint {
+  position: absolute;
+  bottom: max(108px, calc(env(safe-area-inset-bottom) + 96px));
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(8, 35, 58, 0.82);
+  color: #fff;
+  padding: 7px 16px;
+  border-radius: 999px;
+  font-size: clamp(12px, 2.2vw, 15px);
+  font-weight: 700;
+  white-space: nowrap;
+  border: 1.5px solid rgba(114, 239, 221, 0.45);
+  transition: opacity 300ms ease;
+}
+
+.sg-swim-hint.hide {
+  opacity: 0;
+}
+
+/* Finish modal (z-index: 20 above markers, display:none/flex, iOS pointerdown safe) */
+.sg-swim-finish {
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: rgba(6, 26, 46, 0.72);
+  backdrop-filter: blur(6px);
+  display: none;
+  align-items: center;
+  justify-content: center;
+  pointer-events: auto;
+  padding: 16px;
+}
+
+.sg-swim-finish.show {
+  display: flex;
+  opacity: 1;
+}
+
+.sg-swim-card {
+  width: min(430px, 94vw);
+  background: linear-gradient(180deg, #0c4a6e, #082f49);
+  border: 4px solid #72efdd;
+  border-radius: 28px;
+  padding: 24px 22px 22px;
+  color: #fff;
+  text-align: center;
+  box-shadow: 0 20px 48px rgba(0, 0, 0, 0.5);
+}
+
+.sg-swim-card h2 {
+  margin: 0 0 6px;
+  font-size: clamp(22px, 5vw, 30px);
+  color: #ffe066;
+  text-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+}
+
+.sg-swim-sub {
+  margin: 0 0 14px;
+  font-size: 15px;
+  color: #cffafe;
+  font-weight: 600;
+}
+
+.sg-swim-record-badge {
+  display: inline-block;
+  margin-bottom: 12px;
+  padding: 5px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #06b6d4, #0ea5e9);
+  color: #fff;
+  font-weight: 900;
+  font-size: 14px;
+  border: 2px solid #fff;
+  box-shadow: 0 4px 12px rgba(6, 182, 212, 0.45);
+}
+
+.sg-swim-stats {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin: 10px 0 18px;
+}
+
+.sg-swim-stat {
+  background: rgba(255, 255, 255, 0.1);
+  border: 1.5px solid rgba(255, 255, 255, 0.18);
+  border-radius: 16px;
+  padding: 10px 6px;
+}
+
+.sg-swim-stat b {
+  display: block;
+  font-size: clamp(18px, 4vw, 22px);
+  color: #ffe066;
+}
+
+.sg-swim-stat span {
+  font-size: 12px;
+  color: #bae6fd;
+  font-weight: 700;
+}
+
+.sg-swim-actions {
+  display: flex;
+  gap: 12px;
+  justify-content: center;
+}
+
+.sg-swim-cta {
+  flex: 1;
+  border: 3px solid #fff;
+  border-radius: 18px;
+  padding: 12px 14px;
+  font-weight: 900;
+  font-size: 16px;
+  cursor: pointer;
+  touch-action: manipulation;
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
+}
+
+.sg-swim-cta.again {
+  background: linear-gradient(135deg, #16a34a, #22c55e);
+}
+
+.sg-swim-cta.back {
+  background: linear-gradient(135deg, #2563eb, #3b82f6);
+}
+
+.sg-swim-cta:active {
+  transform: scale(0.96);
+}

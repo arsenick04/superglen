@@ -44,15 +44,15 @@ export type Arrival =
   | 'labFromTraining'
   /** Training room: back from a practice fight (in front of that opponent's pedestal, see `practice.kind`). */
   | 'trainingBack'
-  /** City: beside the Savanna Race Arch in Alun-Alun after Balapan Cheetah Cepat. */
+  /** City: beside the Savanna Race Arch in Alun-Alun after Balapan Cheetah Lincah. */
   | 'cheetahArch'
-  /** Training room: beside the Balapan Cheetah Cepat portal. */
+  /** Training room: beside the Balapan Cheetah Lincah portal. */
   | 'trainingCheetah'
   /** City: beside the East Road gate leading to Padang Savana. */
   | 'savanaGate'
   /** Padang Savana: entering from Kota Botanica. */
   | 'savanaFromKota'
-  /** Padang Savana: returning after completing Balapan Cheetah Cepat. */
+  /** Padang Savana: returning after completing Balapan Cheetah Lincah. */
   | 'savanaAfterRace'
   /** City: beside the West Road gate leading to Kebun Buah Bukit. */
   | 'orchardGate'
@@ -61,7 +61,17 @@ export type Arrival =
   /** City: beside the Orchard Replay Arch in Alun-Alun. */
   | 'giraffeArch'
   /** Training room: beside the Petik Buah Jerapah station. */
-  | 'trainingGiraffe';
+  | 'trainingGiraffe'
+  /** City: beside the South Road gate leading to Pantai Botanica. */
+  | 'beachGate'
+  /** Pantai Botanica: entering from Kota Botanica. */
+  | 'beachFromKota'
+  /** Pantai Botanica: returning after completing Balap Renang vs Hiu Biru. */
+  | 'beachAfterSwim'
+  /** City: beside the Shark Swim Replay Arch in Alun-Alun. */
+  | 'sharkArch'
+  /** Training room: beside the Balap Renang Hiu Biru station. */
+  | 'trainingShark';
 
 let pending: { level: string; arrival: Arrival } | null = null;
 
@@ -114,7 +124,7 @@ export function backToTraining(game: LevelGame): Promise<void> {
   return travel(game, 'training-room', 'trainingBack');
 }
 
-/** Where exiting Balapan Cheetah Cepat returns (Savana hub, Alun-Alun Kota Botanica, or Ruang Latihan). */
+/** Where exiting Balapan Cheetah Lincah returns (Savana hub, Alun-Alun Kota Botanica, or Ruang Latihan). */
 let cheetahReturn: { level: 'kota' | 'training-room' | 'savana'; arrival: Arrival } = { level: 'savana', arrival: 'savanaAfterRace' };
 export let cheetahStoryMode = false;
 
@@ -150,6 +160,25 @@ export function startOrchardHarvest(game: LevelGame, from: 'orchardGate' | 'kota
 export function leaveOrchardHarvest(game: LevelGame): Promise<void> {
   orchardAutoStart = false;
   return travel(game, orchardReturn.level, orchardReturn.arrival);
+}
+
+/** Where exiting Balap Renang vs Hiu Biru returns (Pantai Botanica, Alun-Alun Replay Arch, or Ruang Latihan). */
+let sharkReturn: { level: 'kota' | 'training-room' | 'pantai'; arrival: Arrival } = { level: 'pantai', arrival: 'beachAfterSwim' };
+export let sharkStoryMode = false;
+
+export function startSharkSwim(game: LevelGame, from: 'kota' | 'training-room' | 'pantai', story = false): Promise<void> {
+  sharkStoryMode = story;
+  sharkReturn = from === 'training-room'
+    ? { level: 'training-room', arrival: 'trainingShark' }
+    : from === 'pantai'
+      ? { level: 'pantai', arrival: 'beachAfterSwim' }
+      : { level: 'kota', arrival: 'sharkArch' };
+  return game.loadLevel('shark-swim');
+}
+
+export function leaveSharkSwim(game: LevelGame): Promise<void> {
+  sharkStoryMode = false;
+  return travel(game, sharkReturn.level, sharkReturn.arrival);
 }
 
 /** Remember where the next build of `level` should put the player. */

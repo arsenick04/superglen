@@ -38,6 +38,8 @@ import { CheetahPortal, CHEETAH_RETURN_SPOT } from './CheetahPortal';
 import { Chapter9, SavanaCityGate, SAVANA_RETURN_SPOT } from './Chapter9';
 import { Chapter10, OrchardCityGate, ORCHARD_RETURN_SPOT } from './Chapter10';
 import { GiraffePortal, GIRAFFE_RETURN_SPOT } from './GiraffePortal';
+import { Chapter11, BeachCityGate, BEACH_RETURN_SPOT } from './Chapter11';
+import { SharkPortal, SHARK_RETURN_SPOT } from './SharkPortal';
 
 /** Recipes are CPU-only and identical on every visit: built once per page. */
 let BUILT: BuiltCity | null = null;
@@ -98,10 +100,13 @@ export class KotaLevel implements Level {
   private forestAaraFollower: AaraFollower | null = null;
   private cheetahPortal: CheetahPortal | null = null;
   private giraffePortal: GiraffePortal | null = null;
+  private sharkPortal: SharkPortal | null = null;
   private savanaGate: SavanaCityGate | null = null;
   private orchardGate: OrchardCityGate | null = null;
+  private beachGate: BeachCityGate | null = null;
   private ch9: Chapter9 | null = null;
   private ch10: Chapter10 | null = null;
+  private ch11: Chapter11 | null = null;
 
   private ctx!: LevelContext;
   /** The city's shared lit material (small story models use it: no new shader). */
@@ -195,6 +200,10 @@ export class KotaLevel implements Level {
       this.spawn = { ...ORCHARD_RETURN_SPOT };
     } else if (arrival === 'giraffeArch') {
       this.spawn = { ...GIRAFFE_RETURN_SPOT };
+    } else if (arrival === 'beachGate') {
+      this.spawn = { ...BEACH_RETURN_SPOT };
+    } else if (arrival === 'sharkArch') {
+      this.spawn = { ...SHARK_RETURN_SPOT };
     }
     else if (!sandbox && !bab1) this.spawn = { ...CITY_LAYOUT.chapter1.start };
     const P = CITY.playHalf;
@@ -329,15 +338,20 @@ export class KotaLevel implements Level {
     }
     const ch9Preview = new URLSearchParams(window.location.search).get('ch9') === '1';
     const ch10Preview = new URLSearchParams(window.location.search).get('ch10') === '1';
+    const ch11Preview = new URLSearchParams(window.location.search).get('ch11') === '1';
     const part1Done = ctx.save.isChapterDone('ending');
     const bab9Done = ctx.save.isChapterDone('bab9');
     const bab10Done = ctx.save.isChapterDone('bab10');
+    const bab11Done = ctx.save.isChapterDone('bab11');
     // Quick replay arches in Alun-Alun appear only AFTER each chapter story is completed (or debug free-roam).
     if (sandbox || bab9Done) {
       this.cheetahPortal = new CheetahPortal(ctx, () => sandbox || freeActivityOk());
     }
     if (sandbox || bab10Done) {
       this.giraffePortal = new GiraffePortal(ctx, () => sandbox || freeActivityOk());
+    }
+    if (sandbox || bab11Done) {
+      this.sharkPortal = new SharkPortal(ctx, () => sandbox || freeActivityOk());
     }
     // East Road gateway to Padang Savana opens once Part 1 is complete (or ?ch9=1 / ?free=1).
     if (sandbox || part1Done || ch9Preview) {
@@ -346,6 +360,10 @@ export class KotaLevel implements Level {
     // West Road gateway to Kebun Buah Bukit opens once Chapter 9 is complete (or ?ch10=1 / ?free=1).
     if (sandbox || bab9Done || ch10Preview) {
       this.orchardGate = new OrchardCityGate(ctx, () => sandbox || bab10Done || (this.ch10?.gateReady ?? false));
+    }
+    // South Road gateway to Pantai Botanica opens once Chapter 10 is complete (or ?ch11=1 / ?free=1).
+    if (sandbox || bab10Done || ch11Preview) {
+      this.beachGate = new BeachCityGate(ctx, () => sandbox || bab11Done || (this.ch11?.gateReady ?? false));
     }
 
     this.life = new CityLife(ctx, this.crowd);
@@ -424,6 +442,8 @@ export class KotaLevel implements Level {
     } else if ((!sandbox && bab9Done && !bab10Done) || ch10Preview) {
       this.ch10 = new Chapter10(ctx, mats.lit, (g) => this.setGoal(g), (label, color) => this.hud.show(label, color, true));
       this.ch10.start();
+    } else if ((!sandbox && bab10Done && !bab11Done) || ch11Preview) {
+      this.ch11 = new Chapter11(ctx);
     }
 
     const info = game.debugInfo;
@@ -804,10 +824,13 @@ export class KotaLevel implements Level {
     this.forestAara?.update(dt);
     this.cheetahPortal?.update(dt);
     this.giraffePortal?.update(dt);
+    this.sharkPortal?.update(dt);
     this.savanaGate?.update(dt);
     this.orchardGate?.update(dt);
+    this.beachGate?.update(dt);
     this.ch9?.update(dt);
     this.ch10?.update(dt);
+    this.ch11?.update(dt);
     this.lampPool?.position.set(p.x, p.y + 4.5, p.z);
     this.stars?.update(dt, p.x, p.z);
     const info = this.ctx.game.debugInfo;

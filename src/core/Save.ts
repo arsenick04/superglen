@@ -61,7 +61,7 @@ export interface SlotSummary {
   savedAt: number;
 }
 
-const PLACES: Record<string, string> = { kota: 'Kota', lab: 'Lab', bab2: 'Hangar Lab', ending: 'Kota', 'forest-training': 'Hutan', 'forest-rescue': 'Hutan', 'forest-firefight': 'Hutan', 'battle-gorilla': 'Hutan', savana: 'Padang Savana', 'kebun-buah': 'Kebun Buah' };
+const PLACES: Record<string, string> = { kota: 'Kota', lab: 'Lab', bab2: 'Hangar Lab', ending: 'Kota', 'forest-training': 'Hutan', 'forest-rescue': 'Hutan', 'forest-firefight': 'Hutan', 'battle-gorilla': 'Hutan', savana: 'Padang Savana', 'kebun-buah': 'Kebun Buah', pantai: 'Pantai Botanica', 'shark-swim': 'Pantai Botanica' };
 
 function summarize(slot: number, d: SaveData): SlotSummary {
   let chapter = 1;
@@ -209,10 +209,12 @@ export interface SaveData {
   bab5: { step: string };
   /** Chapter 6 ("Tikus Rakus") progress: `step` is '' (not started), 'city' (to the Gudang Pasar), 'fight' (the big rat was met) (finished = 'bab6' in `chaptersDone`). */
   bab6: { step: string };
-  /** Chapter 9 ("Jejak Kilat", Cheetah Cepat) progress: `step` is '' (meet Aara), 'tracks' (follow 3 golden paw prints), 'savana' (enter Padang Savana) (finished = 'bab9' in `chaptersDone`). */
+  /** Chapter 9 ("Jejak Kilat", Cheetah Lincah) progress: `step` is '' (meet Aara), 'tracks' (follow 3 golden paw prints), 'savana' (enter Padang Savana) (finished = 'bab9' in `chaptersDone`). */
   bab9: { step: string; clue: number };
-  /** Chapter 10 ("Panen Tinggi", Jerapah Jangkung) progress: `step` is '' (meet Aara), 'fruits' (follow 3 fallen fruits), 'orchard' (enter Kebun Buah Bukit) (finished = 'bab10' in `chaptersDone`). */
+  /** Chapter 10 ("Panen Tinggi", Jerapah Serakah) progress: `step` is '' (meet Aara), 'fruits' (follow 3 fallen fruits), 'orchard' (enter Kebun Buah Bukit) (finished = 'bab10' in `chaptersDone`). */
   bab10: { step: string; clue: number };
+  /** Chapter 11 ("Gelombang Hiu Biru", Pantai Botanica) progress: `step` is '' (meet Aara), 'shells' (follow 3 glowing shells), 'beach' (enter Pantai Botanica) (finished = 'bab11' in `chaptersDone`). */
+  bab11: { step: string; clue: number };
   /** Toko Mainan: what the child owns and what is worn / used now (see `isOwned`, `own`, `equip` below). */
   inventory: InventorySave;
   /** Glen's hearts (1..Combat.hearts.max; running out refills at the Rumah Sakit, so 0 is never saved). */
@@ -222,7 +224,7 @@ export interface SaveData {
   /** Shown on the slot card: when this was last written and how long the child has played (seconds). */
   meta: { savedAt: number; playSec: number };
   /** Mini-game personal bests (times in seconds, scores as integers; 0 = no record yet). */
-  records: { cheetahSec: number; giraffeBest: number };
+  records: { cheetahSec: number; giraffeBest: number; sharkSec: number };
 }
 
 /** Equipment slots: Superglen costume, Glen outfit, Glen's own bike paint, and which vehicle the ride button uses. */
@@ -352,11 +354,12 @@ function defaults(): SaveData {
     bab6: { step: '' },
     bab9: { step: '', clue: 0 },
     bab10: { step: '', clue: 0 },
+    bab11: { step: '', clue: 0 },
     inventory: defaultInventory(),
     hearts: Combat.hearts.max,
     tips: [],
     meta: { savedAt: 0, playSec: 0 },
-    records: { cheetahSec: 0, giraffeBest: 0 },
+    records: { cheetahSec: 0, giraffeBest: 0, sharkSec: 0 },
   };
 }
 
@@ -437,6 +440,11 @@ function sanitize(raw: unknown): SaveData {
     if (typeof b.step === 'string' && ['', 'fruits', 'orchard'].includes(b.step)) out.bab10.step = b.step;
     if (typeof b.clue === 'number' && Number.isInteger(b.clue) && b.clue >= 0 && b.clue <= 3) out.bab10.clue = b.clue;
   }
+  if (typeof r.bab11 === 'object' && r.bab11 !== null) {
+    const b = r.bab11 as Record<string, unknown>;
+    if (typeof b.step === 'string' && ['', 'shells', 'beach'].includes(b.step)) out.bab11.step = b.step;
+    if (typeof b.clue === 'number' && Number.isInteger(b.clue) && b.clue >= 0 && b.clue <= 3) out.bab11.clue = b.clue;
+  }
   out.inventory = sanitizeInventory(r.inventory);
   if (typeof r.meta === 'object' && r.meta !== null) {
     const m = r.meta as Record<string, unknown>;
@@ -447,6 +455,9 @@ function sanitize(raw: unknown): SaveData {
     const rec = r.records as Record<string, unknown>;
     if (typeof rec.cheetahSec === 'number' && Number.isFinite(rec.cheetahSec) && rec.cheetahSec > 0 && rec.cheetahSec < 3600) {
       out.records.cheetahSec = Math.round(rec.cheetahSec * 100) / 100;
+    }
+    if (typeof rec.sharkSec === 'number' && Number.isFinite(rec.sharkSec) && rec.sharkSec > 0 && rec.sharkSec < 3600) {
+      out.records.sharkSec = Math.round(rec.sharkSec * 100) / 100;
     }
     out.records.giraffeBest = nat(rec.giraffeBest, 9999);
   }
@@ -746,7 +757,7 @@ export class SaveStore {
   }
 
   /** Save a faster mini-game time (seconds, 2 decimals). Returns true when a new personal best is set. */
-  recordBestTime(key: 'cheetahSec', sec: number): boolean {
+  recordBestTime(key: 'cheetahSec' | 'sharkSec', sec: number): boolean {
     if (!Number.isFinite(sec) || sec <= 0 || sec >= 3600) return false;
     const rounded = Math.round(sec * 100) / 100;
     const prev = this.data.records[key];
@@ -861,6 +872,12 @@ export class SaveStore {
   /** Chapter 10 progress (see `SaveData.bab10`). */
   setBab10(step: string, clue: number): void {
     this.data.bab10 = { step, clue };
+    this.persist();
+  }
+
+  /** Chapter 11 progress (see `SaveData.bab11`). */
+  setBab11(step: string, clue: number): void {
+    this.data.bab11 = { step, clue };
     this.persist();
   }
 
