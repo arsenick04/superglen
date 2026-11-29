@@ -53,7 +53,15 @@ export type Arrival =
   /** Padang Savana: entering from Kota Botanica. */
   | 'savanaFromKota'
   /** Padang Savana: returning after completing Balapan Cheetah Cepat. */
-  | 'savanaAfterRace';
+  | 'savanaAfterRace'
+  /** City: beside the West Road gate leading to Kebun Buah Bukit. */
+  | 'orchardGate'
+  /** Kebun Buah Bukit: entering from Kota Botanica. */
+  | 'orchardFromKota'
+  /** City: beside the Orchard Replay Arch in Alun-Alun. */
+  | 'giraffeArch'
+  /** Training room: beside the Petik Buah Jerapah station. */
+  | 'trainingGiraffe';
 
 let pending: { level: string; arrival: Arrival } | null = null;
 
@@ -123,6 +131,25 @@ export function startCheetahRace(game: LevelGame, from: 'kota' | 'training-room'
 export function leaveCheetahRace(game: LevelGame): Promise<void> {
   cheetahStoryMode = false;
   return travel(game, cheetahReturn.level, cheetahReturn.arrival);
+}
+
+/** Where exiting Kebun Buah Bukit returns (West Road gateway, Alun-Alun Replay Arch, or Ruang Latihan). */
+let orchardReturn: { level: 'kota' | 'training-room'; arrival: Arrival } = { level: 'kota', arrival: 'orchardGate' };
+export let orchardAutoStart = false;
+
+export function startOrchardHarvest(game: LevelGame, from: 'orchardGate' | 'kota' | 'training-room', autoStart = false): Promise<void> {
+  orchardAutoStart = autoStart;
+  orchardReturn = from === 'training-room'
+    ? { level: 'training-room', arrival: 'trainingGiraffe' }
+    : from === 'kota'
+      ? { level: 'kota', arrival: 'giraffeArch' }
+      : { level: 'kota', arrival: 'orchardGate' };
+  return travel(game, 'kebun-buah', 'orchardFromKota');
+}
+
+export function leaveOrchardHarvest(game: LevelGame): Promise<void> {
+  orchardAutoStart = false;
+  return travel(game, orchardReturn.level, orchardReturn.arrival);
 }
 
 /** Remember where the next build of `level` should put the player. */

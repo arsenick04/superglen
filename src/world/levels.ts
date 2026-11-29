@@ -18,6 +18,7 @@ import { PracticeArena } from './ending/PracticeArena';
 import { PracticeGorilla } from './ending/PracticeGorilla';
 import { CheetahRaceLevel } from './minigames/CheetahRaceLevel';
 import { SavanaHubLevel } from './minigames/SavanaHubLevel';
+import { OrchardLevel } from './minigames/OrchardLevel';
 
 /**
  * Level that loads when the URL has no (valid) `?level=<id>` and nothing is saved yet (Chapter 1 starts in the city).
@@ -51,6 +52,8 @@ export const LEVELS: Readonly<Record<string, LevelFactory>> = {
   savana: () => new SavanaHubLevel(),
   /** Chapter 9 / Mini-game 1: 3-lane savanna sprint vs Cheetah Cepat with Gerbang Pintar & Rekor Waktu. */
   'cheetah-race': () => new CheetahRaceLevel(),
+  /** Part 2 Map 2: Kebun Buah Bukit (Chapter 10 story + Lomba Petik Buah vs Jerapah Jangkung). */
+  'kebun-buah': () => new OrchardLevel(),
   /** Inside the old Barongsai building: the rest of Chapter 1, Nino's lab. */
   lab: () => new Bab1Level('lab'),
   bab2: () => new Bab2Level(),

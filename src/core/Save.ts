@@ -61,7 +61,7 @@ export interface SlotSummary {
   savedAt: number;
 }
 
-const PLACES: Record<string, string> = { kota: 'Kota', lab: 'Lab', bab2: 'Hangar Lab', ending: 'Kota', 'forest-training': 'Hutan', 'forest-rescue': 'Hutan', 'forest-firefight': 'Hutan', 'battle-gorilla': 'Hutan', savana: 'Padang Savana' };
+const PLACES: Record<string, string> = { kota: 'Kota', lab: 'Lab', bab2: 'Hangar Lab', ending: 'Kota', 'forest-training': 'Hutan', 'forest-rescue': 'Hutan', 'forest-firefight': 'Hutan', 'battle-gorilla': 'Hutan', savana: 'Padang Savana', 'kebun-buah': 'Kebun Buah' };
 
 function summarize(slot: number, d: SaveData): SlotSummary {
   let chapter = 1;
@@ -211,6 +211,8 @@ export interface SaveData {
   bab6: { step: string };
   /** Chapter 9 ("Jejak Kilat", Cheetah Cepat) progress: `step` is '' (meet Aara), 'tracks' (follow 3 golden paw prints), 'savana' (enter Padang Savana) (finished = 'bab9' in `chaptersDone`). */
   bab9: { step: string; clue: number };
+  /** Chapter 10 ("Panen Tinggi", Jerapah Jangkung) progress: `step` is '' (meet Aara), 'fruits' (follow 3 fallen fruits), 'orchard' (enter Kebun Buah Bukit) (finished = 'bab10' in `chaptersDone`). */
+  bab10: { step: string; clue: number };
   /** Toko Mainan: what the child owns and what is worn / used now (see `isOwned`, `own`, `equip` below). */
   inventory: InventorySave;
   /** Glen's hearts (1..Combat.hearts.max; running out refills at the Rumah Sakit, so 0 is never saved). */
@@ -219,8 +221,8 @@ export interface SaveData {
   tips: string[];
   /** Shown on the slot card: when this was last written and how long the child has played (seconds). */
   meta: { savedAt: number; playSec: number };
-  /** Mini-game personal best times (seconds; 0 = no record yet). */
-  records: { cheetahSec: number };
+  /** Mini-game personal bests (times in seconds, scores as integers; 0 = no record yet). */
+  records: { cheetahSec: number; giraffeBest: number };
 }
 
 /** Equipment slots: Superglen costume, Glen outfit, Glen's own bike paint, and which vehicle the ride button uses. */
@@ -349,11 +351,12 @@ function defaults(): SaveData {
     bab5: { step: '' },
     bab6: { step: '' },
     bab9: { step: '', clue: 0 },
+    bab10: { step: '', clue: 0 },
     inventory: defaultInventory(),
     hearts: Combat.hearts.max,
     tips: [],
     meta: { savedAt: 0, playSec: 0 },
-    records: { cheetahSec: 0 },
+    records: { cheetahSec: 0, giraffeBest: 0 },
   };
 }
 
@@ -429,6 +432,11 @@ function sanitize(raw: unknown): SaveData {
     if (typeof b.step === 'string' && ['', 'tracks', 'savana'].includes(b.step)) out.bab9.step = b.step;
     if (typeof b.clue === 'number' && Number.isInteger(b.clue) && b.clue >= 0 && b.clue <= 3) out.bab9.clue = b.clue;
   }
+  if (typeof r.bab10 === 'object' && r.bab10 !== null) {
+    const b = r.bab10 as Record<string, unknown>;
+    if (typeof b.step === 'string' && ['', 'fruits', 'orchard'].includes(b.step)) out.bab10.step = b.step;
+    if (typeof b.clue === 'number' && Number.isInteger(b.clue) && b.clue >= 0 && b.clue <= 3) out.bab10.clue = b.clue;
+  }
   out.inventory = sanitizeInventory(r.inventory);
   if (typeof r.meta === 'object' && r.meta !== null) {
     const m = r.meta as Record<string, unknown>;
@@ -440,6 +448,7 @@ function sanitize(raw: unknown): SaveData {
     if (typeof rec.cheetahSec === 'number' && Number.isFinite(rec.cheetahSec) && rec.cheetahSec > 0 && rec.cheetahSec < 3600) {
       out.records.cheetahSec = Math.round(rec.cheetahSec * 100) / 100;
     }
+    out.records.giraffeBest = nat(rec.giraffeBest, 9999);
   }
   if (Array.isArray(r.tips)) out.tips = [...new Set(r.tips.filter((x): x is string => typeof x === 'string' && x.length < 40))].slice(0, 100);
   if (typeof r.hearts === 'number' && Number.isInteger(r.hearts) && r.hearts >= 1 && r.hearts <= Combat.hearts.max) out.hearts = r.hearts;
@@ -737,12 +746,21 @@ export class SaveStore {
   }
 
   /** Save a faster mini-game time (seconds, 2 decimals). Returns true when a new personal best is set. */
-  recordBestTime(key: keyof SaveData['records'], sec: number): boolean {
+  recordBestTime(key: 'cheetahSec', sec: number): boolean {
     if (!Number.isFinite(sec) || sec <= 0 || sec >= 3600) return false;
     const rounded = Math.round(sec * 100) / 100;
     const prev = this.data.records[key];
     if (prev > 0 && rounded >= prev) return false;
     this.data.records[key] = rounded;
+    this.persist();
+    return true;
+  }
+
+  /** Save a higher mini-game score. Returns true when a new personal best is set. */
+  recordBestScore(key: 'giraffeBest', score: number): boolean {
+    const clean = Math.max(0, Math.min(9999, Math.floor(score)));
+    if (clean <= 0 || clean <= this.data.records[key]) return false;
+    this.data.records[key] = clean;
     this.persist();
     return true;
   }
@@ -837,6 +855,12 @@ export class SaveStore {
   /** Chapter 9 progress (see `SaveData.bab9`). */
   setBab9(step: string, clue: number): void {
     this.data.bab9 = { step, clue };
+    this.persist();
+  }
+
+  /** Chapter 10 progress (see `SaveData.bab10`). */
+  setBab10(step: string, clue: number): void {
+    this.data.bab10 = { step, clue };
     this.persist();
   }
 
