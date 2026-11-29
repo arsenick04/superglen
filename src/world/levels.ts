@@ -17,6 +17,7 @@ import { TrainingRoomLevel } from './ending/TrainingRoomLevel';
 import { PracticeArena } from './ending/PracticeArena';
 import { PracticeGorilla } from './ending/PracticeGorilla';
 import { CheetahRaceLevel } from './minigames/CheetahRaceLevel';
+import { GiraffeHarvestLevel } from './minigames/GiraffeHarvestLevel';
 
 /**
  * Level that loads when the URL has no (valid) `?level=<id>` and nothing is saved yet (Chapter 1 starts in the city).
@@ -46,8 +47,10 @@ export const LEVELS: Readonly<Record<string, LevelFactory>> = {
   'practice-ular': () => new PracticeArena('ular'),
   'practice-rakus': () => new PracticeArena('rakus'),
   'practice-gorilla': () => new PracticeGorilla(),
-  /** Babak 2 mini-game: 3-lane savanna sprint vs Cheetah Cepat with Gerbang Pintar & Rekor Waktu. */
+  /** Babak 2 mini-game 1: 3-lane savanna sprint vs Cheetah Cepat with Gerbang Pintar & Rekor Waktu. */
   'cheetah-race': () => new CheetahRaceLevel(),
+  /** Babak 2 mini-game 2: tropical orchard fruit harvest vs Jerapah Jangkung with Lompat Irama & Terbang. */
+  'giraffe-harvest': () => new GiraffeHarvestLevel(),
   /** Inside the old Barongsai building: the rest of Chapter 1, Nino's lab. */
   lab: () => new Bab1Level('lab'),
   bab2: () => new Bab2Level(),

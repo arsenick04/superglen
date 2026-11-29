@@ -7,8 +7,9 @@ import { column, lathe, ring, tube, rbox } from '../bab1/Round';
 import { NinoActor } from '../bab2/NinoActor';
 import { enemyModels, type EnemyId } from '../kota/EnemyModels';
 import { camoBallGeo } from '../kota/SnakeBoss';
-import { flow, startCheetahRace, startPractice, takeArrival, travel, practice, type PracticeKind } from '../progress';
+import { flow, startCheetahRace, startGiraffeHarvest, startPractice, takeArrival, travel, practice, type PracticeKind } from '../progress';
 import { CheetahModel } from '../minigames/CheetahModel';
+import { GiraffeModel } from '../minigames/GiraffeModel';
 import { Holo, makeHologramMaterial } from './Hologram';
 
 /**
@@ -139,6 +140,7 @@ export class TrainingRoomLevel implements Level {
   private readonly slots: Slot[] = [];
   private readonly pads: THREE.Mesh[] = [];
   private cheetahMini: CheetahModel | null = null;
+  private giraffeMini: GiraffeModel | null = null;
   private time = 0;
   private recheck = 0;
   private launching = false;
@@ -308,12 +310,52 @@ export class TrainingRoomLevel implements Level {
       });
     }
 
+    // Side mini-game station 2: Lomba Petik Buah vs Jerapah Jangkung (symmetric left side).
+    {
+      const gx = -9.4, gz = 4.6;
+      const gPad = new THREE.Mesh(padGeo, padMat);
+      gPad.position.set(gx + 1.8, 0.07, gz);
+      const gRing = new THREE.Mesh(ringGeo, ringMat);
+      gRing.position.set(gx + 1.8, 0.02, gz);
+      const gSign = nameSign('Petik Buah', '#80ed99');
+      gSign.position.set(gx, 3.05, gz);
+      gSign.scale.set(2.1, 1.15, 1);
+      this.giraffeMini = new GiraffeModel(0.62);
+      this.giraffeMini.root.position.set(gx, 0, gz);
+      this.giraffeMini.root.rotation.y = Math.PI / 2;
+      ctx.root.add(gPad, gRing, gSign, this.giraffeMini.root);
+      this.pads.push(gPad);
+      ctx.onDispose(() => {
+        this.giraffeMini?.dispose();
+        this.giraffeMini = null;
+        gSign.material.map?.dispose();
+        gSign.material.dispose();
+      });
+      ctx.interactions.add({
+        position: new THREE.Vector3(gx + 1.8, 0.4, gz),
+        radius: 1.8,
+        icon: 'press',
+        promptHeight: 1.3,
+        enabled: () => !this.launching,
+        onInteract: () => {
+          if (this.launching) return;
+          this.launching = true;
+          ctx.sfx.coin();
+          ctx.fx.sparkles.burst(gx + 1.8, 0.4, gz, 26, 2.6, 0x80ed99, { life: 0.8, up: 2, gravity: 2 });
+          void startGiraffeHarvest(ctx.game, 'training-room');
+        },
+      });
+    }
+
     // Back from a practice fight: stand in front of that opponent's button.
     if (arrival === 'trainingBack' && practice.kind) {
       const s = this.slots.find((x) => x.kind === practice.kind);
       if (s) { this.spawn.x = s.x; this.spawn.z = s.z + 4.6; }
     } else if (arrival === 'trainingCheetah') {
       this.spawn.x = 6.0;
+      this.spawn.z = 4.6;
+    } else if (arrival === 'trainingGiraffe') {
+      this.spawn.x = -6.0;
       this.spawn.z = 4.6;
     }
     // Nino's tutorial: the first time only (not after a practice fight, not on later visits).
@@ -391,6 +433,7 @@ export class TrainingRoomLevel implements Level {
     });
     for (let i = 0; i < this.pads.length; i++) this.pads[i].scale.y = 1 + 0.12 * Math.sin(this.time * 3 + i);
     this.cheetahMini?.updateIdle(dt);
+    this.giraffeMini?.updateIdle(dt);
     this.nino.update(dt);
   }
 

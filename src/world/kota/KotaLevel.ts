@@ -35,6 +35,7 @@ import { AaraActor } from './Aara';
 import { AaraFollower } from './AaraFollower';
 import { mountGlenHomeCar } from './GlenHomeCar';
 import { CheetahPortal, CHEETAH_RETURN_SPOT } from './CheetahPortal';
+import { GiraffePortal, GIRAFFE_RETURN_SPOT } from './GiraffePortal';
 
 /** Recipes are CPU-only and identical on every visit: built once per page. */
 let BUILT: BuiltCity | null = null;
@@ -94,6 +95,7 @@ export class KotaLevel implements Level {
   private forestAara: AaraActor | null = null;
   private forestAaraFollower: AaraFollower | null = null;
   private cheetahPortal: CheetahPortal | null = null;
+  private giraffePortal: GiraffePortal | null = null;
 
   private ctx!: LevelContext;
   /** The city's shared lit material (small story models use it: no new shader). */
@@ -181,6 +183,8 @@ export class KotaLevel implements Level {
       ctx.save.discoverLab();
     } else if (arrival === 'cheetahArch') {
       this.spawn = { ...CHEETAH_RETURN_SPOT };
+    } else if (arrival === 'giraffeArch') {
+      this.spawn = { ...GIRAFFE_RETURN_SPOT };
     }
     else if (!sandbox && !bab1) this.spawn = { ...CITY_LAYOUT.chapter1.start };
     const P = CITY.playHalf;
@@ -313,6 +317,7 @@ export class KotaLevel implements Level {
     if (sandbox || bab1) {
       this.d3 = new CityD3(ctx, mats.lit, this.cityMap, freeActivityOk, this.crowd);
       this.cheetahPortal = new CheetahPortal(ctx, () => sandbox || freeActivityOk());
+      this.giraffePortal = new GiraffePortal(ctx, () => sandbox || freeActivityOk());
     }
 
     this.life = new CityLife(ctx, this.crowd);
@@ -764,6 +769,7 @@ export class KotaLevel implements Level {
     this.elangIntro?.update(dt);
     this.forestAara?.update(dt);
     this.cheetahPortal?.update(dt);
+    this.giraffePortal?.update(dt);
     this.lampPool?.position.set(p.x, p.y + 4.5, p.z);
     this.stars?.update(dt, p.x, p.z);
     const info = this.ctx.game.debugInfo;

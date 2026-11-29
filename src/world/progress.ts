@@ -47,7 +47,11 @@ export type Arrival =
   /** City: beside the Savanna Race Arch in Alun-Alun after Balapan Cheetah Cepat. */
   | 'cheetahArch'
   /** Training room: beside the Balapan Cheetah Cepat portal. */
-  | 'trainingCheetah';
+  | 'trainingCheetah'
+  /** City: beside the Orchard Arch in Alun-Alun after Lomba Petik Buah vs Jerapah. */
+  | 'giraffeArch'
+  /** Training room: beside the Lomba Petik Buah vs Jerapah portal. */
+  | 'trainingGiraffe';
 
 let pending: { level: string; arrival: Arrival } | null = null;
 
@@ -112,6 +116,20 @@ export function startCheetahRace(game: LevelGame, from: 'kota' | 'training-room'
 
 export function leaveCheetahRace(game: LevelGame): Promise<void> {
   return travel(game, cheetahReturn.level, cheetahReturn.arrival);
+}
+
+/** Where exiting Lomba Petik Buah vs Jerapah returns (Alun-Alun Kota Botanica by default, or Ruang Latihan). */
+let giraffeReturn: { level: 'kota' | 'training-room'; arrival: Arrival } = { level: 'kota', arrival: 'giraffeArch' };
+
+export function startGiraffeHarvest(game: LevelGame, from: 'kota' | 'training-room'): Promise<void> {
+  giraffeReturn = from === 'training-room'
+    ? { level: 'training-room', arrival: 'trainingGiraffe' }
+    : { level: 'kota', arrival: 'giraffeArch' };
+  return game.loadLevel('giraffe-harvest');
+}
+
+export function leaveGiraffeHarvest(game: LevelGame): Promise<void> {
+  return travel(game, giraffeReturn.level, giraffeReturn.arrival);
 }
 
 /** Remember where the next build of `level` should put the player. */
