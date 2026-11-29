@@ -44,6 +44,7 @@ async function waitForServer(timeoutMs) {
 
 const VARIASI = JSON.parse(fs.readFileSync(path.join(ROOT, 'content', 'nino_variasi.json'), 'utf8'));
 const PRAISE = VARIASI.pujian.flatMap((l) => [l.text.split('{nama}').join('Glen'), l.text.split('{nama}').join('Superglen')]);
+const CHEER = VARIASI.semangat.flatMap((l) => [l.text.split('{nama}').join('Glen'), l.text.split('{nama}').join('Superglen')]);
 const RETRY = VARIASI.coba_lagi.flatMap((l) => [l.text.split('{nama}').join('Glen'), l.text.split('{nama}').join('Superglen')]);
 const state = () => window.__superglen && JSON.parse(JSON.stringify(window.__superglen));
 
@@ -5772,7 +5773,7 @@ async function quizDesktopScenario(page, check) {
     await page.keyboard.press(String(z.key));
     await adv(8);
     z = await quizSt(page);
-    check(`quiz: question ${i + 1} right via key ${i === 0 ? z.key : 'n'}: solved, +5 coins, Nino praises with a varied line`, z.state === 'solved' && z.coins === c0 + 5 && PRAISE.includes(z.bubble), `${z.state} coins ${c0}->${z.coins} "${z.bubble}"`);
+    check(`quiz: question ${i + 1} right via key ${i === 0 ? z.key : 'n'}: solved, +5 coins, Nino praises with a varied line`, z.state === 'solved' && z.coins === c0 + 5 && PRAISE.includes(z.bubble) && !CHEER.includes(z.bubble) && !RETRY.includes(z.bubble), `${z.state} coins ${c0}->${z.coins} "${z.bubble}"`);
     await adv(10);
     await page.keyboard.press('Enter');
     await adv(4);
@@ -5814,7 +5815,7 @@ async function quizDesktopScenario(page, check) {
   await shot(page, 'quiz-wrong');
   z = await quizSt(page);
   const wob = await page.evaluate((k) => document.querySelector(`.qp-card[data-slot="${k}"]`).classList.contains('wobble'), w1);
-  check('quiz: a wrong pick wobbles the card and Nino says a varied retry line', wob && RETRY.includes(z.bubble) && z.wrong === 1, `wobble ${wob} "${z.bubble}"`);
+  check('quiz: a wrong pick wobbles the card and Nino says a varied retry line', wob && RETRY.includes(z.bubble) && !PRAISE.includes(z.bubble) && z.wrong === 1, `wobble ${wob} "${z.bubble}"`);
   check('quiz: ... no coin is lost and the question stays', z.coins === c0 && z.index === 0 && z.qid === q1);
   check('quiz: ... the wrong pick is blocked while the card wobbles (no double count)', await (async () => { await page.keyboard.press(String(w1)); await adv(2); return (await quizSt(page)).wrong === 1; })());
   await adv(70);
@@ -5825,7 +5826,7 @@ async function quizDesktopScenario(page, check) {
   await page.keyboard.press(String(w2));
   await adv(8);
   z = await quizSt(page);
-  check('quiz: a second wrong pick: Nino points to the right card', z.wrong === 2 && z.bubble === 'Ini dia! Ketuk yang ini ya.', z.bubble);
+  check('quiz: a second wrong pick: Nino points to the right card', z.wrong === 2 && z.bubble === 'Belum tepat. Tinggal satu, ketuk yang bersinar ya!', z.bubble);
   await adv(80);
   z = await quizSt(page);
   const hint = await page.evaluate((k) => document.querySelector(`.qp-card[data-slot="${k}"]`).classList.contains('hint'), z.key);
