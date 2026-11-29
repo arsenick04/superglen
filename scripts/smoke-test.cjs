@@ -12603,6 +12603,181 @@ async function skateScenario(page, check, touch) {
   check(`skate ${tag}: put away again`, !(await info()).riding);
 }
 
+// ---- Menu scrolling (small iPhone with Safari bars, 844 x 281): group `menu-scroll` ---------------------------------------------------
+/** Real touch drag through CDP (a finger): dx / dy are the finger movement in CSS px. */
+async function touchDrag(page, x, y, dx, dy) {
+  const cdp = await page.context().newCDPSession(page);
+  const pt = (px, py) => [{ x: px, y: py, id: 1 }];
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: pt(x, y) });
+  const n = 8;
+  for (let i = 1; i <= n; i++) {
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: pt(x + (dx * i) / n, y + (dy * i) / n) });
+    await sleep(16);
+  }
+  await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  await cdp.detach();
+  await sleep(350);
+}
+/** Every visible focusable item under `scope` can be scrolled into view and is not covered by anything else. */
+async function reachAll(page, scope, itemSel) {
+  return page.evaluate(async ([scope, itemSel]) => {
+    const root = document.querySelector(scope);
+    if (!root) return { n: 0, bad: ['no scope ' + scope] };
+    const items = Array.from(root.querySelectorAll(itemSel)).filter((e) => e.getClientRects().length > 0);
+    const bad = [];
+    for (const e of items) {
+      e.scrollIntoView({ block: 'center', inline: 'center' });
+      await new Promise((r) => requestAnimationFrame(() => r()));
+      const r = e.getBoundingClientRect();
+      // The visible part (a card taller than the row shows its top part): its centre must hit the item.
+      const l = Math.max(0, r.left), t = Math.max(0, r.top), rr = Math.min(innerWidth, r.right), bb = Math.min(innerHeight, r.bottom);
+      const vw = rr - l, vh = bb - t;
+      const top = vw > 0 && vh > 0 ? document.elementFromPoint(l + vw / 2, t + vh / 2) : null;
+      if (!(vw >= Math.min(r.width, 60) && vh >= Math.min(r.height, 60))) bad.push(`${e.className} ${e.dataset.act || ''} hardly visible ${JSON.stringify([r.left, r.top, r.right, r.bottom].map(Math.round))}`);
+      else if (!top || !(e === top || e.contains(top) || top.contains(e))) bad.push(`${e.className} ${e.dataset.act || ''} covered by ${top && top.className}`);
+    }
+    return { n: items.length, bad };
+  }, [scope, itemSel]);
+}
+const scrollPos = (page, sel) => page.evaluate((sel) => { const e = document.querySelector(sel); return e ? { t: Math.round(e.scrollTop), l: Math.round(e.scrollLeft), can: e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2 } : null; }, sel);
+async function tapCenter(page, sel) {
+  const c = await page.evaluate((sel) => {
+    const e = document.querySelector(sel);
+    e.scrollIntoView({ block: 'center', inline: 'center' });
+    const r = e.getBoundingClientRect();
+    const l = Math.max(0, r.left), t = Math.max(0, r.top), rr = Math.min(innerWidth, r.right), bb = Math.min(innerHeight, r.bottom);
+    return { x: (l + rr) / 2, y: (t + bb) / 2 };
+  }, sel);
+  await sleep(150);
+  await page.touchscreen.tap(c.x, c.y);
+  await sleep(300);
+}
+
+async function menuScrollScenario(page, check) {
+  const tag = 'touch 844x281';
+  const quiz = { cats: {}, coins: 600, stickers: [], challenges: 0, fragments: 0, recent: [] };
+  const save = ch3Save({ chaptersDone: ['bab1', 'bab2', 'bab3', 'bab4', 'bab5', 'bab6'], quiz });
+  await page.evaluate(() => localStorage.setItem('superglen.opening-seen.v1', '1'));
+  await page.evaluate((d) => localStorage.setItem('superglen.save.v1', JSON.stringify(d)), save);
+  await page.goto(URL + '?fps=0');
+  await page.waitForFunction(() => !!window.__superglen && !window.__superglen.loading && window.__superglen.level === 'kota', null, { timeout: 30000 });
+  await sleep(900);
+  await page.touchscreen.tap(422, 140);
+  await sleep(500);
+  await page.evaluate(() => window.__superglen.pause(true));
+  await d3Adv(page, 20);
+
+  // Pause menu / settings card.
+  await page.evaluate(() => window.__superglen.settings.show());
+  await d3Adv(page, 4);
+  let p = await scrollPos(page, '.settings-card');
+  check(`menu-scroll ${tag}: the pause menu card is taller than the screen and is a scroll area`, p && p.can && (await page.evaluate(() => document.querySelector('.settings-card').classList.contains('menu-scroll'))), JSON.stringify(p));
+  await touchDrag(page, 422, 220, 0, -150);
+  p = await scrollPos(page, '.settings-card');
+  check(`menu-scroll ${tag}: a finger drag scrolls the pause menu (touchmove is not cancelled)`, p.t > 20, JSON.stringify(p));
+  const hint = await page.evaluate(() => document.querySelector('.settings-card').style.getPropertyValue('--fade-t'));
+  check(`menu-scroll ${tag}: a fade hint shows at the top once scrolled`, hint === '26px', hint);
+  await uiShot(page, 'menu-scroll-settings');
+  let r = await reachAll(page, '.settings-card', 'button, .set-track');
+  check(`menu-scroll ${tag}: every pause menu control can be scrolled into view (${r.n})`, r.n >= 15 && r.bad.length === 0, JSON.stringify(r.bad));
+  await page.evaluate(() => { document.querySelector('.settings-card').scrollTop = 0; });
+  // A drag that starts on a button must scroll, not press it.
+  const before = await page.evaluate(() => window.__superglen.settings.open);
+  const q0 = await page.evaluate(() => document.querySelector('.set-quality.on') && document.querySelector('.set-quality.on').dataset.act);
+  const qc = await page.evaluate(() => { document.querySelector('.set-quality:not(.on)').scrollIntoView({ block: 'center' }); const r = document.querySelector('.set-quality:not(.on)').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  await touchDrag(page, qc.x, Math.min(260, qc.y + 40), 0, -60);
+  const q1 = await page.evaluate(() => document.querySelector('.set-quality.on') && document.querySelector('.set-quality.on').dataset.act);
+  check(`menu-scroll ${tag}: dragging on a button scrolls without pressing it`, before && q0 === q1, `${q0} -> ${q1}`);
+  // A real tap reaches the last button (Lemari) after scrolling.
+  await tapCenter(page, '[data-act=wardrobe]');
+  check(`menu-scroll ${tag}: tapping "Lemari" after scrolling opens the wardrobe`, await page.evaluate(() => window.__shop.open), '');
+  r = await reachAll(page, '.shop', '.shop-card, .shop-tab, .shop-close');
+  check(`menu-scroll ${tag}: wardrobe cards, tabs and close are reachable (${r.n})`, r.n >= 5 && r.bad.length === 0, JSON.stringify(r.bad));
+  await page.evaluate(() => window.__shop.close());
+  await page.evaluate(() => window.__superglen.settings.hide && window.__superglen.settings.hide());
+
+  // Shop (all tabs): a horizontal finger drag scrolls the card row; every card is reachable.
+  await page.evaluate(() => { if (window.__superglen.settings.open) window.__superglen.settings.hide(); window.__shop.open_('shop'); });
+  await d3Adv(page, 4);
+  for (const tab of ['superglen', 'glen', 'bike', 'ride']) {
+    await page.evaluate((t) => window.__shop.tab(t), tab);
+    r = await reachAll(page, '.shop', '.shop-card, .shop-tab, .shop-close');
+    check(`menu-scroll ${tag}: shop tab ${tab}: every card is reachable (${r.n})`, r.n >= 5 && r.bad.length === 0, JSON.stringify(r.bad));
+  }
+  await page.evaluate(() => { window.__shop.tab('bike'); document.querySelector('.shop-list').scrollLeft = 0; document.querySelector('.shop-list').scrollTop = 0; });
+  await sleep(200);
+  const lb = await page.evaluate(() => { const r = document.querySelector('.shop-list').getBoundingClientRect(); return { x: r.left + r.width * 0.8, y: r.top + r.height * 0.5 }; });
+  await touchDrag(page, lb.x, lb.y, -260, 0);
+  p = await scrollPos(page, '.shop-list');
+  check(`menu-scroll ${tag}: a finger drag scrolls the shop card row sideways`, p.l > 40, JSON.stringify(p));
+  const cardH = await page.evaluate(() => { const l = document.querySelector('.shop-list'); const c = document.querySelector('.shop-card'); return { list: l.clientHeight, card: c.getBoundingClientRect().height, vert: l.scrollHeight > l.clientHeight + 2 }; });
+  if (cardH.vert) {
+    await page.evaluate(() => { document.querySelector('.shop-list').scrollLeft = 0; });
+    await touchDrag(page, lb.x, lb.y + 20, 0, -80);
+    p = await scrollPos(page, '.shop-list');
+    check(`menu-scroll ${tag}: the shop card row also scrolls vertically when the cards are taller than the row`, p.t > 10, JSON.stringify([p, cardH]));
+  } else check(`menu-scroll ${tag}: cards fit the row height (no vertical scroll needed)`, true, JSON.stringify(cardH));
+  await tapCenter(page, '.shop-card:last-child');
+  check(`menu-scroll ${tag}: tapping the last card after scrolling asks to buy it`, await page.evaluate(() => !!window.__shop.confirming), '');
+  r = await reachAll(page, '.shop-confirm', '.shop-yes, .shop-no');
+  check(`menu-scroll ${tag}: Ya / Tidak are reachable`, r.n === 2 && r.bad.length === 0, JSON.stringify(r.bad));
+  await tapCenter(page, '.shop-no');
+  check(`menu-scroll ${tag}: Tidak closes the question`, await page.evaluate(() => !window.__shop.confirming), '');
+  await page.evaluate(() => { window.__shop.tab('superglen'); document.querySelector('.shop-list').scrollLeft = 0; });
+  await sleep(200);
+  await uiShot(page, 'menu-scroll-shop');
+  await tapCenter(page, '.shop-close');
+  check(`menu-scroll ${tag}: the close button closes the shop`, await page.evaluate(() => !window.__shop.open), '');
+
+  // Pause menu slot picker (Simpan / Muat) inside the card.
+  await page.evaluate(() => window.__superglen.settings.show());
+  await d3Adv(page, 4);
+  await tapCenter(page, '[data-act=load]');
+  r = await reachAll(page, '.settings-card', '.settings-slots button');
+  check(`menu-scroll ${tag}: the pause slot picker: back and all slot cards are reachable (${r.n})`, r.n >= 4 && r.bad.length === 0, JSON.stringify(r.bad));
+  await uiShot(page, 'menu-scroll-slots');
+  await tapCenter(page, '[data-act=slots-back]');
+  check(`menu-scroll ${tag}: the back button of the slot picker works after scrolling`, await page.evaluate(() => !document.querySelector('.settings-card').classList.contains('picking')), '');
+  // A question inside the card sits in the visible area even after scrolling.
+  await page.evaluate(() => { document.querySelector('.settings-card').scrollTop = 400; });
+  await tapCenter(page, '[data-act=restart]');
+  r = await reachAll(page, '.settings-confirm', 'button');
+  check(`menu-scroll ${tag}: the restart question (Ya / Tidak) is reachable after scrolling`, r.n === 2 && r.bad.length === 0, JSON.stringify(r.bad));
+}
+
+async function menuScrollTitleScenario(page, check) {
+  const tag = 'touch 844x281 title';
+  await page.waitForSelector('.title-menu', { timeout: 30000 });
+  await sleep(800);
+  let r = await reachAll(page, '.title-body', 'button');
+  check(`menu-scroll ${tag}: main title buttons reachable (${r.n})`, r.n === 3 && r.bad.length === 0, JSON.stringify(r.bad));
+  await tapCenter(page, '[data-act=settings]');
+  const sc = () => page.evaluate(() => document.querySelector('.title-menu').dataset.screen);
+  check(`menu-scroll ${tag}: tap "Pengaturan" opens the title settings`, (await sc()) === 'settings', await sc());
+  r = await reachAll(page, '.title-body', 'button');
+  check(`menu-scroll ${tag}: every title settings control is reachable (${r.n})`, r.n >= 8 && r.bad.length === 0, JSON.stringify(r.bad));
+  let p = await scrollPos(page, '.title-body');
+  check(`menu-scroll ${tag}: the title settings body is a scroll area`, await page.evaluate(() => document.querySelector('.title-body').classList.contains('menu-scroll')), JSON.stringify(p));
+  if (p.can) {
+    await page.evaluate(() => { document.querySelector('.title-body').scrollTop = 0; });
+    await touchDrag(page, 600, 220, 0, -120);
+    p = await scrollPos(page, '.title-body');
+    check(`menu-scroll ${tag}: a finger drag scrolls the title settings`, p.t > 20, JSON.stringify(p));
+  }
+  await uiShot(page, 'menu-scroll-title-settings');
+  await page.evaluate(() => { document.querySelector('.title-body').scrollTop = 0; });
+  await tapCenter(page, '[data-act=back]');
+  check(`menu-scroll ${tag}: back returns to the main buttons`, (await sc()) === 'main', await sc());
+  for (const act of ['new', 'load']) {
+    await tapCenter(page, `[data-act=${act}]`);
+    check(`menu-scroll ${tag}: "${act}" opens the slot cards`, (await sc()) === act, await sc());
+    r = await reachAll(page, '.title-body', 'button');
+    check(`menu-scroll ${tag}: ${act}: back and every slot card are reachable (${r.n})`, r.n >= 4 && r.bad.length === 0, JSON.stringify(r.bad));
+    await uiShot(page, `menu-scroll-title-${act}`);
+    await tapCenter(page, '[data-act=back]');
+  }
+}
+
 async function runScenario(browser, name, ctxOpts, body, query = '?level=test') {
   if (process.env.ONLY && !new RegExp('^(' + process.env.ONLY + ')').test(name)) return { name, checks: [], errors: [], fps: { min: 0, avg: 0 } };
   const result = { name, checks: [], errors: [], fps: { min: 0, avg: 0 } };
@@ -13303,6 +13478,9 @@ async function main() {
     results.push(await runScenario(browser, 'tips-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, tipsTouchScenario, '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'shop', { viewport: { width: 1280, height: 720 } }, (p, c) => shopScenario(p, c, false), '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'shop-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, (p, c) => shopScenario(p, c, true), '?level=kota&fps=0&reset=1'));
+    const tinyPhone = { viewport: { width: 844, height: 281 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
+    results.push(await runScenario(browser, 'menu-scroll', tinyPhone, menuScrollScenario, '?level=kota&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'menu-scroll-title', { ...tinyPhone, initScript: slotsInit }, menuScrollTitleScenario, '?menu=1&fps=0'));
     results.push(await runScenario(browser, 'bab4-flow', { viewport: { width: 1280, height: 720 } }, bab4FlowScenario, '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'bab4-aara', { viewport: { width: 1280, height: 720 } }, (p, c) => bab4AaraScenario(p, c, false), '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'bab4-aara-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, (p, c) => bab4AaraScenario(p, c, true), '?level=kota&fps=0&reset=1'));

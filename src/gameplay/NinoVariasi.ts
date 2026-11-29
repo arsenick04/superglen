@@ -4,7 +4,7 @@
  */
 import data from '../../content/nino_variasi.json';
 
-export type VariasiKind = 'pujian' | 'pujian_kuis' | 'coba_lagi' | 'semangat';
+export type VariasiKind = 'pujian' | 'pujian_kuis' | 'pujian_selesai' | 'coba_lagi' | 'semangat';
 
 export interface VariasiLine {
   id: string;
@@ -18,6 +18,7 @@ const pools: Record<VariasiKind, VariasiLine[]> = {
   // Pure praise only (never mix pre-success encouragement like "hampir sampai" / "pelan-pelan" into right answers).
   pujian: [...praise],
   pujian_kuis: praise.filter((l) => !/sasaran/i.test(l.text)),
+  pujian_selesai: [...praise],
   coba_lagi: data.coba_lagi.map((l) => ({ id: l.id, speaker: 'nino' as const, text: l.text })),
   semangat: [...cheers],
 };

@@ -248,8 +248,8 @@
     "id": "bab2_nino_coba_lagi",
     "speaker": "nino",
     "lang": "id",
-    "text": "Hampir! Coba lagi.",
-    "delivery": "[encouraging] Hampir! Coba lagi, ya."
+    "text": "Hmm, belum tepat. Coba lagi ya!",
+    "delivery": "[warm] Hmm, belum tepat. Coba lagi ya!"
   },
   {
     "id": "bab2_nino_hebat",
@@ -297,15 +297,15 @@
     "id": "quiz_nino_hampir",
     "speaker": "nino",
     "lang": "id",
-    "text": "Hampir! Coba lagi.",
-    "delivery": "[encouraging] Hampir! Coba lagi, ya."
+    "text": "Hmm, belum tepat. Coba lagi ya!",
+    "delivery": "[warm] Hmm, belum tepat. Coba lagi ya!"
   },
   {
     "id": "quiz_nino_tinggal",
     "speaker": "nino",
     "lang": "id",
-    "text": "Ini dia! Ketuk yang ini ya.",
-    "delivery": "[cheerful] Ini dia! Ketuk yang ini ya."
+    "text": "Belum tepat. Tinggal satu, ketuk yang bersinar ya!",
+    "delivery": "[warm] Belum tepat. Tinggal satu, ketuk yang bersinar ya!"
   },
   {
     "id": "quiz_nino_hebat",
@@ -801,8 +801,8 @@
     "id": "bab4_aara_papan",
     "speaker": "aara",
     "lang": "id",
-    "text": "Dekati papan itu, lalu tekan tombol tangan.",
-    "delivery": "[cheerful] Dekati papan itu, lalu tekan tombol tangan."
+    "text": "Dekati papan itu, lalu tekan tombol aksi.",
+    "delivery": "[cheerful] Dekati papan itu, lalu tekan tombol aksi."
   },
   {
     "id": "bab4_aara_bola",
@@ -913,8 +913,8 @@
     "id": "nino_coba_01",
     "speaker": "nino",
     "lang": "id",
-    "text": "Hampir! Coba lagi, ya.",
-    "delivery": "[warm] Hampir! Coba lagi, ya."
+    "text": "Hmm, belum tepat. Coba lagi ya!",
+    "delivery": "[warm] Hmm, belum tepat. Coba lagi ya!"
   },
   {
     "id": "nino_coba_02",
@@ -927,8 +927,8 @@
     "id": "nino_coba_03",
     "speaker": "nino",
     "lang": "id",
-    "text": "Hampir sekali! Ayo coba lagi.",
-    "delivery": "[playful] Hampir sekali! Ayo coba lagi."
+    "text": "Belum tepat, tidak apa-apa. Ayo coba lagi!",
+    "delivery": "[warm] Belum tepat, tidak apa-apa. Ayo coba lagi!"
   },
   {
     "id": "nino_coba_04",
@@ -1501,8 +1501,8 @@
     "id": "forest_nino_rescue_ten",
     "speaker": "nino",
     "lang": "id",
-    "text": "Selamatkan sepuluh monyet dari atas pohon. Dekati mereka, lalu tekan tangan. Jangan menyentuh tanah! Kalau jatuh, penyelamatan diulang dari awal.",
-    "delivery": "[encouraging] Selamatkan sepuluh monyet dari atas pohon. Dekati mereka, lalu tekan tangan. [serious] Jangan menyentuh tanah! [warm] Kalau jatuh, penyelamatan diulang dari awal."
+    "text": "Selamatkan sepuluh monyet dari atas pohon. Dekati mereka, lalu tekan tombol aksi. Jangan menyentuh tanah! Kalau jatuh, penyelamatan diulang dari awal.",
+    "delivery": "[encouraging] Selamatkan sepuluh monyet dari atas pohon. Dekati mereka, lalu tekan tombol aksi. [serious] Jangan menyentuh tanah! [warm] Kalau jatuh, penyelamatan diulang dari awal."
   },
   {
     "id": "forest_glen_monkeys_safe",
@@ -1697,8 +1697,8 @@
     "id": "aara_nino_coba_01",
     "speaker": "aara",
     "lang": "id",
-    "text": "Hampir! Coba lagi, ya.",
-    "delivery": "[warm] Hampir! Coba lagi, ya."
+    "text": "Hmm, belum tepat. Coba lagi ya!",
+    "delivery": "[warm] Hmm, belum tepat. Coba lagi ya!"
   },
   {
     "id": "aara_nino_coba_02",
@@ -1711,8 +1711,8 @@
     "id": "aara_nino_coba_03",
     "speaker": "aara",
     "lang": "id",
-    "text": "Hampir sekali! Ayo coba lagi.",
-    "delivery": "[playful] Hampir sekali! Ayo coba lagi."
+    "text": "Belum tepat, tidak apa-apa. Ayo coba lagi!",
+    "delivery": "[warm] Belum tepat, tidak apa-apa. Ayo coba lagi!"
   },
   {
     "id": "aara_nino_coba_04",
@@ -1732,8 +1732,8 @@
     "id": "aara_quiz_nino_tinggal",
     "speaker": "aara",
     "lang": "id",
-    "text": "Ini dia! Ketuk yang ini ya.",
-    "delivery": "[cheerful] Ini dia! Ketuk yang ini ya."
+    "text": "Belum tepat. Tinggal satu, ketuk yang bersinar ya!",
+    "delivery": "[warm] Belum tepat. Tinggal satu, ketuk yang bersinar ya!"
   },
   {
     "id": "aara_quiz_nino_kepingan",

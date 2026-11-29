@@ -181,7 +181,7 @@ export class Story {
     await this.p.rings.run({ voice: true });
     this.cheer();
     this.step = 'rings_done';
-    await dialog.say(ninoLine('pujian'));
+    await dialog.say(ninoLine('pujian_selesai'));
     row.hide();
 
     // ---- 2. Laser ----
@@ -194,7 +194,7 @@ export class Story {
     await this.p.laser.run({ voice: true });
     this.cheer();
     this.step = 'laser_done';
-    await dialog.say(ninoLine('pujian'));
+    await dialog.say(ninoLine('pujian_selesai'));
     row.hide();
 
     // ---- 3. Shield ----
@@ -207,7 +207,7 @@ export class Story {
     await this.p.shield.run({ voice: true });
     this.cheer();
     this.step = 'shield_done';
-    await dialog.say(ninoLine('pujian'));
+    await dialog.say(ninoLine('pujian_selesai'));
     row.hide();
 
     // ---- 4. Lunch ----

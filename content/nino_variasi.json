@@ -9,9 +9,9 @@
     { "id": "nino_pujian_08", "text": "Hore, kita berhasil!", "delivery": "[excited] Hore, kita berhasil!" }
   ],
   "coba_lagi": [
-    { "id": "nino_coba_01", "text": "Hampir! Coba lagi, ya.", "delivery": "[warm] Hampir! Coba lagi, ya." },
+    { "id": "nino_coba_01", "text": "Hmm, belum tepat. Coba lagi ya!", "delivery": "[warm] Hmm, belum tepat. Coba lagi ya!" },
     { "id": "nino_coba_02", "text": "Tidak apa-apa, coba lagi.", "delivery": "[warm] Tidak apa-apa, coba lagi." },
-    { "id": "nino_coba_03", "text": "Hampir sekali! Ayo coba lagi.", "delivery": "[playful] Hampir sekali! Ayo coba lagi." },
+    { "id": "nino_coba_03", "text": "Belum tepat, tidak apa-apa. Ayo coba lagi!", "delivery": "[warm] Belum tepat, tidak apa-apa. Ayo coba lagi!" },
     { "id": "nino_coba_04", "text": "Pelan-pelan saja, kita coba lagi.", "delivery": "[warm] Pelan-pelan saja, kita coba lagi." }
   ],
   "semangat": [
