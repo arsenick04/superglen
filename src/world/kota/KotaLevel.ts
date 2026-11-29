@@ -34,6 +34,7 @@ import { JumpTutorial } from '../bab1/JumpTutorial';
 import { AaraActor } from './Aara';
 import { AaraFollower } from './AaraFollower';
 import { mountGlenHomeCar } from './GlenHomeCar';
+import { CheetahPortal, CHEETAH_RETURN_SPOT } from './CheetahPortal';
 
 /** Recipes are CPU-only and identical on every visit: built once per page. */
 let BUILT: BuiltCity | null = null;
@@ -92,6 +93,7 @@ export class KotaLevel implements Level {
   private elangIntro: Chapter7Intro | null = null;
   private forestAara: AaraActor | null = null;
   private forestAaraFollower: AaraFollower | null = null;
+  private cheetahPortal: CheetahPortal | null = null;
 
   private ctx!: LevelContext;
   /** The city's shared lit material (small story models use it: no new shader). */
@@ -177,6 +179,8 @@ export class KotaLevel implements Level {
       // Out of the old building: it is known now (the map shows it).
       this.spawn = { ...HILL_DOOR_SPOT };
       ctx.save.discoverLab();
+    } else if (arrival === 'cheetahArch') {
+      this.spawn = { ...CHEETAH_RETURN_SPOT };
     }
     else if (!sandbox && !bab1) this.spawn = { ...CITY_LAYOUT.chapter1.start };
     const P = CITY.playHalf;
@@ -304,7 +308,12 @@ export class KotaLevel implements Level {
     // D3: the city fills up once Chapter 1 is done (and in the free roam). Never during the Chapter 1 walk.
     this.crowd = new Crowd(ctx.root);
     ctx.onDispose(() => this.crowd.dispose());
-    if (sandbox || bab1) this.d3 = new CityD3(ctx, mats.lit, this.cityMap, () => ctx.save.data.interlude === '' && !this.doorBeam && !(this.ch3?.active ?? false) && !(this.ch4?.active ?? false) && !(this.ch5?.active ?? false) && !(this.ch6?.active ?? false), this.crowd);
+    const freeActivityOk = (): boolean =>
+      ctx.save.data.interlude === '' && !this.doorBeam && !(this.ch3?.active ?? false) && !(this.ch4?.active ?? false) && !(this.ch5?.active ?? false) && !(this.ch6?.active ?? false);
+    if (sandbox || bab1) {
+      this.d3 = new CityD3(ctx, mats.lit, this.cityMap, freeActivityOk, this.crowd);
+      this.cheetahPortal = new CheetahPortal(ctx, () => sandbox || freeActivityOk());
+    }
 
     this.life = new CityLife(ctx, this.crowd);
     ctx.battle.setCity(this.life);
@@ -754,6 +763,7 @@ export class KotaLevel implements Level {
     this.letters?.update(dt);
     this.elangIntro?.update(dt);
     this.forestAara?.update(dt);
+    this.cheetahPortal?.update(dt);
     this.lampPool?.position.set(p.x, p.y + 4.5, p.z);
     this.stars?.update(dt, p.x, p.z);
     const info = this.ctx.game.debugInfo;

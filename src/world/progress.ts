@@ -43,7 +43,11 @@ export type Arrival =
   /** Lab: back from the training room, beside its door. */
   | 'labFromTraining'
   /** Training room: back from a practice fight (in front of that opponent's pedestal, see `practice.kind`). */
-  | 'trainingBack';
+  | 'trainingBack'
+  /** City: beside the Savanna Race Arch in Alun-Alun after Balapan Cheetah Cepat. */
+  | 'cheetahArch'
+  /** Training room: beside the Balapan Cheetah Cepat portal. */
+  | 'trainingCheetah';
 
 let pending: { level: string; arrival: Arrival } | null = null;
 
@@ -94,6 +98,20 @@ export function startPractice(game: LevelGame, kind: PracticeKind): Promise<void
 export function backToTraining(game: LevelGame): Promise<void> {
   practice.level = '';
   return travel(game, 'training-room', 'trainingBack');
+}
+
+/** Where exiting Balapan Cheetah Cepat returns (Alun-Alun Kota Botanica by default, or Ruang Latihan if entered from there). */
+let cheetahReturn: { level: 'kota' | 'training-room'; arrival: Arrival } = { level: 'kota', arrival: 'cheetahArch' };
+
+export function startCheetahRace(game: LevelGame, from: 'kota' | 'training-room'): Promise<void> {
+  cheetahReturn = from === 'training-room'
+    ? { level: 'training-room', arrival: 'trainingCheetah' }
+    : { level: 'kota', arrival: 'cheetahArch' };
+  return game.loadLevel('cheetah-race');
+}
+
+export function leaveCheetahRace(game: LevelGame): Promise<void> {
+  return travel(game, cheetahReturn.level, cheetahReturn.arrival);
 }
 
 /** Remember where the next build of `level` should put the player. */
