@@ -12,9 +12,9 @@ export const SAVANA_RETURN_SPOT = { x: 98.5, y: 0, z: 0, yaw: -Math.PI / 2 } as 
 
 const AARA_SPOT = { x: 8, z: 18 } as const;
 const CLUE_SPOTS: readonly { x: number; z: number; hint: string }[] = [
-  { x: 36, z: 0, hint: 'Jejak kilat 1/3! Wah, jejak cakar emas ini mengarah lurus ke jalan timur!' },
-  { x: 64, z: 0, hint: 'Jejak kilat 2/3! Debunya masih berputar—pelari cepat itu baru saja lewat sini!' },
-  { x: 88, z: 0, hint: 'Jejak kilat 3/3! Lihat ke depan, {nama}—jejaknya masuk ke Gerbang Padang Savana!' },
+  { x: 36, z: 0, hint: 'Jejak pertama! Wah, jejak cakar emas Cheetah Lincah ini mengarah lurus ke jalan timur!' },
+  { x: 64, z: 0, hint: 'Jejak kedua! Debunya masih berputar—Cheetah Lincah baru saja lewat sini!' },
+  { x: 88, z: 0, hint: 'Jejak ketiga! Lihat ke depan, {nama}—jejaknya masuk ke Gerbang Padang Savana!' },
 ];
 
 function makeGateSign(): THREE.CanvasTexture {

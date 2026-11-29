@@ -204,10 +204,10 @@ function fmtSec(sec: number): string {
 }
 
 /**
- * Chapter 9 / Mini-Game 1: Balapan Cheetah Cepat (HD Savanna 3-lane runner).
+ * Chapter 9 / Mini-Game 1: Balapan Cheetah Lincah (HD Savanna 3-lane runner).
  * Subway-Surfers pacing & zoomed-in heroic camera across a 680 m savanna course with
  * 5 kid-friendly Fokus Pintar math gates, Drum Lompat Barongsai flip launchers,
- * Sayap Terbang sky-flight items + aerial coin trails, sculpted PBR Cheetah Cepat, and Best Time records.
+ * Sayap Terbang sky-flight items + aerial coin trails, sculpted PBR Cheetah Lincah, and Best Time records.
  */
 export class CheetahRaceLevel implements Level {
   readonly id = 'cheetah-race';
@@ -303,6 +303,7 @@ export class CheetahRaceLevel implements Level {
   private statCoinsEl!: HTMLElement;
   private statGatesEl!: HTMLElement;
   private backBtnEl!: HTMLButtonElement;
+  private againBtnEl!: HTMLButtonElement;
 
   build(ctx: LevelContext): void {
     this.ctx = ctx;
@@ -969,6 +970,7 @@ export class CheetahRaceLevel implements Level {
     this.statCoinsEl = root.querySelector('.sg-r-fcoins')!;
     this.statGatesEl = root.querySelector('.sg-r-fgates')!;
     this.backBtnEl = root.querySelector('.sg-race-cta.back')!;
+    this.againBtnEl = root.querySelector('.sg-race-cta.again')!;
 
     // pointerdown works reliably on iOS Safari even while TouchSource prevents default on touchstart.
     const bindAction = (el: Element, fn: () => void): void => {
@@ -992,7 +994,7 @@ export class CheetahRaceLevel implements Level {
     bindAction(root.querySelector('.sg-race-btn.right')!, () => this.shiftLane(1));
     bindAction(root.querySelector('.sg-race-btn.jump')!, () => this.triggerJump());
     bindAction(root.querySelector('.sg-race-exit')!, () => this.exitRace());
-    bindAction(root.querySelector('.sg-race-cta.again')!, () => this.resetRun(false));
+    bindAction(this.againBtnEl, () => this.resetRun(false));
     bindAction(this.backBtnEl, () => this.exitRace());
 
     this.refreshBestLabel();
@@ -1575,15 +1577,17 @@ export class CheetahRaceLevel implements Level {
 
     this.finishTitleEl.textContent = won ? '🏆 MENANG! Superglen Tercepat!' : '🌟 HEBAT! Garis Finis!';
     this.finishSubEl.textContent = firstStoryWin
-      ? 'Cheetah Cepat kagum dan sekarang jadi sahabat Superglen!'
+      ? 'Cheetah Lincah kagum dan sekarang jadi sahabat Superglen!'
       : won
-        ? 'Cheetah Cepat kagum dengan kecepatan Superglen!'
-        : 'Wah, seru banget! Ayo coba lagi untuk mengalahkan Cheetah Cepat!';
+        ? 'Cheetah Lincah kagum dengan kecepatan Superglen!'
+        : 'Wah, seru banget! Ayo coba lagi untuk mengalahkan Cheetah Lincah!';
     this.finishBadgeEl.style.display = isNewRecord ? 'inline-block' : 'none';
     this.statTimeEl.textContent = fmtSec(this.elapsed);
     this.statCoinsEl.textContent = `+${reward}`;
     this.statGatesEl.textContent = `${this.gatesRight}/${this.gates.length}`;
     this.backBtnEl.textContent = firstStoryWin ? 'Lanjut Cerita' : 'Kembali';
+    // First story clear: only one big button, so a 5-year-old continues the story instead of replaying by accident.
+    this.againBtnEl.style.display = firstStoryWin ? 'none' : '';
     this.finishEl.classList.add('show');
   }
 

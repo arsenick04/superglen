@@ -154,12 +154,12 @@ function fmtSec(sec: number): string {
 }
 
 /**
- * Chapter 11 / Mini-Game 3: Balap Renang vs Hiu Kilat (`?level=shark-swim`).
+ * Chapter 11 / Mini-Game 3: Balap Renang vs Hiu Biru (`?level=shark-swim`).
  * 640 m sunlit turquoise ocean 3-lane swimming race with zoomed Subway-Surfers camera,
  * horizontal swimming pose, Lompat Ombak (jump), Menyelam (dive under rope banners),
  * Gelembung Turbo bubble shields, Cincin Lompat Lumba-Lumba Barongsai flips,
  * 5 kid-friendly Gerbang Pintar Inggris gates (ONE..TEN) with Fokus Pintar slow-down,
- * sculpted PBR Hiu Kilat rival, and iOS-safe touch buttons.
+ * sculpted PBR Hiu Biru rival, and iOS-safe touch buttons.
  */
 export class SharkSwimLevel implements Level {
   readonly id = 'shark-swim';
@@ -217,7 +217,7 @@ export class SharkSwimLevel implements Level {
   private activeGateIdx = -1;
   private isStoryRun = false;
 
-  // Hiu Kilat rival state
+  // Hiu Biru rival state
   private sharkLane = 2;
   private sharkX: number = LANES[2];
   private sharkY = 0;
@@ -261,6 +261,7 @@ export class SharkSwimLevel implements Level {
   private statCoinsEl!: HTMLElement;
   private statGatesEl!: HTMLElement;
   private backBtnEl!: HTMLButtonElement;
+  private againBtnEl!: HTMLButtonElement;
 
   build(ctx: LevelContext): void {
     this.ctx = ctx;
@@ -851,6 +852,7 @@ export class SharkSwimLevel implements Level {
     this.statCoinsEl = root.querySelector('.sg-s-fcoins')!;
     this.statGatesEl = root.querySelector('.sg-s-fgates')!;
     this.backBtnEl = root.querySelector('.sg-swim-cta.back')!;
+    this.againBtnEl = root.querySelector('.sg-swim-cta.again')!;
 
     // pointerdown guarantees instant taps on iOS Safari even while TouchSource prevents default on touchstart.
     const bindAction = (el: Element, fn: () => void): void => {
@@ -875,7 +877,7 @@ export class SharkSwimLevel implements Level {
     bindAction(root.querySelector('.sg-swim-btn.jump')!, () => this.triggerJump());
     bindAction(root.querySelector('.sg-swim-btn.dive')!, () => this.triggerDive());
     bindAction(root.querySelector('.sg-swim-exit')!, () => this.exitSwim());
-    bindAction(root.querySelector('.sg-swim-cta.again')!, () => this.resetRun(false));
+    bindAction(this.againBtnEl, () => this.resetRun(false));
     bindAction(this.backBtnEl, () => this.exitSwim());
 
     this.refreshBestLabel();
@@ -1451,15 +1453,17 @@ export class SharkSwimLevel implements Level {
 
     this.finishTitleEl.textContent = won ? '🏆 MENANG! Perenang Tercepat!' : '🌟 HEBAT! Sampai Garis Finis!';
     this.finishSubEl.textContent = firstStoryWin
-      ? 'Hiu Kilat kagum sekali dan sekarang jadi sahabat lautan Superglen!'
+      ? 'Hiu Biru kagum sekali dan sekarang jadi sahabat lautan Superglen!'
       : won
-        ? 'Hiu Kilat terpukau dengan kecepatan renang Superglen!'
-        : 'Seru sekali! Ayo berenang lagi untuk mengalahkan Hiu Kilat!';
+        ? 'Hiu Biru terpukau dengan kecepatan renang Superglen!'
+        : 'Seru sekali! Ayo berenang lagi untuk mengalahkan Hiu Biru!';
     this.finishBadgeEl.style.display = isNewRecord ? 'inline-block' : 'none';
     this.statTimeEl.textContent = fmtSec(this.elapsed);
     this.statCoinsEl.textContent = `+${reward}`;
     this.statGatesEl.textContent = `${this.gatesRight}/${this.gates.length}`;
     this.backBtnEl.textContent = firstStoryWin ? 'Lanjut Cerita' : 'Kembali';
+    // First story clear: only one big button, so a 5-year-old continues the story instead of replaying by accident.
+    this.againBtnEl.style.display = firstStoryWin ? 'none' : '';
     this.finishEl.classList.add('show');
   }
 

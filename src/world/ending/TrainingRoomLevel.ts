@@ -275,7 +275,7 @@ export class TrainingRoomLevel implements Level {
 
     this.nino = new NinoActor(ctx, -3.2, 3.2);
 
-    // Side mini-game station: Balapan Cheetah Cepat — unlocked ONLY after Chapter 9 story is finished!
+    // Side mini-game station: Balapan Cheetah Lincah — unlocked ONLY after Chapter 9 story is finished!
     if (ctx.save.isChapterDone('bab9')) {
       const cx = 9.4, cz = 4.6;
       const miniPad = new THREE.Mesh(padGeo, padMat);
@@ -349,7 +349,7 @@ export class TrainingRoomLevel implements Level {
       });
     }
 
-    // Side mini-game station 3: Balap Renang vs Hiu Kilat — unlocked ONLY after Chapter 11 story is finished!
+    // Side mini-game station 3: Balap Renang vs Hiu Biru — unlocked ONLY after Chapter 11 story is finished!
     if (ctx.save.isChapterDone('bab11')) {
       const sx = 9.4, sz = 9.2;
       const sPad = new THREE.Mesh(padGeo, padMat);
@@ -357,10 +357,10 @@ export class TrainingRoomLevel implements Level {
       const sRing = new THREE.Mesh(ringGeo, ringMat);
       sRing.position.set(sx - 1.8, 0.02, sz);
       const sSign = nameSign('Balap Renang', '#72efdd');
-      sSign.position.set(sx, 2.55, sz);
+      sSign.position.set(sx, 2.65, sz);
       sSign.scale.set(2.15, 1.15, 1);
       this.sharkMini = new SharkModel(0.76);
-      this.sharkMini.root.position.set(sx, 0.25, sz);
+      this.sharkMini.root.position.set(sx, 0, sz);
       this.sharkMini.root.rotation.y = -Math.PI / 2;
       ctx.root.add(sPad, sRing, sSign, this.sharkMini.root);
       this.pads.push(sPad);

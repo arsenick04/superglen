@@ -51,8 +51,8 @@ function makeBeachBanner(title: string, sub: string, bg: string, border: string)
  * Map 3 (Part 2): Pantai Botanica HD (`?level=pantai`).
  * Sunlit tropical beach bay with HDRI sky, real sun shadows, PBR rippled golden sand,
  * animated crystal-turquoise ocean water, coconut palms, striped beach umbrellas,
- * wooden boardwalk pier, Aara, sculpted PBR Hiu Kilat, Chapter 11 intro/outro story dialogs,
- * and direct gates to Balap Renang vs Hiu Kilat & Kota Botanica.
+ * wooden boardwalk pier, Aara, sculpted PBR Hiu Biru, Chapter 11 intro/outro story dialogs,
+ * and direct gates to Balap Renang vs Hiu Biru & Kota Botanica.
  */
 export class BeachHubLevel implements Level {
   readonly id = 'pantai';
@@ -68,6 +68,7 @@ export class BeachHubLevel implements Level {
   private waterMap: THREE.CanvasTexture | null = null;
   private waterBump: THREE.CanvasTexture | null = null;
   private foamStrip: THREE.Mesh | null = null;
+  private guideBannerEl: HTMLDivElement | null = null;
   private readonly disposables: { dispose(): void }[] = [];
   private time = 0;
   private busy = false;
@@ -79,11 +80,14 @@ export class BeachHubLevel implements Level {
     this.waterMap = null;
     this.waterBump = null;
     this.foamStrip = null;
+    this.guideBannerEl = null;
     this.busy = false;
 
     const arrival = takeArrival(this.id);
+    const ch11Done = ctx.save.isChapterDone('bab11');
+    const outroPending = ch11Done && arrival === 'beachAfterSwim' && !ctx.save.isChapterDone('bab11-outro');
     if (arrival === 'beachAfterSwim') {
-      this.spawn = { x: 0, y: 0.35, z: -4.8, yaw: Math.PI };
+      this.spawn = { x: 0, y: 0.35, z: -4.8, yaw: outroPending ? Math.PI : 0 };
     } else {
       this.spawn = { x: 0, y: 0, z: 12.2, yaw: Math.PI };
     }
@@ -133,32 +137,57 @@ export class BeachHubLevel implements Level {
     this.buildBeachScenery(ctx.root);
     this.buildCharactersAndGates(ctx);
 
-    const ch11Done = ctx.save.isChapterDone('bab11');
+    const kotaGateTarget = new THREE.Vector3(0, 0.8, 15.2);
     if (!ch11Done) {
       ctx.objectives.set(new THREE.Vector3(0, 0.9, -8.2));
-    } else if (arrival === 'beachAfterSwim' && !ctx.save.isChapterDone('bab11-outro')) {
+    } else if (outroPending) {
       ctx.seq.run(async () => {
         await ctx.seq.waitUntil(() => startGate.started);
         await ctx.seq.wait(0.45);
         this.aara.emote('cheer', 3.0);
         await ctx.dialog.say(
-          { id: 'bab11_outro_1', speaker: 'aara', text: 'Horeee! Hiu Kilat senang sekali berenang bersama Superglen! Dia bilang kita sekarang sahabat lautan!' },
+          { id: 'bab11_outro_1', speaker: 'aara', text: 'Horeee! Hiu Biru senang sekali berenang bersama Superglen! Dia bilang kita sekarang sahabat lautan!' },
           { lockControls: true },
         );
+        ctx.player.placeAt(0, 0.35, -4.8, 0);
+        ctx.cameraRig.snapBehind(0);
+        ctx.objectives.set(kotaGateTarget);
+        this.showReturnGuide('🏙️ Misi Selesai! Jalan ke Gerbang KOTA BOTANICA di depanmu!');
         await ctx.dialog.say(
-          { id: 'bab11_outro_2', speaker: 'nino', text: 'Hebat, {nama}! Arena Balap Renang sekarang sudah tersimpan di Ruang Latihan dan Alun-Alun. Kamu bisa mengulang lomba kapan saja untuk mencetak Rekor Waktu baru!' },
+          { id: 'bab11_outro_2', speaker: 'nino', text: 'Hebat, {nama}! Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu! Kamu juga bisa latihan renang lagi di Ruang Latihan kapan saja!' },
           { lockControls: true },
         );
         ctx.save.markChapterDone('bab11-outro');
       });
+    } else if (arrival === 'beachAfterSwim') {
+      ctx.objectives.set(kotaGateTarget);
+      this.showReturnGuide('🏙️ Jalan ke Gerbang KOTA BOTANICA di depanmu untuk kembali ke kota!');
     }
 
     ctx.onDispose(() => {
+      this.guideBannerEl?.remove();
+      this.guideBannerEl = null;
       this.shark.dispose();
       this.aara.dispose();
       for (const d of this.disposables) d.dispose();
       this.disposables.length = 0;
     });
+  }
+
+  private showReturnGuide(text: string): void {
+    if (!this.guideBannerEl) {
+      const el = document.createElement('div');
+      el.style.cssText =
+        'position:fixed;bottom:max(78px,calc(env(safe-area-inset-bottom,0px) + 72px));left:50%;transform:translateX(-50%);' +
+        'z-index:6;pointer-events:none;padding:10px 22px;border-radius:999px;' +
+        'background:linear-gradient(135deg,rgba(15,38,74,0.94),rgba(29,78,216,0.94));' +
+        'border:3px solid #72efdd;box-shadow:0 6px 20px rgba(0,0,0,0.35);' +
+        'color:#fff;font:800 clamp(14px,2.3vw,18px)/1.25 system-ui,"Arial Rounded MT Bold",sans-serif;' +
+        'text-align:center;max-width:min(90vw,560px);text-shadow:0 2px 4px rgba(0,0,0,0.45);';
+      this.ctx.ui.appendChild(el);
+      this.guideBannerEl = el;
+    }
+    this.guideBannerEl.textContent = text;
   }
 
   private track<T extends { dispose(): void }>(x: T): T {
@@ -286,7 +315,7 @@ export class BeachHubLevel implements Level {
   private buildCharactersAndGates(ctx: LevelContext): void {
     const root = ctx.root;
 
-    // Aara on the wooden pier + Sculpted PBR Hiu Kilat swimming joyfully right beside the pier!
+    // Aara on the wooden pier + Sculpted PBR Hiu Biru swimming joyfully right beside the pier!
     const mats = makeMaterials();
     this.aara = new AaraActor(mats.lit, ctx.dialog);
     this.aara.setLevel(3);
@@ -294,12 +323,12 @@ export class BeachHubLevel implements Level {
     this.aara.group.position.y = 0.34;
     root.add(this.aara.group);
 
-    this.shark = new SharkModel(1.18);
-    this.shark.root.position.set(4.6, -0.1, -8.4);
-    this.shark.root.rotation.y = -0.85;
+    this.shark = new SharkModel(1.02);
+    this.shark.root.position.set(1.9, 0.34, -8.2);
+    this.shark.root.rotation.y = -0.42;
     root.add(this.shark.root);
 
-    // Floating golden interaction ring on the pier in front of Aara & Hiu Kilat.
+    // Floating golden interaction ring on the pier in front of Aara & Hiu Biru.
     const ringGeo = this.track(new THREE.RingGeometry(1.25, 1.52, 32));
     ringGeo.rotateX(-Math.PI / 2);
     const ringMat = this.track(new THREE.MeshBasicMaterial({ color: 0x00f5d4, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }));
@@ -315,7 +344,7 @@ export class BeachHubLevel implements Level {
     const capGeo = this.track(new THREE.SphereGeometry(0.35, 12, 10));
 
     const best = ctx.save.data.records.sharkSec;
-    const swimSub = best > 0 ? `🏆 Rekor: ${best.toFixed(2)} dtk` : 'Tantang Hiu Kilat!';
+    const swimSub = best > 0 ? `🏆 Rekor: ${best.toFixed(2)} dtk` : 'Tantang Hiu Biru!';
     const swimTex = this.track(makeBeachBanner('BALAP RENANG', swimSub, '#0c4a6e', '#00f5d4'));
     for (const sx of [-1, 1]) {
       const p = new THREE.Mesh(pillarGeo, tealMat);
@@ -384,15 +413,15 @@ export class BeachHubLevel implements Level {
       if (isStory) {
         this.aara.emote('wave', 2.5);
         await ctx.dialog.say(
-          { id: 'bab11_meet_1', speaker: 'aara', text: 'Lihat ombak berkilau di samping dermaga, {nama}! Itu Hiu Kilat—dia memakai kacamata renang keren sekali!' },
+          { id: 'bab11_meet_1', speaker: 'aara', text: 'Lihat di ujung dermaga itu, {nama}! Itu Hiu Biru—dia memakai rompi kulit keren sekali!' },
           { lockControls: true },
         );
         await ctx.dialog.say(
-          { id: 'bab11_meet_2', speaker: 'aara', text: 'Hiu Kilat bilang: "Splash! Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!"' },
+          { id: 'bab11_meet_2', speaker: 'aara', text: 'Hiu Biru bilang: "Splash! Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!"' },
           { lockControls: true },
         );
         await ctx.dialog.say(
-          { id: 'bab11_meet_3', speaker: 'nino', text: 'Geser jalur, lompati papan ombak (⬆), menyelam di bawah tali pelampung (⬇), ambil Gelembung Turbo & Cincin Lumba-Lumba, dan pilih angka Bahasa Inggris yang benar di Gerbang Pintar!' },
+          { id: 'bab11_meet_3', speaker: 'nino', text: 'Geser jalur, lompati papan ombak, menyelam di bawah tali pelampung, ambil Gelembung Turbo, dan pilih angka Bahasa Inggris yang benar di Gerbang Pintar, {nama}!' },
           { lockControls: true },
         );
       } else {
@@ -425,11 +454,6 @@ export class BeachHubLevel implements Level {
       this.foamStrip.position.z = 1.1 + Math.sin(this.time * 1.9) * 0.32;
     }
 
-    // Hiu Kilat glides playfully in a gentle figure-8 arc right beside the pier!
-    const sx = 4.9 + Math.sin(this.time * 0.9) * 0.75;
-    const sz = -8.4 + Math.cos(this.time * 0.9) * 1.15;
-    this.shark.root.position.set(sx, -0.14 + Math.sin(this.time * 2.2) * 0.06, sz);
-    this.shark.root.rotation.y = -0.75 + Math.cos(this.time * 0.9) * 0.35;
     this.shark.updateIdle(dt);
 
     this.aara.update(dt);

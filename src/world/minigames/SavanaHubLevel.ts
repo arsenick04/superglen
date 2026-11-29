@@ -56,7 +56,7 @@ function makeBanner(title: string, sub: string, bg: string, border: string): THR
 /**
  * Map 1 (Part 2): Padang Savana (`?level=savana`).
  * Open sunlit savanna clearing with HDRI sky, sculpted Quaternius trees & rocks,
- * sandstone mesas, Aara with her translator, sculpted PBR Cheetah Cepat,
+ * sandstone mesas, Aara with her translator, sculpted PBR Cheetah Lincah,
  * Chapter 9 intro/outro story dialogues, and direct gates to the Savanna Race & Kota Botanica.
  */
 export class SavanaHubLevel implements Level {
@@ -70,6 +70,7 @@ export class SavanaHubLevel implements Level {
   private cheetah!: CheetahModel;
   private aara!: AaraActor;
   private raceRing!: THREE.Mesh;
+  private guideBannerEl: HTMLDivElement | null = null;
   private readonly disposables: { dispose(): void }[] = [];
   private time = 0;
   private busy = false;
@@ -78,11 +79,15 @@ export class SavanaHubLevel implements Level {
     this.ctx = ctx;
     this.disposables.length = 0;
     this.follower = null;
+    this.guideBannerEl = null;
     this.busy = false;
 
     const arrival = takeArrival(this.id);
+    const ch9Done = ctx.save.isChapterDone('bab9');
+    const outroPending = ch9Done && arrival === 'savanaAfterRace' && !ctx.save.isChapterDone('bab9-outro');
     if (arrival === 'savanaAfterRace') {
-      this.spawn = { x: 0, y: 0, z: -4.2, yaw: Math.PI };
+      // Face Aara/Cheetah briefly if the story outro is about to play, else face straight toward the KOTA BOTANICA gate (+Z).
+      this.spawn = { x: 0, y: 0, z: -4.2, yaw: outroPending ? Math.PI : 0 };
     } else {
       this.spawn = { x: 0, y: 0, z: 12, yaw: Math.PI };
     }
@@ -129,33 +134,64 @@ export class SavanaHubLevel implements Level {
     this.buildScenery(ctx.root);
     this.buildCharactersAndGates(ctx);
 
-    // Story guidance or post-race friendship celebration.
-    const ch9Done = ctx.save.isChapterDone('bab9');
+    // Preload cinematics & Chapter 9 voice lines.
+    if (!ch9Done) ctx.game.preloadCinematic('cheetah-before');
+    else if (outroPending) ctx.game.preloadCinematic('cheetah-after');
+
+    // Story guidance or post-race friendship celebration + unmistakable return-to-city guidance.
+    const kotaGateTarget = new THREE.Vector3(0, 0.8, 16.5);
     if (!ch9Done) {
       ctx.objectives.set(new THREE.Vector3(0, 0.5, -8.5));
-    } else if (arrival === 'savanaAfterRace' && !ctx.save.isChapterDone('bab9-outro')) {
+    } else if (outroPending) {
       ctx.seq.run(async () => {
         await ctx.seq.waitUntil(() => startGate.started);
-        await ctx.seq.wait(0.45);
+        await ctx.game.playCinematic('cheetah-after');
+        await ctx.seq.wait(0.25);
         this.aara.emote('cheer', 3.0);
         await ctx.dialog.say(
-          { id: 'bab9_outro_1', speaker: 'aara', text: 'Horeee! Cheetah Cepat kagum sekali pada Superglen! Dia bilang sekarang kita sahabat balap!' },
+          { id: 'bab9_outro_1', speaker: 'aara', text: 'Horeee! Cheetah Lincah kagum sekali pada Superglen! Dia bilang sekarang kita sahabat balap!' },
           { lockControls: true },
         );
+        // Turn Superglen & camera toward the glowing blue KOTA BOTANICA gate so a 5-year-old immediately sees where to walk!
+        ctx.player.placeAt(0, 0, -4.2, 0);
+        ctx.cameraRig.snapBehind(0);
+        ctx.objectives.set(kotaGateTarget);
+        this.showReturnGuide('🏙️ Misi Selesai! Jalan ke Gerbang KOTA BOTANICA di depanmu!');
         await ctx.dialog.say(
-          { id: 'bab9_outro_2', speaker: 'nino', text: 'Keren, {nama}! Hologram Cheetah Cepat sekarang sudah tercatat di Ruang Latihan dan Alun-Alun. Kamu bisa balapan lagi kapan saja untuk memecahkan Rekor Waktu!' },
+          { id: 'bab9_outro_2', speaker: 'nino', text: 'Keren, {nama}! Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu untuk petualangan berikutnya!' },
           { lockControls: true },
         );
         ctx.save.markChapterDone('bab9-outro');
       });
+    } else if (arrival === 'savanaAfterRace' || !ctx.save.isChapterDone('bab10')) {
+      ctx.objectives.set(kotaGateTarget);
+      this.showReturnGuide('🏙️ Ayo kembali ke Gerbang KOTA BOTANICA untuk lanjut petualangan!');
     }
 
     ctx.onDispose(() => {
+      this.guideBannerEl?.remove();
+      this.guideBannerEl = null;
       this.cheetah.dispose();
       this.aara.dispose();
       for (const d of this.disposables) d.dispose();
       this.disposables.length = 0;
     });
+  }
+
+  private showReturnGuide(text: string): void {
+    if (!this.guideBannerEl) {
+      const el = document.createElement('div');
+      el.style.cssText =
+        'position:fixed;bottom:max(78px,calc(env(safe-area-inset-bottom,0px) + 72px));left:50%;transform:translateX(-50%);' +
+        'z-index:6;pointer-events:none;padding:10px 22px;border-radius:999px;' +
+        'background:linear-gradient(135deg,rgba(15,38,74,0.94),rgba(29,78,216,0.94));' +
+        'border:3px solid #72efdd;box-shadow:0 6px 20px rgba(0,0,0,0.35);' +
+        'color:#fff;font:800 clamp(14px,2.3vw,18px)/1.25 system-ui,"Arial Rounded MT Bold",sans-serif;' +
+        'text-align:center;max-width:min(90vw,560px);text-shadow:0 2px 4px rgba(0,0,0,0.45);';
+      this.ctx.ui.appendChild(el);
+      this.guideBannerEl = el;
+    }
+    this.guideBannerEl.textContent = text;
   }
 
   private track<T extends { dispose(): void }>(x: T): T {
@@ -248,9 +284,9 @@ export class SavanaHubLevel implements Level {
     const goldMat = this.track(new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.3, metalness: 0.35 }));
     const capGeo = this.track(new THREE.SphereGeometry(0.36, 12, 10));
 
-    // ---- North Gate: LINTASAN SAVANA (start Balapan Cheetah Cepat) ----
+    // ---- North Gate: LINTASAN SAVANA (start Balapan Cheetah Lincah) ----
     const best = ctx.save.data.records.cheetahSec;
-    const raceSub = best > 0 ? `🏆 Rekor: ${best.toFixed(2)} dtk` : 'Tantang Cheetah Cepat!';
+    const raceSub = best > 0 ? `🏆 Rekor: ${best.toFixed(2)} dtk` : 'Tantang Cheetah Lincah!';
     const raceTex = this.track(makeBanner('LINTASAN SAVANA', raceSub, '#142942', '#ffd166'));
     for (const sx of [-1, 1]) {
       const p = new THREE.Mesh(pillarGeo, redMat);
@@ -280,7 +316,7 @@ export class SavanaHubLevel implements Level {
     this.raceRing.position.set(0, 0.06, -8.5);
     root.add(this.raceRing);
 
-    // Sculpted PBR Cheetah Cepat + Aara right beside the race pad!
+    // Sculpted PBR Cheetah Lincah + Aara right beside the race pad!
     this.cheetah = new CheetahModel(1.12);
     this.cheetah.root.position.set(2.1, 0, -9.2);
     this.cheetah.root.rotation.y = -0.4;
@@ -344,7 +380,7 @@ export class SavanaHubLevel implements Level {
       if (isStory) {
         this.aara.emote('wave', 2.5);
         await ctx.dialog.say(
-          { id: 'bab9_meet_1', speaker: 'aara', text: 'Wah, itu dia si pelari kilat! Ternyata seekor Cheetah Cepat! Alat penerjemahku menyala, dengarkan ya!' },
+          { id: 'bab9_meet_1', speaker: 'aara', text: 'Wah, itu dia si pelari kilat! Ternyata seekor Cheetah Lincah! Alat penerjemahku menyala, dengarkan ya!' },
           { lockControls: true },
         );
         await ctx.dialog.say(
@@ -355,6 +391,7 @@ export class SavanaHubLevel implements Level {
           { id: 'bab9_meet_3', speaker: 'nino', text: 'Ayo {nama}! Tunjukkan kecepatan Superglen—dan pilih jalur jawaban yang benar di Gerbang Pintar supaya dapat Turbo!' },
           { lockControls: true },
         );
+        await ctx.game.playCinematic('cheetah-before');
       } else {
         ctx.sfx.coin();
         ctx.fx.sparkles.burst(0, 0.8, -8.5, 24, 2.5, 0xffd166, { life: 0.7, up: 2.5, gravity: 2 });

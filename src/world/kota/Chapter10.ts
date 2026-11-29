@@ -12,9 +12,9 @@ export const ORCHARD_RETURN_SPOT = { x: -98.5, y: 0, z: 0, yaw: Math.PI / 2 } as
 
 const AARA_SPOT = { x: -14, z: -8 } as const;
 const FRUIT_CLUES: readonly { x: number; z: number; hint: string }[] = [
-  { x: -36, z: 0, hint: 'Buah jatuh 1/3! Wah, apel dan mangga segar ini jatuh di Jalan Barat!' },
-  { x: -64, z: 0, hint: 'Buah jatuh 2/3! Baunya harum sekali—jalan ini mengarah ke bukit kebun buah!' },
-  { x: -88, z: 0, hint: 'Buah jatuh 3/3! Itu dia Gerbang Kebun Buah Bukit di depan, {nama}! Ayo masuk!' },
+  { x: -36, z: 0, hint: 'Buah pertama! Wah, apel dan mangga segar ini jatuh di Jalan Barat!' },
+  { x: -64, z: 0, hint: 'Buah kedua! Baunya harum sekali—jalan ini mengarah ke bukit kebun buah!' },
+  { x: -88, z: 0, hint: 'Buah ketiga! Itu dia Gerbang Kebun Buah Bukit di depan, {nama}! Ayo masuk!' },
 ];
 
 function makeOrchardGateSign(): THREE.CanvasTexture {
@@ -132,7 +132,7 @@ export class OrchardCityGate {
 /**
  * Chapter 10 ("Panen Tinggi di Kebun Buah"):
  * Runs in Kota Botanica after Chapter 9 (`bab9` done, `bab10` not done).
- *   step ''        -> Meet Aara near Alun-Alun Barat (hear about Pesta Buah & Jerapah Jangkung!)
+ *   step ''        -> Meet Aara near Alun-Alun Barat (hear about Pesta Buah & Jerapah Serakah!)
  *   step 'fruits'  -> Follow 3 glowing fallen fruit clues heading West along West Avenue
  *   step 'orchard' -> Enter the Kebun Buah Bukit gateway at the West edge of Kota Botanica!
  */
@@ -269,7 +269,7 @@ export class Chapter10 {
         { lockControls: true },
       );
       await ctx.dialog.say(
-        { id: 'bab10_intro_2', speaker: 'nino', text: 'Sensor Lab mendeteksi seekor Jerapah Jangkung sedang memanen di sana! Ikuti 3 buah jatuh di Jalan Barat menuju Gerbang Kebun Buah Bukit, {nama}!' },
+        { id: 'bab10_intro_2', speaker: 'nino', text: 'Sensor Lab mendeteksi seekor Jerapah Serakah sedang memanen di sana! Ikuti 3 buah jatuh di Jalan Barat menuju Gerbang Kebun Buah Bukit, {nama}!' },
         { lockControls: true },
       );
       await ctx.dialog.say(

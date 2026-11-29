@@ -11,7 +11,7 @@ export const BEACH_RETURN_SPOT = { x: 0, y: 0, z: 98.5, yaw: Math.PI } as const;
 
 const AARA_POS = { x: 12.0, z: 22.0, yaw: -2.5 } as const;
 const SHELL_CLUES: readonly { x: number; z: number; hint: string }[] = [
-  { x: 0, z: 42, hint: 'Wah, kerang laut berkilau! Hiu Kilat pasti menunggu di selatan!' },
+  { x: 0, z: 42, hint: 'Wah, kerang laut berkilau! Hiu Biru pasti menunggu di selatan!' },
   { x: 0, z: 68, hint: 'Kerang kedua! Suara ombak Pantai Botanica sudah mulai terdengar!' },
   { x: 0, z: 92, hint: 'Kerang ketiga! Gerbang Pantai Botanica ada tepat di depan kita!' },
 ];
@@ -129,7 +129,7 @@ export class BeachCityGate {
 }
 
 /**
- * Mini-Story Chapter 11 ("Gelombang Hiu Kilat") in Kota Botanica.
+ * Mini-Story Chapter 11 ("Gelombang Hiu Biru") in Kota Botanica.
  * Activates automatically after `bab10` (Kebun Buah) completes (or via `?ch11=1` preview):
  * 1. Meet Aara at South Alun-Alun `(12, 22)` — fishermen report a super-fast playful shark at Pantai Botanica!
  * 2. Follow 3 glowing pearlescent sea-shell clues along South Avenue (`z = 42, 68, 92`).
@@ -218,7 +218,7 @@ export class Chapter11 {
       this.shellMeshes[i].visible = this.step === 'shells' && i === this.clue;
     }
     if (this.step === '') {
-      this.bannerText.textContent = 'Chapter 11: Gelombang Hiu Kilat — temui Aara di Alun-Alun';
+      this.bannerText.textContent = 'Chapter 11: Gelombang Hiu Biru — temui Aara di Alun-Alun';
       this.ctx.objectives.set(new THREE.Vector3(AARA_POS.x, 1.0, AARA_POS.z));
     } else if (this.step === 'shells') {
       this.bannerText.textContent = `Chapter 11: Ikuti kerang berkilau ke selatan (${this.clue}/${SHELL_CLUES.length})`;
@@ -237,7 +237,7 @@ export class Chapter11 {
     ctx.seq.run(async () => {
       this.aara.emote('wave', 2.4);
       await ctx.dialog.say(
-        { id: 'bab11_kota_1', speaker: 'aara', text: 'Halo {nama}! Nelayan mengirim kabar—ada Hiu Kilat yang sangat lincah sedang bermain ombak di Pantai Botanica di selatan kota!' },
+        { id: 'bab11_kota_1', speaker: 'aara', text: 'Halo {nama}! Nelayan mengirim kabar—ada Hiu Biru yang sangat lincah sedang bermain ombak di Pantai Botanica di selatan kota!' },
         { lockControls: true },
       );
       await ctx.dialog.say(

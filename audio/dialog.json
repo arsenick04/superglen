@@ -1965,5 +1965,222 @@
     "lang": "id",
     "text": "Lalu tekan tombol aksi. Latihan pun dimulai!",
     "delivery": "[warm] Lalu tekan tombol aksi. Latihan pun dimulai!"
+  },
+  {
+    "id": "bab9_intro_1",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "{nama}! Tadi ada bayangan kuning secepat kilat melesat lewat Alun-Alun! Topi warga sampai beterbangan!",
+    "delivery": "[excited] {nama}! Tadi ada bayangan kuning secepat kilat melesat lewat Alun-Alun! [amazed] Topi warga sampai beterbangan!"
+  },
+  {
+    "id": "bab9_intro_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Sensor Lab mendeteksi jejak energi lari menuju timur kota, {nama}! Ikuti 3 jejak cakar emasnya ke arah Padang Savana!",
+    "delivery": "[cheerful] Sensor Lab mendeteksi jejak energi lari menuju timur kota, {nama}! Ikuti tiga jejak cakar emasnya ke arah Padang Savana!"
+  },
+  {
+    "id": "bab9_intro_3",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Aku tunggu di Padang Savana bersama alat penerjemahku ya, {nama}! Hati-hati!",
+    "delivery": "[warm] Aku tunggu di Padang Savana bersama alat penerjemahku ya, {nama}! Hati-hati!"
+  },
+  {
+    "id": "bab9_clue_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Jejak pertama! Wah, jejak cakar emas Cheetah Lincah ini mengarah lurus ke jalan timur!",
+    "delivery": "[excited] Jejak pertama! Wah, jejak cakar emas Cheetah Lincah ini mengarah lurus ke jalan timur!"
+  },
+  {
+    "id": "bab9_clue_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Jejak kedua! Debunya masih berputar—Cheetah Lincah baru saja lewat sini!",
+    "delivery": "[curious] Jejak kedua! Debunya masih berputar—Cheetah Lincah baru saja lewat sini!"
+  },
+  {
+    "id": "bab9_clue_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Jejak ketiga! Lihat ke depan, {nama}—jejaknya masuk ke Gerbang Padang Savana!",
+    "delivery": "[excited] Jejak ketiga! Lihat ke depan, {nama}—jejaknya masuk ke Gerbang Padang Savana!"
+  },
+  {
+    "id": "bab9_meet_1",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Wah, itu dia si pelari kilat! Ternyata seekor Cheetah Lincah! Alat penerjemahku menyala, dengarkan ya!",
+    "delivery": "[amazed] Wah, itu dia si pelari kilat! Ternyata seekor Cheetah Lincah! [cheerful] Alat penerjemahku menyala, dengarkan ya!"
+  },
+  {
+    "id": "bab9_meet_2",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Cheetah bilang: \"Hihi, aku pelari tercepat di Padang Savana! Kalau Superglen bisa menyalipku sampai finis, aku janji tidak ngebut sembarangan di kota lagi!\"",
+    "delivery": "[playful] Cheetah bilang: Hihi, aku pelari tercepat di Padang Savana! Kalau Superglen bisa menyalipku sampai finis, aku janji tidak ngebut sembarangan di kota lagi!"
+  },
+  {
+    "id": "bab9_meet_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Ayo {nama}! Tunjukkan kecepatan Superglen—dan pilih jalur jawaban yang benar di Gerbang Pintar supaya dapat Turbo!",
+    "delivery": "[excited] Ayo {nama}! Tunjukkan kecepatan Superglen—dan pilih jalur jawaban yang benar di Gerbang Pintar supaya dapat Turbo!"
+  },
+  {
+    "id": "bab9_outro_1",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Horeee! Cheetah Lincah kagum sekali pada Superglen! Dia bilang sekarang kita sahabat balap!",
+    "delivery": "[excited] Horeee! Cheetah Lincah kagum sekali pada Superglen! [cheerful] Dia bilang sekarang kita sahabat balap!"
+  },
+  {
+    "id": "bab9_outro_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Keren, {nama}! Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu untuk petualangan berikutnya!",
+    "delivery": "[proud] Keren, {nama}! [cheerful] Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu untuk petualangan berikutnya!"
+  },
+  {
+    "id": "bab10_intro_1",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "{nama}! Pesta Buah Kota Botanica sebentar lagi dimulai, tapi buah-buah terbaik ada di puncak pohon tinggi di Kebun Buah Bukit!",
+    "delivery": "[excited] {nama}! Pesta Buah Kota Botanica sebentar lagi dimulai, [curious] tapi buah-buah terbaik ada di puncak pohon tinggi di Kebun Buah Bukit!"
+  },
+  {
+    "id": "bab10_intro_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Sensor Lab mendeteksi seekor Jerapah Serakah sedang memanen di sana! Ikuti 3 buah jatuh di Jalan Barat menuju Gerbang Kebun Buah Bukit, {nama}!",
+    "delivery": "[cheerful] Sensor Lab mendeteksi seekor Jerapah Serakah sedang memanen di sana! Ikuti tiga buah jatuh di Jalan Barat menuju Gerbang Kebun Buah Bukit, {nama}!"
+  },
+  {
+    "id": "bab10_intro_3",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Aku menyusul ke Kebun Buah dengan alat penerjemahku ya! Siapkan kekuatan Lompat Irama dan Terbang Superglen!",
+    "delivery": "[cheerful] Aku menyusul ke Kebun Buah dengan alat penerjemahku ya! Siapkan kekuatan Lompat Irama dan Terbang Superglen!"
+  },
+  {
+    "id": "bab10_clue_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Buah pertama! Wah, apel dan mangga segar ini jatuh di Jalan Barat!",
+    "delivery": "[cheerful] Buah pertama! Wah, apel dan mangga segar ini jatuh di Jalan Barat!"
+  },
+  {
+    "id": "bab10_clue_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Buah kedua! Baunya harum sekali—jalan ini mengarah ke bukit kebun buah!",
+    "delivery": "[warm] Buah kedua! Baunya harum sekali—jalan ini mengarah ke bukit kebun buah!"
+  },
+  {
+    "id": "bab10_clue_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Buah ketiga! Itu dia Gerbang Kebun Buah Bukit di depan, {nama}! Ayo masuk!",
+    "delivery": "[excited] Buah ketiga! Itu dia Gerbang Kebun Buah Bukit di depan, {nama}! Ayo masuk!"
+  },
+  {
+    "id": "bab10_meet_1",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Lihat di pucuk pohon, {nama}! Buah Bintang untuk Pesta Kota Botanica ada di atas sana—dan Jerapah Serakah sedang memanen semuanya!",
+    "delivery": "[amazed] Lihat di pucuk pohon, {nama}! Buah Bintang untuk Pesta Kota Botanica ada di atas sana—dan Jerapah Serakah sedang memanen semuanya!"
+  },
+  {
+    "id": "bab10_meet_2",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Jerapah bilang: \"Hahaha, leherku paling tinggi di bukit ini! Kalau Superglen bisa memetik buah lebih banyak dariku, semua buah ini kita bagikan ke Kota Botanica!\"",
+    "delivery": "[playful] Jerapah bilang: Hahaha, leherku paling tinggi di bukit ini! Kalau Superglen bisa memetik buah lebih banyak dariku, semua buah ini kita bagikan ke Kota Botanica!"
+  },
+  {
+    "id": "bab10_meet_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Pakai drum Lompat Irama dan kekuatan Terbang Superglen, {nama}! Incar Pesanan Buah dan Buah Bintang Emas (+3)!",
+    "delivery": "[excited] Pakai drum Lompat Irama dan kekuatan Terbang Superglen, {nama}! Incar Pesanan Buah dan Buah Bintang Emas bonus tiga poin!"
+  },
+  {
+    "id": "bab11_kota_1",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Halo {nama}! Nelayan mengirim kabar—ada Hiu Biru yang sangat lincah sedang bermain ombak di Pantai Botanica di selatan kota!",
+    "delivery": "[cheerful] Halo {nama}! Nelayan mengirim kabar—ada Hiu Biru yang sangat lincah sedang bermain ombak di Pantai Botanica di selatan kota!"
+  },
+  {
+    "id": "bab11_kota_2",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Dia meninggalkan jejak kerang berkilau di sepanjang Jalan Selatan untuk mengajak Superglen balap renang!",
+    "delivery": "[excited] Dia meninggalkan jejak kerang berkilau di sepanjang Jalan Selatan untuk mengajak Superglen balap renang!"
+  },
+  {
+    "id": "bab11_kota_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Ayo ikuti 3 kerang berkilau di Jalan Selatan menuju Gerbang Pantai Botanica, {nama}!",
+    "delivery": "[cheerful] Ayo ikuti tiga kerang berkilau di Jalan Selatan menuju Gerbang Pantai Botanica, {nama}!"
+  },
+  {
+    "id": "bab11_clue_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Wah, kerang laut berkilau! Hiu Biru pasti menunggu di selatan!",
+    "delivery": "[amazed] Wah, kerang laut berkilau! Hiu Biru pasti menunggu di selatan!"
+  },
+  {
+    "id": "bab11_clue_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Kerang kedua! Suara ombak Pantai Botanica sudah mulai terdengar!",
+    "delivery": "[cheerful] Kerang kedua! Suara ombak Pantai Botanica sudah mulai terdengar!"
+  },
+  {
+    "id": "bab11_clue_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Kerang ketiga! Gerbang Pantai Botanica ada tepat di depan kita!",
+    "delivery": "[excited] Kerang ketiga! Gerbang Pantai Botanica ada tepat di depan kita!"
+  },
+  {
+    "id": "bab11_meet_1",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Lihat di ujung dermaga itu, {nama}! Itu Hiu Biru—dia memakai rompi kulit keren sekali!",
+    "delivery": "[amazed] Lihat di ujung dermaga itu, {nama}! Itu Hiu Biru—dia memakai rompi kulit keren sekali!"
+  },
+  {
+    "id": "bab11_meet_2",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Hiu Biru bilang: \"Splash! Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!\"",
+    "delivery": "[playful] Hiu Biru bilang: Splash! Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!"
+  },
+  {
+    "id": "bab11_meet_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Geser jalur, lompati papan ombak, menyelam di bawah tali pelampung, ambil Gelembung Turbo, dan pilih angka Bahasa Inggris yang benar di Gerbang Pintar, {nama}!",
+    "delivery": "[excited] Geser jalur, lompati papan ombak, menyelam di bawah tali pelampung, ambil Gelembung Turbo, dan pilih angka Bahasa Inggris yang benar di Gerbang Pintar, {nama}!"
+  },
+  {
+    "id": "bab11_outro_1",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Horeee! Hiu Biru senang sekali berenang bersama Superglen! Dia bilang kita sekarang sahabat lautan!",
+    "delivery": "[excited] Horeee! Hiu Biru senang sekali berenang bersama Superglen! [cheerful] Dia bilang kita sekarang sahabat lautan!"
+  },
+  {
+    "id": "bab11_outro_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Hebat, {nama}! Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu! Kamu juga bisa latihan renang lagi di Ruang Latihan kapan saja!",
+    "delivery": "[proud] Hebat, {nama}! [cheerful] Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu! Kamu juga bisa latihan renang lagi di Ruang Latihan kapan saja!"
   }
 ]

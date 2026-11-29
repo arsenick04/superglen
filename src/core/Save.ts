@@ -209,11 +209,11 @@ export interface SaveData {
   bab5: { step: string };
   /** Chapter 6 ("Tikus Rakus") progress: `step` is '' (not started), 'city' (to the Gudang Pasar), 'fight' (the big rat was met) (finished = 'bab6' in `chaptersDone`). */
   bab6: { step: string };
-  /** Chapter 9 ("Jejak Kilat", Cheetah Cepat) progress: `step` is '' (meet Aara), 'tracks' (follow 3 golden paw prints), 'savana' (enter Padang Savana) (finished = 'bab9' in `chaptersDone`). */
+  /** Chapter 9 ("Jejak Kilat", Cheetah Lincah) progress: `step` is '' (meet Aara), 'tracks' (follow 3 golden paw prints), 'savana' (enter Padang Savana) (finished = 'bab9' in `chaptersDone`). */
   bab9: { step: string; clue: number };
-  /** Chapter 10 ("Panen Tinggi", Jerapah Jangkung) progress: `step` is '' (meet Aara), 'fruits' (follow 3 fallen fruits), 'orchard' (enter Kebun Buah Bukit) (finished = 'bab10' in `chaptersDone`). */
+  /** Chapter 10 ("Panen Tinggi", Jerapah Serakah) progress: `step` is '' (meet Aara), 'fruits' (follow 3 fallen fruits), 'orchard' (enter Kebun Buah Bukit) (finished = 'bab10' in `chaptersDone`). */
   bab10: { step: string; clue: number };
-  /** Chapter 11 ("Gelombang Hiu Kilat", Pantai Botanica) progress: `step` is '' (meet Aara), 'shells' (follow 3 glowing shells), 'beach' (enter Pantai Botanica) (finished = 'bab11' in `chaptersDone`). */
+  /** Chapter 11 ("Gelombang Hiu Biru", Pantai Botanica) progress: `step` is '' (meet Aara), 'shells' (follow 3 glowing shells), 'beach' (enter Pantai Botanica) (finished = 'bab11' in `chaptersDone`). */
   bab11: { step: string; clue: number };
   /** Toko Mainan: what the child owns and what is worn / used now (see `isOwned`, `own`, `equip` below). */
   inventory: InventorySave;

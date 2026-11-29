@@ -58,8 +58,8 @@ function makeArchBanner(bestSec: number): THREE.CanvasTexture {
 }
 
 /**
- * Festive Savanna Race Arch + animated waving Cheetah Cepat in Alun-Alun Kota Botanica.
- * Interacting launches the 3-lane Balapan Cheetah Cepat mini-game (`cheetah-race`).
+ * Festive Savanna Race Arch + animated waving Cheetah Lincah in Alun-Alun Kota Botanica.
+ * Interacting launches the 3-lane Balapan Cheetah Lincah mini-game (`cheetah-race`).
  */
 export class CheetahPortal {
   private readonly cheetah: CheetahModel;
@@ -114,7 +114,7 @@ export class CheetahPortal {
     this.ring.position.set(0, 0.06, 0.55);
     g.add(this.ring);
 
-    // Friendly waving Cheetah Cepat standing right beside the arch.
+    // Friendly waving Cheetah Lincah standing right beside the arch.
     this.cheetah = new CheetahModel(1.0);
     this.cheetah.root.position.set(1.35, 0, 0.9);
     this.cheetah.root.rotation.y = -0.35;

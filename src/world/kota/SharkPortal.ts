@@ -32,7 +32,7 @@ function makeArchTexture(bestSec: number): THREE.CanvasTexture {
     g.strokeText('BALAP RENANG HIU', 256, 70);
     g.fillText('BALAP RENANG HIU', 256, 70);
 
-    const sub = bestSec > 0 ? `🏆 Rekor: ${bestSec.toFixed(2)} dtk` : 'Tantang Hiu Kilat!';
+    const sub = bestSec > 0 ? `🏆 Rekor: ${bestSec.toFixed(2)} dtk` : 'Tantang Hiu Biru!';
     g.font = '800 28px system-ui, "Arial Rounded MT Bold", sans-serif';
     g.fillStyle = '#ffffff';
     g.fillText(sub, 256, 130);
@@ -44,7 +44,7 @@ function makeArchTexture(bestSec: number): THREE.CanvasTexture {
 }
 
 /**
- * Story-gated Alun-Alun Replay Arch for Balap Renang vs Hiu Kilat.
+ * Story-gated Alun-Alun Replay Arch for Balap Renang vs Hiu Biru.
  * Appears only after Chapter 11 (`bab11`) completes (or in sandbox `?free=1`).
  */
 export class SharkPortal {
@@ -80,7 +80,7 @@ export class SharkPortal {
     banner.position.set(0, 3.3, 0);
     g.add(banner);
 
-    // Shimmering ocean ripple pad under Hiu Kilat!
+    // Shimmering ocean ripple pad under Hiu Biru!
     const poolGeo = this.track(new THREE.CircleGeometry(1.55, 28));
     poolGeo.rotateX(-Math.PI / 2);
     const poolMat = this.track(new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.55 }));
@@ -95,9 +95,9 @@ export class SharkPortal {
     this.ring.position.y = 0.05;
     g.add(this.ring);
 
-    this.shark = new SharkModel(0.86);
-    this.shark.root.position.set(0, 0.16, 0);
-    this.shark.root.rotation.y = 0.25;
+    this.shark = new SharkModel(0.84);
+    this.shark.root.position.set(1.35, 0, 0.75);
+    this.shark.root.rotation.y = -0.35;
     g.add(this.shark.root);
 
     ctx.root.add(g);
@@ -127,7 +127,6 @@ export class SharkPortal {
   update(dt: number): void {
     this.time += dt;
     this.shark.updateIdle(dt);
-    this.shark.root.position.y = 0.16 + Math.sin(this.time * 2.4) * 0.08;
     const pulse = 1 + 0.06 * Math.sin(this.time * 3.4);
     this.ring.scale.set(pulse, 1, pulse);
   }
