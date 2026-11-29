@@ -1,0 +1,191 @@
+/* Kebun Binatang Botanica: snack card, progress pill, big finish title. iOS: buttons answer on pointerdown (see ZooUI.ts). */
+.zoo-hud {
+  position: fixed;
+  top: max(10px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  pointer-events: none;
+  display: flex;
+  gap: 8px;
+  align-items: center;
+  padding: 6px 16px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.93);
+  color: #1b4332;
+  font: 800 clamp(12px, 2vw, 16px) system-ui, "Arial Rounded MT Bold", sans-serif;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.2);
+  white-space: nowrap;
+}
+.zoo-hud .zoo-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #51cf66;
+  flex-shrink: 0;
+}
+.zoo-hud .zoo-sep {
+  opacity: 0.35;
+}
+
+.zoo-card {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  pointer-events: auto;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 60, 40, 0.34);
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: system-ui, "Arial Rounded MT Bold", -apple-system, sans-serif;
+}
+.zoo-card-panel {
+  position: relative;
+  width: min(92vw, 640px);
+  max-height: 92vh;
+  box-sizing: border-box;
+  padding: 14px 16px 16px;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #fffdf2, #fff3c4);
+  border: 5px solid #51cf66;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.35);
+  text-align: center;
+}
+.zoo-card-title {
+  margin: 0 20px 10px 20px;
+  font-weight: 900;
+  font-size: clamp(16px, 3.4vw, 24px);
+  line-height: 1.2;
+  color: #2b2d42;
+}
+.zoo-card-title b {
+  color: #d9480f;
+}
+.zoo-x {
+  position: absolute;
+  top: -22px;
+  right: -14px;
+  width: 80px;
+  height: 80px;
+  border: 0;
+  border-radius: 24px;
+  background: #ffe3e3;
+  color: #c92a2a;
+  font-size: 40px;
+  font-weight: 900;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.zoo-card-row {
+  display: flex;
+  gap: clamp(8px, 2vw, 16px);
+  justify-content: center;
+}
+.zoo-snack {
+  flex: 1 1 0;
+  min-width: 96px;
+  max-width: 190px;
+  height: clamp(120px, 34vh, 190px);
+  border: 4px solid #ffd43b;
+  border-radius: 26px;
+  background: #fff;
+  color: #2b2d42;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 5px 0 #f59f00;
+  transition: transform 0.12s;
+}
+.zoo-snack .e {
+  font-size: clamp(48px, 13vh, 78px);
+  line-height: 1;
+}
+.zoo-snack .l {
+  font-weight: 900;
+  font-size: clamp(15px, 3vw, 22px);
+}
+.zoo-snack:focus-visible {
+  outline: 4px solid #4dabf7;
+}
+.zoo-snack.wrong {
+  opacity: 0.4;
+  pointer-events: none;
+  animation: zoo-shake 0.4s;
+}
+.zoo-snack.hint {
+  animation: zoo-pulse 0.8s infinite;
+  border-color: #51cf66;
+  box-shadow: 0 5px 0 #2f9e44;
+}
+.zoo-snack.right {
+  background: #d3f9d8;
+  border-color: #51cf66;
+  transform: scale(1.06);
+}
+.zoo-card-msg {
+  min-height: 1.4em;
+  margin-top: 10px;
+  font-weight: 800;
+  font-size: clamp(13px, 2.6vw, 18px);
+  color: #e8590c;
+}
+@keyframes zoo-shake {
+  0%, 100% { transform: translateX(0); }
+  25% { transform: translateX(-9px); }
+  75% { transform: translateX(9px); }
+}
+@keyframes zoo-pulse {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.07); }
+}
+
+.zoo-title {
+  position: fixed;
+  inset: 0;
+  z-index: 26;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex-direction: column;
+  pointer-events: none;
+  font-family: system-ui, "Arial Rounded MT Bold", -apple-system, sans-serif;
+  text-align: center;
+}
+.zoo-title.show {
+  display: flex;
+}
+.zoo-title svg {
+  width: clamp(70px, 18vh, 130px);
+  height: clamp(70px, 18vh, 130px);
+  animation: zoo-pop 0.7s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+}
+.zoo-title .t1,
+.zoo-title .t2 {
+  font-weight: 900;
+  color: #fff6c9;
+  -webkit-text-stroke: 7px rgba(120, 60, 0, 0.75);
+  paint-order: stroke fill;
+  text-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+  animation: zoo-pop 0.8s 0.15s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.zoo-title .t1 {
+  font-size: clamp(30px, 8vh, 62px);
+  line-height: 1.05;
+}
+.zoo-title .t2 {
+  font-size: clamp(38px, 11vh, 84px);
+  line-height: 1.05;
+  color: #ffd43b;
+}
+@keyframes zoo-pop {
+  0% { transform: scale(0.2); opacity: 0; }
+  100% { transform: scale(1); opacity: 1; }
+}

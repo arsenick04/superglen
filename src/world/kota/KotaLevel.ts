@@ -40,6 +40,7 @@ import { Chapter10, OrchardCityGate, ORCHARD_RETURN_SPOT } from './Chapter10';
 import { GiraffePortal, GIRAFFE_RETURN_SPOT } from './GiraffePortal';
 import { Chapter11, BeachCityGate, BEACH_RETURN_SPOT } from './Chapter11';
 import { SharkPortal, SHARK_RETURN_SPOT } from './SharkPortal';
+import { Chapter12, ZooCityGate, ZOO_RETURN_SPOT, ZOO_GATE_POS } from './Chapter12';
 
 /** Recipes are CPU-only and identical on every visit: built once per page. */
 let BUILT: BuiltCity | null = null;
@@ -107,6 +108,8 @@ export class KotaLevel implements Level {
   private ch9: Chapter9 | null = null;
   private ch10: Chapter10 | null = null;
   private ch11: Chapter11 | null = null;
+  private zooGate: ZooCityGate | null = null;
+  private ch12: Chapter12 | null = null;
 
   private ctx!: LevelContext;
   /** The city's shared lit material (small story models use it: no new shader). */
@@ -204,6 +207,8 @@ export class KotaLevel implements Level {
       this.spawn = { ...BEACH_RETURN_SPOT };
     } else if (arrival === 'sharkArch') {
       this.spawn = { ...SHARK_RETURN_SPOT };
+    } else if (arrival === 'zooGate') {
+      this.spawn = { ...ZOO_RETURN_SPOT };
     }
     else if (!sandbox && !bab1) this.spawn = { ...CITY_LAYOUT.chapter1.start };
     const P = CITY.playHalf;
@@ -342,7 +347,9 @@ export class KotaLevel implements Level {
     const part1Done = ctx.save.isChapterDone('ending');
     const bab9Done = ctx.save.isChapterDone('bab9');
     const bab10Done = ctx.save.isChapterDone('bab10');
+    const ch12Preview = new URLSearchParams(window.location.search).get('ch12') === '1';
     const bab11Done = ctx.save.isChapterDone('bab11');
+    const bab12Done = ctx.save.isChapterDone('bab12');
     // Quick replay arches in Alun-Alun appear only AFTER each chapter story is completed (or debug free-roam).
     if (sandbox || bab9Done) {
       this.cheetahPortal = new CheetahPortal(ctx, () => sandbox || freeActivityOk());
@@ -364,6 +371,12 @@ export class KotaLevel implements Level {
     // South Road gateway to Pantai Botanica opens once Chapter 10 is complete (or ?ch11=1 / ?free=1).
     if (sandbox || bab10Done || ch11Preview) {
       this.beachGate = new BeachCityGate(ctx, () => sandbox || bab11Done || (this.ch11?.gateReady ?? false));
+    }
+    // North Road gateway to Kebun Binatang Botanica opens once Chapter 11 is complete (or ?ch12=1 / ?free=1); it stays open after Chapter 12.
+    if (sandbox || bab11Done || ch12Preview) {
+      this.zooGate = new ZooCityGate(ctx, () => sandbox || bab12Done || (this.ch12?.gateReady ?? false));
+      this.cityMap.zoo = { x: ZOO_GATE_POS.x, z: ZOO_GATE_POS.z + 2 };
+      this.cityMap.invalidate();
     }
 
     this.life = new CityLife(ctx, this.crowd);
@@ -444,6 +457,8 @@ export class KotaLevel implements Level {
       this.ch10.start();
     } else if ((!sandbox && bab10Done && !bab11Done) || ch11Preview) {
       this.ch11 = new Chapter11(ctx);
+    } else if ((!sandbox && bab11Done && !bab12Done) || ch12Preview) {
+      this.ch12 = new Chapter12(ctx);
     }
 
     const info = game.debugInfo;
@@ -828,9 +843,11 @@ export class KotaLevel implements Level {
     this.savanaGate?.update(dt);
     this.orchardGate?.update(dt);
     this.beachGate?.update(dt);
+    this.zooGate?.update(dt);
     this.ch9?.update(dt);
     this.ch10?.update(dt);
     this.ch11?.update(dt);
+    this.ch12?.update(dt);
     this.lampPool?.position.set(p.x, p.y + 4.5, p.z);
     this.stars?.update(dt, p.x, p.z);
     const info = this.ctx.game.debugInfo;

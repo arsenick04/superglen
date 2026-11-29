@@ -12830,6 +12830,219 @@ async function runScenario(browser, name, ctxOpts, body, query = '?level=test') 
   return result;
 }
 
+
+// ---- Chapter 12 + Map 4 (Kebun Binatang Botanica): groups `bab12`, `bab12-touch` -------------------------------------------------
+const BAB12_SAVE = JSON.stringify({ version: 1, where: 'kota', lastMode: 'superglen', skills: { laser: true, shield: true, fly: true }, discovered: { lab: true },
+  chaptersDone: ['bab1', 'bab2', 'bab3', 'bab4', 'bab5', 'bab6', 'bab7', 'bab8', 'forest-firefight', 'ending', 'bab9', 'bab10', 'bab11'], doneAt: {} });
+const bab12Init = `(() => { try { if (!sessionStorage.getItem('__seed12')) { sessionStorage.setItem('__seed12', '1'); localStorage.setItem('superglen.save.v1', ${JSON.stringify(BAB12_SAVE)}); localStorage.setItem('superglen.opening-seen.v1', '1'); } } catch (e) {} })();`;
+
+async function bab12Scenario(page, check, touch) {
+  const tag = touch ? 'touch 844x390' : 'desktop 1280x720';
+  const sn = touch ? 'touch' : 'desktop';
+  const info = () => page.evaluate(() => ({ lvl: window.__superglen.level, loading: window.__superglen.loading, li: window.__superglen.levelInfo, dlg: window.__superglen.dialog, obj: window.__superglen.objective, ctl: window.__superglen.controlsEnabled }));
+  const zoo = () => page.evaluate(() => window.__zoo.state());
+  /** Press Enter whenever a dialog is open until `cond` (a function run in the page) is true. The software renderer is slow: wait on state, never on time. */
+  const until = async (cond, ms = 45000, arg = null) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      if (await page.evaluate(cond, arg)) return true;
+      if (await page.evaluate(() => window.__superglen.dialog.open)) await page.keyboard.press('Enter');
+      await sleep(150);
+    }
+    return false;
+  };
+  const waitLevel = (id) => page.waitForFunction((id) => window.__superglen.level === id && !window.__superglen.loading, id, { timeout: 90000 });
+  const pressUntilLevel = async (id) => {
+    for (let t = 0; t < 8; t++) {
+      if (await page.evaluate((id) => window.__superglen.level === id, id)) break;
+      if (await page.evaluate(() => window.__superglen.dialog.open)) await page.keyboard.press('Enter'); else await page.keyboard.press('e');
+      await sleep(1200);
+    }
+    await waitLevel(id);
+  };
+  // Screenshots are slow with the software renderer at desktop size: only the phone run takes them.
+  const pic = async (name) => { if (touch) await uiShot(page, `bab12-${name}-${sn}`); };
+  let z;
+
+  await sleep(1200);
+  if (touch) await page.touchscreen.tap(422, 195); else await page.mouse.click(640, 360);
+  await page.waitForFunction(() => window.__superglen.started, null, { timeout: 30000 });
+  await sleep(1500);
+  let s;
+  // Desktop starts inside the zoo (the software renderer at 1280x720 runs out of memory when the whole city is loaded first); the phone run walks the whole way from the city.
+  if (touch) {
+    s = await info();
+    check(`bab12 ${tag}: city runs Chapter 12 after bab11 (Aara waits, objective star set)`, s.lvl === 'kota' && s.li.ch12Step === '' && s.obj.active && Math.abs(s.obj.x + 9) < 0.5 && Math.abs(s.obj.z + 25) < 0.5, JSON.stringify({ l: s.lvl, st: s.li.ch12Step, o: s.obj }));
+
+    // Aara and Nino invite the child (3 lines with the player's name).
+    await page.evaluate(() => window.__superglen.placePlayer(-9, -22.2));
+    await sleep(600);
+    await page.keyboard.press('e');
+    await page.waitForFunction(() => window.__superglen.dialog.open, null, { timeout: 8000 }).catch(() => {});
+    s = await info();
+    check(`bab12 ${tag}: talking to Aara opens bab12_kota_1 (with the name)`, s.dlg.open && /^bab12_kota_1(_g|_sg)?$/.test(s.dlg.id) && !/\{nama\}/.test(s.dlg.text), JSON.stringify(s.dlg));
+    await until(() => window.__superglen.levelInfo.ch12Step === 'clues');
+    await page.waitForFunction(() => window.__superglen.objective.z < -50, null, { timeout: 15000 }).catch(() => {});
+    s = await info();
+    const save1 = await page.evaluate(() => JSON.parse(localStorage.getItem('superglen.save.v1')).bab12);
+    check(`bab12 ${tag}: after the invitation the step is "clues", 0/3, the beam points at the first clue (0, -54)`, s.li.ch12Step === 'clues' && s.li.ch12Clue === 0 && save1.step === 'clues' && Math.abs(s.obj.z + 54) < 0.5, JSON.stringify({ li: s.li.ch12Step, sv: save1, o: s.obj }));
+
+    // Three clues along the North Road, then the gate.
+    for (let i = 0; i < 3; i++) {
+      const z0 = [-54, -76, -94][i];
+      await page.evaluate((z) => window.__superglen.placePlayer(0, z), z0);
+      await page.waitForFunction((i) => window.__superglen.dialog.open && window.__superglen.dialog.id === 'bab12_clue_' + (i + 1), i, { timeout: 15000 }).catch(() => {});
+      if (i === 0) await pic('clue');
+      await until((n) => window.__superglen.levelInfo.ch12Step === 'zoo' || window.__superglen.levelInfo.ch12Clue === n, 45000, i + 1);
+      s = await info();
+      check(`bab12 ${tag}: clue ${i + 1} found (${['paw', 'feather', 'leaf'][i]}): ${i + 1}/3`, (i < 2 ? s.li.ch12Clue === i + 1 && s.li.ch12Step === 'clues' : s.li.ch12Step === 'zoo'), JSON.stringify({ c: s.li.ch12Clue, st: s.li.ch12Step }));
+    }
+    await page.waitForFunction(() => window.__superglen.objective.z < -100, null, { timeout: 15000 }).catch(() => {});
+    s = await info();
+    check(`bab12 ${tag}: all 3 clues -> step "zoo", the beam points at the gate (0, -104)`, s.li.ch12Step === 'zoo' && s.obj.active && Math.abs(s.obj.x) < 0.5 && s.obj.z < -100 && s.obj.z > -104, JSON.stringify(s.obj));
+    await page.evaluate(() => window.__superglen.placePlayer(0, -100.4));
+    await sleep(500);
+    await pic('gate');
+    await pressUntilLevel('kebun-binatang');
+
+  }
+  await page.waitForFunction(() => window.__superglen.dialog.open, null, { timeout: 30000 }).catch(() => {});
+
+  // ---- The zoo ----
+  s = await info();
+  check(`bab12 ${tag}: the gate loads the zoo (kebun-binatang) and the intro talks (bab12_zoo_1)`, s.lvl === 'kebun-binatang' && s.dlg.open && /^bab12_zoo_1/.test(s.dlg.id), JSON.stringify({ l: s.lvl, d: s.dlg }));
+  await until(() => window.__zoo.state().busy === false && !window.__superglen.dialog.open && window.__superglen.save.data.bab12.step === 'play', 150000);
+  s = await info();
+  check(`bab12 ${tag}: tracker shows 0 of 8 greeted and fed; 8 friends present`, s.li.zooGreeted === 0 && s.li.zooFed === 0 && s.li.zooFriends === 8 && s.li.zooParty === 'idle', JSON.stringify(s.li));
+  const hud = await page.evaluate(() => (document.querySelector('.zoo-hud') || { textContent: '' }).textContent);
+  check(`bab12 ${tag}: the pill reads "Sahabat disapa 0/8"`, /Sahabat disapa 0\/8/.test(hud), hud);
+  const bio = await page.evaluate(() => window.__superglen.save.data.bab12.step);
+  check(`bab12 ${tag}: the welcome is remembered (step "play")`, bio === 'play', bio);
+  if (touch) {
+    await page.evaluate(() => window.__superglen.lookFrom([0, 26, 36, 0, 0, -2]));
+    await sleep(1500);
+    await pic('zoo-overview');
+    await page.evaluate(() => window.__superglen.lookFrom(null));
+  }
+
+  // Hiu Biru at the dock (screenshot), then the feeding cards.
+  await page.evaluate(() => window.__superglen.placePlayer(0, -23.6));
+  await sleep(touch ? 4500 : 1500);
+  await pic('zoo-hiu');
+
+  const tapCard = async (i) => {
+    const c = await page.evaluate((i) => { const r = document.querySelector(`.zoo-snack[data-i="${i}"]`).getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }, i);
+    if (touch) await page.touchscreen.tap(c.x, c.y); else await page.mouse.click(c.x, c.y);
+  };
+  const openCard = async (i) => {
+    await page.evaluate((i) => window.__zoo.interact(i), i);
+    return until(() => window.__zoo.state().card, 30000);
+  };
+  const feedFriend = async (i, withWrong) => {
+    if (!(await openCard(i))) return { ok: false, z: await zoo() };
+    z = await zoo();
+    let wrongInfo = null;
+    if (withWrong) {
+      const wrong = [0, 1, 2].find((k) => k !== z.correct);
+      await pic('zoo-card');
+      await tapCard(wrong);
+      await sleep(300);
+      wrongInfo = await page.evaluate((w) => ({ cls: document.querySelector(`.zoo-snack[data-i="${w}"]`).className, msg: document.querySelector('.zoo-card-msg').textContent, open: window.__zoo.state().card }), wrong);
+    }
+    await tapCard(z.correct);
+    await until(() => window.__zoo.state().busy === false || window.__zoo.state().party !== 'idle', 40000);
+    return { ok: true, wrongInfo };
+  };
+
+  // Hiu (friend 7): greeting, the card, one wrong snack, then the right one.
+  let r = await feedFriend(7, true);
+  const cardOk = r.ok && r.wrongInfo && /wrong/.test(r.wrongInfo.cls) && r.wrongInfo.open && /belum mau/.test(r.wrongInfo.msg);
+  check(`bab12 ${tag}: Hiu Biru: greeting, then the 3-snack card; a wrong snack greys out with a friendly hint and the card stays`, cardOk, JSON.stringify(r));
+  z = await zoo();
+  check(`bab12 ${tag}: the right snack (ikan) feeds Hiu Biru: 1/8 greeted, 1/8 fed`, z.greet === 1 && z.feed === 1 && !z.busy, JSON.stringify(z));
+  await pic('zoo-fed');
+
+  // Card buttons are big enough for little fingers; the card is a real modal.
+  await openCard(0);
+  const sizes = await page.evaluate(() => [...document.querySelectorAll('.zoo-snack, .zoo-x')].map((b) => { const r = b.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height) }; }));
+  check(`bab12 ${tag}: the snack buttons and the close button are at least 80 x 80`, sizes.length === 4 && sizes.every((b) => b.w >= 80 && b.h >= 80), JSON.stringify(sizes));
+  const z0 = await zoo();
+  check(`bab12 ${tag}: the card is a modal (display flex, z-index >= 20)`, z0.card && (await page.evaluate(() => { const cs = getComputedStyle(document.querySelector('.zoo-card')); return cs.display === 'flex' && Number(cs.zIndex) >= 20; })));
+  // The close button ("nanti saja") leaves the friend greeted but not fed; it can be fed later.
+  const xc = await page.evaluate(() => { const r = document.querySelector('.zoo-x').getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; });
+  if (touch) await page.touchscreen.tap(xc.x, xc.y); else await page.mouse.click(xc.x, xc.y);
+  await until(() => window.__zoo.state().busy === false);
+  z = await zoo();
+  check(`bab12 ${tag}: closing the card with X keeps friend 1 greeted (2/8) but not fed (1/8)`, !z.card && z.greet === 2 && z.feed === 1, JSON.stringify(z));
+  await feedFriend(0, false);
+  z = await zoo();
+  check(`bab12 ${tag}: meeting the friend again offers the card again: now 2/8 fed`, z.feed === 2 && z.greet === 2, JSON.stringify(z));
+
+  // Quiz stations: the three Tantangan Pintar categories.
+  const stations = await page.evaluate(() => window.__zoo.stations());
+  for (let k = 0; k < 3; k++) {
+    await page.evaluate((k) => window.__zoo.station(k), k);
+    const opened = await until(() => window.__superglen.quiz.open, 30000);
+    const cat = await page.evaluate(() => window.__superglen.quiz.category);
+    check(`bab12 ${tag}: station ${k + 1} (${stations[k].category}) opens a Tantangan Pintar of that category`, opened && cat === stations[k].category, `${opened} ${cat}`);
+    if (k === 0) await pic('zoo-quiz');
+    for (let t = 0; t < 200; t++) { if (!(await quizBotStep(page, touch ? 'touch' : 'desktop'))) break; await sleep(160); }
+    await until(() => window.__zoo.state().busy === false, 30000);
+  }
+  z = await zoo();
+  check(`bab12 ${tag}: all 3 quiz stations completed (saved bit mask 7)`, z.quiz === 3 && (await page.evaluate(() => window.__superglen.save.data.bab12.quiz)) === 7, JSON.stringify(z));
+
+  // Greet + feed the remaining friends.
+  for (const i of [1, 2, 3, 4, 5, 6]) {
+    const rr = await feedFriend(i, false);
+    if (!rr.ok) check(`bab12 ${tag}: friend ${i} card opened`, false, JSON.stringify(await zoo()));
+    if (i === 3) await pic('zoo-half');
+  }
+  await until(() => window.__zoo.state().party !== 'idle', 30000);
+  z = await zoo();
+  check(`bab12 ${tag}: 8 of 8 greeted and fed -> Pesta Sahabat starts`, z.greet === 8 && z.feed === 8 && (z.party === 'running' || z.party === 'done'), JSON.stringify(z));
+  // Advance the party dialogs while the friends gather; take a picture when the big title shows.
+  let shotParty = false;
+  const tParty = Date.now();
+  for (let t = 0; Date.now() - tParty < 300000 && (await zoo()).party !== 'done'; t++) {
+    if (await page.evaluate(() => window.__superglen.dialog.open)) await page.keyboard.press('Enter');
+    if (!shotParty && (await page.evaluate(() => { const e = document.querySelector('.zoo-title'); return !!e && e.classList.contains('show'); }))) {
+      shotParty = true;
+      await sleep(1200);
+      await pic('zoo-party');
+    }
+    await sleep(150);
+  }
+  z = await zoo();
+  check(`bab12 ${tag}: the celebration showed the title "Superglen Part 2: Selesai!"`, shotParty);
+  check(`bab12 ${tag}: party is done and bab12 is saved as finished`, z.party === 'done' && (await page.evaluate(() => window.__superglen.save.isChapterDone('bab12'))), JSON.stringify(z));
+  await until(() => window.__superglen.save.isChapterDone('bab12-outro'), 180000);
+  s = await info();
+  const guide = await page.evaluate(() => [...document.querySelectorAll('#ui div')].some((d) => /Gerbang KOTA BOTANICA/.test(d.textContent) && d.children.length === 0));
+  check(`bab12 ${tag}: the way home: golden beam on the KOTA BOTANICA gate (z ~ 32) and a screen ribbon`, s.obj.active && s.obj.z > 30 && s.obj.z < 33.5 && guide && (await page.evaluate(() => window.__superglen.save.isChapterDone('bab12-outro'))), JSON.stringify({ o: s.obj, guide }));
+  await pic('zoo-after');
+
+  // Return to the city through the gate; the zoo gate stays open there.
+  await page.evaluate(() => window.__superglen.placePlayer(0, 31.9));
+  await sleep(600);
+  if (!touch) {
+    // Desktop only checks that the gate starts the trip (loading the whole city at 1280x720 exhausts this sandbox's memory); the phone run completes it.
+    let started = false;
+    for (let t = 0; t < 10 && !started; t++) {
+      await page.keyboard.press('e');
+      await sleep(800);
+      started = await page.evaluate(() => window.__superglen.loading || window.__superglen.level === 'kota').catch(() => true);
+    }
+    check(`bab12 ${tag}: the KOTA BOTANICA gate starts the trip back to the city`, started);
+    return;
+  }
+  await pressUntilLevel('kota');
+  await sleep(1500);
+  s = await info();
+  const pos = await page.evaluate(() => ({ x: window.__superglen.player.x, z: window.__superglen.player.z }));
+  check(`bab12 ${tag}: the gate returns to Kota Botanica in front of the zoo gate (z ~ -98.5), Chapter 12 no longer runs`, s.lvl === 'kota' && Math.abs(pos.z + 98.5) < 3 && s.li.ch12Step === undefined, JSON.stringify({ l: s.lvl, pos, st: s.li.ch12Step }));
+}
+
 // ---- Stale-version guard (group `version`): fetch of version.json stubbed per scenario ------------------------------------------
 const versionStub = (mode) => `(() => {
   const real = window.fetch.bind(window);
@@ -13443,6 +13656,8 @@ async function main() {
     results.push(await runScenario(browser, 'gamepad-noapi', { viewport: { width: 1280, height: 720 }, initScript: () => { Object.defineProperty(Navigator.prototype, 'getGamepads', { value: undefined, configurable: true }); } }, (p, c) => gamepadNoneScenario(p, c, true), '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'gamepad-debug', { viewport: { width: 1280, height: 720 }, initScript: PAD_STUB }, gamepadDebugScenario, '?level=kota&fps=0&reset=1&pad=debug'));
 
+    results.push(await runScenario(browser, 'bab12', { viewport: { width: 1280, height: 720 } }, (p, c) => bab12Scenario(p, c, false), '?level=kebun-binatang&free=1&reset=1&fps=0'));
+    results.push(await runScenario(browser, 'bab12-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, initScript: bab12Init }, (p, c) => bab12Scenario(p, c, true), '?fps=0'));
     results.push(await runScenario(browser, 'kota', { viewport: { width: 1280, height: 720 } }, kotaDesktopScenario, '?level=kota&fps=0'));
     results.push(await runScenario(browser, 'kota-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, kotaTouchScenario, '?level=kota&fps=0'));
     results.push(await runScenario(browser, 'kota-perf', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, kotaPerfScenario, '?level=kota&fps=0'));
