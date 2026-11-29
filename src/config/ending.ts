@@ -12,8 +12,8 @@ export const Ending = {
   titleLogo: 'img/logo.webp',
   titleText: 'SUPERGLEN',
   titleSeconds: 4.6,
-  endText: 'Superglen Part 1: Selesai',
-  endSeconds: 4.8,
+  endText: 'Part 1 Selesai — Petualangan Berlanjut!',
+  endSeconds: 5.0,
   /** Credit music: public/audio/music/credits.mp3 (scene 'kredit'; missing file = silence). Fade in at the start, fade out at the end (s). */
   musicFadeIn: 3,
   musicFadeOut: 3.5,
