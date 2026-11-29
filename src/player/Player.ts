@@ -403,10 +403,12 @@ export class Player {
   /** Optional external locomotion override (used by lane-runner mini-games). Cleared on level load via placeAt or clearExternalPose. */
   private externalDrive = false;
   private extTiltZ = 0;
+  private extFlying = false;
+  private extAura = 0;
 
   /**
    * Drive the player's pose directly from a mini-game (skipping the Rapier character controller)
-   * while preserving 60 Hz interpolation, Avatar running/jumping animations, aura, and ground shadow.
+   * while preserving 60 Hz interpolation, Avatar running/jumping/flying animations, aura, and ground shadow.
    */
   setExternalPose(
     x: number,
@@ -418,6 +420,8 @@ export class Player {
     vy: number,
     tiltZ = 0,
     snap = false,
+    extFlying = false,
+    extAura = 0,
   ): void {
     this.externalDrive = true;
     const cy = feetY + CENTER_TO_FEET + C.skinOffset;
@@ -442,12 +446,22 @@ export class Player {
     this.groundY = 0;
     this.airHeight = Math.max(0, feetY);
     this.extTiltZ = tiltZ;
+    this.extFlying = extFlying;
+    this.extAura = extAura;
+  }
+
+  /** Trigger Superglen's iconic Barongsai forward flip during an external-pose mini-game. */
+  triggerExternalFlip(): void {
+    this.spinning = true;
+    this.spinT = 0;
   }
 
   /** Restore normal Rapier character controller movement after an external-pose mini-game. */
   clearExternalPose(): void {
     this.externalDrive = false;
     this.extTiltZ = 0;
+    this.extFlying = false;
+    this.extAura = 0;
   }
 
   fixedUpdate(dt: number, cameraYaw: number): void {
@@ -1218,7 +1232,7 @@ export class Player {
     }
     // Rhythm aura and body glow follow the level smoothly.
     {
-      const target = this._mode === 'superglen' ? this.rhythm.level : 0;
+      const target = this._mode === 'superglen' ? Math.max(this.rhythm.level, this.extAura) : 0;
       this.auraLevel += (target - this.auraLevel) * Math.min(1, dt * 8);
       if (this._mode !== 'superglen' && this.auraLevel < 0.01) this.auraLevel = 0;
       const al = this.auraLevel;
@@ -1245,17 +1259,18 @@ export class Player {
 
     // Flight visuals: flames, trail, lean and hover bob (the spin flip shares the same group).
     const F = this.flight;
+    const isFly = F.isFlying || this.extFlying;
     F.updateVisual(dt, this.visualPosition, this.velocity.x, this.velocity.z, this.object.rotation.y, this.verticalVelocity);
     if (dt > 0) {
       const fs = this.figState;
       fs.speed = Math.hypot(this.velocity.x, this.velocity.z);
       fs.airborne = !this.grounded;
       fs.vy = this.verticalVelocity;
-      fs.flying = F.isFlying;
+      fs.flying = isFly;
       fs.riding = this.rideLift > 0.01;
       fs.shield = this.skills.shield.up;
       fs.tuck = this.spinning;
-      fs.power = this._mode === 'superglen' ? Math.min(1, this.rhythm.level / 4) : 0;
+      fs.power = this._mode === 'superglen' ? Math.min(1, Math.max(this.rhythm.level, this.extAura) / 4) : 0;
       const av = this.avatar;
       av.pose(dt, fs);
       // The rhythm glow and the dark fill follow the player's own material onto the animated model.
@@ -1265,7 +1280,8 @@ export class Player {
         gm.emissiveIntensity = this.bodyMat.emissiveIntensity * (this.glowing ? 1 : RIG_FILL);
       }
     }
-    this.spinGroup.rotation.set(this.spinAngle + F.tiltX, 0, F.tiltZ + this.extTiltZ);
+    const extPitch = this.extFlying ? 0.56 : 0;
+    this.spinGroup.rotation.set(this.spinAngle + F.tiltX + extPitch, 0, F.tiltZ + this.extTiltZ);
     this.spinGroup.position.y = CENTER_TO_FEET + F.bob + this.rideLift;
 
     // Blob shadow on the ground below: shrinks and fades with height.
@@ -1274,7 +1290,7 @@ export class Player {
       this.shadow.visible = true;
       this.shadow.position.set(this.visualPosition.x, this.groundY + 0.03, this.visualPosition.z);
       // While flying the blob is the child's depth cue: it stays larger and darker than a jump shadow.
-      const fly = F.isFlying ? 1 : 0;
+      const fly = isFly ? 1 : 0;
       this.shadow.scale.setScalar(SHADOW_BASE_RADIUS * (1 - (0.35 - 0.12 * fly) * k));
       this.shadowMat.opacity = 0.42 - (0.2 - 0.07 * fly) * k;
     } else {

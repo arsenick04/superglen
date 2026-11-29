@@ -691,9 +691,26 @@ export class OrchardLevel implements Level {
     this.statCoinsEl = root.querySelector('.sg-h-fcoins')!;
     this.backBtnEl = root.querySelector('.sg-harv-cta.back')!;
 
-    root.querySelector('.sg-harv-exit')!.addEventListener('click', () => this.exitOrchard());
-    root.querySelector('.sg-harv-cta.again')!.addEventListener('click', () => this.startHarvestCountdown(false));
-    this.backBtnEl.addEventListener('click', () => this.exitOrchard());
+    const bindAction = (el: Element, fn: () => void): void => {
+      el.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        fn();
+      });
+      el.addEventListener('keydown', (e) => {
+        const ke = e as KeyboardEvent;
+        if (ke.code === 'Enter' || ke.code === 'Space') {
+          ke.preventDefault();
+          fn();
+        }
+      });
+    };
+    for (const ev of ['pointerdown', 'pointerup', 'mousedown', 'touchstart'] as const) {
+      this.finishEl.addEventListener(ev, (e) => e.stopPropagation());
+    }
+    bindAction(root.querySelector('.sg-harv-exit')!, () => this.exitOrchard());
+    bindAction(root.querySelector('.sg-harv-cta.again')!, () => this.startHarvestCountdown(false));
+    bindAction(this.backBtnEl, () => this.exitOrchard());
 
     this.refreshBestLabel();
   }

@@ -187,7 +187,7 @@
 .sg-harv-finish {
   position: fixed;
   inset: 0;
-  z-index: 5;
+  z-index: 20;
   background: rgba(10, 26, 18, 0.68);
   backdrop-filter: blur(6px);
   display: none;

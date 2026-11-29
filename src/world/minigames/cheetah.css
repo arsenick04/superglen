@@ -163,6 +163,11 @@
   transform: translateX(-50%) scale(1);
 }
 
+.sg-race-gate-prompt.focus {
+  border-color: #00f5d4;
+  box-shadow: 0 0 0 4px rgba(0, 245, 212, 0.32), 0 10px 28px rgba(0, 0, 0, 0.44);
+}
+
 .sg-race-gate-prompt small {
   display: block;
   font-size: 12px;
@@ -171,6 +176,29 @@
   letter-spacing: 1px;
   text-transform: uppercase;
   margin-bottom: 2px;
+}
+
+/* Active power-up indicator (Terbang Superglen / Lompat Barongsai) */
+.sg-race-power {
+  position: absolute;
+  top: max(64px, calc(env(safe-area-inset-top) + 52px));
+  right: max(12px, env(safe-area-inset-right));
+  padding: 6px 14px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #f59e0b, #eab308);
+  border: 2.5px solid #fff;
+  color: #fff;
+  font-weight: 900;
+  font-size: clamp(13px, 2.6vw, 17px);
+  box-shadow: 0 6px 16px rgba(245, 158, 11, 0.45);
+  display: none;
+  white-space: nowrap;
+}
+
+.sg-race-power.show {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
 }
 
 /* Flash toast (TURBO!, PINTAR!, etc.) */
@@ -294,25 +322,23 @@
   opacity: 0;
 }
 
-/* Finish celebration modal */
+/* Finish celebration modal (above all race HUD markers; display:none/flex avoids opacity stalls) */
 .sg-race-finish {
   position: fixed;
   inset: 0;
-  background: rgba(8, 18, 34, 0.68);
+  z-index: 20;
+  background: rgba(8, 18, 34, 0.72);
   backdrop-filter: blur(6px);
-  display: flex;
+  display: none;
   align-items: center;
   justify-content: center;
   pointer-events: auto;
-  opacity: 0;
-  visibility: hidden;
-  transition: opacity 260ms ease;
   padding: 16px;
 }
 
 .sg-race-finish.show {
+  display: flex;
   opacity: 1;
-  visibility: visible;
 }
 
 .sg-race-card {
@@ -394,6 +420,7 @@
   font-weight: 900;
   font-size: 16px;
   cursor: pointer;
+  touch-action: manipulation;
   color: #fff;
   box-shadow: 0 6px 16px rgba(0, 0, 0, 0.3);
 }
