@@ -487,7 +487,7 @@ export class QuizPanel {
       this.state = 'answering';
       this.element.dataset.state = 'answering';
     });
-    this.after(T.bubbleBack, () => {
+    this.after(help ? T.bubbleBack + 1.5 : T.bubbleBack, () => {
       if (this.state === 'answering') this.setBubble(cur.q.prompt);
     });
   }

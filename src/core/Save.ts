@@ -61,7 +61,7 @@ export interface SlotSummary {
   savedAt: number;
 }
 
-const PLACES: Record<string, string> = { kota: 'Kota', lab: 'Lab', bab2: 'Hangar Lab', ending: 'Kota', 'forest-training': 'Hutan', 'forest-rescue': 'Hutan', 'forest-firefight': 'Hutan', 'battle-gorilla': 'Hutan', savana: 'Padang Savana', 'kebun-buah': 'Kebun Buah', pantai: 'Pantai Botanica', 'shark-swim': 'Pantai Botanica' };
+const PLACES: Record<string, string> = { kota: 'Kota', lab: 'Lab', bab2: 'Hangar Lab', ending: 'Kota', 'forest-training': 'Hutan', 'forest-rescue': 'Hutan', 'forest-firefight': 'Hutan', 'battle-gorilla': 'Hutan', savana: 'Padang Savana', 'kebun-buah': 'Kebun Buah', pantai: 'Pantai Botanica', 'shark-swim': 'Pantai Botanica', 'kebun-binatang': 'Kebun Binatang' };
 
 function summarize(slot: number, d: SaveData): SlotSummary {
   let chapter = 1;
@@ -215,6 +215,11 @@ export interface SaveData {
   bab10: { step: string; clue: number };
   /** Chapter 11 ("Gelombang Hiu Biru", Pantai Botanica) progress: `step` is '' (meet Aara), 'shells' (follow 3 glowing shells), 'beach' (enter Pantai Botanica) (finished = 'bab11' in `chaptersDone`). */
   bab11: { step: string; clue: number };
+  /**
+   * Chapter 12 ("Pesta Sahabat", Kebun Binatang Botanica) progress: `step` is '' (meet Aara), 'clues' (follow 3 city clues), 'zoo' (enter the zoo), 'play' (inside, the welcome is over)
+   * (finished = 'bab12' in `chaptersDone`). `greet` / `feed` / `quiz` are bit masks over the 8 zoo friends (bit i = friend i greeted / fed / quiz station done).
+   */
+  bab12: { step: string; clue: number; greet: number; feed: number; quiz: number };
   /** Toko Mainan: what the child owns and what is worn / used now (see `isOwned`, `own`, `equip` below). */
   inventory: InventorySave;
   /** Glen's hearts (1..Combat.hearts.max; running out refills at the Rumah Sakit, so 0 is never saved). */
@@ -355,6 +360,7 @@ function defaults(): SaveData {
     bab9: { step: '', clue: 0 },
     bab10: { step: '', clue: 0 },
     bab11: { step: '', clue: 0 },
+    bab12: { step: '', clue: 0, greet: 0, feed: 0, quiz: 0 },
     inventory: defaultInventory(),
     hearts: Combat.hearts.max,
     tips: [],
@@ -439,6 +445,15 @@ function sanitize(raw: unknown): SaveData {
     const b = r.bab10 as Record<string, unknown>;
     if (typeof b.step === 'string' && ['', 'fruits', 'orchard'].includes(b.step)) out.bab10.step = b.step;
     if (typeof b.clue === 'number' && Number.isInteger(b.clue) && b.clue >= 0 && b.clue <= 3) out.bab10.clue = b.clue;
+  }
+  if (typeof r.bab12 === 'object' && r.bab12 !== null) {
+    const b = r.bab12 as Record<string, unknown>;
+    if (typeof b.step === 'string' && ['', 'clues', 'zoo', 'play'].includes(b.step)) out.bab12.step = b.step;
+    if (typeof b.clue === 'number' && Number.isInteger(b.clue) && b.clue >= 0 && b.clue <= 3) out.bab12.clue = b.clue;
+    for (const k of ['greet', 'feed', 'quiz'] as const) {
+      const v = b[k];
+      if (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= 255) out.bab12[k] = v;
+    }
   }
   if (typeof r.bab11 === 'object' && r.bab11 !== null) {
     const b = r.bab11 as Record<string, unknown>;
@@ -878,6 +893,12 @@ export class SaveStore {
   /** Chapter 11 progress (see `SaveData.bab11`). */
   setBab11(step: string, clue: number): void {
     this.data.bab11 = { step, clue };
+    this.persist();
+  }
+
+  /** Chapter 12 progress (see `SaveData.bab12`). */
+  setBab12(patch: Partial<SaveData['bab12']>): void {
+    this.data.bab12 = { ...this.data.bab12, ...patch };
     this.persist();
   }
 

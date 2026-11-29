@@ -65,7 +65,7 @@ export const BAB4_LINES = {
   glenTaman: { id: 'bab4_glen_taman', speaker: 'glen', text: 'Ayo kita ke taman! Kita survei dikit!' },
   aaraTaman: { id: 'bab4_aara_taman', speaker: 'aara', text: 'Lihat! Ada papan petunjuk. Ayo kita baca!' },
   aaraBaca: { id: 'bab4_aara_baca', speaker: 'aara', text: 'Baca katanya! Tekan gambar pengeras suara kalau mau mendengarnya.' },
-  aaraPapan: { id: 'bab4_aara_papan', speaker: 'aara', text: 'Dekati papan itu, lalu tekan tombol tangan.' },
+  aaraPapan: { id: 'bab4_aara_papan', speaker: 'aara', text: 'Dekati papan itu, lalu tekan tombol aksi.' },
   aaraBola: { id: 'bab4_aara_bola', speaker: 'aara', text: 'Betul! Tempat bermain berkilau. Ayo ke sana!' },
   aaraPohon: { id: 'bab4_aara_pohon', speaker: 'aara', text: 'Hebat! Pohonnya berkilau. Ayo ke sana!' },
   aaraKolam: { id: 'bab4_aara_kolam', speaker: 'aara', text: 'Pintar! Kolamnya berkilau. Ayo ke sana!' },

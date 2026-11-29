@@ -248,8 +248,8 @@
     "id": "bab2_nino_coba_lagi",
     "speaker": "nino",
     "lang": "id",
-    "text": "Hampir! Coba lagi.",
-    "delivery": "[encouraging] Hampir! Coba lagi, ya."
+    "text": "Hmm, belum tepat. Coba lagi ya!",
+    "delivery": "[warm] Hmm, belum tepat. Coba lagi ya!"
   },
   {
     "id": "bab2_nino_hebat",
@@ -297,15 +297,15 @@
     "id": "quiz_nino_hampir",
     "speaker": "nino",
     "lang": "id",
-    "text": "Hampir! Coba lagi.",
-    "delivery": "[encouraging] Hampir! Coba lagi, ya."
+    "text": "Hmm, belum tepat. Coba lagi ya!",
+    "delivery": "[warm] Hmm, belum tepat. Coba lagi ya!"
   },
   {
     "id": "quiz_nino_tinggal",
     "speaker": "nino",
     "lang": "id",
-    "text": "Ini dia! Ketuk yang ini ya.",
-    "delivery": "[cheerful] Ini dia! Ketuk yang ini ya."
+    "text": "Belum tepat. Tinggal satu, ketuk yang bersinar ya!",
+    "delivery": "[warm] Belum tepat. Tinggal satu, ketuk yang bersinar ya!"
   },
   {
     "id": "quiz_nino_hebat",
@@ -801,8 +801,8 @@
     "id": "bab4_aara_papan",
     "speaker": "aara",
     "lang": "id",
-    "text": "Dekati papan itu, lalu tekan tombol tangan.",
-    "delivery": "[cheerful] Dekati papan itu, lalu tekan tombol tangan."
+    "text": "Dekati papan itu, lalu tekan tombol aksi.",
+    "delivery": "[cheerful] Dekati papan itu, lalu tekan tombol aksi."
   },
   {
     "id": "bab4_aara_bola",
@@ -913,8 +913,8 @@
     "id": "nino_coba_01",
     "speaker": "nino",
     "lang": "id",
-    "text": "Hampir! Coba lagi, ya.",
-    "delivery": "[warm] Hampir! Coba lagi, ya."
+    "text": "Hmm, belum tepat. Coba lagi ya!",
+    "delivery": "[warm] Hmm, belum tepat. Coba lagi ya!"
   },
   {
     "id": "nino_coba_02",
@@ -927,8 +927,8 @@
     "id": "nino_coba_03",
     "speaker": "nino",
     "lang": "id",
-    "text": "Hampir sekali! Ayo coba lagi.",
-    "delivery": "[playful] Hampir sekali! Ayo coba lagi."
+    "text": "Belum tepat, tidak apa-apa. Ayo coba lagi!",
+    "delivery": "[warm] Belum tepat, tidak apa-apa. Ayo coba lagi!"
   },
   {
     "id": "nino_coba_04",
@@ -1501,8 +1501,8 @@
     "id": "forest_nino_rescue_ten",
     "speaker": "nino",
     "lang": "id",
-    "text": "Selamatkan sepuluh monyet dari atas pohon. Dekati mereka, lalu tekan tangan. Jangan menyentuh tanah! Kalau jatuh, penyelamatan diulang dari awal.",
-    "delivery": "[encouraging] Selamatkan sepuluh monyet dari atas pohon. Dekati mereka, lalu tekan tangan. [serious] Jangan menyentuh tanah! [warm] Kalau jatuh, penyelamatan diulang dari awal."
+    "text": "Selamatkan sepuluh monyet dari atas pohon. Dekati mereka, lalu tekan tombol aksi. Jangan menyentuh tanah! Kalau jatuh, penyelamatan diulang dari awal.",
+    "delivery": "[encouraging] Selamatkan sepuluh monyet dari atas pohon. Dekati mereka, lalu tekan tombol aksi. [serious] Jangan menyentuh tanah! [warm] Kalau jatuh, penyelamatan diulang dari awal."
   },
   {
     "id": "forest_glen_monkeys_safe",
@@ -1697,8 +1697,8 @@
     "id": "aara_nino_coba_01",
     "speaker": "aara",
     "lang": "id",
-    "text": "Hampir! Coba lagi, ya.",
-    "delivery": "[warm] Hampir! Coba lagi, ya."
+    "text": "Hmm, belum tepat. Coba lagi ya!",
+    "delivery": "[warm] Hmm, belum tepat. Coba lagi ya!"
   },
   {
     "id": "aara_nino_coba_02",
@@ -1711,8 +1711,8 @@
     "id": "aara_nino_coba_03",
     "speaker": "aara",
     "lang": "id",
-    "text": "Hampir sekali! Ayo coba lagi.",
-    "delivery": "[playful] Hampir sekali! Ayo coba lagi."
+    "text": "Belum tepat, tidak apa-apa. Ayo coba lagi!",
+    "delivery": "[warm] Belum tepat, tidak apa-apa. Ayo coba lagi!"
   },
   {
     "id": "aara_nino_coba_04",
@@ -1732,8 +1732,8 @@
     "id": "aara_quiz_nino_tinggal",
     "speaker": "aara",
     "lang": "id",
-    "text": "Ini dia! Ketuk yang ini ya.",
-    "delivery": "[cheerful] Ini dia! Ketuk yang ini ya."
+    "text": "Belum tepat. Tinggal satu, ketuk yang bersinar ya!",
+    "delivery": "[warm] Belum tepat. Tinggal satu, ketuk yang bersinar ya!"
   },
   {
     "id": "aara_quiz_nino_kepingan",
@@ -2182,5 +2182,131 @@
     "lang": "id",
     "text": "Hebat, {nama}! Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu! Kamu juga bisa latihan renang lagi di Ruang Latihan kapan saja!",
     "delivery": "[proud] Hebat, {nama}! [cheerful] Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu! Kamu juga bisa latihan renang lagi di Ruang Latihan kapan saja!"
+  },
+  {
+    "id": "bab12_kota_1",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Halo {nama}! Aku punya kabar gembira! Semua sahabat hewan kita sekarang tinggal di taman baru, Kebun Binatang Botanica!",
+    "delivery": "[cheerful] Halo {nama}! Aku punya kabar gembira! Semua sahabat hewan kita sekarang tinggal di taman baru, Kebun Binatang Botanica!"
+  },
+  {
+    "id": "bab12_kota_2",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Mereka mengundang kita ke Pesta Sahabat! Di Jalan Utara ada jejak cakar, bulu, dan daun yang menunjukkan jalannya!",
+    "delivery": "[excited] Mereka mengundang kita ke Pesta Sahabat! Di Jalan Utara ada jejak cakar, bulu, dan daun yang menunjukkan jalannya!"
+  },
+  {
+    "id": "bab12_kota_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Ayo, {nama}! Ikuti jejak cakar, bulu, dan daun di Jalan Utara sampai Gerbang Kebun Binatang Botanica!",
+    "delivery": "[cheerful] Ayo, {nama}! Ikuti jejak cakar, bulu, dan daun di Jalan Utara sampai Gerbang Kebun Binatang Botanica!"
+  },
+  {
+    "id": "bab12_clue_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Jejak cakar! Pasti ada sahabat yang menunggu di ujung Jalan Utara!",
+    "delivery": "[amazed] Jejak cakar! Pasti ada sahabat yang menunggu di ujung Jalan Utara!"
+  },
+  {
+    "id": "bab12_clue_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Bulu yang cantik! Kita makin dekat dengan taman!",
+    "delivery": "[cheerful] Bulu yang cantik! Kita makin dekat dengan taman!"
+  },
+  {
+    "id": "bab12_clue_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Daun hijau! Gerbang Kebun Binatang Botanica ada di depan kita!",
+    "delivery": "[excited] Daun hijau! Gerbang Kebun Binatang Botanica ada di depan kita!"
+  },
+  {
+    "id": "bab12_zoo_1",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Selamat datang di Kebun Binatang Botanica, {nama}! Lihat, semua sahabat kita ada di sini!",
+    "delivery": "[excited] Selamat datang di Kebun Binatang Botanica, {nama}! Lihat, semua sahabat kita ada di sini!"
+  },
+  {
+    "id": "bab12_zoo_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Sapa setiap sahabat, lalu beri kudapan sehat yang cocok untuknya. Kalau semua sudah, kita mulai Pesta Sahabat!",
+    "delivery": "[cheerful] Sapa setiap sahabat, lalu beri kudapan sehat yang cocok untuknya. Kalau semua sudah, kita mulai Pesta Sahabat!"
+  },
+  {
+    "id": "bab12_zoo_3",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Ada juga tiga Pos Tantangan Pintar di taman. Coba jawab pertanyaannya, ya!",
+    "delivery": "[cheerful] Ada juga tiga Pos Tantangan Pintar di taman. Coba jawab pertanyaannya, ya!"
+  },
+  {
+    "id": "bab12_pos_hewan",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Ini Pos Tantangan Hewan! Ayo coba jawab, {nama}!",
+    "delivery": "[cheerful] Ini Pos Tantangan Hewan! Ayo coba jawab, {nama}!"
+  },
+  {
+    "id": "bab12_pos_mandarin",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Ini Pos Tantangan Mandarin! Ayo belajar bersama, {nama}!",
+    "delivery": "[cheerful] Ini Pos Tantangan Mandarin! Ayo belajar bersama, {nama}!"
+  },
+  {
+    "id": "bab12_pos_membaca",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Ini Pos Tantangan Membaca! Siap membaca, {nama}?",
+    "delivery": "[cheerful] Ini Pos Tantangan Membaca! Siap membaca, {nama}?"
+  },
+  {
+    "id": "bab12_half",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Hebat! Sudah separuh sahabat yang kita beri kudapan!",
+    "delivery": "[proud] Hebat! Sudah separuh sahabat yang kita beri kudapan!"
+  },
+  {
+    "id": "bab12_party_1",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Semua sahabat sudah kita sapa dan kenyang! Waktunya Pesta Sahabat, {nama}!",
+    "delivery": "[excited] Semua sahabat sudah kita sapa dan kenyang! Waktunya Pesta Sahabat, {nama}!"
+  },
+  {
+    "id": "bab12_party_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Hore! Kota Botanica dan semua sahabat hewan sekarang hidup rukun. Terima kasih, {nama}, kamu pahlawan yang baik hati!",
+    "delivery": "[proud] Hore! Kota Botanica dan semua sahabat hewan sekarang hidup rukun. Terima kasih, {nama}, kamu pahlawan yang baik hati!"
+  },
+  {
+    "id": "bab12_party_3",
+    "speaker": "glen",
+    "lang": "id",
+    "text": "Aku senang sekali punya banyak sahabat!",
+    "delivery": "[excited] Aku senang sekali punya banyak sahabat!"
+  },
+  {
+    "id": "bab12_outro_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Perjalanan Part 2 selesai, {nama}! Kamu boleh bermain di taman sesukamu. Kalau mau pulang, lewat gerbang biru di dekat pintu masuk!",
+    "delivery": "[proud] Perjalanan Part 2 selesai, {nama}! Kamu boleh bermain di taman sesukamu. Kalau mau pulang, lewat gerbang biru di dekat pintu masuk!"
+  },
+  {
+    "id": "bab12_outro_2",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Sampai jumpa di petualangan berikutnya, {nama}! Semua sahabat akan selalu menunggumu di sini!",
+    "delivery": "[cheerful] Sampai jumpa di petualangan berikutnya, {nama}! Semua sahabat akan selalu menunggumu di sini!"
   }
 ]

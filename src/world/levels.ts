@@ -21,6 +21,7 @@ import { SavanaHubLevel } from './minigames/SavanaHubLevel';
 import { OrchardLevel } from './minigames/OrchardLevel';
 import { BeachHubLevel } from './minigames/BeachHubLevel';
 import { SharkSwimLevel } from './minigames/SharkSwimLevel';
+import { ZooLevel } from './zoo/ZooLevel';
 
 /**
  * Level that loads when the URL has no (valid) `?level=<id>` and nothing is saved yet (Chapter 1 starts in the city).
@@ -60,6 +61,8 @@ export const LEVELS: Readonly<Record<string, LevelFactory>> = {
   pantai: () => new BeachHubLevel(),
   /** Chapter 11 / Mini-game 3: 3-lane ocean swimming race vs Hiu Biru with Gerbang Pintar Inggris & Rekor Waktu. */
   'shark-swim': () => new SharkSwimLevel(),
+  /** Part 2 Map 4: Kebun Binatang / Taman Sahabat Botanica (Chapter 12: greet, feed and party with all friends). */
+  'kebun-binatang': () => new ZooLevel(),
   /** Inside the old Barongsai building: the rest of Chapter 1, Nino's lab. */
   lab: () => new Bab1Level('lab'),
   bab2: () => new Bab2Level(),

@@ -4,11 +4,11 @@ import { CITY, CITY_LAYOUT, DISTRICTS, type DistrictId } from './CityData';
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 
 /** Landmark kinds that get an icon (the old Barongsai building is separate: only after it was found). */
-type Glyph = 'tower' | 'school' | 'bank' | 'hospital' | 'gudang' | 'home' | 'secret' | 'pasar';
+type Glyph = 'tower' | 'school' | 'bank' | 'hospital' | 'gudang' | 'home' | 'secret' | 'pasar' | 'zoo';
 /** One big emoji per landmark: a child recognises a picture long before a symbol. */
-const EMOJI: Record<Glyph, string> = { tower: '\u{1F5FC}', school: '\u{1F3EB}', bank: '\u{1F3E6}', hospital: '\u{1F3E5}', gudang: '\u{1F4E6}', home: '\u{1F3E0}', secret: '\u{1F3EF}', pasar: '\u{1F6D2}' };
+const EMOJI: Record<Glyph, string> = { tower: '\u{1F5FC}', school: '\u{1F3EB}', bank: '\u{1F3E6}', hospital: '\u{1F3E5}', gudang: '\u{1F4E6}', home: '\u{1F3E0}', secret: '\u{1F3EF}', pasar: '\u{1F6D2}', zoo: '\u{1F992}' };
 /** Landmarks the child needs on the small map; towers and the warehouse only show on the big one. */
-const MINI_GLYPHS: ReadonlySet<Glyph> = new Set<Glyph>(['school', 'bank', 'hospital', 'home', 'secret', 'pasar']);
+const MINI_GLYPHS: ReadonlySet<Glyph> = new Set<Glyph>(['school', 'bank', 'hospital', 'home', 'secret', 'pasar', 'zoo']);
 /** Landmarks that get a name label on the big map. */
 const LABELLED: ReadonlySet<Glyph> = new Set<Glyph>(['school', 'bank', 'hospital', 'home', 'secret', 'pasar', 'gudang']);
 /** Where each district name goes on the big map (world x, z). */
@@ -55,6 +55,9 @@ export class CityMap implements MapSource {
 
   /** Objective star (set by the level); undefined = follow the objective beam. */
   goal: (() => { x: number; z: number } | null) | undefined = undefined;
+
+  /** Kebun Binatang Botanica gateway icon (set once Chapter 12 has opened; null = not shown yet). */
+  zoo: { x: number; z: number } | null = null;
 
   constructor(private readonly found: () => boolean) {}
 
@@ -141,6 +144,7 @@ export class CityMap implements MapSource {
     if (big) for (const b of this.d3?.bikes() ?? []) this.bikeGlyph(g, X(b.x), Z(b.z), R * 0.6);
     for (const m of this.marks) if (big || MINI_GLYPHS.has(m.glyph)) this.glyph(g, X(m.x), Z(m.z), big && m.glyph === 'tower' ? R * 0.75 : R, m.glyph, m.color);
     if (sec) this.glyph(g, X(sec.x), Z(sec.z), R * 1.1, 'secret', 0xffc928);
+    if (this.zoo) this.glyph(g, X(this.zoo.x), Z(this.zoo.z), R * 1.05, 'zoo', 0x51cf66);
 
     if (this.d3) {
       for (const q of this.d3.residents()) this.questGlyph(g, X(q.x), Z(q.z), R * (big ? 0.6 : 0.5));
@@ -176,6 +180,7 @@ export class CityMap implements MapSource {
       };
       for (const m of this.marks) if (m.name && LABELLED.has(m.glyph)) label(m.glyph === 'school' ? 'Sekolah Glen' : m.name, X(m.x), Z(m.z) + R * 1.65);
       if (sec) label('Gedung Tua', X(sec.x), Z(sec.z) + R * 1.8);
+      if (this.zoo) label('Kebun Binatang', X(this.zoo.x), Z(this.zoo.z) + R * 1.75);
       // District names at fixed spots away from the landmarks; long ones shrink to fit.
       g.fillStyle = '#6b4a2a';
       g.lineJoin = 'round';

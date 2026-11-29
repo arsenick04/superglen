@@ -71,7 +71,11 @@ export type Arrival =
   /** City: beside the Shark Swim Replay Arch in Alun-Alun. */
   | 'sharkArch'
   /** Training room: beside the Balap Renang Hiu Biru station. */
-  | 'trainingShark';
+  | 'trainingShark'
+  /** City: beside the North Road gate leading to Kebun Binatang Botanica. */
+  | 'zooGate'
+  /** Kebun Binatang Botanica: entering from Kota Botanica. */
+  | 'zooFromKota';
 
 let pending: { level: string; arrival: Arrival } | null = null;
 

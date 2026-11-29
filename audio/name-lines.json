@@ -858,6 +858,116 @@
     "bab11_outro_2_g",
     "bab11_outro_2_sg"
    ]
+  },
+  {
+   "id": "bab12_kota_1",
+   "speaker": "aara",
+   "template": "Halo {nama}! Aku punya kabar gembira! Semua sahabat hewan kita sekarang tinggal di taman baru, Kebun Binatang Botanica!",
+   "delivery": "[cheerful] Halo {nama}! Aku punya kabar gembira! Semua sahabat hewan kita sekarang tinggal di taman baru, Kebun Binatang Botanica!",
+   "file": "src/world/kota/Chapter12.ts",
+   "clips": [
+    "bab12_kota_1_g",
+    "bab12_kota_1_sg"
+   ]
+  },
+  {
+   "id": "bab12_kota_3",
+   "speaker": "nino",
+   "template": "Ayo, {nama}! Ikuti jejak cakar, bulu, dan daun di Jalan Utara sampai Gerbang Kebun Binatang Botanica!",
+   "delivery": "[cheerful] Ayo, {nama}! Ikuti jejak cakar, bulu, dan daun di Jalan Utara sampai Gerbang Kebun Binatang Botanica!",
+   "file": "src/world/kota/Chapter12.ts",
+   "clips": [
+    "bab12_kota_3_g",
+    "bab12_kota_3_sg"
+   ]
+  },
+  {
+   "id": "bab12_zoo_1",
+   "speaker": "aara",
+   "template": "Selamat datang di Kebun Binatang Botanica, {nama}! Lihat, semua sahabat kita ada di sini!",
+   "delivery": "[excited] Selamat datang di Kebun Binatang Botanica, {nama}! Lihat, semua sahabat kita ada di sini!",
+   "file": "src/world/zoo/ZooLevel.ts",
+   "clips": [
+    "bab12_zoo_1_g",
+    "bab12_zoo_1_sg"
+   ]
+  },
+  {
+   "id": "bab12_pos_hewan",
+   "speaker": "aara",
+   "template": "Ini Pos Tantangan Hewan! Ayo coba jawab, {nama}!",
+   "delivery": "[cheerful] Ini Pos Tantangan Hewan! Ayo coba jawab, {nama}!",
+   "file": "src/world/zoo/ZooLevel.ts",
+   "clips": [
+    "bab12_pos_hewan_g",
+    "bab12_pos_hewan_sg"
+   ]
+  },
+  {
+   "id": "bab12_pos_mandarin",
+   "speaker": "aara",
+   "template": "Ini Pos Tantangan Mandarin! Ayo belajar bersama, {nama}!",
+   "delivery": "[cheerful] Ini Pos Tantangan Mandarin! Ayo belajar bersama, {nama}!",
+   "file": "src/world/zoo/ZooLevel.ts",
+   "clips": [
+    "bab12_pos_mandarin_g",
+    "bab12_pos_mandarin_sg"
+   ]
+  },
+  {
+   "id": "bab12_pos_membaca",
+   "speaker": "aara",
+   "template": "Ini Pos Tantangan Membaca! Siap membaca, {nama}?",
+   "delivery": "[cheerful] Ini Pos Tantangan Membaca! Siap membaca, {nama}?",
+   "file": "src/world/zoo/ZooLevel.ts",
+   "clips": [
+    "bab12_pos_membaca_g",
+    "bab12_pos_membaca_sg"
+   ]
+  },
+  {
+   "id": "bab12_party_1",
+   "speaker": "aara",
+   "template": "Semua sahabat sudah kita sapa dan kenyang! Waktunya Pesta Sahabat, {nama}!",
+   "delivery": "[excited] Semua sahabat sudah kita sapa dan kenyang! Waktunya Pesta Sahabat, {nama}!",
+   "file": "src/world/zoo/ZooLevel.ts",
+   "clips": [
+    "bab12_party_1_g",
+    "bab12_party_1_sg"
+   ]
+  },
+  {
+   "id": "bab12_party_2",
+   "speaker": "nino",
+   "template": "Hore! Kota Botanica dan semua sahabat hewan sekarang hidup rukun. Terima kasih, {nama}, kamu pahlawan yang baik hati!",
+   "delivery": "[proud] Hore! Kota Botanica dan semua sahabat hewan sekarang hidup rukun. Terima kasih, {nama}, kamu pahlawan yang baik hati!",
+   "file": "src/world/zoo/ZooLevel.ts",
+   "clips": [
+    "bab12_party_2_g",
+    "bab12_party_2_sg"
+   ]
+  },
+  {
+   "id": "bab12_outro_1",
+   "speaker": "nino",
+   "template": "Perjalanan Part 2 selesai, {nama}! Kamu boleh bermain di taman sesukamu. Kalau mau pulang, lewat gerbang biru di dekat pintu masuk!",
+   "delivery": "[proud] Perjalanan Part 2 selesai, {nama}! Kamu boleh bermain di taman sesukamu. Kalau mau pulang, lewat gerbang biru di dekat pintu masuk!",
+   "file": "src/world/zoo/ZooLevel.ts",
+   "clips": [
+    "bab12_outro_1_g",
+    "bab12_outro_1_sg"
+   ]
+  },
+  {
+   "id": "bab12_outro_2",
+   "speaker": "aara",
+   "template": "Sampai jumpa di petualangan berikutnya, {nama}! Semua sahabat akan selalu menunggumu di sini!",
+   "delivery": "[cheerful] Sampai jumpa di petualangan berikutnya, {nama}! Semua sahabat akan selalu menunggumu di sini!",
+   "file": "src/world/zoo/ZooLevel.ts",
+   "clips": [
+    "bab12_outro_2_g",
+    "bab12_outro_2_sg"
+   ]
   }
  ],
  "skipped": [

@@ -14,9 +14,9 @@ export const QuizLines = {
   /** Before a locked skill: Nino asks for a clever answer. */
   kunci: line('quiz_nino_kunci', 'Kunci ini butuh jawaban pintar!'),
   /** Wrong pick (the card wobbles and goes away). */
-  hampir: line('quiz_nino_hampir', 'Hampir! Coba lagi.'),
+  hampir: line('quiz_nino_hampir', 'Hmm, belum tepat. Coba lagi ya!'),
   /** After two wrong picks only the right card is left. */
-  tinggal: line('quiz_nino_tinggal', 'Ini dia! Ketuk yang ini ya.'),
+  tinggal: line('quiz_nino_tinggal', 'Belum tepat. Tinggal satu, ketuk yang bersinar ya!'),
   /** Right pick. */
   hebat: line('quiz_nino_hebat', 'Hebat, {nama}!'),
   /** The end screen of a challenge (coins and sticker). */

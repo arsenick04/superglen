@@ -1074,3 +1074,9 @@ Build, check:quiz dan reachability lulus. check-gorilla-pattern.mjs menguji gate
 
 Lengan model statis T-pose sekarang diberi bobot bahu halus melalui vertex shader: turun saat diam/istirahat dan terangkat sedikit ketika melompat, transisi halus; badan condong ketika bersiap. Peringatan ! diganti bidang merah penuh berkedip di kanopi (radius sama dengan hitRadius), tetap terkunci di sasaran dari windup sampai mendarat. Build dan pemeriksaan pola lulus, termasuk tes penanda tidak mengejar Glen. Render Chromium lokal pose diam/melompat diperiksa; gameplay iPhone belum diuji.
 
+
+## PR D: Chapter 12 dan Map 4 (Kebun Binatang Botanica)
+- Kota: `Chapter12.ts` (Aara di Alun-Alun utara, 3 petunjuk cakar/bulu/daun di Jalan Utara, gerbang di (0, -104), ikon peta). Aktif setelah `bab11`; gerbang tetap terbuka setelah bab12 selesai.
+- Peta 4: `src/world/zoo/` (`?level=kebun-binatang`): 8 sahabat, kartu kudapan 3 pilihan, 3 Pos Tantangan Pintar, Pesta Sahabat, judul "Superglen Part 2: Selesai!", gerbang pulang ke Kota.
+- Suara bab12 belum dibuat: jalankan `npm run audio` (id sudah ada di `audio/dialog.json` dan `audio/name-lines.json`).
+- Tes: `ONLY='bab12' node scripts/smoke-test.cjs` (desktop mulai di kebun binatang; HP jalan dari kota).
