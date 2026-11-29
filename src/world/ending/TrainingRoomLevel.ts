@@ -271,8 +271,8 @@ export class TrainingRoomLevel implements Level {
 
     this.nino = new NinoActor(ctx, -3.2, 3.2);
 
-    // Side mini-game station: Balapan Cheetah Cepat (keeps the 5 boss hologram pedestals untouched).
-    {
+    // Side mini-game station: Balapan Cheetah Cepat — unlocked ONLY after Chapter 9 story is finished!
+    if (ctx.save.isChapterDone('bab9')) {
       const cx = 9.4, cz = 4.6;
       const miniPad = new THREE.Mesh(padGeo, padMat);
       miniPad.position.set(cx - 1.8, 0.07, cz);

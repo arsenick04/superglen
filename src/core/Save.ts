@@ -61,7 +61,7 @@ export interface SlotSummary {
   savedAt: number;
 }
 
-const PLACES: Record<string, string> = { kota: 'Kota', lab: 'Lab', bab2: 'Hangar Lab', ending: 'Kota', 'forest-training': 'Hutan', 'forest-rescue': 'Hutan', 'forest-firefight': 'Hutan', 'battle-gorilla': 'Hutan' };
+const PLACES: Record<string, string> = { kota: 'Kota', lab: 'Lab', bab2: 'Hangar Lab', ending: 'Kota', 'forest-training': 'Hutan', 'forest-rescue': 'Hutan', 'forest-firefight': 'Hutan', 'battle-gorilla': 'Hutan', savana: 'Padang Savana' };
 
 function summarize(slot: number, d: SaveData): SlotSummary {
   let chapter = 1;
@@ -209,6 +209,8 @@ export interface SaveData {
   bab5: { step: string };
   /** Chapter 6 ("Tikus Rakus") progress: `step` is '' (not started), 'city' (to the Gudang Pasar), 'fight' (the big rat was met) (finished = 'bab6' in `chaptersDone`). */
   bab6: { step: string };
+  /** Chapter 9 ("Jejak Kilat", Cheetah Cepat) progress: `step` is '' (meet Aara), 'tracks' (follow 3 golden paw prints), 'savana' (enter Padang Savana) (finished = 'bab9' in `chaptersDone`). */
+  bab9: { step: string; clue: number };
   /** Toko Mainan: what the child owns and what is worn / used now (see `isOwned`, `own`, `equip` below). */
   inventory: InventorySave;
   /** Glen's hearts (1..Combat.hearts.max; running out refills at the Rumah Sakit, so 0 is never saved). */
@@ -346,6 +348,7 @@ function defaults(): SaveData {
     bab4: { step: '', clue: 0 },
     bab5: { step: '' },
     bab6: { step: '' },
+    bab9: { step: '', clue: 0 },
     inventory: defaultInventory(),
     hearts: Combat.hearts.max,
     tips: [],
@@ -420,6 +423,11 @@ function sanitize(raw: unknown): SaveData {
   if (typeof r.bab6 === 'object' && r.bab6 !== null) {
     const b = r.bab6 as Record<string, unknown>;
     if (typeof b.step === 'string' && ['', 'city', 'fight'].includes(b.step)) out.bab6.step = b.step;
+  }
+  if (typeof r.bab9 === 'object' && r.bab9 !== null) {
+    const b = r.bab9 as Record<string, unknown>;
+    if (typeof b.step === 'string' && ['', 'tracks', 'savana'].includes(b.step)) out.bab9.step = b.step;
+    if (typeof b.clue === 'number' && Number.isInteger(b.clue) && b.clue >= 0 && b.clue <= 3) out.bab9.clue = b.clue;
   }
   out.inventory = sanitizeInventory(r.inventory);
   if (typeof r.meta === 'object' && r.meta !== null) {
@@ -823,6 +831,12 @@ export class SaveStore {
   /** Chapter 6 progress (see `SaveData.bab6`). */
   setBab6(step: string): void {
     this.data.bab6 = { step };
+    this.persist();
+  }
+
+  /** Chapter 9 progress (see `SaveData.bab9`). */
+  setBab9(step: string, clue: number): void {
+    this.data.bab9 = { step, clue };
     this.persist();
   }
 

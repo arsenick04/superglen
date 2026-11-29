@@ -35,6 +35,7 @@ import { AaraActor } from './Aara';
 import { AaraFollower } from './AaraFollower';
 import { mountGlenHomeCar } from './GlenHomeCar';
 import { CheetahPortal, CHEETAH_RETURN_SPOT } from './CheetahPortal';
+import { Chapter9, SavanaCityGate, SAVANA_RETURN_SPOT } from './Chapter9';
 
 /** Recipes are CPU-only and identical on every visit: built once per page. */
 let BUILT: BuiltCity | null = null;
@@ -94,6 +95,8 @@ export class KotaLevel implements Level {
   private forestAara: AaraActor | null = null;
   private forestAaraFollower: AaraFollower | null = null;
   private cheetahPortal: CheetahPortal | null = null;
+  private savanaGate: SavanaCityGate | null = null;
+  private ch9: Chapter9 | null = null;
 
   private ctx!: LevelContext;
   /** The city's shared lit material (small story models use it: no new shader). */
@@ -181,6 +184,8 @@ export class KotaLevel implements Level {
       ctx.save.discoverLab();
     } else if (arrival === 'cheetahArch') {
       this.spawn = { ...CHEETAH_RETURN_SPOT };
+    } else if (arrival === 'savanaGate') {
+      this.spawn = { ...SAVANA_RETURN_SPOT };
     }
     else if (!sandbox && !bab1) this.spawn = { ...CITY_LAYOUT.chapter1.start };
     const P = CITY.playHalf;
@@ -312,7 +317,17 @@ export class KotaLevel implements Level {
       ctx.save.data.interlude === '' && !this.doorBeam && !(this.ch3?.active ?? false) && !(this.ch4?.active ?? false) && !(this.ch5?.active ?? false) && !(this.ch6?.active ?? false);
     if (sandbox || bab1) {
       this.d3 = new CityD3(ctx, mats.lit, this.cityMap, freeActivityOk, this.crowd);
+    }
+    const ch9Preview = new URLSearchParams(window.location.search).get('ch9') === '1';
+    const part1Done = ctx.save.isChapterDone('ending');
+    const bab9Done = ctx.save.isChapterDone('bab9');
+    // Quick replay arch in Alun-Alun appears only AFTER Chapter 9 story is completed (or debug free-roam).
+    if (sandbox || bab9Done) {
       this.cheetahPortal = new CheetahPortal(ctx, () => sandbox || freeActivityOk());
+    }
+    // East Road gateway to Padang Savana opens once Part 1 is complete (or ?ch9=1 / ?free=1).
+    if (sandbox || part1Done || ch9Preview) {
+      this.savanaGate = new SavanaCityGate(ctx, () => sandbox || bab9Done || (this.ch9?.gateReady ?? false));
     }
 
     this.life = new CityLife(ctx, this.crowd);
@@ -385,6 +400,9 @@ export class KotaLevel implements Level {
     } else if (!sandbox && ctx.save.isChapterDone('bab5') && !ctx.save.isChapterDone('bab6')) {
       if (ctx.save.data.interlude === 'snake_lab') this.startCh5();
       else if (ctx.save.data.interlude === '') this.startCh6();
+    } else if ((!sandbox && part1Done && !bab9Done) || ch9Preview) {
+      this.ch9 = new Chapter9(ctx, mats.lit, (g) => this.setGoal(g), (label, color) => this.hud.show(label, color, true));
+      this.ch9.start();
     }
 
     const info = game.debugInfo;
@@ -764,6 +782,8 @@ export class KotaLevel implements Level {
     this.elangIntro?.update(dt);
     this.forestAara?.update(dt);
     this.cheetahPortal?.update(dt);
+    this.savanaGate?.update(dt);
+    this.ch9?.update(dt);
     this.lampPool?.position.set(p.x, p.y + 4.5, p.z);
     this.stars?.update(dt, p.x, p.z);
     const info = this.ctx.game.debugInfo;
