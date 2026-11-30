@@ -73,6 +73,10 @@ export class CinematicPlayer {
   private active: CinematicId | null = null;
   private readonly loader: HTMLDivElement;
   private running = false;
+  /** The single <video> element has played audibly once inside a user gesture (iOS then allows later unmuted play()). */
+  private primed = false;
+  private priming = false;
+  private readonly unmuteBtn: HTMLButtonElement;
 
   constructor(root: HTMLElement, private readonly lock: (locked: boolean) => void, private readonly onPlayback: (playing: boolean) => void) {
     this.layer = document.createElement('div');
@@ -96,8 +100,30 @@ export class CinematicPlayer {
     const msg = document.createElement('div');
     msg.textContent = 'Sebentar ya...';
     this.loader.append(spin, msg);
-    this.layer.append(this.video, this.loader, this.skip);
+    this.unmuteBtn = document.createElement('button');
+    this.unmuteBtn.className = 'cinematic-unmute';
+    this.unmuteBtn.type = 'button';
+    this.unmuteBtn.textContent = '\u{1F50A} Ketuk untuk suara';
+    this.unmuteBtn.hidden = true;
+    const unmute = (event: Event): void => {
+      event.preventDefault();
+      event.stopPropagation();
+      this.video.muted = false;
+      this.video.volume = 1;
+      this.primed = true;
+      this.unmuteBtn.hidden = true;
+    };
+    this.unmuteBtn.addEventListener('pointerdown', unmute);
+    this.unmuteBtn.addEventListener('click', unmute);
+    this.unmuteBtn.addEventListener('keydown', (event) => { if (event.key === 'Enter' || event.key === ' ') unmute(event); });
+    this.layer.append(this.video, this.loader, this.skip, this.unmuteBtn);
     root.appendChild(this.layer);
+    // Prime the element on the first gesture (and on later ones until it worked).
+    const tryPrime = (): void => {
+      this.prime();
+      if (this.primed) for (const ev of ['pointerdown', 'touchend', 'keydown']) window.removeEventListener(ev, tryPrime, true);
+    };
+    for (const ev of ['pointerdown', 'touchend', 'keydown']) window.addEventListener(ev, tryPrime, { capture: true, passive: true });
     this.skip.addEventListener('click', () => this.finish());
     this.skip.addEventListener('pointerup', (event) => {
       event.preventDefault();
@@ -109,6 +135,29 @@ export class CinematicPlayer {
       event.stopPropagation();
       this.finish();
     }, { passive: false });
+  }
+
+  /**
+   * Call inside a user gesture. Plays a tiny silent clip unmuted on the cinematic element, so later programmatic unmuted
+   * play() calls on this same element are allowed on iOS Safari.
+   */
+  prime(): void {
+    if (this.primed || this.priming || this.running) return;
+    this.priming = true;
+    const v = this.video;
+    v.muted = false;
+    v.src = `${import.meta.env.BASE_URL}cinematics/silence.mp4`;
+    let r: Promise<void> | undefined;
+    try { r = v.play(); } catch { r = undefined; }
+    const done = (ok: boolean): void => {
+      this.priming = false;
+      if (this.running) return; // a cinematic took over the element meanwhile
+      if (ok) { this.primed = true; v.dataset.primed = '1'; }
+      v.pause();
+      v.removeAttribute('src');
+      v.load();
+    };
+    if (r) r.then(() => done(true), () => done(false)); else done(false);
   }
 
   /** A level started: download its cinematics in the background (one at a time, low priority). Data saver: only the first one. */
@@ -205,6 +254,8 @@ export class CinematicPlayer {
     this.layer.hidden = false;
     this.layer.style.visibility = 'hidden';
     this.video.muted = false;
+    this.video.volume = 1;
+    this.unmuteBtn.hidden = true;
     this.active = id;
     this.video.dataset.cin = id;
     const entry = this.begin(id, false);
@@ -261,6 +312,7 @@ export class CinematicPlayer {
         this.layer.style.visibility = '';
         this.loader.hidden = true;
         this.video.pause();
+        this.unmuteBtn.hidden = true;
         this.video.removeAttribute('src');
         this.video.load();
         delete this.video.dataset.cin;
@@ -289,10 +341,12 @@ export class CinematicPlayer {
         this.video.src = entry.state === 'ready' ? entry.url : `${import.meta.env.BASE_URL}cinematics/cin_${id}.mp4`;
         try {
           await this.video.play();
+          this.primed = true;
         } catch {
           if (!this.running) return;
+          // Audible play was refused (no gesture): play muted and offer a big button to switch the sound on.
           this.video.muted = true;
-          try { await this.video.play(); } catch { finish(); }
+          try { await this.video.play(); this.unmuteBtn.hidden = false; } catch { finish(); }
         }
       };
       void start();

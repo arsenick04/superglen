@@ -12889,6 +12889,52 @@ async function gateVoiceScenario(page, check, kind) {
   check(`gatevoice ${kind}: passing the gate asks for a praise or try-again clip`, ok2 && log2.slice(log.length).some((x) => /^nino_(pujian|coba)_\d+$/.test(x)), JSON.stringify(log2));
 }
 
+
+// ---- Cinematic sound on iOS: the video element is primed in the start tap; if audible play is still refused, an unmute button shows -----
+// The stub imitates iOS: an unmuted play() is refused unless the element was unlocked by an unmuted play() inside a user gesture.
+const IOS_PLAY_STUB = `(() => {
+  const real = HTMLMediaElement.prototype.play;
+  window.__plays = [];
+  try { localStorage.setItem('superglen.opening-seen.v1', '1'); } catch (e) {}
+  HTMLMediaElement.prototype.play = function () {
+    if (this.tagName !== 'VIDEO') return real.call(this);
+    const gesture = navigator.userActivation && navigator.userActivation.isActive;
+    if (!this.muted && gesture && !window.__neverUnlock) this.__unlocked = true;
+    const refuse = !this.muted && !this.__unlocked;
+    window.__plays.push({ src: (this.currentSrc || this.src || '').split('/').pop(), muted: this.muted, refused: refuse, gesture: !!gesture });
+    if (refuse) return Promise.reject(new DOMException('not allowed', 'NotAllowedError'));
+    const el = this; // headless chromium has no H.264: pretend the play worked
+    setTimeout(() => el.dispatchEvent(new Event('playing')), 0);
+    return Promise.resolve();
+  };
+})();`;
+
+async function cinAudioScenario(page, check, neverUnlock) {
+  const tag = neverUnlock ? 'fallback' : 'primed';
+  await page.waitForFunction(() => !!window.__superglen, null, { timeout: 60000 });
+  if (neverUnlock) await page.evaluate(() => { window.__neverUnlock = true; });
+  await page.mouse.click(640, 360); // the start tap
+  await page.waitForFunction(() => window.__superglen.started, null, { timeout: 20000 });
+  await sleep(600);
+  if (!neverUnlock) {
+    const p = await page.evaluate(() => ({ primed: document.querySelector('video').dataset.primed, plays: window.__plays }));
+    check('cinaudio: the cinematic element is primed (silent clip played unmuted) inside the start tap', p.primed === '1' && p.plays.some((x) => x.src === 'silence.mp4' && !x.muted && !x.refused), JSON.stringify(p));
+    await page.evaluate(() => { window.__superglen.playCinematic('shark-before'); });
+    await sleep(2500);
+    const q = await page.evaluate(() => { const v = document.querySelector('video'); return { muted: v.muted, plays: window.__plays.filter((x) => x.src !== 'silence.mp4'), btn: !document.querySelector('.cinematic-unmute').hidden, vol: v.volume }; });
+    check('cinaudio: a later cinematic (no gesture) plays with sound, no unmute button', q.plays.length >= 1 && q.plays.every((x) => !x.muted && !x.refused) && !q.muted && !q.btn && q.vol === 1, JSON.stringify(q));
+  } else {
+    await page.evaluate(() => { window.__superglen.playCinematic('shark-before'); });
+    await page.waitForFunction(() => { const b = document.querySelector('.cinematic-unmute'); return b && !b.hidden; }, null, { timeout: 15000 }).catch(() => undefined);
+    const q = await page.evaluate(() => { const b = document.querySelector('.cinematic-unmute'); const r = b.getBoundingClientRect(); return { shown: !b.hidden, w: r.width, h: r.height, muted: document.querySelector('video').muted, layer: !document.querySelector('.cinematic-layer').hidden }; });
+    check('cinaudio: refused audible play falls back to muted play and shows a big "Ketuk untuk suara" button', q.shown && q.muted && q.w >= 80 && q.h >= 80 && q.layer, JSON.stringify(q));
+    await page.evaluate(() => { window.__neverUnlock = false; });
+    await page.dispatchEvent('.cinematic-unmute', 'pointerdown');
+    const r = await page.evaluate(() => ({ muted: document.querySelector('video').muted, btn: !document.querySelector('.cinematic-unmute').hidden, layer: !document.querySelector('.cinematic-layer').hidden }));
+    check('cinaudio: tapping the button unmutes, hides itself and does not skip the video', !r.muted && !r.btn && r.layer, JSON.stringify(r));
+  }
+}
+
 async function runScenario(browser, name, ctxOpts, body, query = '?level=test') {
   if (process.env.ONLY && !new RegExp('^(' + process.env.ONLY + ')').test(name)) return { name, checks: [], errors: [], fps: { min: 0, avg: 0 } };
   const result = { name, checks: [], errors: [], fps: { min: 0, avg: 0 } };
@@ -13767,6 +13813,8 @@ async function main() {
     results.push(await runScenario(browser, 'gamepad-debug', { viewport: { width: 1280, height: 720 }, initScript: PAD_STUB }, gamepadDebugScenario, '?level=kota&fps=0&reset=1&pad=debug'));
 
     results.push(await runScenario(browser, 'minigame-orchard', { viewport: { width: 1280, height: 720 } }, orchardScenario, '?level=kebun-buah&fps=0&reset=1&auto=1'));
+    results.push(await runScenario(browser, 'minigame-cinaudio-primed', { viewport: { width: 1280, height: 720 }, initScript: IOS_PLAY_STUB }, (p, c) => cinAudioScenario(p, c, false), '?level=test&fps=0'));
+    results.push(await runScenario(browser, 'minigame-cinaudio-fallback', { viewport: { width: 1280, height: 720 }, initScript: IOS_PLAY_STUB }, (p, c) => cinAudioScenario(p, c, true), '?level=test&fps=0'));
     results.push(await runScenario(browser, 'minigame-gatevoice-cheetah', { viewport: { width: 1280, height: 720 } }, (p, c) => gateVoiceScenario(p, c, 'cheetah'), '?level=cheetah-race&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-gatevoice-shark', { viewport: { width: 1280, height: 720 } }, (p, c) => gateVoiceScenario(p, c, 'shark'), '?level=shark-swim&fps=0&reset=1'));
     results.push(await runScenario(browser, 'bab12', { viewport: { width: 1280, height: 720 } }, (p, c) => bab12Scenario(p, c, false), '?level=kebun-binatang&free=1&reset=1&fps=0'));
