@@ -12935,6 +12935,93 @@ async function cinAudioScenario(page, check, neverUnlock) {
   }
 }
 
+// ---- Pantai Botanica free swimming and diving: group `pantai-dive` --------------------------------------------------------------
+async function pantaiDiveScenario(page, check) {
+  await page.waitForFunction(() => window.__superglen && window.__superglen.level === 'pantai' && !window.__superglen.loading && !!window.__beachDive, null, { timeout: 60000 });
+  await sleep(1000);
+  await page.mouse.click(640, 360);
+  await page.waitForFunction(() => window.__superglen.controlsEnabled, null, { timeout: 30000 }); // the fade-in runs in real time
+  await page.evaluate(() => window.__superglen.pause(true));
+  const bd = () => page.evaluate(() => window.__beachDive.state());
+  const adv = (n, render = false) => page.evaluate(([n, r]) => window.__superglen.advance(n, r), [n, render]);
+  const info = () => page.evaluate(() => window.__superglen.levelInfo);
+
+  let st = await bd();
+  check('pantai-dive: starts walking on the beach', !st.swimming && (await info()).swim === 'walk', JSON.stringify(await info()));
+  check('pantai-dive: reef and fish exist (corals, sea grass, fish schools)', st.coral >= 20 && st.grass >= 20 && st.fish >= 30, JSON.stringify(st));
+
+  // 1. Walk into the water -> swim state, surface.
+  await page.evaluate(() => window.__beachDive.walkTo(7, 3.0, Math.PI));
+  await adv(10);
+  await page.keyboard.down('KeyW');
+  await adv(150);
+  await page.keyboard.up('KeyW');
+  st = await bd();
+  check('pantai-dive: walking into the water starts swimming at the surface', st.swimming && st.sy > -0.6 && (await info()).swim === 'swim', JSON.stringify(st));
+  check('pantai-dive: swim mode hides the skill buttons only through the level (skills off)', await page.evaluate(() => document.body.classList.contains('sg-diving')));
+
+  // 2. Swim out a bit, then dive (Shift) -> underwater state and y below the surface.
+  await page.evaluate(() => window.__beachDive.warp(7, 0, -6));
+  await adv(10);
+  await page.keyboard.down('ShiftLeft');
+  await adv(150);
+  st = await bd();
+  await page.keyboard.up('ShiftLeft');
+  check('pantai-dive: holding Selam dives under water (y well below the surface, camera under water)', st.swimming && st.sy < -2 && st.underwater && st.camY < 0, JSON.stringify(st));
+  const deepY = st.sy;
+  await adv(2, true);
+  const counts = await page.evaluate(() => window.__superglen.debugCounts());
+  console.log(`   [pantai-dive] underwater draw calls ${counts.calls}, triangles ${counts.triangles}`);
+  check('pantai-dive: underwater frame stays inside the triangle budget', counts.triangles < 600000, JSON.stringify(counts));
+  await page.screenshot({ path: path.join(OUT, 'pantai-dive-under.png') }).catch(() => {});
+
+  // 3. Letting go: gentle buoyancy brings the swimmer back up.
+  await adv(240);
+  st = await bd();
+  check('pantai-dive: idle buoyancy floats the swimmer back up (slowly, no drowning)', st.swimming && st.sy > deepY + 0.8, JSON.stringify({ deepY, now: st.sy }));
+  await page.keyboard.down('Space');
+  await adv(150);
+  await page.keyboard.up('Space');
+  st = await bd();
+  check('pantai-dive: jump = swim up, reaches the surface again', st.sy > -0.6 && !st.underwater, JSON.stringify(st));
+
+  // 4. Fish flee gently when the swimmer comes close.
+  await page.evaluate(() => window.__beachDive.warp(-7, -2.2, -10));
+  await adv(30);
+  st = await bd();
+  check('pantai-dive: fish swim away from the diver', st.fleeing > 0, JSON.stringify(st));
+
+  // 5. Back to the beach -> walking again, and the pier interactions still work.
+  await page.evaluate(() => window.__beachDive.warp(6, 0, 2.4));
+  await adv(10);
+  st = await bd();
+  check('pantai-dive: leaving the water returns to normal walking', !st.swimming && (await info()).swim === 'walk', JSON.stringify(st));
+  check('pantai-dive: skill buttons / touch layout restored after swimming', await page.evaluate(() => !document.body.classList.contains('sg-diving')));
+  await page.evaluate(() => window.__beachDive.walkTo(0, -6.5, Math.PI));
+  await adv(40);
+  const pr = await page.evaluate(() => window.__superglen.prompt);
+  st = await bd();
+  check('pantai-dive: on the pier the player walks (no swim) and the race prompt shows', !st.swimming && pr.visible, JSON.stringify({ st, pr }));
+
+  // 6. Stepping off the pier side drops into the water; swimming back to the pier climbs out.
+  await page.evaluate(() => window.__beachDive.walkTo(2.6, -6.5, Math.PI));
+  await adv(10);
+  await page.keyboard.down('KeyD');
+  await adv(90);
+  await page.keyboard.up('KeyD');
+  st = await bd();
+  check('pantai-dive: walking off the pier edge starts swimming', st.swimming, JSON.stringify(st));
+  await page.evaluate(() => window.__beachDive.warp(4.0, 0, -6.5));
+  await page.keyboard.down('KeyA');
+  for (let i = 0; i < 12; i++) {
+    await adv(10);
+    if (!(await bd()).swimming) break;
+  }
+  await page.keyboard.up('KeyA');
+  st = await bd();
+  check('pantai-dive: swimming toward the pier climbs back onto it', !st.swimming && Math.abs(st.sx) < 4.7, JSON.stringify(st));
+}
+
 async function runScenario(browser, name, ctxOpts, body, query = '?level=test') {
   if (process.env.ONLY && !new RegExp('^(' + process.env.ONLY + ')').test(name)) return { name, checks: [], errors: [], fps: { min: 0, avg: 0 } };
   const result = { name, checks: [], errors: [], fps: { min: 0, avg: 0 } };
@@ -13812,6 +13899,7 @@ async function main() {
     results.push(await runScenario(browser, 'gamepad-noapi', { viewport: { width: 1280, height: 720 }, initScript: () => { Object.defineProperty(Navigator.prototype, 'getGamepads', { value: undefined, configurable: true }); } }, (p, c) => gamepadNoneScenario(p, c, true), '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'gamepad-debug', { viewport: { width: 1280, height: 720 }, initScript: PAD_STUB }, gamepadDebugScenario, '?level=kota&fps=0&reset=1&pad=debug'));
 
+    results.push(await runScenario(browser, 'pantai-dive', { viewport: { width: 1280, height: 720 }, initScript: () => { try { localStorage.setItem('superglen.opening-seen.v1', '1'); } catch (e) {} } }, pantaiDiveScenario, '?level=pantai&fps=0'));
     results.push(await runScenario(browser, 'minigame-orchard', { viewport: { width: 1280, height: 720 } }, orchardScenario, '?level=kebun-buah&fps=0&reset=1&auto=1'));
     results.push(await runScenario(browser, 'minigame-cinaudio-primed', { viewport: { width: 1280, height: 720 }, initScript: IOS_PLAY_STUB }, (p, c) => cinAudioScenario(p, c, false), '?level=test&fps=0'));
     results.push(await runScenario(browser, 'minigame-cinaudio-fallback', { viewport: { width: 1280, height: 720 }, initScript: IOS_PLAY_STUB }, (p, c) => cinAudioScenario(p, c, true), '?level=test&fps=0'));
