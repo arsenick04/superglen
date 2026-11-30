@@ -10,6 +10,8 @@ import { startSharkSwim, takeArrival, travel } from '../progress';
 import { addOverheadBunting, mountSavanaNature, type SavanaProp } from './SavanaAssets';
 import { buildBeachUmbrella, buildCoconutPalm, makeBeachSandTextures, makeOceanWaterTextures } from './BeachAssets';
 import { SharkModel } from './SharkModel';
+import { BeachDive } from './beach/BeachDive';
+import { patchOceanAlpha, SEA } from './beach/SeaShared';
 
 const HUB_HALF = 22;
 
@@ -72,6 +74,9 @@ export class BeachHubLevel implements Level {
   private readonly disposables: { dispose(): void }[] = [];
   private time = 0;
   private busy = false;
+  private dive: BeachDive | null = null;
+  private oceanGeo: THREE.BufferGeometry | null = null;
+  private oceanPos = new THREE.Vector3();
 
   build(ctx: LevelContext): void {
     this.ctx = ctx;
@@ -82,6 +87,8 @@ export class BeachHubLevel implements Level {
     this.foamStrip = null;
     this.guideBannerEl = null;
     this.busy = false;
+    this.dive = null;
+    this.oceanGeo = null;
 
     const arrival = takeArrival(this.id);
     const ch11Done = ctx.save.isChapterDone('bab11');
@@ -124,18 +131,29 @@ export class BeachHubLevel implements Level {
     ctx.player.flight.bounds = bounds;
     ctx.player.flight.groundBounds = bounds;
 
-    // Ground collider (beach sand + shallow bay floor so walking/landing stays safe) + pier deck collider.
-    ctx.physics.addFixedCuboid({ x: HUB_HALF + 8, y: 0.5, z: HUB_HALF + 8 }, { x: 0, y: -0.5, z: 0 });
+    // Ground collider: the beach only (z from the waterline to the south wall). The sea has no floor collider: walking into the
+    // water switches to swimming (BeachDive); the sea floor is only visual. The pier deck collider stands on its own.
+    const groundZ0 = SEA.shoreZ;
+    const groundZ1 = HUB_HALF + 8;
+    ctx.physics.addFixedCuboid({ x: HUB_HALF + 8, y: 0.5, z: (groundZ1 - groundZ0) / 2 }, { x: 0, y: -0.5, z: (groundZ1 + groundZ0) / 2 });
     // Wooden pier walkway extending from z = +4 to z = -12.5 (elevated 0.34 m above the crystal shallows).
     ctx.physics.addFixedCuboid({ x: 3.1, y: 0.17, z: 8.5 }, { x: 0, y: 0.17, z: -4.2 });
     // Gentle perimeter barriers.
-    ctx.physics.addFixedCuboid({ x: HUB_HALF + 2, y: 5, z: 0.5 }, { x: 0, y: 5, z: -13.2 });
     ctx.physics.addFixedCuboid({ x: HUB_HALF + 2, y: 5, z: 0.5 }, { x: 0, y: 5, z: HUB_HALF + 0.5 });
     ctx.physics.addFixedCuboid({ x: 0.5, y: 5, z: HUB_HALF + 2 }, { x: -HUB_HALF - 0.5, y: 5, z: 0 });
     ctx.physics.addFixedCuboid({ x: 0.5, y: 5, z: HUB_HALF + 2 }, { x: HUB_HALF + 0.5, y: 5, z: 0 });
 
     this.buildBeachScenery(ctx.root);
     this.buildCharactersAndGates(ctx);
+    this.dive = new BeachDive(ctx, {
+      hemi,
+      sun: this.sun,
+      isBusy: () => this.busy,
+      oceanGeo: this.oceanGeo!,
+      oceanPos: this.oceanPos,
+      waterMap: this.waterMap!,
+      disposables: this.disposables,
+    });
 
     const kotaGateTarget = new THREE.Vector3(0, 0.8, 15.2);
     if (!ch11Done) {
@@ -200,11 +218,11 @@ export class BeachHubLevel implements Level {
     const { map: sandMap, bump: sandBump } = makeBeachSandTextures(20, 14);
     this.track(sandMap);
     this.track(sandBump);
-    const sandGeo = this.track(new THREE.PlaneGeometry(180, 96));
+    const sandGeo = this.track(new THREE.PlaneGeometry(180, 76.5));
     sandGeo.rotateX(-Math.PI / 2);
     const sandMat = this.track(new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.06, roughness: 0.92 }));
     const sand = new THREE.Mesh(sandGeo, sandMat);
-    sand.position.set(0, -0.02, 30);
+    sand.position.set(0, -0.02, 39.75); // the beach: z from 1.5 to 78 (the sea floor mesh covers the rest)
     sand.receiveShadow = Quality.shadows;
     root.add(sand);
 
@@ -223,8 +241,12 @@ export class BeachHubLevel implements Level {
         metalness: 0.14,
       }),
     );
+    patchOceanAlpha(oceanMat); // see-through over the bay: the reef and the fish show from above
     const ocean = new THREE.Mesh(oceanGeo, oceanMat);
     ocean.position.set(0, 0.02, -74);
+    ocean.renderOrder = 3;
+    this.oceanGeo = oceanGeo;
+    this.oceanPos.copy(ocean.position);
     ocean.receiveShadow = Quality.shadows;
     root.add(ocean);
 
@@ -366,7 +388,7 @@ export class BeachHubLevel implements Level {
       radius: 3.4,
       icon: 'talk',
       promptHeight: 2.1,
-      enabled: () => !this.busy,
+      enabled: () => !this.busy && !this.dive?.swimming,
       onInteract: () => this.onStartChallenge(),
     });
 
@@ -393,7 +415,7 @@ export class BeachHubLevel implements Level {
       radius: 2.8,
       icon: 'hand',
       promptHeight: 1.9,
-      enabled: () => !this.busy,
+      enabled: () => !this.busy && !this.dive?.swimming,
       onInteract: () => {
         if (this.busy) return;
         this.busy = true;
@@ -433,6 +455,10 @@ export class BeachHubLevel implements Level {
     });
   }
 
+  fixedUpdate(dt: number): void {
+    this.dive?.fixedUpdate(dt);
+  }
+
   update(dt: number): void {
     this.time += dt;
 
@@ -460,6 +486,7 @@ export class BeachHubLevel implements Level {
     this.aara.update(dt);
     const pulse = 1 + 0.07 * Math.sin(this.time * 3.4);
     this.talkRing.scale.set(pulse, 1, pulse);
+    this.dive?.update(dt);
   }
 
   dispose(): void {}
