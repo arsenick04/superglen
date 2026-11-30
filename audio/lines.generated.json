@@ -2916,6 +2916,24 @@
     "category": "lainnya"
   },
   {
+    "id": "kota_gate_bantu",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Sebelum petualangan berikutnya, ayo bantu warga dulu!",
+    "tts": "[cheerful] Sebelum petualangan berikutnya, ayo bantu warga dulu!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "kota_gate_lanjut",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Hebat! Warga senang sekali. Ayo lanjut petualangan!",
+    "tts": "[excited] Hebat! Warga senang sekali. Ayo lanjut petualangan!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
     "id": "quiz_hitung_001",
     "speaker": "nino",
     "lang": "id",
