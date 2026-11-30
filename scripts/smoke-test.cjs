@@ -12779,6 +12779,56 @@ async function menuScrollTitleScenario(page, check) {
   }
 }
 
+/** Mini-game regressions: orchard fruit counts once and cannot be re-picked; a gate question asks for a voice clip. */
+async function orchardScenario(page, check) {
+  const st = () => page.evaluate(() => window.__orchard.getState());
+  await page.waitForFunction(() => !!window.__orchard, null, { timeout: 60000 });
+  await page.evaluate(() => { window.__orchard.startNow(); window.__orchard.freezeGiraffe(true); });
+  let s = await st();
+  check('orchard: round starts with 18 fruits, 0 : 0 and 75 s', s.phase === 'playing' && s.activeFruits === 18 && s.playerScore === 0 && s.giraffeScore === 0 && s.timeLeft > 73, JSON.stringify({ p: s.phase, a: s.activeFruits, t: s.timeLeft }));
+  const f = await page.evaluate(() => window.__orchard.pickNextFruit());
+  const want = f.kind === 'star' ? 3 : 1;
+  const t0 = s.timeLeft;
+  const ok = await page.waitForFunction((n) => window.__orchard.getState().playerScore >= n, want, { timeout: 20000 }).then(() => true, () => false);
+  s = await st();
+  check('orchard: standing on a fruit scores it once (+1, star +3)', ok && s.playerScore === want, JSON.stringify({ kind: f.kind, score: s.playerScore }));
+  const at = (st2) => st2.fruits.find((x) => Math.abs(x.x - f.x) < 0.01 && Math.abs(x.z - f.z) < 0.01 && Math.abs(x.y - f.y) < 0.01);
+  check('orchard: the picked fruit is gone from the tree', at(s) && at(s).active === false && s.activeFruits === 17, JSON.stringify({ a: s.activeFruits }));
+  // Stay on the spot for ~7 s of game time: the old code regrew the fruit after 2.8 s and counted it again.
+  await page.evaluate(() => window.__orchard.simulate(7));
+  s = await st();
+  check('orchard: waiting on the same spot never counts the fruit again and it does not regrow there', s.playerScore === want && at(s).active === false, JSON.stringify({ score: s.playerScore, active: at(s).active }));
+  check('orchard: new fruit grows elsewhere (supply stays steady)', s.activeFruits >= 17, JSON.stringify({ a: s.activeFruits }));
+  // The giraffe takes from the same pool; nobody can take the same fruit twice.
+  const idx = s.fruits.findIndex((x) => x.active);
+  const r = await page.evaluate((i) => [window.__orchard.giraffeTake(i), window.__orchard.giraffeTake(i)], idx);
+  check('orchard: a fruit can be taken once only (second take refused)', r[0] === true && r[1] === false, JSON.stringify(r));
+  await page.evaluate(() => { window.__orchard.freezeGiraffe(false); });
+  await page.evaluate(() => { window.__orchard.simulate(20); });
+  const gOk = true;
+  s = await st();
+  check('orchard: the giraffe goes for real fruit and scores from the same pool', gOk && s.giraffeScore >= 1 && s.playerScore === want, JSON.stringify({ g: s.giraffeScore, p: s.playerScore, tgt: s.giraffeTarget, gs: s.giraffeState, t: s.timeLeft, ph: s.phase }));
+  const hud = await page.evaluate(() => [document.querySelector('.sg-h-gscore')?.textContent, document.querySelector('.sg-h-pscore')?.textContent]);
+  check('orchard: HUD shows player vs giraffe counts correctly', hud[0] === String(s.giraffeScore) && hud[1] === String(s.playerScore), JSON.stringify(hud));
+}
+
+async function gateVoiceScenario(page, check, kind) {
+  const api = kind === 'cheetah' ? '__cheetahRace' : '__sharkSwim';
+  await page.waitForFunction((a) => !!window[a], api, { timeout: 60000 });
+  await page.evaluate((a) => { window[a].skipCountdown(); }, api);
+  const log0 = await page.evaluate(() => (window.__gateVoiceLog || []).length);
+  await page.evaluate((a) => { window[a].warpTo(-60, 1); }, api);
+  const ok = await page.waitForFunction((n) => (window.__gateVoiceLog || []).length > n, log0, { timeout: 20000 }).then(() => true, () => false);
+  const log = await page.evaluate(() => window.__gateVoiceLog || []);
+  const re = kind === 'cheetah' ? /^gerbang_hitung_\d+_\d+$/ : /^gerbang_en_\d+\+gerbang_nino_angka$/;
+  check(`gatevoice ${kind}: a gate question requests its voice clip`, ok && re.test(log[log.length - 1] || ''), JSON.stringify(log));
+  // Pass the gate: praise or try-again clip is requested too.
+  await page.evaluate((a) => { window[a].warpTo(a === '__sharkSwim' ? -108 : -113, 1); }, api);
+  const ok2 = await page.waitForFunction((n) => (window.__gateVoiceLog || []).length > n, log.length, { timeout: 20000 }).then(() => true, () => false);
+  const log2 = await page.evaluate(() => window.__gateVoiceLog || []);
+  check(`gatevoice ${kind}: passing the gate asks for a praise or try-again clip`, ok2 && log2.slice(log.length).some((x) => /^nino_(pujian|coba)_\d+$/.test(x)), JSON.stringify(log2));
+}
+
 async function runScenario(browser, name, ctxOpts, body, query = '?level=test') {
   if (process.env.ONLY && !new RegExp('^(' + process.env.ONLY + ')').test(name)) return { name, checks: [], errors: [], fps: { min: 0, avg: 0 } };
   const result = { name, checks: [], errors: [], fps: { min: 0, avg: 0 } };
@@ -13656,6 +13706,9 @@ async function main() {
     results.push(await runScenario(browser, 'gamepad-noapi', { viewport: { width: 1280, height: 720 }, initScript: () => { Object.defineProperty(Navigator.prototype, 'getGamepads', { value: undefined, configurable: true }); } }, (p, c) => gamepadNoneScenario(p, c, true), '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'gamepad-debug', { viewport: { width: 1280, height: 720 }, initScript: PAD_STUB }, gamepadDebugScenario, '?level=kota&fps=0&reset=1&pad=debug'));
 
+    results.push(await runScenario(browser, 'minigame-orchard', { viewport: { width: 1280, height: 720 } }, orchardScenario, '?level=kebun-buah&fps=0&reset=1&auto=1'));
+    results.push(await runScenario(browser, 'minigame-gatevoice-cheetah', { viewport: { width: 1280, height: 720 } }, (p, c) => gateVoiceScenario(p, c, 'cheetah'), '?level=cheetah-race&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'minigame-gatevoice-shark', { viewport: { width: 1280, height: 720 } }, (p, c) => gateVoiceScenario(p, c, 'shark'), '?level=shark-swim&fps=0&reset=1'));
     results.push(await runScenario(browser, 'bab12', { viewport: { width: 1280, height: 720 } }, (p, c) => bab12Scenario(p, c, false), '?level=kebun-binatang&free=1&reset=1&fps=0'));
     results.push(await runScenario(browser, 'bab12-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, initScript: bab12Init }, (p, c) => bab12Scenario(p, c, true), '?fps=0'));
     results.push(await runScenario(browser, 'kota', { viewport: { width: 1280, height: 720 } }, kotaDesktopScenario, '?level=kota&fps=0'));

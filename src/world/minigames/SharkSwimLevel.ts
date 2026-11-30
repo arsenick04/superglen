@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Quality } from '../../core/Quality';
 import { ShadowFollower } from '../../core/ShadowSnap';
 import { startGate } from '../../core/StartGate';
+import { GateVoice, englishGateClips } from '../../audio/GateVoice';
 import type { Level, LevelContext } from '../Level';
 import { applySky } from '../kota/Sky';
 import { natureAsset } from '../kota/CityNature';
@@ -215,6 +216,7 @@ export class SharkSwimLevel implements Level {
   private finishing = false;
   private leaving = false;
   private activeGateIdx = -1;
+  private gateVoice!: GateVoice;
   private isStoryRun = false;
 
   // Hiu Biru rival state
@@ -299,6 +301,7 @@ export class SharkSwimLevel implements Level {
     ctx.root.add(hemi, this.sun, this.sun.target);
 
     ctx.audio.music.setScene('pertarungan');
+    this.gateVoice = new GateVoice(ctx.audio);
 
     ctx.game.setPlayerMode('superglen', false);
     ctx.game.setTransformAllowed(false);
@@ -381,6 +384,7 @@ export class SharkSwimLevel implements Level {
     }
 
     ctx.onDispose(() => {
+      this.gateVoice.stop();
       ctx.player.clearExternalPose();
       ctx.cameraRig.setArenaPose(null);
       this.shark.dispose();
@@ -1351,9 +1355,11 @@ export class SharkSwimLevel implements Level {
           this.ctx.sfx.bling();
           this.ctx.fx.sparkles.burst(this.playerX, 1.4, g.z, 28, 3.2, 0x00f5d4, { life: 0.9, up: 3, gravity: 3 });
           this.showToast(`PINTAR! +${GATE_BONUS} Koin 🌊`, 'good');
+          this.gateVoice.praise();
         } else {
           this.ctx.sfx.quizWrong();
           this.showToast(`Jawabannya ${g.answer}! Semangat!`, 'oops');
+          this.gateVoice.retry();
         }
       }
     }
@@ -1363,6 +1369,7 @@ export class SharkSwimLevel implements Level {
       if (nearIdx >= 0) {
         this.gateQuestionEl.textContent = this.gates[nearIdx].word;
         this.gatePromptEl.classList.add('show');
+        this.gateVoice.ask(englishGateClips(this.gates[nearIdx].answer));
       } else {
         this.gatePromptEl.classList.remove('show', 'focus');
       }
