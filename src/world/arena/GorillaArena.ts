@@ -106,7 +106,7 @@ export class GorillaArena implements Level {
   }
   private enterBattle(): void {
     this.ctx.battle.enter({id:'gorila',name:'Gorilla Gembira',focus:()=>this.aim,
-      arena:{x:0,z:0,r:C.arenaRadius},stars:()=>({left:this.stars,max:this.maxStars}),ownBar:true,aura:0xffb86c});
+      arena:{x:0,z:0,r:C.arenaRadius},stars:()=>({left:this.stars,max:this.maxStars}),ownBar:true,aura:0xffb86c,cameraLock:false});
   }
   private lockLanding(): void {
     let closest=this.perches[0],best=Infinity;const player=this.ctx.player.position;
