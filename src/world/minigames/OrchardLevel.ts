@@ -769,6 +769,7 @@ export class OrchardLevel implements Level {
           { id: 'bab10_meet_3', speaker: 'nino', text: 'Pakai drum Lompat Irama dan kekuatan Terbang Superglen, {nama}! Incar Pesanan Buah dan Buah Bintang Emas (+3)!' },
           { lockControls: true },
         );
+        await ctx.game.playCinematic('giraffe-before');
       } else {
         ctx.sfx.coin();
         ctx.fx.sparkles.burst(0, 1.0, -0.8, 22, 2.4, 0x80ed99, { life: 0.7, up: 2.5, gravity: 2 });

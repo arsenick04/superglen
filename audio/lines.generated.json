@@ -2631,8 +2631,8 @@
     "id": "bab12_zoo_2",
     "speaker": "nino",
     "lang": "id",
-    "text": "Sapa setiap sahabat, lalu beri kudapan sehat yang cocok untuknya. Kalau semua sudah, kita mulai Pesta Sahabat!",
-    "tts": "[cheerful] Sapa setiap sahabat, lalu beri kudapan sehat yang cocok untuknya. Kalau semua sudah, kita mulai Pesta Sahabat!",
+    "text": "Sapa setiap sahabat, lalu beri makanan sehat yang cocok untuknya. Kalau semua sudah, kita mulai Pesta Sahabat!",
+    "tts": "[cheerful] Sapa setiap sahabat, lalu beri makanan sehat yang cocok untuknya. Kalau semua sudah, kita mulai Pesta Sahabat!",
     "source": "audio/dialog.json",
     "category": "bab12"
   },
@@ -2649,8 +2649,8 @@
     "id": "bab12_half",
     "speaker": "nino",
     "lang": "id",
-    "text": "Hebat! Sudah separuh sahabat yang kita beri kudapan!",
-    "tts": "[proud] Hebat! Sudah separuh sahabat yang kita beri kudapan!",
+    "text": "Hebat! Sudah separuh sahabat yang kita beri makanan!",
+    "tts": "[proud] Hebat! Sudah separuh sahabat yang kita beri makanan!",
     "source": "audio/dialog.json",
     "category": "bab12"
   },

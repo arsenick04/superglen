@@ -601,7 +601,7 @@ export class ZooLevel implements Level {
       { lockControls: true },
     );
     await ctx.dialog.say(
-      { id: 'bab12_zoo_2', speaker: 'nino', text: 'Sapa setiap sahabat, lalu beri kudapan sehat yang cocok untuknya. Kalau semua sudah, kita mulai Pesta Sahabat!' },
+      { id: 'bab12_zoo_2', speaker: 'nino', text: 'Sapa setiap sahabat, lalu beri makanan sehat yang cocok untuknya. Kalau semua sudah, kita mulai Pesta Sahabat!' },
       { lockControls: true },
     );
     await ctx.dialog.say(
@@ -680,7 +680,7 @@ export class ZooLevel implements Level {
           this.refreshProgress();
           await ctx.dialog.say({ id: `bab12_thanks_${def.id}`, speaker: def.speaker, text: def.thanks }, { lockControls: true });
           if (bits(this.feed) === 4 && this.storyOn) {
-            await ctx.dialog.say({ id: 'bab12_half', speaker: 'nino', text: 'Hebat! Sudah separuh sahabat yang kita beri kudapan!' }, { lockControls: true });
+            await ctx.dialog.say({ id: 'bab12_half', speaker: 'nino', text: 'Hebat! Sudah separuh sahabat yang kita beri makanan!' }, { lockControls: true });
           }
         }
       } else if (this.greet & bit) {

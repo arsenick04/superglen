@@ -108,11 +108,11 @@ export class ZooUI {
     return this.resolve !== null;
   }
 
-  /** Progress pill: "Sahabat disapa n/8" and "Kudapan n/8". */
+  /** Progress pill: "Sahabat disapa n/8" and "Makanan n/8". */
   setProgress(greeted: number, fed: number, total: number, visible: boolean): void {
     this.hud.style.display = visible ? 'flex' : 'none';
     this.hudGreet.textContent = `🐾 Sahabat disapa ${greeted}/${total}`;
-    this.hudFeed.textContent = `🍎 Kudapan ${fed}/${total}`;
+    this.hudFeed.textContent = `🍎 Makanan ${fed}/${total}`;
   }
 
   /** Big finish title (shown for the caller to time). */
@@ -126,7 +126,7 @@ export class ZooUI {
     this.def = def;
     this.wrong = 0;
     this.cardTitle.innerHTML = '';
-    this.cardTitle.append('Beri kudapan sehat untuk ');
+    this.cardTitle.append('Beri makanan sehat untuk ');
     const b = document.createElement('b');
     b.textContent = def.name;
     this.cardTitle.append(b, '!');
