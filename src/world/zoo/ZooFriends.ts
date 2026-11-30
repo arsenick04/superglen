@@ -26,7 +26,7 @@ export interface FriendDef {
   /** Three snacks; `correct` is the index of the one this animal likes. */
   snacks: readonly [Snack, Snack, Snack];
   correct: 0 | 1 | 2;
-  /** Text-only friend lines (no voice clips). */
+  /** Friend lines (voiced for rakus, gorila and hiu: bab12_greet_<id> / bab12_thanks_<id>). */
   greet: string;
   thanks: string;
   /** Heart / confetti colour. */

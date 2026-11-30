@@ -704,7 +704,7 @@
     "speaker": "rakus",
     "lang": "id",
     "text": "Hihihi, semua makanan ini milikku!",
-    "delivery": "[mischievous giggle] Hihihi, [playful] semua makanan ini milikku!"
+    "delivery": "[sinister chuckle] Heheheh... [greedy] semua makanan ini milikku!"
   },
   {
     "id": "bab3_glen_hei",
@@ -718,7 +718,7 @@
     "speaker": "rakus",
     "lang": "id",
     "text": "Suatu hari aku akan jadi RAJA kota ini!",
-    "delivery": "[dramatic] Suatu hari aku akan jadi [proudly] RAJA kota ini!"
+    "delivery": "[menacing] Suatu hari aku akan jadi [booming] RAJA kota ini!"
   },
   {
     "id": "bab3_nino_rakus",
@@ -1257,7 +1257,7 @@
     "speaker": "rakus",
     "lang": "id",
     "text": "Hihihi! Makin banyak kumakan, makin besar aku!",
-    "delivery": "[greedy giggle] Hihihi! [playful] Makin banyak kumakan, makin besar aku!"
+    "delivery": "[greedy, sinister chuckle] Heheheh! [menacing] Makin banyak kumakan, makin besar aku!"
   },
   {
     "id": "bab6_glen_kembali",
@@ -1271,7 +1271,7 @@
     "speaker": "rakus",
     "lang": "id",
     "text": "Tidak mau! Lihat mahkotaku! Curut-curut, jaga makananku!",
-    "delivery": "[cheeky] Tidak mau! [proudly] Lihat mahkotaku! [bossy] Curut-curut, jaga makananku!"
+    "delivery": "[growls] Tidak mau! [proudly] Lihat mahkotaku! [bossy, booming] Curut-curut, jaga makananku!"
   },
   {
     "id": "bab6_nino_pola",
@@ -1551,7 +1551,7 @@
     "speaker": "gorila",
     "lang": "id",
     "text": "Kamu manusia yang membakar hutanku? Pergi dari sini!",
-    "delivery": "[angry] Kamu manusia yang membakar hutanku? [sad] Pergi dari sini!"
+    "delivery": "[angry, deep growl] Kamu manusia yang membakar hutanku? [roars] Pergi dari sini!"
   },
   {
     "id": "forest_glen_explain",
@@ -2157,10 +2157,10 @@
   },
   {
     "id": "bab11_meet_2",
-    "speaker": "aara",
+    "speaker": "hiu",
     "lang": "id",
-    "text": "Hiu Biru bilang: \"Splash! Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!\"",
-    "delivery": "[playful] Hiu Biru bilang: Splash! Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!"
+    "text": "Splash! Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!",
+    "delivery": "[gruff, challenging] Splash! Ayo balap renang melintasi Teluk Botanica! [growls] Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!"
   },
   {
     "id": "bab11_meet_3",
@@ -2518,5 +2518,47 @@
     "lang": "id",
     "text": "Hebat! Warga senang sekali. Ayo lanjut petualangan!",
     "delivery": "[excited] Hebat! Warga senang sekali. Ayo lanjut petualangan!"
+  },
+  {
+    "id": "bab12_greet_rakus",
+    "speaker": "rakus",
+    "lang": "id",
+    "text": "Halo, teman! Sekarang aku suka berbagi makanan, tidak rakus lagi!",
+    "delivery": "[deep, friendly chuckle] Halo, teman! Sekarang aku suka berbagi makanan, tidak rakus lagi!"
+  },
+  {
+    "id": "bab12_thanks_rakus",
+    "speaker": "rakus",
+    "lang": "id",
+    "text": "Jagung manis! Aku mau berbagi dengan semua teman!",
+    "delivery": "[happy] Jagung manis! Aku mau berbagi dengan semua teman!"
+  },
+  {
+    "id": "bab12_greet_gorila",
+    "speaker": "gorila",
+    "lang": "id",
+    "text": "Uu-uu-aa, halo teman! Hutanku sudah hijau lagi. Terima kasih sudah menolong!",
+    "delivery": "[deep, warm growl] Uu-uu-aa, halo teman! Hutanku sudah hijau lagi. Terima kasih sudah menolong!"
+  },
+  {
+    "id": "bab12_thanks_gorila",
+    "speaker": "gorila",
+    "lang": "id",
+    "text": "Pisang! Manis sekali. Uu-uu-aa, terima kasih!",
+    "delivery": "[happy rumble] Pisang! Manis sekali. Uu-uu-aa, terima kasih!"
+  },
+  {
+    "id": "bab12_greet_hiu",
+    "speaker": "hiu",
+    "lang": "id",
+    "text": "Splash! Halo, teman! Air di taman ini jernih dan segar sekali!",
+    "delivery": "[gruff, friendly] Splash! Halo, teman! Air di taman ini jernih dan segar sekali!"
+  },
+  {
+    "id": "bab12_thanks_hiu",
+    "speaker": "hiu",
+    "lang": "id",
+    "text": "Ikan segar! Byur, terima kasih, teman!",
+    "delivery": "[gruff laugh] Ikan segar! Byur, terima kasih, teman!"
   }
 ]
