@@ -439,7 +439,7 @@ export class BeachHubLevel implements Level {
           { lockControls: true },
         );
         await ctx.dialog.say(
-          { id: 'bab11_meet_2', speaker: 'hiu', text: 'Splash! Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!' },
+          { id: 'bab11_meet_2', speaker: 'hiu', text: 'Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!' },
           { lockControls: true },
         );
         await ctx.dialog.say(

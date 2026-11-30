@@ -2159,8 +2159,8 @@
     "id": "bab11_meet_2",
     "speaker": "hiu",
     "lang": "id",
-    "text": "Splash! Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!",
-    "delivery": "[gruff, challenging] Splash! Ayo balap renang melintasi Teluk Botanica! [growls] Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!"
+    "text": "Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!",
+    "delivery": "[gruff, challenging] Ayo balap renang melintasi Teluk Botanica! [growls] Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!"
   },
   {
     "id": "bab11_meet_3",
@@ -2551,8 +2551,8 @@
     "id": "bab12_greet_hiu",
     "speaker": "hiu",
     "lang": "id",
-    "text": "Splash! Halo, teman! Air di taman ini jernih dan segar sekali!",
-    "delivery": "[gruff, friendly] Splash! Halo, teman! Air di taman ini jernih dan segar sekali!"
+    "text": "Halo, teman! Air di taman ini jernih dan segar sekali!",
+    "delivery": "[gruff, friendly] Halo, teman! Air di taman ini jernih dan segar sekali!"
   },
   {
     "id": "bab12_thanks_hiu",
