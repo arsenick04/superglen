@@ -18,6 +18,8 @@ import type { MapSource } from '../MapSource';
 import { Chapter1Walk } from './Chapter1Walk';
 import { sandboxActive, HILL_DOOR_SPOT, marketBattleSpawn, setArrival, takeArrival, travel } from '../progress';
 import { CityD3 } from './CityD3';
+import { CITY_GATE_LINES, cityGateMission, cityMissionUnlocked, type GatedChapter } from '../../config/cityMissions';
+import { startGate } from '../../core/StartGate';
 import { CityLife } from './CityLife';
 import { Crowd } from './Crowd';
 import { Chapter3 } from './Chapter3';
@@ -78,6 +80,10 @@ export class KotaLevel implements Level {
   private storyLight = false;
   /** Show the beam on the door once the player is this far from it (between Chapter 1 and 2). */
   private doorBeam = false;
+  /** A chapter hook waiting for the child to help a resident first (config/cityMissions.ts). */
+  private gate: { chapter: GatedChapter; mission: string; start: () => void } | null = null;
+  /** Debug free roam / chapter previews: no mission is locked and no gate waits. */
+  private gateOpen = false;
   /** Mini map and full map data (the old building shows only after it was found). */
   map: MapSource | undefined;
   private cityMap!: CityMap;
@@ -338,8 +344,15 @@ export class KotaLevel implements Level {
     ctx.onDispose(() => this.crowd.dispose());
     const freeActivityOk = (): boolean =>
       ctx.save.data.interlude === '' && !this.doorBeam && !(this.ch3?.active ?? false) && !(this.ch4?.active ?? false) && !(this.ch5?.active ?? false) && !(this.ch6?.active ?? false);
+    const qs = new URLSearchParams(window.location.search);
+    this.gateOpen = sandbox || ['ch9', 'ch10', 'ch11', 'ch12'].some((k) => qs.get(k) === '1');
     if (sandbox || bab1) {
-      this.d3 = new CityD3(ctx, mats.lit, this.cityMap, freeActivityOk, this.crowd);
+      this.d3 = new CityD3(ctx, mats.lit, this.cityMap, freeActivityOk, this.crowd, (id) => cityMissionUnlocked(ctx.save, id, this.gateOpen));
+      const prevChange = this.d3.people.onChange;
+      this.d3.people.onChange = () => {
+        prevChange?.();
+        this.onMissionChange();
+      };
     }
     const ch9Preview = new URLSearchParams(window.location.search).get('ch9') === '1';
     const ch10Preview = new URLSearchParams(window.location.search).get('ch10') === '1';
@@ -423,25 +436,27 @@ export class KotaLevel implements Level {
 
     // D4: Chapter 3 (the market) follows Chapter 2. Never in the debug free roam.
     if (!sandbox && ctx.save.isChapterDone('bab2') && !ctx.save.isChapterDone('bab3')) {
-      try {
-        if ((window as unknown as { __SG_BREAK_CH3?: boolean }).__SG_BREAK_CH3 === true) throw new Error('test: Chapter 3 broken on purpose');
-        this.ch3 = new Chapter3(ctx, {
-          setGoal: (g) => this.setGoal(g),
-          dropMission: () => this.d3?.people.drop(),
-          finished: () => this.d3?.people.onChange?.(),
-          placePlayer: (x, z, yaw) => this.placePlayer(x, z, yaw),
-          afterParty: () => this.startCh4(),
-        }, this.crowd);
-        this.ch3.start();
-      } catch (err) {
-        // Safety net: whatever goes wrong inside the chapter, the city still finishes building and the child is pointed to the market.
-        const planned = (window as unknown as { __SG_BREAK_CH3?: boolean }).__SG_BREAK_CH3 === true;
-        (planned ? console.warn : console.error)('Chapter 3 failed to start:', err);
-        this.ch3 = null;
-        this.setGoal({ x: MARKET.hub.x, z: MARKET.hub.z });
-        ctx.objectives.set(new THREE.Vector3(MARKET.hub.x, 0, MARKET.hub.z));
-        ctx.game.debugInfo.ch3Fallback = true;
-      }
+      this.holdGate('bab3', () => {
+        try {
+          if ((window as unknown as { __SG_BREAK_CH3?: boolean }).__SG_BREAK_CH3 === true) throw new Error('test: Chapter 3 broken on purpose');
+          this.ch3 = new Chapter3(ctx, {
+            setGoal: (g) => this.setGoal(g),
+            dropMission: () => this.d3?.people.drop(),
+            finished: () => this.d3?.people.onChange?.(),
+            placePlayer: (x, z, yaw) => this.placePlayer(x, z, yaw),
+            afterParty: () => this.startCh4(),
+          }, this.crowd);
+          this.ch3.start();
+        } catch (err) {
+          // Safety net: whatever goes wrong inside the chapter, the city still finishes building and the child is pointed to the market.
+          const planned = (window as unknown as { __SG_BREAK_CH3?: boolean }).__SG_BREAK_CH3 === true;
+          (planned ? console.warn : console.error)('Chapter 3 failed to start:', err);
+          this.ch3 = null;
+          this.setGoal({ x: MARKET.hub.x, z: MARKET.hub.z });
+          ctx.objectives.set(new THREE.Vector3(MARKET.hub.x, 0, MARKET.hub.z));
+          ctx.game.debugInfo.ch3Fallback = true;
+        }
+      });
     } else if (!sandbox && ctx.save.isChapterDone('bab3') && !ctx.save.isChapterDone('bab4')) {
       this.startCh4();
     } else if (!sandbox && ctx.save.isChapterDone('bab4') && !ctx.save.isChapterDone('bab5')) {
@@ -450,11 +465,15 @@ export class KotaLevel implements Level {
       if (ctx.save.data.interlude === 'snake_lab') this.startCh5();
       else if (ctx.save.data.interlude === '') this.startCh6();
     } else if ((!sandbox && part1Done && !bab9Done) || ch9Preview) {
-      this.ch9 = new Chapter9(ctx, mats.lit, (g) => this.setGoal(g), (label, color) => this.hud.show(label, color, true));
-      this.ch9.start();
+      this.holdGate('bab9', () => {
+        this.ch9 = new Chapter9(ctx, mats.lit, (g) => this.setGoal(g), (label, color) => this.hud.show(label, color, true));
+        this.ch9.start();
+      });
     } else if ((!sandbox && bab9Done && !bab10Done) || ch10Preview) {
-      this.ch10 = new Chapter10(ctx, mats.lit, (g) => this.setGoal(g), (label, color) => this.hud.show(label, color, true));
-      this.ch10.start();
+      this.holdGate('bab10', () => {
+        this.ch10 = new Chapter10(ctx, mats.lit, (g) => this.setGoal(g), (label, color) => this.hud.show(label, color, true));
+        this.ch10.start();
+      });
     } else if ((!sandbox && bab10Done && !bab11Done) || ch11Preview) {
       this.ch11 = new Chapter11(ctx);
     } else if ((!sandbox && bab11Done && !bab12Done) || ch12Preview) {
@@ -696,14 +715,20 @@ export class KotaLevel implements Level {
       return;
     }
     const home = this.glenHomeSpot();
-    this.setGoal({ x: home.x, z: home.z });
-    ctx.objectives.set(new THREE.Vector3(home.x, home.y, home.z));
+    const pointHome = (): void => {
+      this.setGoal({ x: home.x, z: home.z });
+      ctx.objectives.set(new THREE.Vector3(home.x, home.y, home.z));
+    };
+    // After the costume story (-> Elang) and after the Elang story (-> forest) the bed waits for one resident mission.
+    const gateCh: GatedChapter | null = state === 'rakus_home' ? 'bab7' : state === 'elang_home' ? 'bab8' : null;
+    if (gateCh) this.holdGate(gateCh, pointHome);
+    else pointHome();
     ctx.interactions.add({
       position: new THREE.Vector3(home.x, home.y + 0.8, home.z),
       radius: 3,
       icon: 'hand',
       promptHeight: 1.7,
-      enabled: () => ctx.save.data.interlude === 'costume_home' || ctx.save.data.interlude === 'snake_home' || ctx.save.data.interlude === 'rakus_home' || ctx.save.data.interlude === 'elang_home' || ctx.save.data.interlude === 'forest_home',
+      enabled: () => !this.gate && (ctx.save.data.interlude === 'costume_home' || ctx.save.data.interlude === 'snake_home' || ctx.save.data.interlude === 'rakus_home' || ctx.save.data.interlude === 'elang_home' || ctx.save.data.interlude === 'forest_home'),
       onInteract: () => {
         const next = ctx.save.data.interlude === 'forest_home' ? 'forest_fire_invite' : ctx.save.data.interlude === 'elang_home' ? 'forest_invite' : ctx.save.data.interlude === 'snake_home' ? 'snake_return' : ctx.save.data.interlude === 'rakus_home' ? 'rakus_letters' : 'costume_return';
         if (next === 'rakus_letters') ctx.save.setSlot(null); // an old slot from the walk must not replace the new morning
@@ -714,9 +739,69 @@ export class KotaLevel implements Level {
     });
   }
 
+  /** Has the child already started this chapter (saved step)? Then its hook must not wait any more. */
+  private chapterBegun(ch: GatedChapter): boolean {
+    const d = this.ctx.save.data;
+    switch (ch) {
+      case 'bab3': return d.bab3.step !== '';
+      case 'bab4': return d.bab4.step !== '' || d.bab4.clue > 0;
+      case 'bab5': return d.bab5.step !== '';
+      case 'bab6': return d.bab6.step !== '';
+      case 'bab9': return d.bab9.step !== '' || d.bab9.clue > 0;
+      case 'bab10': return d.bab10.step !== '' || d.bab10.clue > 0;
+      default: return false;
+    }
+  }
+
+  /** Run `start` now, or after the one required resident mission of this chapter gap ("bantu warga dulu"). */
+  private holdGate(chapter: GatedChapter, start: () => void): void {
+    const mission = this.d3 && !this.chapterBegun(chapter) ? cityGateMission(this.ctx.save, chapter, this.gateOpen) : null;
+    if (!mission || !this.d3 || !this.d3.people.giverSpot(mission)) {
+      start();
+      return;
+    }
+    this.gate = { chapter, mission, start };
+    this.ctx.game.debugInfo.cityGate = `${chapter}:${mission}`;
+    this.pointGate();
+    const spot = this.d3.people.giverSpot(mission);
+    this.hud.show(`Bantu ${spot ? spot.name : 'warga'} dulu`, 0xffc928, true);
+    this.ctx.seq.run(async () => {
+      await this.ctx.seq.waitUntil(() => startGate.started);
+      if (this.gate) await this.ctx.dialog.say({ id: CITY_GATE_LINES.bantu.id, speaker: 'nino', text: CITY_GATE_LINES.bantu.text });
+    });
+  }
+
+  /** Beam and map star to the resident who needs help (unless a mission is running: its own beam shows). */
+  private pointGate(): void {
+    const g = this.gate;
+    const spot = g && this.d3 ? this.d3.people.giverSpot(g.mission) : null;
+    if (!spot || (this.d3 && this.d3.people.activeId !== '')) return;
+    this.setGoal({ x: spot.x, z: spot.z });
+    this.ctx.objectives.set(new THREE.Vector3(spot.x, 0, spot.z));
+  }
+
+  /** The residents' missions changed (started, dropped, done): release the waiting chapter hook or re-point the beam. */
+  private onMissionChange(): void {
+    const g = this.gate;
+    if (!g || !this.d3) return;
+    if (this.d3.people.isDone(g.mission)) {
+      this.gate = null;
+      this.ctx.game.debugInfo.cityGate = '';
+      this.setGoal(null);
+      this.ctx.seq.run(async () => {
+        await this.ctx.dialog.say({ id: CITY_GATE_LINES.lanjut.id, speaker: 'nino', text: CITY_GATE_LINES.lanjut.text });
+        g.start();
+      });
+    } else this.pointGate();
+  }
+
   /** D5: Chapter 4 follows Chapter 3 (also when it was finished in an earlier session). */
   private startCh4(): void {
-    if (this.ch4 || this.ctx.save.isChapterDone('bab4')) return;
+    if (this.ch4 || this.ctx.save.isChapterDone('bab4') || this.gate?.chapter === 'bab4') return;
+    this.holdGate('bab4', () => this.runCh4());
+  }
+
+  private runCh4(): void {
     this.ch4 = new Chapter4(this.ctx, {
       setGoal: (g) => this.setGoal(g),
       dropMission: () => this.d3?.people.drop(),
@@ -731,7 +816,11 @@ export class KotaLevel implements Level {
 
   /** L11b: Chapter 5 follows Chapter 4 (also when it was finished in an earlier session). */
   private startCh5(): void {
-    if (this.ch5 || (this.ctx.save.isChapterDone('bab5') && this.ctx.save.data.interlude !== 'snake_lab')) return;
+    if (this.ch5 || (this.ctx.save.isChapterDone('bab5') && this.ctx.save.data.interlude !== 'snake_lab') || this.gate?.chapter === 'bab5') return;
+    this.holdGate('bab5', () => this.runCh5());
+  }
+
+  private runCh5(): void {
     this.ch5 = new Chapter5(this.ctx, {
       setGoal: (g) => this.setGoal(g),
       dropMission: () => this.d3?.people.drop(),
@@ -747,7 +836,11 @@ export class KotaLevel implements Level {
 
   /** Chapter 6 follows Chapter 5 (also when it was finished in an earlier session). */
   private startCh6(): void {
-    if (this.ch6 || this.ctx.save.isChapterDone('bab6')) return;
+    if (this.ch6 || this.ctx.save.isChapterDone('bab6') || this.gate?.chapter === 'bab6') return;
+    this.holdGate('bab6', () => this.runCh6());
+  }
+
+  private runCh6(): void {
     this.ch6 = new Chapter6(this.ctx, {
       setGoal: (g) => this.setGoal(g),
       dropMission: () => this.d3?.people.drop(),

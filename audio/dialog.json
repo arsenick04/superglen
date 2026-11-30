@@ -2308,5 +2308,19 @@
     "lang": "id",
     "text": "Sampai jumpa di petualangan berikutnya, {nama}! Semua sahabat akan selalu menunggumu di sini!",
     "delivery": "[cheerful] Sampai jumpa di petualangan berikutnya, {nama}! Semua sahabat akan selalu menunggumu di sini!"
+  },
+  {
+    "id": "kota_gate_bantu",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Sebelum petualangan berikutnya, ayo bantu warga dulu!",
+    "delivery": "[cheerful] Sebelum petualangan berikutnya, ayo bantu warga dulu!"
+  },
+  {
+    "id": "kota_gate_lanjut",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Hebat! Warga senang sekali. Ayo lanjut petualangan!",
+    "delivery": "[excited] Hebat! Warga senang sekali. Ayo lanjut petualangan!"
   }
 ]

@@ -8749,10 +8749,68 @@ async function kotaD3StoryScenario(page, check) {
   await d3Talk(page, r.id);
   await d3Adv(page, 6);
   const t = await page.evaluate(() => ({ line: document.querySelector('.dlg-text') ? document.querySelector('.dlg-text').textContent : '', m: window.__superglen.levelInfo.d3Mission, obj: window.__superglen.objective.active }));
-  check('kota-d3 story: a resident only waves then ("Halo, Glen!"), no mission, the story beam stays', t.line === 'Halo, Glen!' && t.m === '' , JSON.stringify(t));
+  check('kota-d3 story: before Chapter 2 is done a resident only waves: no talk prompt, no mission, the story beam stays', t.line === '' && t.m === '' && t.obj === true, JSON.stringify(t));
   s = await open({ version: 1, where: 'kota', chaptersDone: ['bab1', 'bab2', 'bab3', 'bab4', 'bab5', 'bab6'], skills: ALL, lastMode: 'superglen', discovered: { lab: true }, doneAt: { bab2: Date.now() - 5000 } });
-  check('kota-d3 story: after Chapter 3 every resident has a mission to give', s.people.length >= 6 && s.people.every((p) => p.available), JSON.stringify(s.people.map((p) => p.available)));
+  check('kota-d3 story: after Chapter 6 the residents of the opened chapters have a mission to give (5 of 8; the rest are still locked)', s.people.length >= 6 && s.people.filter((p) => p.available).length === 5 && s.people.filter((p) => !p.unlocked).length === s.people.length - 5, JSON.stringify(s.people.map((p) => [p.mission, p.unlocked, p.available])));
   await page.evaluate(() => localStorage.removeItem('superglen.save.v1'));
+}
+
+
+/**
+ * City mini missions open step by step (config/cityMissions.ts): locked before their chapter, and the next chapter's hook waits
+ * for the one required mission of that gap ("bantu warga dulu"). Old saves are never stuck.
+ */
+async function cityMissionGateScenario(page, check) {
+  await page.waitForFunction(() => !!window.__superglen, null, { timeout: 30000 });
+  await page.evaluate(() => localStorage.setItem('superglen.opening-seen.v1', '1')); // the opening film would lock the controls
+  const state = (extra = '') => page.evaluate(() => ({ li: { ...window.__superglen.levelInfo, roofSamples: undefined }, people: window.__d3 ? window.__d3.people() : [], ch3: !!window.__ch3, obj: window.__superglen.objective.active, goal: window.__superglen.map.goal, line: window.__superglen.dialog.open ? window.__superglen.dialog.text : '', saved: JSON.parse(localStorage.getItem('superglen.save.v1') || '{}') }));
+  const ids = (s, on) => s.people.filter((p) => p[on]).map((p) => p.mission).sort().join(',');
+  // 1. Chapter 2 just done, nothing helped yet: only the tutorial mission is open, Chapter 3 waits.
+  await ch3Open(page, ch3Save({ city: { coins: [], missions: [], letters: [] } }));
+  let s = await state();
+  check('city-gate: after Chapter 2 only the tutorial mission (kucing) is unlocked and offered', ids(s, 'unlocked') === 'kucing' && ids(s, 'available') === 'kucing', `${ids(s, 'unlocked')} | ${ids(s, 'available')}`);
+  check('city-gate: Chapter 3 waits for it (no market story yet, gate "bab3:kucing")', s.ch3 === false && s.li.cityGate === 'bab3:kucing', JSON.stringify([s.ch3, s.li.cityGate]));
+  const giver = s.people.find((p) => p.mission === 'kucing');
+  check('city-gate: the beam and the map star point at the resident who needs help', s.obj === true && s.goal && Math.hypot(s.goal.x - giver.x, s.goal.z - giver.z) < 1.5, JSON.stringify([s.obj, s.goal]));
+  for (let i = 0; i < 40 && (await page.evaluate(() => window.__superglen.dialog.open)); i++) { await d3Adv(page, 120); await sleep(300); }
+  check('city-gate: Nino\'s "bantu warga dulu" line is spoken and then goes away', await page.evaluate(() => !window.__superglen.dialog.open));
+  s = await state();
+  const lock = s.people.find((p) => p.mission === 'apel');
+  await d3Go(page, lock.x, lock.z + 1.7, 10);
+  check('city-gate: a locked mission shows no talk prompt at its resident', await page.evaluate(() => window.__superglen.prompt.inRange === false));
+  // 2. Do the mission: the hook is released after Nino's line.
+  const kit = await page.evaluate(() => window.__d3.places().missions.find((m) => m.id === 'kucing'));
+  await d3Talk(page, giver.id);
+  await d3Adv(page, 8);
+  await d3Adv(page, 270);
+  await d3Go(page, kit.items[0].x, kit.items[0].z, 6);
+  await d3Adv(page, 200);
+  await d3Talk(page, giver.id);
+  await d3Adv(page, 270);
+  s = await state();
+  check('city-gate: the mission is done and saved', s.saved.city.missions.includes('kucing'), JSON.stringify(s.saved.city.missions));
+  await d3Adv(page, 600);
+  s = await state();
+  check('city-gate: after the mission Chapter 3 starts (market story, gate cleared)', s.ch3 === true && !s.li.cityGate, JSON.stringify([s.ch3, s.li.cityGate]));
+  // 3. Old saves: far ahead with nothing done: later gaps do not block; missions of past chapters are open.
+  await ch3Open(page, ch3Save({ chaptersDone: ['bab1', 'bab2', 'bab3', 'bab4', 'bab5', 'bab6'], city: { coins: [], missions: [], letters: [] } }));
+  s = await state();
+  check('city-gate: a save after Chapter 6 has the first five missions open (not the later three)', ids(s, 'unlocked') === 'apel,balon,bunga,kucing,surat', ids(s, 'unlocked'));
+  check('city-gate: ... and no gate blocks it (only the next hook can)', !s.li.cityGate, s.li.cityGate);
+  // 4. Mid-way: Chapter 3 done, Chapter 4 not started -> gate on apel; Chapter 4 already begun -> no gate.
+  await ch3Open(page, ch3Save({ chaptersDone: ['bab1', 'bab2', 'bab3'], city: { coins: [], missions: ['kucing'], letters: [] } }));
+  s = await state();
+  check('city-gate: Chapter 4 waits for the market mission (apel); bunga is still locked', s.li.cityGate === 'bab4:apel' && ids(s, 'unlocked') === 'apel,kucing', `${s.li.cityGate} | ${ids(s, 'unlocked')}`);
+  await ch3Open(page, ch3Save({ chaptersDone: ['bab1', 'bab2', 'bab3'], bab4: { step: 'clues', clue: 2 }, city: { coins: [], missions: ['kucing'], letters: [] } }));
+  s = await state();
+  check('city-gate: a save already inside Chapter 4 is not stopped', !s.li.cityGate, s.li.cityGate);
+  await page.evaluate(() => localStorage.removeItem('superglen.save.v1'));
+  // 5. Debug free roam: everything open.
+  await page.goto(URL + '?level=kota&fps=0&reset=1');
+  await page.waitForFunction(() => !!window.__superglen && window.__superglen.level === 'kota' && !window.__superglen.loading && !!window.__d3, null, { timeout: 30000 });
+  await sleep(600);
+  s = await state();
+  check('city-gate: the debug free roam (?level=kota) opens all 8 missions', s.people.length >= 8 && s.people.every((p) => p.unlocked) && !s.li.cityGate, ids(s, 'unlocked'));
 }
 
 
@@ -8782,7 +8840,9 @@ async function kotaD3ReloadScenario(page, check) {
 // ---- Chapter 3 "Pasar Kacau!" (package D4, src/world/kota/Chapter3.ts) ---------------------------------------------------------
 
 const CH3_ALL = { laser: true, shield: true, fly: true };
-const ch3Save = (extra = {}) => ({ version: 1, where: 'kota', chaptersDone: ['bab1', 'bab2'], skills: CH3_ALL, lastMode: 'superglen', discovered: { lab: true }, doneAt: { bab2: Date.now() - 5000 }, ...extra });
+/** Residents offer exactly the missions that are unlocked and not done yet (and at least one). */
+const offersAgain = (ppl) => ppl.some((p) => p.available) && ppl.every((p) => p.available === (p.unlocked && !p.done));
+const ch3Save = (extra = {}) => ({ version: 1, where: 'kota', chaptersDone: ['bab1', 'bab2'], skills: CH3_ALL, lastMode: 'superglen', discovered: { lab: true }, doneAt: { bab2: Date.now() - 5000 }, city: { coins: [], missions: ['kucing', 'apel', 'bunga', 'surat'], letters: [] }, ...extra });
 /** Load the game with a save (before the page's scripts run again), tap to start, freeze the loop. */
 async function ch3Open(page, data, touch = false) {
   await page.evaluate((d) => localStorage.setItem('superglen.save.v1', JSON.stringify(d)), data);
@@ -8854,7 +8914,7 @@ async function bab3FlowScenario(page, check) {
   await ch3Open(page, ch3Save({ chaptersDone: ['bab1', 'bab2', 'bab3', 'bab4', 'bab5', 'bab6'] }));
   s = await ch3Info(page);
   const ppl2 = await page.evaluate(() => window.__d3.people());
-  check('bab3-flow: with Chapter 3 done there is no chapter and the residents offer missions again', s.ch3 === null && ppl2.every((p) => p.available), JSON.stringify([s.ch3, ppl2.map((p) => p.available)]));
+  check('bab3-flow: with Chapter 3 done there is no chapter and the residents offer missions again', s.ch3 === null && offersAgain(ppl2), JSON.stringify([s.ch3, ppl2.map((p) => p.available)]));
   await page.evaluate(() => localStorage.removeItem('superglen.save.v1'));
 }
 
@@ -8867,7 +8927,7 @@ async function bab3FlowScenario(page, check) {
 async function bab3StartScenario(page, check, touch) {
   const tag = touch ? 'touch' : 'desktop';
   const ALL = { laser: true, shield: true, fly: true };
-  const base = (extra = {}) => ({ version: 1, where: 'kota', chaptersDone: ['bab1', 'bab2'], skills: ALL, lastMode: 'superglen', discovered: { lab: true }, doneAt: { bab2: Date.now() - 5000 }, ...extra });
+  const base = (extra = {}) => ({ version: 1, where: 'kota', chaptersDone: ['bab1', 'bab2'], skills: ALL, lastMode: 'superglen', discovered: { lab: true }, doneAt: { bab2: Date.now() - 5000 }, city: { coins: [], missions: ['kucing', 'apel', 'bunga', 'surat'], letters: [] }, ...extra });
   const open = async (query, save) => {
     await page.goto(URL + '?fps=0&x=1');
     await page.evaluate((d) => { if (d) localStorage.setItem('superglen.save.v1', JSON.stringify(d)); else localStorage.removeItem('superglen.save.v1'); }, save);
@@ -8987,7 +9047,7 @@ async function bab3PlainScenario(page, check) {
 
 /** Safety net: if Chapter 3 throws while the city builds, the city still finishes (player placed, HUD) and the beam points to the market. */
 async function bab3BrokenScenario(page, check) {
-  const base = { version: 1, where: 'kota', chaptersDone: ['bab1', 'bab2'], skills: { laser: true, shield: true, fly: true }, lastMode: 'superglen', discovered: { lab: true }, doneAt: { bab2: Date.now() - 5000 } };
+  const base = { version: 1, where: 'kota', chaptersDone: ['bab1', 'bab2'], skills: { laser: true, shield: true, fly: true }, lastMode: 'superglen', discovered: { lab: true }, doneAt: { bab2: Date.now() - 5000 }, city: { coins: [], missions: ['kucing', 'apel', 'bunga', 'surat'], letters: [] } };
   await page.evaluate((b) => { localStorage.setItem('superglen.save.v1', JSON.stringify(b)); window.sessionStorage.setItem('x', '1'); }, base);
   await page.addInitScript(() => { window.__SG_BREAK_CH3 = true; });
   await page.goto(URL + '?fps=0');
@@ -9253,7 +9313,7 @@ async function bab4FlowScenario(page, check) {
   await ch3Open(page, ch4Save({ chaptersDone: ['bab1', 'bab2', 'bab3', 'bab4', 'bab5', 'bab6'] }));
   s = await ch4Info(page);
   const ppl2 = await page.evaluate(() => window.__d3.people());
-  check('bab4-flow: with Chapter 4 done there is no chapter and the residents offer missions again', s.ch4 === null && ppl2.every((p) => p.available), JSON.stringify([s.ch4, ppl2.map((p) => p.available)]));
+  check('bab4-flow: with Chapter 4 done there is no chapter and the residents offer missions again', s.ch4 === null && offersAgain(ppl2), JSON.stringify([s.ch4, ppl2.map((p) => p.available)]));
   await page.evaluate(() => localStorage.removeItem('superglen.save.v1'));
 }
 
@@ -9878,7 +9938,7 @@ async function bab5FlowScenario(page, check, touch) {
   await ch3Open(page, ch5Save({ chaptersDone: ['bab1', 'bab2', 'bab3', 'bab4', 'bab5', 'bab6'] }), touch);
   s = await ch5Info(page);
   const ppl2 = await page.evaluate(() => window.__d3.people());
-  check(`bab5-flow ${tag}: with Chapter 5 done there is no chapter and the residents offer missions again`, s.step === null && ppl2.every((p) => p.available), JSON.stringify([s.step, ppl2.map((p) => p.available)]));
+  check(`bab5-flow ${tag}: with Chapter 5 done there is no chapter and the residents offer missions again`, s.step === null && offersAgain(ppl2), JSON.stringify([s.step, ppl2.map((p) => p.available)]));
   await page.evaluate(() => localStorage.removeItem('superglen.save.v1'));
 }
 
@@ -10226,7 +10286,7 @@ async function bab6FlowScenario(page, check, touch) {
   await ch3Open(page, ch6Save({ chaptersDone: ['bab1', 'bab2', 'bab3', 'bab4', 'bab5', 'bab6'] }), touch);
   s = await ch6Info(page);
   const ppl2 = await page.evaluate(() => window.__d3.people());
-  check(`bab6-flow ${tag}: with Chapter 6 done there is no chapter and the residents offer missions again`, s.step === null && ppl2.every((p) => p.available), JSON.stringify([s.step, ppl2.map((p) => p.available)]));
+  check(`bab6-flow ${tag}: with Chapter 6 done there is no chapter and the residents offer missions again`, s.step === null && offersAgain(ppl2), JSON.stringify([s.step, ppl2.map((p) => p.available)]));
   await page.evaluate(() => localStorage.removeItem('superglen.save.v1'));
 }
 
@@ -10527,7 +10587,7 @@ async function bab6FightScenario(page, check, touch) {
   b = await ch6Boss(page);
   check(`bab6-fight ${tag}: Chapter 6 is done and saved (bab6 in chaptersDone, step cleared), 25 coins, he trotted home, the food is back`, fin.save.chaptersDone.includes('bab6') && fin.save.bab6.step === '' && fin.save.quiz.coins === coins0 + 25 && b.phase === 'gone' && b.level === 0, JSON.stringify([fin.save.chaptersDone, fin.save.bab6, fin.save.quiz.coins, coins0, b.phase, b.level]));
   const ppl3 = await page.evaluate(() => window.__d3.people());
-  check(`bab6-fight ${tag}: the residents offer missions again, star counter hidden`, ppl3.every((p) => p.available) && (await page.evaluate(() => !document.querySelector('.ch6-stars.show'))), JSON.stringify(ppl3.map((p) => p.available)));
+  check(`bab6-fight ${tag}: the residents offer missions again, star counter hidden`, offersAgain(ppl3) && (await page.evaluate(() => !document.querySelector('.ch6-stars.show'))), JSON.stringify(ppl3.map((p) => p.available)));
   await page.evaluate(() => localStorage.removeItem('superglen.save.v1'));
 }
 
@@ -13665,6 +13725,7 @@ async function main() {
     results.push(await runScenario(browser, 'kota-d3', { viewport: { width: 1280, height: 720 } }, (p, c) => kotaD3Scenario(p, c, false), '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'kota-d3-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, (p, c) => kotaD3Scenario(p, c, true), '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'kota-d3-pad', { viewport: { width: 1280, height: 720 }, initScript: PAD_STUB }, kotaD3PadScenario, '?level=kota&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'city-gate', { viewport: { width: 1280, height: 720 } }, cityMissionGateScenario, '?fps=0'));
     results.push(await runScenario(browser, 'kota-d3-story', { viewport: { width: 1280, height: 720 } }, kotaD3StoryScenario, '?fps=0&reset=1'));
     results.push(await runScenario(browser, 'kota-d3-reload', { viewport: { width: 1280, height: 720 } }, kotaD3ReloadScenario, '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'kota-bike', { viewport: { width: 1280, height: 720 } }, (p, c) => kotaBikeScenario(p, c, false), '?level=kota&fps=0&reset=1'));
