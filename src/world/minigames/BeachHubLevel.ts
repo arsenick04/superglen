@@ -11,7 +11,7 @@ import { addOverheadBunting, mountSavanaNature, type SavanaProp } from './Savana
 import { buildBeachUmbrella, buildCoconutPalm, makeBeachSandTextures, makeOceanWaterTextures } from './BeachAssets';
 import { SharkModel } from './SharkModel';
 import { BeachDive } from './beach/BeachDive';
-import { patchOceanAlpha, SEA } from './beach/SeaShared';
+import { patchOcean, patchWetSand, SEA } from './beach/SeaShared';
 
 const HUB_HALF = 22;
 
@@ -69,12 +69,13 @@ export class BeachHubLevel implements Level {
   private talkRing!: THREE.Mesh;
   private waterMap: THREE.CanvasTexture | null = null;
   private waterBump: THREE.CanvasTexture | null = null;
-  private foamStrip: THREE.Mesh | null = null;
   private guideBannerEl: HTMLDivElement | null = null;
   private readonly disposables: { dispose(): void }[] = [];
   private time = 0;
   private busy = false;
   private dive: BeachDive | null = null;
+  /** The objective marker the story wants (the mission "Harta Karun Warga" borrows the marker and gives it back). */
+  private baseObjective: THREE.Vector3 | null = null;
   private oceanGeo: THREE.BufferGeometry | null = null;
   private oceanPos = new THREE.Vector3();
 
@@ -84,10 +85,10 @@ export class BeachHubLevel implements Level {
     this.follower = null;
     this.waterMap = null;
     this.waterBump = null;
-    this.foamStrip = null;
     this.guideBannerEl = null;
     this.busy = false;
     this.dive = null;
+    this.baseObjective = null;
     this.oceanGeo = null;
 
     const arrival = takeArrival(this.id);
@@ -153,11 +154,16 @@ export class BeachHubLevel implements Level {
       oceanPos: this.oceanPos,
       waterMap: this.waterMap!,
       disposables: this.disposables,
+      restoreObjective: () => {
+        if (this.baseObjective) ctx.objectives.set(this.baseObjective);
+        else ctx.objectives.clear();
+      },
     });
 
     const kotaGateTarget = new THREE.Vector3(0, 0.8, 15.2);
     if (!ch11Done) {
-      ctx.objectives.set(new THREE.Vector3(0, 0.9, -8.2));
+      this.baseObjective = new THREE.Vector3(0, 0.9, -8.2);
+      ctx.objectives.set(this.baseObjective);
     } else if (outroPending) {
       ctx.seq.run(async () => {
         await ctx.seq.waitUntil(() => startGate.started);
@@ -170,6 +176,7 @@ export class BeachHubLevel implements Level {
         );
         ctx.player.placeAt(0, 0.35, -4.8, 0);
         ctx.cameraRig.snapBehind(0);
+        this.baseObjective = kotaGateTarget;
         ctx.objectives.set(kotaGateTarget);
         this.showReturnGuide('🏙️ Misi Selesai! Jalan ke Gerbang KOTA BOTANICA di depanmu!');
         await ctx.dialog.say(
@@ -179,6 +186,7 @@ export class BeachHubLevel implements Level {
         ctx.save.markChapterDone('bab11-outro');
       });
     } else if (arrival === 'beachAfterSwim') {
+      this.baseObjective = kotaGateTarget;
       ctx.objectives.set(kotaGateTarget);
       this.showReturnGuide('🏙️ Jalan ke Gerbang KOTA BOTANICA di depanmu untuk kembali ke kota!');
     }
@@ -215,13 +223,14 @@ export class BeachHubLevel implements Level {
   }
 
   private buildBeachScenery(root: THREE.Group): void {
-    // 1. Wide sunlit golden tropical beach sand.
+    // 1. Wide sunlit pale-beige beach sand (soft cream, not yellow).
     const { map: sandMap, bump: sandBump } = makeBeachSandTextures(20, 14);
     this.track(sandMap);
     this.track(sandBump);
     const sandGeo = this.track(new THREE.PlaneGeometry(180, 76.5));
     sandGeo.rotateX(-Math.PI / 2);
     const sandMat = this.track(new THREE.MeshStandardMaterial({ map: sandMap, bumpMap: sandBump, bumpScale: 0.06, roughness: 0.92 }));
+    patchWetSand(sandMat); // darker, cooler wet sand at the waterline that follows the lapping foam
     const sand = new THREE.Mesh(sandGeo, sandMat);
     sand.position.set(0, -0.02, 39.75); // the beach: z from 1.5 to 78 (the sea floor mesh covers the rest)
     sand.receiveShadow = Quality.shadows;
@@ -231,18 +240,20 @@ export class BeachHubLevel implements Level {
     const { map: wMap, bump: wBump } = makeOceanWaterTextures(14, 14);
     this.waterMap = this.track(wMap);
     this.waterBump = this.track(wBump);
-    const oceanGeo = this.track(new THREE.PlaneGeometry(240, 150));
+    // Segmented so the vertex waves (patchOcean) can roll: about 2 m cells (coarser on the light tiers).
+    const lightTier = Quality.tier === 'low' || Quality.tier === 'tv';
+    const oceanGeo = this.track(new THREE.PlaneGeometry(240, 150, lightTier ? 80 : 120, lightTier ? 50 : 75));
     oceanGeo.rotateX(-Math.PI / 2);
     const oceanMat = this.track(
       new THREE.MeshStandardMaterial({
         map: wMap,
         bumpMap: wBump,
-        bumpScale: 0.08,
-        roughness: 0.18,
-        metalness: 0.14,
+        bumpScale: 0.2,
+        roughness: 0.12,
+        metalness: 0.1,
       }),
     );
-    patchOceanAlpha(oceanMat); // see-through over the bay: the reef and the fish show from above
+    patchOcean(oceanMat); // waves, depth gradient, shoreline foam; see-through over the shallows
     const ocean = new THREE.Mesh(oceanGeo, oceanMat);
     ocean.position.set(0, 0.02, -74);
     ocean.renderOrder = 3;
@@ -250,14 +261,6 @@ export class BeachHubLevel implements Level {
     this.oceanPos.copy(ocean.position);
     ocean.receiveShadow = Quality.shadows;
     root.add(ocean);
-
-    // Gentle white seafoam shoreline strip lapping at z = +1.2!
-    const foamGeo = this.track(new THREE.PlaneGeometry(180, 2.2));
-    foamGeo.rotateX(-Math.PI / 2);
-    const foamMat = this.track(new THREE.MeshBasicMaterial({ color: 0xf0fdff, transparent: true, opacity: 0.72 }));
-    this.foamStrip = new THREE.Mesh(foamGeo, foamMat);
-    this.foamStrip.position.set(0, 0.04, 1.1);
-    root.add(this.foamStrip);
 
     // 3. Warm timber boardwalk pier leading straight into the bay!
     const plankMat = this.track(new THREE.MeshStandardMaterial({ color: 0xb67b43, roughness: 0.84 }));
@@ -312,7 +315,7 @@ export class BeachHubLevel implements Level {
 
     // Scenic distant tropical islands on the ocean horizon!
     const islGeo = this.track(new THREE.SphereGeometry(14, 14, 10, 0, Math.PI * 2, 0, Math.PI / 2));
-    const islSandMat = this.track(new THREE.MeshStandardMaterial({ color: 0xe9c97f, roughness: 0.92 }));
+    const islSandMat = this.track(new THREE.MeshStandardMaterial({ color: 0xe0d4b2, roughness: 0.92 }));
     const islHillMat = this.track(new THREE.MeshStandardMaterial({ color: 0x3ea84b, roughness: 0.9 }));
     for (const [ix, iz, sc] of [[-48, -68, 1.5], [52, -74, 1.7], [4, -105, 2.1]] as const) {
       const base = new THREE.Mesh(islGeo, islSandMat);
@@ -430,6 +433,7 @@ export class BeachHubLevel implements Level {
     this.busy = true;
     const ctx = this.ctx;
     const isStory = !ctx.save.isChapterDone('bab11');
+    this.baseObjective = null;
     ctx.objectives.clear();
 
     ctx.seq.run(async () => {
@@ -477,9 +481,6 @@ export class BeachHubLevel implements Level {
     }
     if (this.waterBump) {
       this.waterBump.offset.y = (this.time * 0.11) % 1;
-    }
-    if (this.foamStrip) {
-      this.foamStrip.position.z = 1.1 + Math.sin(this.time * 1.9) * 0.32;
     }
 
     this.shark.updateIdle(dt);

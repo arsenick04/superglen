@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { Quality } from '../../../core/Quality';
 import { SEA, mulberry, patchSea, seabedY, seaUniforms, tierCount } from './SeaShared';
+import { loadSeaModels, type SeaModelName } from './SeaModels';
 
 type Disposables = { dispose(): void }[];
 
@@ -51,6 +52,8 @@ function fishGeometry(): THREE.BufferGeometry {
   return g;
 }
 
+const WHITE = new THREE.Color(0xffffff);
+
 interface School {
   cx: number;
   cz: number;
@@ -70,7 +73,15 @@ interface School {
 
 /** Soft-bounded fish schools drawn as ONE instanced mesh; they swirl around a wandering centre and swim away from the diver. */
 export class FishSchools {
-  readonly mesh: THREE.InstancedMesh;
+  /** One instanced mesh per species: 0 tintable reef fish, 1 Moorish idol, 2 cardinal fish (swapped to the CC0 models when loaded). */
+  readonly group = new THREE.Group();
+  private readonly meshes: THREE.InstancedMesh[] = [];
+  private readonly specCount: number[] = [0, 0, 0];
+  private readonly spec: Uint8Array;
+  private readonly slot: Uint16Array;
+  private readonly fallbackCol: THREE.Color[][] = [[], [], []];
+  /** True once the real models replaced the procedural stand-in. */
+  modelsLoaded = false;
   readonly count: number;
   private readonly schools: School[] = [];
   // Per-fish state (flat arrays, nothing allocated per frame).
@@ -89,16 +100,13 @@ export class FishSchools {
   fleeing = 0;
 
   constructor(disposables: Disposables) {
-    const geo = fishGeometry();
-    disposables.push(geo);
     const total = tierCount(170, 36);
-    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.45, metalness: 0.1 });
-    disposables.push(mat);
     this.count = total;
     const phase = new Float32Array(total);
     const rnd = mulberry(4242);
     for (let i = 0; i < total; i++) phase[i] = rnd() * 6.28;
-    geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phase, 1));
+    const mat = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: 0.45, metalness: 0.1 });
+    disposables.push(mat);
     mat.onBeforeCompile = (sh) => {
       sh.uniforms.uTime = seaUniforms.uTime;
       sh.vertexShader = sh.vertexShader
@@ -115,9 +123,10 @@ export class FishSchools {
         );
     };
     mat.customProgramCacheKey = () => 'seafish';
-    this.mesh = new THREE.InstancedMesh(geo, mat, total);
-    this.mesh.frustumCulled = false;
+    this.disposables = disposables;
 
+    this.spec = new Uint8Array(total);
+    this.slot = new Uint16Array(total);
     this.pos = new Float32Array(total * 3);
     this.prev = new Float32Array(total * 3);
     this.flee = new Float32Array(total * 3);
@@ -130,20 +139,24 @@ export class FishSchools {
     this.sc = new Float32Array(total);
     this.big = new Uint8Array(total);
 
-    // School layout: [centre x, z, depth, count share, colours, fish length (m), speed].
-    const defs: { x: number; z: number; y: number; share: number; cols: number[]; size: number; rad: number; speed: number }[] = [
-      { x: -7, z: -10, y: -2.2, share: 0.17, cols: [0xffd23f, 0xffe066], size: 0.3, rad: 1.6, speed: 0.7 },
-      { x: 8, z: -13, y: -2.8, share: 0.15, cols: [0x4dabf7, 0x74c0fc, 0x3b82f6], size: 0.28, rad: 1.7, speed: 0.6 },
-      { x: -2, z: -20, y: -3.6, share: 0.16, cols: [0xff8c42, 0xff6b35], size: 0.26, rad: 1.5, speed: 0.8 },
-      { x: 11, z: -25, y: -4.2, share: 0.12, cols: [0xe9ecef, 0xced4da, 0xa5d8ff], size: 0.24, rad: 2.2, speed: 0.55 },
-      { x: -11, z: -28, y: -3.4, share: 0.14, cols: [0xff6bcb, 0xf783ac], size: 0.3, rad: 1.7, speed: 0.65 },
-      { x: 2, z: -33, y: -4.8, share: 0.14, cols: [0x38d9a9, 0x20c997, 0x69db7c], size: 0.28, rad: 1.8, speed: 0.6 },
-      { x: -4, z: -40, y: -5.4, share: 0.12, cols: [0xffd23f, 0x4dabf7], size: 0.34, rad: 2.0, speed: 0.5 },
+    // School layout: centre x, z, depth, count share, species (0 tintable reef fish, 1 Moorish idol, 2 cardinal fish), colours, fish length (m).
+    const defs: { x: number; z: number; y: number; share: number; sp: number; cols: number[]; size: number; rad: number; speed: number }[] = [
+      { x: -7, z: -10, y: -2.2, share: 0.14, sp: 1, cols: [0xffd23f, 0xffe066], size: 0.3, rad: 1.6, speed: 0.7 },
+      { x: 8, z: -13, y: -2.8, share: 0.16, sp: 0, cols: [0x4dabf7, 0x74c0fc, 0x3b82f6], size: 0.28, rad: 1.7, speed: 0.6 },
+      { x: -2, z: -20, y: -3.6, share: 0.14, sp: 2, cols: [0xff8c42, 0xff6b35], size: 0.26, rad: 1.5, speed: 0.8 },
+      { x: 11, z: -25, y: -4.2, share: 0.13, sp: 0, cols: [0xe9ecef, 0xced4da, 0xa5d8ff], size: 0.24, rad: 2.2, speed: 0.55 },
+      { x: -11, z: -28, y: -3.4, share: 0.14, sp: 0, cols: [0xff6bcb, 0xf783ac], size: 0.3, rad: 1.7, speed: 0.65 },
+      { x: 2, z: -33, y: -4.8, share: 0.15, sp: 0, cols: [0x38d9a9, 0x20c997, 0x69db7c], size: 0.28, rad: 1.8, speed: 0.6 },
+      { x: -4, z: -40, y: -5.4, share: 0.12, sp: 1, cols: [0xffd23f, 0x4dabf7], size: 0.34, rad: 2.0, speed: 0.5 },
     ];
     const bigCount = Math.max(2, Math.round(total * 0.025));
     const body = total - bigCount;
     let idx = 0;
-    const color = new THREE.Color();
+    const colors: THREE.Color[] = new Array<THREE.Color>(total);
+    const take = (i: number, sp: number): void => {
+      this.spec[i] = sp;
+      this.slot[i] = this.specCount[sp]++;
+    };
     for (let s = 0; s < defs.length; s++) {
       const d = defs[s];
       const n = s === defs.length - 1 ? body - idx : Math.max(3, Math.round(body * d.share));
@@ -164,29 +177,47 @@ export class FishSchools {
       });
       for (let k = 0; k < n && idx < body; k++, idx++) {
         this.sch[idx] = s;
+        take(idx, d.sp);
         this.orbA[idx] = rnd() * 6.28;
         this.orbR[idx] = d.rad * (0.25 + rnd() * 0.85);
         this.orbH[idx] = (rnd() - 0.5) * 1.5;
         this.orbW[idx] = d.speed * (0.7 + rnd() * 0.6) * (rnd() < 0.5 ? 1 : -1) * 0.75 + (rnd() < 0.5 ? 0.3 : -0.3);
         this.sc[idx] = d.size * (0.8 + rnd() * 0.4);
-        color.setHex(d.cols[(rnd() * d.cols.length) | 0]);
-        this.mesh.setColorAt(idx, color);
+        colors[idx] = new THREE.Color(d.cols[(rnd() * d.cols.length) | 0]);
       }
     }
     // A few big lazy fish (do not flee, swim wide slow circles).
     const bigCols = [0x5c7cfa, 0xf59f00, 0x12b886];
     for (let b = 0; b < bigCount; b++, idx++) {
       this.sch[idx] = 0;
+      take(idx, 0);
       this.big[idx] = 1;
       this.orbA[idx] = rnd() * 6.28;
       this.orbR[idx] = 8 + rnd() * 6;
       this.orbH[idx] = 0;
       this.orbW[idx] = (rnd() < 0.5 ? 1 : -1) * (0.09 + rnd() * 0.05);
       this.sc[idx] = 0.9 + rnd() * 0.5;
-      color.setHex(bigCols[b % bigCols.length]);
-      this.mesh.setColorAt(idx, color);
+      colors[idx] = new THREE.Color(bigCols[b % bigCols.length]);
     }
-    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
+    // One instanced mesh per species, procedural stand-in geometry first (swapped for the CC0 models when they arrive).
+    const phaseBySpec: Float32Array[] = [0, 1, 2].map((sp) => new Float32Array(Math.max(1, this.specCount[sp])));
+    for (let i = 0; i < total; i++) {
+      this.fallbackCol[this.spec[i]][this.slot[i]] = colors[i];
+      phaseBySpec[this.spec[i]][this.slot[i]] = phase[i];
+    }
+    for (let sp = 0; sp < 3; sp++) {
+      const geo = fishGeometry();
+      geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(phaseBySpec[sp], 1));
+      const mesh = new THREE.InstancedMesh(geo, mat, Math.max(1, this.specCount[sp]));
+      mesh.count = this.specCount[sp];
+      mesh.frustumCulled = false;
+      this.meshes.push(mesh);
+      this.group.add(mesh);
+    }
+    this.phaseBySpec = phaseBySpec;
+    this.marr = this.meshes.map((m) => m.instanceMatrix.array as Float32Array);
+    this.paintColors(false);
+    void loadSeaModels().then((models) => this.useModels(models));
     this.update(0, 0, -99, -99, false);
     for (let i = 0; i < total; i++) {
       this.prev[i * 3] = this.pos[i * 3];
@@ -203,7 +234,7 @@ export class FishSchools {
     const prev = this.prev;
     const flee = this.flee;
     const vel = this.vel;
-    const m = this.mesh.instanceMatrix.array as Float32Array;
+    const marr = this.marr;
     const R = 4.6;
     const decay = dt > 0 ? Math.exp(-dt * 0.9) : 1;
     let fleeing = 0;
@@ -277,7 +308,8 @@ export class FishSchools {
       const sp = Math.sin(pit);
       const cp = Math.cos(pit);
       const sz = this.sc[i];
-      const e = i * 16;
+      const m = marr[this.spec[i]];
+      const e = this.slot[i] * 16;
       m[e] = c * sz * 0.85;
       m[e + 1] = 0;
       m[e + 2] = -s * sz * 0.85;
@@ -296,7 +328,39 @@ export class FishSchools {
       m[e + 15] = 1;
     }
     this.fleeing = fleeing;
-    this.mesh.instanceMatrix.needsUpdate = true;
+    for (let sp = 0; sp < 3; sp++) this.meshes[sp].instanceMatrix.needsUpdate = true;
+  }
+
+  private phaseBySpec: Float32Array[] = [];
+  private marr: Float32Array[] = [];
+  private disposables: Disposables;
+
+  /** Instance colours: the stand-in fish use the school colours; the real species models bring their own colours (white tint), the grey reef fish are tinted. */
+  private paintColors(models: boolean): void {
+    for (let sp = 0; sp < 3; sp++) {
+      const mesh = this.meshes[sp];
+      const cols = this.fallbackCol[sp];
+      for (let k = 0; k < cols.length; k++) mesh.setColorAt(k, models && sp > 0 ? WHITE : cols[k]);
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
+    }
+  }
+
+  private useModels(models: Map<SeaModelName, THREE.BufferGeometry>): void {
+    const names: SeaModelName[] = ['fish_a', 'idol', 'cardinal'];
+    let any = false;
+    for (let sp = 0; sp < 3; sp++) {
+      const src = models.get(names[sp]);
+      if (!src) continue;
+      const geo = src.clone();
+      geo.setAttribute('aPhase', new THREE.InstancedBufferAttribute(this.phaseBySpec[sp], 1));
+      this.disposables.push(geo);
+      this.meshes[sp].geometry.dispose();
+      this.meshes[sp].geometry = geo;
+      any = true;
+    }
+    if (!any) return;
+    this.modelsLoaded = true;
+    this.paintColors(true);
   }
 }
 
@@ -384,15 +448,51 @@ export class SeaCreatures {
     this.rayBase.set(this.rayGeo.attributes.position.array as Float32Array);
     const rayMat = track(new THREE.MeshStandardMaterial({ color: 0x4b5f86, roughness: 0.6, side: THREE.DoubleSide }));
     this.ray = new THREE.Mesh(this.rayGeo, rayMat);
+    this.rayObj = this.ray;
     this.ray.frustumCulled = false;
     const tailGeo = track(new THREE.ConeGeometry(0.06, 1.8, 5));
     tailGeo.rotateX(-Math.PI / 2);
     tailGeo.translate(0, 0, -1.5);
     this.rayTail = new THREE.Mesh(tailGeo, rayMat);
     this.ray.add(this.rayTail);
-    if (Quality.tier !== 'tv') this.group.add(this.ray);
+    if (Quality.tier !== 'tv') {
+      this.group.add(this.ray);
+      // The CC0 manta model (flaps its wings in the vertex shader) replaces the procedural one when it has loaded.
+      void loadSeaModels().then((models) => {
+        const src = models.get('manta');
+        if (!src) return;
+        const geo = src.clone();
+        const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.05 });
+        mat.onBeforeCompile = (sh) => {
+          sh.uniforms.uTime = seaUniforms.uTime;
+          sh.vertexShader = sh.vertexShader
+            .replace('#include <common>', '#include <common>\nuniform float uTime;')
+            .replace(
+              '#include <begin_vertex>',
+              `#include <begin_vertex>
+              {
+                float ax = clamp(abs(position.x) / 1.7, 0.0, 1.0);
+                transformed.y += sin(uTime * 2.0 - ax * 1.7) * 0.5 * pow(ax, 1.3);
+                transformed.x += sin(uTime * 1.5 + position.z * 1.1) * smoothstep(-1.2, -2.7, position.z) * 0.22;
+              }`,
+            );
+        };
+        mat.customProgramCacheKey = () => 'seamanta';
+        disposables.push(geo, mat);
+        const mesh = new THREE.Mesh(geo, mat);
+        mesh.frustumCulled = false;
+        mesh.scale.setScalar(1.15);
+        this.group.add(mesh);
+        this.ray.visible = false;
+        this.rayObj = mesh;
+        this.modelLoaded = true;
+      });
+    }
     this.flapRay(0);
   }
+
+  private rayObj: THREE.Object3D;
+  modelLoaded = false;
 
   private flapRay(t: number): void {
     const p = this.rayGeo.attributes.position as THREE.BufferAttribute;
@@ -429,8 +529,10 @@ export class SeaCreatures {
     const ra = t * 0.07 + 1;
     const rx = Math.cos(ra) * 11;
     const rz = -31 + Math.sin(ra * 1.3) * 7;
-    this.ray.position.set(rx, -6.2 + Math.sin(t * 0.5) * 0.5, rz);
-    this.ray.rotation.y = Math.atan2(-Math.sin(ra) * 11, Math.cos(ra * 1.3) * 7 * 1.3) + Math.PI;
-    this.flapRay(t);
+    this.rayObj.position.set(rx, -6.2 + Math.sin(t * 0.5) * 0.5, rz);
+    // The model has its head at +Z: face the swimming direction. (The old stand-in is drawn the other way round.)
+    this.rayObj.rotation.y = Math.atan2(-Math.sin(ra) * 11, Math.cos(ra * 1.3) * 7 * 1.3) + (this.modelLoaded ? 0 : Math.PI);
+    this.rayObj.rotation.z = Math.sin(t * 0.6) * 0.06;
+    if (!this.modelLoaded) this.flapRay(t);
   }
 }
