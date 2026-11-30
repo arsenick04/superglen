@@ -12889,6 +12889,139 @@ async function gateVoiceScenario(page, check, kind) {
   check(`gatevoice ${kind}: passing the gate asks for a praise or try-again clip`, ok2 && log2.slice(log.length).some((x) => /^nino_(pujian|coba)_\d+$/.test(x)), JSON.stringify(log2));
 }
 
+
+// ---- Cinematic sound on iOS: the video element is primed in the start tap; if audible play is still refused, an unmute button shows -----
+// The stub imitates iOS: an unmuted play() is refused unless the element was unlocked by an unmuted play() inside a user gesture.
+const IOS_PLAY_STUB = `(() => {
+  const real = HTMLMediaElement.prototype.play;
+  window.__plays = [];
+  try { localStorage.setItem('superglen.opening-seen.v1', '1'); } catch (e) {}
+  HTMLMediaElement.prototype.play = function () {
+    if (this.tagName !== 'VIDEO') return real.call(this);
+    const gesture = navigator.userActivation && navigator.userActivation.isActive;
+    if (!this.muted && gesture && !window.__neverUnlock) this.__unlocked = true;
+    const refuse = !this.muted && !this.__unlocked;
+    window.__plays.push({ src: (this.currentSrc || this.src || '').split('/').pop(), muted: this.muted, refused: refuse, gesture: !!gesture });
+    if (refuse) return Promise.reject(new DOMException('not allowed', 'NotAllowedError'));
+    const el = this; // headless chromium has no H.264: pretend the play worked
+    setTimeout(() => el.dispatchEvent(new Event('playing')), 0);
+    return Promise.resolve();
+  };
+})();`;
+
+async function cinAudioScenario(page, check, neverUnlock) {
+  const tag = neverUnlock ? 'fallback' : 'primed';
+  await page.waitForFunction(() => !!window.__superglen, null, { timeout: 60000 });
+  if (neverUnlock) await page.evaluate(() => { window.__neverUnlock = true; });
+  await page.mouse.click(640, 360); // the start tap
+  await page.waitForFunction(() => window.__superglen.started, null, { timeout: 20000 });
+  await sleep(600);
+  if (!neverUnlock) {
+    const p = await page.evaluate(() => ({ primed: document.querySelector('video').dataset.primed, plays: window.__plays }));
+    check('cinaudio: the cinematic element is primed (silent clip played unmuted) inside the start tap', p.primed === '1' && p.plays.some((x) => x.src === 'silence.mp4' && !x.muted && !x.refused), JSON.stringify(p));
+    await page.evaluate(() => { window.__superglen.playCinematic('shark-before'); });
+    await sleep(2500);
+    const q = await page.evaluate(() => { const v = document.querySelector('video'); return { muted: v.muted, plays: window.__plays.filter((x) => x.src !== 'silence.mp4'), btn: !document.querySelector('.cinematic-unmute').hidden, vol: v.volume }; });
+    check('cinaudio: a later cinematic (no gesture) plays with sound, no unmute button', q.plays.length >= 1 && q.plays.every((x) => !x.muted && !x.refused) && !q.muted && !q.btn && q.vol === 1, JSON.stringify(q));
+  } else {
+    await page.evaluate(() => { window.__superglen.playCinematic('shark-before'); });
+    await page.waitForFunction(() => { const b = document.querySelector('.cinematic-unmute'); return b && !b.hidden; }, null, { timeout: 15000 }).catch(() => undefined);
+    const q = await page.evaluate(() => { const b = document.querySelector('.cinematic-unmute'); const r = b.getBoundingClientRect(); return { shown: !b.hidden, w: r.width, h: r.height, muted: document.querySelector('video').muted, layer: !document.querySelector('.cinematic-layer').hidden }; });
+    check('cinaudio: refused audible play falls back to muted play and shows a big "Ketuk untuk suara" button', q.shown && q.muted && q.w >= 80 && q.h >= 80 && q.layer, JSON.stringify(q));
+    await page.evaluate(() => { window.__neverUnlock = false; });
+    await page.dispatchEvent('.cinematic-unmute', 'pointerdown');
+    const r = await page.evaluate(() => ({ muted: document.querySelector('video').muted, btn: !document.querySelector('.cinematic-unmute').hidden, layer: !document.querySelector('.cinematic-layer').hidden }));
+    check('cinaudio: tapping the button unmutes, hides itself and does not skip the video', !r.muted && !r.btn && r.layer, JSON.stringify(r));
+  }
+}
+
+// ---- Pantai Botanica free swimming and diving: group `pantai-dive` --------------------------------------------------------------
+async function pantaiDiveScenario(page, check) {
+  await page.waitForFunction(() => window.__superglen && window.__superglen.level === 'pantai' && !window.__superglen.loading && !!window.__beachDive, null, { timeout: 60000 });
+  await sleep(1000);
+  await page.mouse.click(640, 360);
+  await page.waitForFunction(() => window.__superglen.controlsEnabled, null, { timeout: 30000 }); // the fade-in runs in real time
+  await page.evaluate(() => window.__superglen.pause(true));
+  const bd = () => page.evaluate(() => window.__beachDive.state());
+  const adv = (n, render = false) => page.evaluate(([n, r]) => window.__superglen.advance(n, r), [n, render]);
+  const info = () => page.evaluate(() => window.__superglen.levelInfo);
+
+  let st = await bd();
+  check('pantai-dive: starts walking on the beach', !st.swimming && (await info()).swim === 'walk', JSON.stringify(await info()));
+  check('pantai-dive: reef and fish exist (corals, sea grass, fish schools)', st.coral >= 20 && st.grass >= 20 && st.fish >= 30, JSON.stringify(st));
+
+  // 1. Walk into the water -> swim state, surface.
+  await page.evaluate(() => window.__beachDive.walkTo(7, 3.0, Math.PI));
+  await adv(10);
+  await page.keyboard.down('KeyW');
+  await adv(150);
+  await page.keyboard.up('KeyW');
+  st = await bd();
+  check('pantai-dive: walking into the water starts swimming at the surface', st.swimming && st.sy > -0.6 && (await info()).swim === 'swim', JSON.stringify(st));
+  check('pantai-dive: swim mode hides the skill buttons only through the level (skills off)', await page.evaluate(() => document.body.classList.contains('sg-diving')));
+
+  // 2. Swim out a bit, then dive (Shift) -> underwater state and y below the surface.
+  await page.evaluate(() => window.__beachDive.warp(7, 0, -6));
+  await adv(10);
+  await page.keyboard.down('ShiftLeft');
+  await adv(150);
+  st = await bd();
+  await page.keyboard.up('ShiftLeft');
+  check('pantai-dive: holding Selam dives under water (y well below the surface, camera under water)', st.swimming && st.sy < -2 && st.underwater && st.camY < 0, JSON.stringify(st));
+  const deepY = st.sy;
+  await adv(2, true);
+  const counts = await page.evaluate(() => window.__superglen.debugCounts());
+  console.log(`   [pantai-dive] underwater draw calls ${counts.calls}, triangles ${counts.triangles}`);
+  check('pantai-dive: underwater frame stays inside the triangle budget', counts.triangles < 600000, JSON.stringify(counts));
+  await page.screenshot({ path: path.join(OUT, 'pantai-dive-under.png') }).catch(() => {});
+
+  // 3. Letting go: gentle buoyancy brings the swimmer back up.
+  await adv(240);
+  st = await bd();
+  check('pantai-dive: idle buoyancy floats the swimmer back up (slowly, no drowning)', st.swimming && st.sy > deepY + 0.8, JSON.stringify({ deepY, now: st.sy }));
+  await page.keyboard.down('Space');
+  await adv(150);
+  await page.keyboard.up('Space');
+  st = await bd();
+  check('pantai-dive: jump = swim up, reaches the surface again', st.sy > -0.6 && !st.underwater, JSON.stringify(st));
+
+  // 4. Fish flee gently when the swimmer comes close.
+  await page.evaluate(() => window.__beachDive.warp(-7, -2.2, -10));
+  await adv(30);
+  st = await bd();
+  check('pantai-dive: fish swim away from the diver', st.fleeing > 0, JSON.stringify(st));
+
+  // 5. Back to the beach -> walking again, and the pier interactions still work.
+  await page.evaluate(() => window.__beachDive.warp(6, 0, 2.4));
+  await adv(10);
+  st = await bd();
+  check('pantai-dive: leaving the water returns to normal walking', !st.swimming && (await info()).swim === 'walk', JSON.stringify(st));
+  check('pantai-dive: skill buttons / touch layout restored after swimming', await page.evaluate(() => !document.body.classList.contains('sg-diving')));
+  await page.evaluate(() => window.__beachDive.walkTo(0, -6.5, Math.PI));
+  await adv(40);
+  const pr = await page.evaluate(() => window.__superglen.prompt);
+  st = await bd();
+  check('pantai-dive: on the pier the player walks (no swim) and the race prompt shows', !st.swimming && pr.visible, JSON.stringify({ st, pr }));
+
+  // 6. Stepping off the pier side drops into the water; swimming back to the pier climbs out.
+  await page.evaluate(() => window.__beachDive.walkTo(2.6, -6.5, Math.PI));
+  await adv(10);
+  await page.keyboard.down('KeyD');
+  await adv(90);
+  await page.keyboard.up('KeyD');
+  st = await bd();
+  check('pantai-dive: walking off the pier edge starts swimming', st.swimming, JSON.stringify(st));
+  await page.evaluate(() => window.__beachDive.warp(4.0, 0, -6.5));
+  await page.keyboard.down('KeyA');
+  for (let i = 0; i < 12; i++) {
+    await adv(10);
+    if (!(await bd()).swimming) break;
+  }
+  await page.keyboard.up('KeyA');
+  st = await bd();
+  check('pantai-dive: swimming toward the pier climbs back onto it', !st.swimming && Math.abs(st.sx) < 4.7, JSON.stringify(st));
+}
+
 async function runScenario(browser, name, ctxOpts, body, query = '?level=test') {
   if (process.env.ONLY && !new RegExp('^(' + process.env.ONLY + ')').test(name)) return { name, checks: [], errors: [], fps: { min: 0, avg: 0 } };
   const result = { name, checks: [], errors: [], fps: { min: 0, avg: 0 } };
@@ -13766,7 +13899,10 @@ async function main() {
     results.push(await runScenario(browser, 'gamepad-noapi', { viewport: { width: 1280, height: 720 }, initScript: () => { Object.defineProperty(Navigator.prototype, 'getGamepads', { value: undefined, configurable: true }); } }, (p, c) => gamepadNoneScenario(p, c, true), '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'gamepad-debug', { viewport: { width: 1280, height: 720 }, initScript: PAD_STUB }, gamepadDebugScenario, '?level=kota&fps=0&reset=1&pad=debug'));
 
+    results.push(await runScenario(browser, 'pantai-dive', { viewport: { width: 1280, height: 720 }, initScript: () => { try { localStorage.setItem('superglen.opening-seen.v1', '1'); } catch (e) {} } }, pantaiDiveScenario, '?level=pantai&fps=0'));
     results.push(await runScenario(browser, 'minigame-orchard', { viewport: { width: 1280, height: 720 } }, orchardScenario, '?level=kebun-buah&fps=0&reset=1&auto=1'));
+    results.push(await runScenario(browser, 'minigame-cinaudio-primed', { viewport: { width: 1280, height: 720 }, initScript: IOS_PLAY_STUB }, (p, c) => cinAudioScenario(p, c, false), '?level=test&fps=0'));
+    results.push(await runScenario(browser, 'minigame-cinaudio-fallback', { viewport: { width: 1280, height: 720 }, initScript: IOS_PLAY_STUB }, (p, c) => cinAudioScenario(p, c, true), '?level=test&fps=0'));
     results.push(await runScenario(browser, 'minigame-gatevoice-cheetah', { viewport: { width: 1280, height: 720 } }, (p, c) => gateVoiceScenario(p, c, 'cheetah'), '?level=cheetah-race&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-gatevoice-shark', { viewport: { width: 1280, height: 720 } }, (p, c) => gateVoiceScenario(p, c, 'shark'), '?level=shark-swim&fps=0&reset=1'));
     results.push(await runScenario(browser, 'bab12', { viewport: { width: 1280, height: 720 } }, (p, c) => bab12Scenario(p, c, false), '?level=kebun-binatang&free=1&reset=1&fps=0'));

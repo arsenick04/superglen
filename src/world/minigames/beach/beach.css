@@ -1,0 +1,26 @@
+/* Free swimming and diving at Pantai Botanica (BeachDive.ts). */
+.sg-dive { position: absolute; inset: 0; pointer-events: none; z-index: 3; display: none; }
+.sg-dive.on { display: block; }
+.sg-dive-uw {
+  position: absolute; inset: 0; opacity: 0; transition: opacity 0.18s ease-out;
+  background:
+    radial-gradient(ellipse at 50% 45%, rgba(120, 230, 255, 0.10) 0%, rgba(20, 120, 190, 0.18) 55%, rgba(0, 50, 110, 0.42) 100%);
+}
+.sg-dive-uw.on { opacity: 1; }
+.sg-dive-btn {
+  position: absolute; right: 150px; bottom: 30px; width: 92px; height: 92px; min-width: 88px; min-height: 88px;
+  padding: 0; border: 0; border-radius: 50%; background: transparent; pointer-events: auto; z-index: 7;
+  touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+  filter: drop-shadow(0 4px 8px rgba(0, 40, 80, 0.45)); cursor: pointer; display: none;
+}
+.sg-dive.touch .sg-dive-btn { display: block; }
+.sg-dive-btn.held { transform: scale(0.92); filter: brightness(1.15) drop-shadow(0 2px 6px rgba(0, 40, 80, 0.5)); }
+.sg-dive-hint {
+  position: absolute; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%);
+  padding: 8px 18px; border-radius: 999px; background: rgba(8, 35, 58, 0.78); color: #fff;
+  font: 800 clamp(13px, 2vw, 17px)/1.2 system-ui, "Arial Rounded MT Bold", sans-serif; opacity: 0; transition: opacity 0.4s;
+  white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
+}
+.sg-dive-hint.show { opacity: 1; }
+/* While swimming only jump ("Naik") and the Selam button stay on the touch layout. */
+.sg-diving .tc-button:not([data-action="jump"]) { display: none !important; }

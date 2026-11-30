@@ -261,6 +261,9 @@ export class SharkSwimLevel implements Level {
   private gatePromptEl!: HTMLDivElement;
   private gateSubEl!: HTMLElement;
   private gateQuestionEl!: HTMLSpanElement;
+  private chipEls: HTMLElement[] = [];
+  private chipsEl!: HTMLElement;
+  private chipLane = -2;
   private powerEl!: HTMLDivElement;
   private toastEl!: HTMLDivElement;
   private toastTimer = 0;
@@ -723,7 +726,7 @@ export class SharkSwimLevel implements Level {
     const laneColors = ['#0284c7', '#10b981', '#8b5cf6'];
     const gatePostGeo = this.track(new THREE.CylinderGeometry(0.24, 0.28, 5.4, 10));
     const gatePostMat = this.track(new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.42 }));
-    const panelGeo = this.track(new THREE.PlaneGeometry(2.15, 2.65));
+    const panelGeo = this.track(new THREE.PlaneGeometry(2.4, 3.1));
 
     for (let gi = 0; gi < gateZs.length; gi++) {
       const z = gateZs[gi];
@@ -761,7 +764,7 @@ export class SharkSwimLevel implements Level {
         this.track(new THREE.BoxGeometry(TRACK_HALF_W * 2 + 1.2, 1.9, 0.3)),
         this.track(new THREE.MeshBasicMaterial({ map: qTex })),
       );
-      sign.position.set(0, 4.75, z);
+      sign.position.set(0, 5.2, z);
       root.add(sign);
 
       const panels: THREE.Mesh[] = [];
@@ -778,7 +781,7 @@ export class SharkSwimLevel implements Level {
         );
         const pMat = this.track(new THREE.MeshBasicMaterial({ map: pTex, transparent: true, opacity: 0.88, side: THREE.DoubleSide }));
         const panel = new THREE.Mesh(panelGeo, pMat);
-        panel.position.set(LANES[l], 1.45, z);
+        panel.position.set(LANES[l], 1.85, z);
         root.add(panel);
         panels.push(panel);
       }
@@ -813,6 +816,7 @@ export class SharkSwimLevel implements Level {
         <span class="sg-swim-pill gold">🪙 <span class="sg-s-coin">0</span></span>
         <button type="button" class="sg-swim-exit">Keluar</button>
       </div>
+      <div class="sg-swim-chips" aria-hidden="true"><span class="sg-swim-chip" style="--c:#0284c7"></span><span class="sg-swim-chip" style="--c:#10b981"></span><span class="sg-swim-chip" style="--c:#8b5cf6"></span></div>
       <div class="sg-swim-gate-prompt"><small class="sg-s-qsub">GERBANG PINTAR INGGRIS</small><span class="sg-s-q"></span></div>
       <div class="sg-swim-power"></div>
       <div class="sg-swim-toast"></div>
@@ -859,6 +863,8 @@ export class SharkSwimLevel implements Level {
     this.gatePromptEl = root.querySelector('.sg-swim-gate-prompt')!;
     this.gateSubEl = root.querySelector('.sg-s-qsub')!;
     this.gateQuestionEl = root.querySelector('.sg-s-q')!;
+    this.chipsEl = root.querySelector('.sg-swim-chips')!;
+    this.chipEls = [...root.querySelectorAll<HTMLElement>('.sg-swim-chip')];
     this.powerEl = root.querySelector('.sg-swim-power')!;
     this.toastEl = root.querySelector('.sg-swim-toast')!;
     this.countEl = root.querySelector('.sg-swim-count')!;
@@ -1090,6 +1096,7 @@ export class SharkSwimLevel implements Level {
     this.speedEl.classList.remove('on');
     this.finishEl.classList.remove('show');
     this.gatePromptEl.classList.remove('show', 'focus');
+    this.chipsEl.classList.remove('show');
     this.powerEl.classList.remove('show');
     this.toastEl.classList.remove('show');
     this.hintEl.classList.remove('hide');
@@ -1432,12 +1439,21 @@ export class SharkSwimLevel implements Level {
       if (nearIdx >= 0) {
         this.gateQuestionEl.textContent = this.gates[nearIdx].word;
         this.gatePromptEl.classList.add('show');
+        const opts = this.gates[nearIdx].options;
+        for (let i = 0; i < 3; i++) this.chipEls[i].textContent = String(opts[i]);
+        this.chipsEl.classList.add('show');
+        this.chipLane = -2;
         this.gateVoice.ask(englishGateClips(this.gates[nearIdx].answer));
       } else {
         this.gatePromptEl.classList.remove('show', 'focus');
+        this.chipsEl.classList.remove('show');
       }
     }
     if (nearIdx >= 0) {
+      if (this.chipLane !== this.lane) {
+        this.chipLane = this.lane;
+        for (let i = 0; i < 3; i++) this.chipEls[i].classList.toggle('on', i === this.lane);
+      }
       this.gatePromptEl.classList.toggle('focus', focusNow);
       this.gateSubEl.textContent = focusNow ? 'FOKUS! PILIH ANGKA YANG BENAR' : 'GERBANG PINTAR INGGRIS';
     }
@@ -1503,6 +1519,7 @@ export class SharkSwimLevel implements Level {
     this.bubbleShield.visible = false;
     this.speedEl.classList.remove('on');
     this.gatePromptEl.classList.remove('show', 'focus');
+    this.chipsEl.classList.remove('show');
     this.powerEl.classList.remove('show');
     this.countEl.classList.remove('show');
     this.toastEl.classList.remove('show');

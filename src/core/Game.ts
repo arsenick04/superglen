@@ -64,7 +64,7 @@ import { SettingsMenu } from '../ui/SettingsMenu';
 import { MapView } from '../ui/MapView';
 import { BattleMode } from '../gameplay/BattleMode';
 import { ZoomButtons } from '../ui/ZoomButtons';
-import { CinematicPlayer, cinematicsForLevel } from '../ui/CinematicPlayer';
+import { CinematicPlayer, cinematicsForLevel, type CinematicId } from '../ui/CinematicPlayer';
 import type { SlotSave } from './Save';
 import { Tips } from '../gameplay/Tips';
 import { TipConfig, type TipCtx } from '../config/tips';
@@ -106,6 +106,8 @@ export interface DebugHandle {
   landings: number;
   /** Test helpers: freeze the real-time loop, then step virtual 1/60 s frames deterministically. */
   pause: (on: boolean) => void;
+  /** Test hook: plays a cinematic by id. */
+  playCinematic: (id: CinematicId) => Promise<void>;
   advance: (frames: number, render?: boolean) => void;
   /**
    * Like `advance`, but lets promise continuations (story scripts awaiting dialog/wait) run between
@@ -400,6 +402,7 @@ export class Game {
     stomps: 0,
     landings: 0,
     pause: (on: boolean) => this.setPaused(on),
+    playCinematic: (id: CinematicId) => this.cinematics.play(id),
     advance: (frames: number, render = true) => this.advance(frames, render),
     advanceAsync: (frames: number, render = true) => this.advanceAsync(frames, render),
     level: '',
@@ -648,6 +651,7 @@ export class Game {
         // asynchronous, so waiting until it ends would be rejected by mobile Safari.
         this.synth.unlock();
         this.audio.unlock();
+        this.cinematics.prime();
         if (!this.openingPending) return Promise.resolve();
         this.openingPending = false;
         try { localStorage.setItem('superglen.opening-seen.v1', '1'); } catch { /* storage may be blocked */ }

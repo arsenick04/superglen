@@ -140,16 +140,18 @@
 /* Big Gerbang Pintar math prompt pill near upper-middle */
 .sg-race-gate-prompt {
   position: absolute;
-  top: max(68px, calc(env(safe-area-inset-top) + 56px));
-  left: 50%;
-  transform: translateX(-50%) scale(0.92);
+  top: max(66px, calc(env(safe-area-inset-top) + 56px));
+  left: max(12px, env(safe-area-inset-left));
+  transform: scale(0.92);
+  transform-origin: left top;
   background: linear-gradient(135deg, #1b4965, #0f2c42);
   border: 3px solid #ffd166;
   color: #fff;
   border-radius: 20px;
-  padding: 8px 22px;
+  padding: 3px 16px 4px;
   font-weight: 900;
-  font-size: clamp(20px, 4.4vw, 32px);
+  font-size: clamp(18px, 3.2vw, 28px);
+  line-height: 1.15;
   letter-spacing: 0.5px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.38);
   opacity: 0;
@@ -160,7 +162,7 @@
 
 .sg-race-gate-prompt.show {
   opacity: 1;
-  transform: translateX(-50%) scale(1);
+  transform: scale(1);
 }
 
 .sg-race-gate-prompt.focus {
@@ -170,12 +172,12 @@
 
 .sg-race-gate-prompt small {
   display: block;
-  font-size: 12px;
+  font-size: 10px;
   color: #ffd166;
   font-weight: 800;
   letter-spacing: 1px;
   text-transform: uppercase;
-  margin-bottom: 2px;
+  margin-bottom: 0;
 }
 
 /* Active power-up indicator (Terbang Superglen / Lompat Barongsai) */
@@ -445,4 +447,38 @@ html.sg-race-mode .hud-fps,
 html.sg-race-mode .drums,
 html.sg-race-mode .minimap {
   display: none !important;
+}
+
+/* Answer chips: one per lane (same colours as the gate boards), in a row under the question card (top-left, clear of the lanes and buttons). */
+.sg-race-chips {
+  position: absolute;
+  left: max(12px, env(safe-area-inset-left));
+  top: max(128px, calc(env(safe-area-inset-top) + 118px));
+  display: none;
+  gap: 6px;
+  pointer-events: none;
+}
+.sg-race-chips.show { display: flex; }
+.sg-race-chip {
+  width: clamp(60px, 9vw, 84px);
+  height: clamp(46px, 7vw, 62px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 16px;
+  border: 3px solid rgba(255, 255, 255, 0.7);
+  background: var(--c);
+  color: #fff;
+  font-weight: 900;
+  font-size: clamp(28px, 4.4vw, 38px);
+  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.35);
+  box-shadow: 0 4px 12px rgba(0, 0, 0, 0.35);
+  opacity: 0.8;
+  transition: transform 120ms ease, opacity 120ms ease;
+}
+.sg-race-chip.on {
+  opacity: 1;
+  transform: scale(1.1);
+  border-color: #fff;
+  box-shadow: 0 0 0 4px #ffd166, 0 8px 18px rgba(0, 0, 0, 0.45);
 }

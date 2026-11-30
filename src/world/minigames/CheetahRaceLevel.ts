@@ -292,6 +292,9 @@ export class CheetahRaceLevel implements Level {
   private gatePromptEl!: HTMLDivElement;
   private gateSubEl!: HTMLElement;
   private gateQuestionEl!: HTMLSpanElement;
+  private chipEls: HTMLElement[] = [];
+  private chipsEl!: HTMLElement;
+  private chipLane = -2;
   private powerEl!: HTMLDivElement;
   private toastEl!: HTMLDivElement;
   private toastTimer = 0;
@@ -833,7 +836,7 @@ export class CheetahRaceLevel implements Level {
     const laneColors = ['#0ea5e9', '#10b981', '#a855f7'];
     const gatePostGeo = this.track(new THREE.CylinderGeometry(0.24, 0.28, 5.4, 10));
     const gatePostMat = this.track(new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.45 }));
-    const panelGeo = this.track(new THREE.PlaneGeometry(2.15, 2.65));
+    const panelGeo = this.track(new THREE.PlaneGeometry(2.4, 3.1));
 
     for (let gi = 0; gi < gateZs.length; gi++) {
       const z = gateZs[gi];
@@ -871,7 +874,7 @@ export class CheetahRaceLevel implements Level {
         this.track(new THREE.BoxGeometry(TRACK_HALF_W * 2 + 1.2, 1.9, 0.3)),
         this.track(new THREE.MeshBasicMaterial({ map: qTex })),
       );
-      sign.position.set(0, 4.75, z);
+      sign.position.set(0, 5.2, z);
       root.add(sign);
 
       const panels: THREE.Mesh[] = [];
@@ -888,7 +891,7 @@ export class CheetahRaceLevel implements Level {
         );
         const pMat = this.track(new THREE.MeshBasicMaterial({ map: pTex, transparent: true, opacity: 0.88, side: THREE.DoubleSide }));
         const panel = new THREE.Mesh(panelGeo, pMat);
-        panel.position.set(LANES[l], 1.45, z);
+        panel.position.set(LANES[l], 1.85, z);
         root.add(panel);
         panels.push(panel);
       }
@@ -922,6 +925,7 @@ export class CheetahRaceLevel implements Level {
         <span class="sg-race-pill gold">🪙 <span class="sg-r-coin">0</span></span>
         <button type="button" class="sg-race-exit">Keluar</button>
       </div>
+      <div class="sg-race-chips" aria-hidden="true"><span class="sg-race-chip" style="--c:#0ea5e9"></span><span class="sg-race-chip" style="--c:#10b981"></span><span class="sg-race-chip" style="--c:#a855f7"></span></div>
       <div class="sg-race-gate-prompt"><small class="sg-r-qsub">GERBANG PINTAR</small><span class="sg-r-q"></span></div>
       <div class="sg-race-power"></div>
       <div class="sg-race-toast"></div>
@@ -964,6 +968,8 @@ export class CheetahRaceLevel implements Level {
     this.gatePromptEl = root.querySelector('.sg-race-gate-prompt')!;
     this.gateSubEl = root.querySelector('.sg-r-qsub')!;
     this.gateQuestionEl = root.querySelector('.sg-r-q')!;
+    this.chipsEl = root.querySelector('.sg-race-chips')!;
+    this.chipEls = [...root.querySelectorAll<HTMLElement>('.sg-race-chip')];
     this.powerEl = root.querySelector('.sg-race-power')!;
     this.toastEl = root.querySelector('.sg-race-toast')!;
     this.countEl = root.querySelector('.sg-race-count')!;
@@ -1182,6 +1188,7 @@ export class CheetahRaceLevel implements Level {
     this.speedEl.classList.remove('on');
     this.finishEl.classList.remove('show');
     this.gatePromptEl.classList.remove('show', 'focus');
+    this.chipsEl.classList.remove('show');
     this.powerEl.classList.remove('show');
     this.toastEl.classList.remove('show');
     this.hintEl.classList.remove('hide');
@@ -1497,12 +1504,21 @@ export class CheetahRaceLevel implements Level {
       if (nearIdx >= 0) {
         this.gateQuestionEl.textContent = this.gates[nearIdx].question;
         this.gatePromptEl.classList.add('show');
+        const opts = this.gates[nearIdx].options;
+        for (let i = 0; i < 3; i++) this.chipEls[i].textContent = String(opts[i]);
+        this.chipsEl.classList.add('show');
+        this.chipLane = -2;
         this.askGate(this.gates[nearIdx]);
       } else {
         this.gatePromptEl.classList.remove('show', 'focus');
+        this.chipsEl.classList.remove('show');
       }
     }
     if (nearIdx >= 0) {
+      if (this.chipLane !== this.lane) {
+        this.chipLane = this.lane;
+        for (let i = 0; i < 3; i++) this.chipEls[i].classList.toggle('on', i === this.lane);
+      }
       this.gatePromptEl.classList.toggle('focus', focusNow);
       this.gateSubEl.textContent = focusNow ? 'FOKUS! PILIH JALUR JAWABAN' : 'GERBANG PINTAR';
     }
@@ -1572,6 +1588,7 @@ export class CheetahRaceLevel implements Level {
     this.gateFocus = false;
     this.speedEl.classList.remove('on');
     this.gatePromptEl.classList.remove('show', 'focus');
+    this.chipsEl.classList.remove('show');
     this.powerEl.classList.remove('show');
     this.countEl.classList.remove('show');
     this.toastEl.classList.remove('show');
