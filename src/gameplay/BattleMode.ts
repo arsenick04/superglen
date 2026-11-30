@@ -64,6 +64,8 @@ export interface BattleSpec {
   intro?: boolean;
   /** Slow motion and zoom punch when a star breaks (default true; off for the many small rats). */
   punchy?: boolean;
+  /** Lock the camera onto the enemy (default true). False keeps the normal follow camera behind Glen (the jumping gorilla). */
+  cameraLock?: boolean;
   /** Aura colour (default red-orange). */
   aura?: number;
   /** Colours of the isolated stage (default: plum floor and wall). */
@@ -260,7 +262,7 @@ export class BattleMode {
     deps.audio.music.setScene('pertarungan');
     deps.sfx.battleStart();
     this.updateFocus();
-    deps.cameraRig.setBattle(this.focusPos);
+    if (spec.cameraLock !== false) deps.cameraRig.setBattle(this.focusPos);
     if (spec.arena) this.buildRing(spec.arena);
     if (spec.arena && spec.isolated) this.buildArenaStage(spec.arena, spec.stage);
     this.startCity();
