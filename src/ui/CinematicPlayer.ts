@@ -1,4 +1,4 @@
-export type CinematicId = 'open' | 'hill' | 'transform' | 'curut' | 'rakus-appears' | 'snake-defeat' | 'rakus-warehouse' | 'rakus-defeat' | 'elang' | 'elang-defeat' | 'elang-chaos' | 'aara-meet' | 'forest-fire' | 'gorilla-meet' | 'gorilla-win' | 'ending' | 'cheetah-before' | 'cheetah-after' | 'giraffe-before' | 'shark-before';
+export type CinematicId = 'open' | 'hill' | 'transform' | 'curut' | 'rakus-appears' | 'snake-defeat' | 'rakus-warehouse' | 'rakus-defeat' | 'elang' | 'elang-defeat' | 'elang-chaos' | 'aara-meet' | 'forest-fire' | 'gorilla-meet' | 'gorilla-win' | 'ending' | 'cheetah-before' | 'cheetah-after' | 'giraffe-before' | 'giraffe-after' | 'shark-before' | 'shark-after';
 
 export interface CinematicOptions {
   /**
@@ -36,8 +36,9 @@ export function cinematicsForLevel(levelId: string, done: readonly string[]): Ci
     case 'forest-firefight': case 'ending': return ['ending'];
     case 'savana': return has('bab9') ? ['cheetah-after'] : ['cheetah-before'];
     case 'cheetah-race': return ['cheetah-after'];
-    case 'kebun-buah': return has('bab10') ? [] : ['giraffe-before'];
-    case 'pantai': return has('bab11') ? [] : ['shark-before'];
+    case 'kebun-buah': return has('bab10') ? [] : ['giraffe-before', 'giraffe-after'];
+    case 'pantai': return has('bab11') ? (has('bab11-outro') ? [] : ['shark-after']) : ['shark-before'];
+    case 'shark-swim': return ['shark-after'];
     default: return [];
   }
 }

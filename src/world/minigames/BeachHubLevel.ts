@@ -161,6 +161,7 @@ export class BeachHubLevel implements Level {
     } else if (outroPending) {
       ctx.seq.run(async () => {
         await ctx.seq.waitUntil(() => startGate.started);
+        await ctx.game.playCinematic('shark-after');
         await ctx.seq.wait(0.45);
         this.aara.emote('cheer', 3.0);
         await ctx.dialog.say(
