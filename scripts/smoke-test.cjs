@@ -13020,6 +13020,151 @@ async function pantaiDiveScenario(page, check) {
   await page.keyboard.up('KeyA');
   st = await bd();
   check('pantai-dive: swimming toward the pier climbs back onto it', !st.swimming && Math.abs(st.sx) < 4.7, JSON.stringify(st));
+
+  // 7. Smooth entry: a real fall off the pier edge (gravity) -> splash -> blend into the swim pose over about half a second, no camera snap.
+  const bdq = (fn, ...a) => page.evaluate(([fn, a]) => window.__beachDive[fn](...a), [fn, a]);
+  await bdq('walkTo', 1.2, -5.5, Math.PI / 2, 0.34);
+  await adv(12);
+  await page.keyboard.down('KeyW');
+  const fall = [];
+  for (let i = 0; i < 40; i++) {
+    await adv(3);
+    const q = await bd();
+    fall.push({ sw: q.swimming, k: q.swimK, feet: q.playerFeetY, sy: q.sy, cam: q.camY, mode: q.mode });
+    if (q.swimming && q.swimK >= 1) break;
+  }
+  await page.keyboard.up('KeyW');
+  const air = fall.filter((f) => !f.sw && f.feet < 0.3 && f.feet > 0.0);
+  const first = fall.find((f) => f.sw);
+  const fullAt = fall.findIndex((f) => f.sw && f.k >= 1);
+  const firstAt = fall.findIndex((f) => f.sw);
+  let camJump = 0;
+  for (let i = 1; i < fall.length; i++) camJump = Math.max(camJump, Math.abs(fall[i].cam - fall[i - 1].cam));
+  check('pantai-dive: stepping off the pier is a fall through the air first (not an instant swim)', air.length >= 1 && air.every((f, i) => i === 0 || f.feet <= air[i - 1].feet + 0.02), JSON.stringify(fall.slice(0, 8)));
+  check('pantai-dive: entering the water starts at the surface, upright (no teleport into the sea)', !!first && first.k < 0.5 && first.sy > -0.35 && first.sy < 0.3, JSON.stringify(first));
+  check('pantai-dive: the swim pose blends in over >= 0.4 s (>= 7 samples of 3 frames)', firstAt >= 0 && fullAt >= 0 && (fullAt - firstAt) * 3 >= 20, `firstAt ${firstAt} fullAt ${fullAt}`);
+  check('pantai-dive: the camera does not snap while entering the water', camJump < 0.7, `max step ${camJump.toFixed(2)}`);
+
+  // 8. Wading in from the beach: upright in the shallows first, then the swim pose.
+  await bdq('warp', 7, 0, 2.4);
+  await adv(6);
+  await bdq('walkTo', 7, 4, Math.PI);
+  await adv(10);
+  await page.keyboard.down('KeyW');
+  const wade = [];
+  for (let i = 0; i < 30; i++) {
+    await adv(6);
+    const q = await bd();
+    wade.push({ sw: q.swimming, mode: q.mode, k: q.swimK, sy: q.sy });
+    if (q.swimming && q.mode === 'swim' && q.swimK >= 1) break;
+  }
+  await page.keyboard.up('KeyW');
+  const wadeAt = wade.find((f) => f.sw && f.mode === 'wade');
+  check('pantai-dive: walking in from the beach wades first (upright, feet on the floor) and then swims', !!wadeAt && wadeAt.k < 0.05 && wade.some((f) => f.mode === 'swim' && f.k >= 1), JSON.stringify(wade.slice(0, 10)));
+
+  // 9. Coins under water: a trail along the reef, collectable with the normal coin counter.
+  let qs = await page.evaluate(() => window.__beachDive.quest());
+  check('pantai-dive: coins are placed under water (a trail of 10 to 80)', qs.coinTotal >= 10 && qs.coinTotal <= 80, JSON.stringify({ total: qs.coinTotal }));
+  const coins0 = qs.coinCount;
+  const took0 = qs.coins;
+  const c0 = qs.coinPos[qs.coinPos.length - 1];
+  await bdq('warp', c0.x, c0.y - 0.2, c0.z);
+  await adv(4);
+  qs = await page.evaluate(() => window.__beachDive.quest());
+  check('pantai-dive: swimming into a coin collects it (+1 on the coin counter)', qs.coins === took0 + 1 && qs.coinCount === coins0 + 1, JSON.stringify({ coins: qs.coins, now: qs.coinCount, before: coins0 }));
+  await bdq('warp', c0.x, c0.y - 0.2, c0.z);
+  await adv(4);
+  qs = await page.evaluate(() => window.__beachDive.quest());
+  check('pantai-dive: a taken coin is gone (no second pickup)', qs.coins === took0 + 1 && qs.coinCount === coins0 + 1, JSON.stringify({ coins: qs.coins, now: qs.coinCount }));
+
+  // 10. Mini-game "Harta Karun Warga": accept -> find 5 -> bring back -> reward.
+  const talk = async (maxMs = 20000) => {
+    await page.keyboard.press('KeyE');
+    const t0 = Date.now();
+    let opened = false;
+    while (Date.now() - t0 < maxMs) {
+      await adv(15);
+      const open = await page.evaluate(() => window.__superglen.dialog.open);
+      if (open) { opened = true; await page.keyboard.press('Enter'); }
+      else if (opened) { await adv(15); if (!(await page.evaluate(() => window.__superglen.dialog.open))) return true; }
+    }
+    return false;
+  };
+  await bdq('warp', 4.0, 0, -1.5);
+  await page.keyboard.down('KeyA');
+  for (let i = 0; i < 12; i++) { await adv(10); if (!(await bd()).swimming) break; }
+  await page.keyboard.up('KeyA');
+  await bdq('walkTo', -2.0, -2.6, 0, 0.34);
+  await adv(40);
+  check('pantai-dive: Pak Joko offers the mission (prompt shows near him)', (await page.evaluate(() => window.__superglen.prompt)).visible);
+  await talk();
+  qs = await page.evaluate(() => window.__beachDive.quest());
+  check('pantai-dive: accepting starts the hunt: 5 things on the sea floor, tracker pill "Barang ditemukan 0/5"', qs.phase === 'active' && qs.items.length === 5 && qs.pillOn && /0\/5/.test(qs.pill), JSON.stringify({ phase: qs.phase, n: qs.items.length, pill: qs.pill }));
+  check('pantai-dive: the 5 things are all different', new Set(qs.items.map((i) => i.kind)).size === 5, JSON.stringify(qs.items.map((i) => i.kind)));
+  await page.screenshot({ path: path.join(OUT, 'pantai-dive-hunt-pill.png') }).catch(() => {});
+  const hunt1 = qs.items.map((i) => [i.x, i.z]);
+  // Get into the water, find the five things.
+  await bdq('walkTo', 7, 4, Math.PI);
+  await adv(10);
+  await page.keyboard.down('KeyW');
+  for (let i = 0; i < 30; i++) { await adv(8); if ((await bd()).mode === 'swim') break; }
+  await page.keyboard.up('KeyW');
+  for (let i = 0; i < 5; i++) {
+    const it = qs.items[i];
+    await bdq('warp', it.x, it.y + 0.8, it.z);
+    await adv(4);
+    const q2 = await page.evaluate(() => window.__beachDive.quest());
+    check(`pantai-dive: found thing ${i + 1} -> tracker says ${i + 1}/5`, q2.found === i + 1 && new RegExp(`${i + 1}/5`).test(q2.pill), JSON.stringify({ found: q2.found, pill: q2.pill }));
+  }
+  qs = await page.evaluate(() => window.__beachDive.quest());
+  check('pantai-dive: all 5 found -> ready to bring back', qs.phase === 'ready', qs.phase);
+  // Back to the pier, talk to Pak Joko.
+  await bdq('warp', -4.0, 0, -1.5);
+  await page.keyboard.down('KeyD');
+  for (let i = 0; i < 14; i++) { await adv(10); if (!(await bd()).swimming) break; }
+  await page.keyboard.up('KeyD');
+  await bdq('walkTo', -2.0, -2.6, 0, 0.34);
+  await adv(40);
+  const coinsPre = (await page.evaluate(() => window.__beachDive.quest())).coinCount;
+  await talk();
+  qs = await page.evaluate(() => window.__beachDive.quest());
+  check('pantai-dive: bringing them back pays 10 coins and the mission resets', qs.phase === 'idle' && qs.coinCount - coinsPre === 10 && !qs.pillOn, JSON.stringify({ phase: qs.phase, gain: qs.coinCount - coinsPre, pillOn: qs.pillOn }));
+  await talk();
+  const qs2 = await page.evaluate(() => window.__beachDive.quest());
+  check('pantai-dive: replay starts a new hunt with the things in other places', qs2.phase === 'active' && qs2.items.length === 5 && JSON.stringify(qs2.items.map((i) => [i.x, i.z])) !== JSON.stringify(hunt1), JSON.stringify(qs2.items.map((i) => [i.x, i.z])));
+
+  // 11. Touch buttons: Selam and Naik are exactly the same size, side by side on one line, no overlap with any other button (844 x 390).
+  const touchCtx = await page.context().browser().newContext({ viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 1 });
+  await touchCtx.addInitScript(() => { window.__SG_TEST = true; try { localStorage.setItem('superglen.opening-seen.v1', '1'); } catch (e) {} history.replaceState(null, '', location.pathname + location.search + '&free=1'); });
+  const tp = await touchCtx.newPage();
+  const tErrors = [];
+  tp.on('pageerror', (e) => tErrors.push(e.message));
+  await tp.goto(URL + '?level=pantai&fps=0');
+  await tp.waitForFunction(() => window.__superglen && window.__superglen.level === 'pantai' && !window.__superglen.loading && !!window.__beachDive, null, { timeout: 60000 });
+  await sleep(1000);
+  await tp.touchscreen.tap(400, 200);
+  await tp.waitForFunction(() => window.__superglen.controlsEnabled, null, { timeout: 30000 });
+  await tp.evaluate(() => window.__superglen.pause(true));
+  await tp.evaluate(() => window.__beachDive.walkTo(7, 3.0, Math.PI));
+  await tp.evaluate(() => window.__superglen.advance(10, false));
+  await tp.keyboard.down('KeyW');
+  await tp.evaluate(() => window.__superglen.advance(120, false));
+  await tp.keyboard.up('KeyW');
+  await sleep(600); // the touch layout re-places the buttons on a real-time debounce
+  await tp.evaluate(() => window.__superglen.advance(10, false));
+  const bt = await tp.evaluate(() => window.__beachDive.buttons());
+  const sw = await tp.evaluate(() => window.__beachDive.state().swimming);
+  const d = bt.dive;
+  const j = bt.jump;
+  const overlap = (a, b) => a && b && a.w > 0 && b.w > 0 && a.x < b.r && b.x < a.r && a.y < b.b && b.y < a.b;
+  check('pantai-dive: touch: swimming, both buttons present', sw && d && j && d.display !== 'none', JSON.stringify(bt));
+  check('pantai-dive: touch: Selam and Naik are exactly the same size (>= 80 px)', d && j && d.w === j.w && d.h === j.h && d.w >= 80, JSON.stringify({ d: d && [d.w, d.h], j: j && [j.w, j.h] }));
+  check('pantai-dive: touch: Selam and Naik sit side by side on the same line, no overlap', d && j && Math.abs(d.b - j.b) <= 1 && d.r <= j.x && !overlap(d, j), JSON.stringify({ d, j }));
+  check('pantai-dive: touch: no overlap with any other visible button', (bt.others || []).every((o) => !o || o.display === 'none' || (!overlap(d, o) && !overlap(j, o))), JSON.stringify(bt.others));
+  check('pantai-dive: touch: both buttons inside the 844 x 390 screen', d && j && d.x >= 0 && j.r <= 844 && d.y >= 0 && j.b <= 390);
+  await tp.screenshot({ path: path.join(OUT, 'pantai-dive-touch-buttons.png') }).catch(() => {});
+  check('pantai-dive: touch page ran without errors', tErrors.length === 0, tErrors.join(' | '));
+  await touchCtx.close();
 }
 
 async function runScenario(browser, name, ctxOpts, body, query = '?level=test') {

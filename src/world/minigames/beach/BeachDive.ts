@@ -3,7 +3,8 @@ import { Quality } from '../../../core/Quality';
 import type { LevelContext } from '../../Level';
 import { FishSchools, SeaCreatures } from './SeaLife';
 import { PEARL_SPOTS, SeaFloor } from './SeaFloor';
-import { SEA, mulberry, seabedY, seaUniforms } from './SeaShared';
+import { SEA, mulberry, patchWavesOnly, seabedY, seaUniforms, waveH } from './SeaShared';
+import { SeaQuest } from './SeaQuest';
 import './beach.css';
 
 type Disposables = { dispose(): void }[];
@@ -18,6 +19,8 @@ export interface BeachDiveDeps {
   oceanPos: THREE.Vector3;
   waterMap: THREE.Texture;
   disposables: Disposables;
+  /** Put the level's own objective marker back (the mission "Harta Karun Warga" borrows it). */
+  restoreObjective: () => void;
 }
 
 const SURFACE_SPEED = 3.6;
@@ -25,11 +28,23 @@ const UNDER_SPEED = 3.2;
 const VERT_SPEED = 2.4;
 const SINK = 0.32; // prone body: feet this far below the "surface" height (same as the shark race)
 const PEARL_R = 1.15;
+/** Time to lie down into the swim pose (and to stand up again), in seconds. */
+const BLEND = 0.5;
+/** Water depth (m) at which wading turns into swimming, and back (hysteresis). */
+const SWIM_DEPTH = 0.62;
+const WADE_DEPTH = 0.42;
+const PIER_Y = 0.34;
+/** Capsule centre to the soles (player capsule height 1.1 / 2 + skin offset 0.02). */
+const FEET_OFFSET = 0.57;
+const CLIMB_TIME = 0.55;
+const smooth01 = (v: number): number => {
+  const t = Math.min(1, Math.max(0, v));
+  return t * t * (3 - 2 * t);
+};
 
 const ICON_DOWN =
-  '<svg viewBox="0 0 64 64" width="100%" height="100%" aria-hidden="true"><circle cx="32" cy="32" r="29" fill="#0ea5e9" stroke="#fff" stroke-width="4"/>' +
-  '<path d="M32 14v26M20 30l12 14 12-14" fill="none" stroke="#fff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>' +
-  '<circle cx="18" cy="48" r="3.5" fill="#e0fbff"/><circle cx="46" cy="50" r="4.5" fill="#e0fbff"/><circle cx="40" cy="55" r="2.5" fill="#e0fbff"/></svg>';
+  '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 12v28M19 29l13 15 13-15" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '<circle cx="14" cy="50" r="3.6" fill="#e0fbff"/><circle cx="50" cy="52" r="4.6" fill="#e0fbff"/><circle cx="40" cy="57" r="2.6" fill="#e0fbff"/></svg>';
 const ICON_UP =
   '<svg viewBox="0 0 64 64" width="64%" height="64%" aria-hidden="true"><path d="M32 50V22M20 34l12-14 12 14" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -56,21 +71,33 @@ function shaftTexture(): THREE.CanvasTexture {
   return t;
 }
 
+type DiveMode = 'wade' | 'swim' | 'climb';
+
 /**
  * Free swimming and diving in the bay of Pantai Botanica (before and after the race, always available).
- * Walking into the water switches Glen / Superglen to swim mode (the prone freestyle pose of the shark race, see Player.setExternalSwim).
+ *
+ * Getting in is a real movement, never a cut:
+ *  - off the pier edge (walking or jumping) the player simply FALLS (Rapier gravity, there is no floor under the sea); on contact with the
+ *    water there is a splash and a ripple, the fall's momentum carries on, and the body lies down into the prone swim pose over BLEND seconds;
+ *  - from the beach the child WADES (upright, feet on the sloping sea floor, slower with depth) and lies down into the swim pose where the
+ *    water is deep enough (SWIM_DEPTH); wading back out stands up again, and the walking player takes over at the same spot;
+ *  - at the pier the swimmer CLIMBS out with a short hop onto the deck (not a teleport).
  * The stick swims around, "Naik" (jump) goes up, "Selam" (touch button, Shift or C) goes down; let go and a gentle buoyancy floats the swimmer
- * back to the surface. No air meter, no penalty: this is play.
+ * back to the surface (riding the waves). No air meter, no penalty: this is play. While swimming the player is driven from here
+ * (Player.setExternalPose / setExternalSwim).
  */
 export class BeachDive {
+  /** True while this class drives the player (wading, swimming, climbing out). */
   swimming = false;
+  mode: DiveMode = 'swim';
   readonly floor: SeaFloor;
   readonly fish: FishSchools;
   readonly creatures: SeaCreatures;
+  readonly quest: SeaQuest;
   pearlsTaken = 0;
   underwater = false;
 
-  // swimmer state (world metres; sy = "body height" where 0 = floating on the surface)
+  // swimmer state (world metres; sy = "body height": the feet when upright, 0 = floating on the surface when prone)
   private sx = 0;
   private sy = 0;
   private sz = 0;
@@ -78,6 +105,7 @@ export class BeachDive {
   private vy = 0;
   private vz = 0;
   private yaw = 0;
+  /** 0 (upright) .. 1 (prone swim pose), moved linearly at 1/BLEND per second; the pose uses its smoothstep. */
   private swimK = 0;
   private diveK = 0;
   private clock = 0;
@@ -86,6 +114,7 @@ export class BeachDive {
   private bubbleT = 0;
   private snap = false;
   private warm = 0;
+  private climb = { t: 0, x0: 0, z0: 0, f0: 0, x1: 0, z1: 0, yaw0: 0, yaw1: 0 };
 
   private diveHeld = false;
   private keyDive = false;
@@ -95,6 +124,8 @@ export class BeachDive {
 
   private readonly root: HTMLDivElement;
   private readonly uwEl: HTMLDivElement;
+  private readonly darkEl: HTMLDivElement;
+  private darkOp = 0;
   private readonly btn: HTMLButtonElement;
   private readonly hintEl: HTMLDivElement;
   private hintT = 0;
@@ -103,16 +134,22 @@ export class BeachDive {
   // underwater look
   private aboveFog: THREE.Fog | THREE.FogExp2 | null = null;
   private aboveBg: THREE.Scene['background'] = null;
-  private readonly uwFog = new THREE.Fog(0x35c4e8, 0.5, 34);
-  private readonly uwColor = new THREE.Color(0x35c4e8);
-  private readonly shallowC = new THREE.Color(0x3ccbe8);
-  private readonly deepC = new THREE.Color(0x0a4a80);
+  private readonly uwFog = new THREE.Fog(0x2bb8de, 0.5, 34);
+  private readonly uwColor = new THREE.Color(0x2bb8de);
+  private readonly shallowC = new THREE.Color(0x2fc0e6);
+  private readonly deepC = new THREE.Color(0x02132e);
   private readonly hemiAbove = new THREE.Color();
   private readonly hemiGroundAbove = new THREE.Color();
-  private readonly hemiUw = new THREE.Color(0xe2f8ff);
-  private readonly hemiGroundUw = new THREE.Color(0x5fb4d4);
+  private readonly hemiUw = new THREE.Color(0xcdeeff);
+  private readonly hemiGroundUw = new THREE.Color(0x3f93b8);
   private hemiK = 0;
-  private sunAbove = 1;
+  private hemiBase = 1;
+  private sunBase = 1;
+  private uwFogFar = 40;
+  private camBlend = 0;
+  private readonly fwd = new THREE.Vector3();
+  private readonly lookT = new THREE.Vector3();
+  private readonly tmpV = new THREE.Vector3();
 
   private readonly snow: THREE.Points | null;
   private readonly snowPos: Float32Array | null;
@@ -122,27 +159,29 @@ export class BeachDive {
   private readonly pearlAt: { x: number; y: number; z: number; taken: boolean }[] = [];
   private readonly pd = new THREE.Object3D();
   private readonly tmpC = new THREE.Color();
+  private readonly ripples: { mesh: THREE.Mesh; t: number; size: number }[] = [];
 
   constructor(private readonly ctx: LevelContext, private readonly deps: BeachDiveDeps) {
     const track = <T extends { dispose(): void }>(x: T): T => {
       deps.disposables.push(x);
       return x;
     };
-    this.uwFog.far = Quality.tier === 'high' ? 58 : Quality.tier === 'medium' ? 48 : Quality.tier === 'low' ? 40 : 28;
+    this.uwFogFar = Quality.tier === 'high' ? 58 : Quality.tier === 'medium' ? 48 : Quality.tier === 'low' ? 40 : 28;
+    this.uwFog.far = this.uwFogFar;
     this.hemiAbove.copy(deps.hemi.color);
     this.hemiGroundAbove.copy(deps.hemi.groundColor);
-    this.sunAbove = deps.sun.intensity;
+    this.hemiBase = deps.hemi.intensity;
+    this.sunBase = deps.sun.intensity;
 
     this.floor = new SeaFloor(deps.disposables);
     this.fish = new FishSchools(deps.disposables);
     this.creatures = new SeaCreatures(deps.disposables);
-    ctx.root.add(this.floor.group, this.fish.mesh, this.creatures.group);
+    ctx.root.add(this.floor.group, this.fish.group, this.creatures.group);
 
-    // The surface seen from below: bright shimmering ceiling that melts into the fog far away.
-    const under = new THREE.Mesh(
-      deps.oceanGeo,
-      track(new THREE.MeshBasicMaterial({ map: deps.waterMap, color: 0xc4f6ff, side: THREE.BackSide, transparent: true, opacity: 0.78, depthWrite: false })),
-    );
+    // The surface seen from below: bright shimmering ceiling (same waves) that melts into the fog far away.
+    const underMat = track(new THREE.MeshBasicMaterial({ map: deps.waterMap, color: 0xa9ecff, side: THREE.BackSide, transparent: true, opacity: 0.78, depthWrite: false }));
+    patchWavesOnly(underMat);
+    const under = new THREE.Mesh(deps.oceanGeo, underMat);
     under.position.copy(deps.oceanPos);
     under.renderOrder = 2;
     ctx.root.add(under);
@@ -197,16 +236,38 @@ export class BeachDive {
     ctx.root.add(this.pearls, this.halo);
     this.updatePearls(0);
 
+    // Splash ripples (a pool of expanding rings on the surface).
+    const rGeo = track(new THREE.RingGeometry(0.3, 0.46, 28));
+    rGeo.rotateX(-Math.PI / 2);
+    for (let i = 0; i < 4; i++) {
+      const m = new THREE.Mesh(rGeo, track(new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0, depthWrite: false, side: THREE.DoubleSide })));
+      m.visible = false;
+      m.renderOrder = 4;
+      ctx.root.add(m);
+      this.ripples.push({ mesh: m, t: 9, size: 1 });
+    }
+
+    // Under-water coins, bubble rings and the mission "Harta Karun Warga".
+    this.quest = new SeaQuest(ctx, {
+      disposables: deps.disposables,
+      ui: ctx.ui,
+      isBusy: deps.isBusy,
+      isSwimming: () => this.swimming,
+      restoreObjective: deps.restoreObjective,
+    });
+
     // ---- UI -------------------------------------------------------------------------------------------------------------------
     const root = document.createElement('div');
     root.className = Quality.isTouch ? 'sg-dive touch' : 'sg-dive';
     root.innerHTML =
       '<div class="sg-dive-uw"></div>' +
-      `<button type="button" class="sg-dive-btn" aria-label="Selam">${ICON_DOWN}</button>` +
+      '<div class="sg-dive-dark"></div>' +
+      `<button type="button" class="sg-dive-btn" aria-label="Selam"><span class="tc-button-visual" style="background:#0ea5e9">${ICON_DOWN}</span></button>` +
       '<div class="sg-dive-hint"></div>';
     ctx.ui.appendChild(root);
     this.root = root;
     this.uwEl = root.querySelector('.sg-dive-uw') as HTMLDivElement;
+    this.darkEl = root.querySelector('.sg-dive-dark') as HTMLDivElement;
     this.btn = root.querySelector('.sg-dive-btn') as HTMLButtonElement;
     this.hintEl = root.querySelector('.sg-dive-hint') as HTMLDivElement;
     this.hintEl.textContent = 'Shift = Selam  •  Spasi = Naik';
@@ -272,14 +333,19 @@ export class BeachDive {
   /** Test / debug helpers (smoke test `pantai-dive`). */
   private publish(): void {
     const w = window as unknown as { __beachDive?: unknown };
+    const q = this.quest;
     w.__beachDive = {
       state: () => ({
         swimming: this.swimming,
+        mode: this.swimming ? this.mode : 'none',
+        swimK: this.swimK,
         underwater: this.underwater,
         sy: this.sy,
         sx: this.sx,
         sz: this.sz,
         fish: this.fish.count,
+        fishModels: this.fish.modelsLoaded,
+        mantaModel: this.creatures.modelLoaded,
         coral: this.floor.coralCount,
         grass: this.floor.grassCount,
         pearls: this.pearlsTaken,
@@ -289,11 +355,37 @@ export class BeachDive {
         frozen: this.frozen,
         vy: this.vy,
         camY: this.ctx.cameraRig.camera.position.y,
+        playerY: this.ctx.player.visualPosition.y,
+        playerFeetY: this.ctx.player.position.y - FEET_OFFSET,
+        playerX: this.ctx.player.position.x,
+        playerZ: this.ctx.player.position.z,
+        grounded: this.ctx.player.grounded,
       }),
+      quest: () => ({
+        phase: q.phase,
+        found: q.found,
+        coins: q.coinsTaken,
+        rings: q.ringsTaken,
+        coinTotal: q.coinTotal,
+        coinPos: q.coinPositions(),
+        items: q.items.map((it) => ({ x: it.x, y: it.y, z: it.z, kind: it.kind, taken: it.taken })),
+        pill: (document.querySelector('.sg-hunt-pill') as HTMLElement | null)?.textContent ?? '',
+        pillOn: !!document.querySelector('.sg-hunt-pill.on'),
+        coinCount: this.ctx.save.data.quiz.coins,
+      }),
+      /** The Selam / jump buttons: [selam rect, jump rect]. */
+      buttons: () => {
+        const r = (el: Element | null) => {
+          if (!el) return null;
+          const b = el.getBoundingClientRect();
+          return { x: b.left, y: b.top, w: b.width, h: b.height, r: b.right, b: b.bottom, display: getComputedStyle(el).display };
+        };
+        return { dive: r(this.btn), jump: r(document.querySelector('.tc-button[data-action="jump"]')), others: Array.from(document.querySelectorAll('.tc-button:not([data-action="jump"])')).map((e) => r(e)) };
+      },
       /** Put the walking player at (x, z) on the beach. */
-      walkTo: (x: number, z: number, yaw = Math.PI) => {
+      walkTo: (x: number, z: number, yaw = Math.PI, y = 0) => {
         this.ctx.player.clearExternalPose();
-        this.ctx.player.placeAt(x, 0, z, yaw);
+        this.ctx.player.placeAt(x, y, z, yaw);
         this.ctx.cameraRig.snapBehind(yaw);
       },
       /** Move the swimmer (must already be swimming). */
@@ -354,24 +446,40 @@ export class BeachDive {
     if (this.deps.isBusy() || p.flying) return;
     const x = p.position.x;
     const z = p.position.z;
-    if (Math.abs(x) > 24 || z > 30) return;
-    const onPier = Math.abs(x) < 3.4 && z > -13.0 && z < SEA.enterZ;
-    const feetY = p.position.y - 0.9;
-    const inWater = z < SEA.enterZ && z > -80 && !onPier;
-    if (inWater || feetY < -0.5) this.enter(x, feetY, z);
+    if (Math.abs(x) > 24 || z > 30 || z < -80) return;
+    const feetY = p.position.y - FEET_OFFSET;
+    const onPier = Math.abs(x) < 3.4 && z > -13.0 && z < SEA.wadeZ;
+    if (p.grounded) {
+      // Walking in from the beach: wade (the sea floor slopes down from the waterline).
+      if (z < SEA.wadeZ && !onPier && feetY < 0.3) this.enter(x, z, feetY, 0, 'wade');
+    } else if (z < SEA.shoreZ + 0.3 && feetY < 0.08) {
+      // In the air over the water (walked or jumped off the pier edge or its end): the water catches the fall.
+      this.enter(x, z, feetY, p.verticalVelocity, 'fall');
+    }
   }
 
-  private enter(x: number, feetY: number, z: number): void {
+  private enter(x: number, z: number, feetY: number, vy: number, how: 'wade' | 'fall'): void {
     const ctx = this.ctx;
+    const p = ctx.player;
     this.swimming = true;
     this.sx = x;
     this.sz = z;
-    this.sy = Math.min(0.5, Math.max(-0.4, feetY + SINK));
-    this.vx = this.vy = this.vz = 0;
-    this.yaw = ctx.player.facing;
+    this.sy = Math.max(feetY, seabedY(x, z));
+    this.vx = p.velocity.x;
+    this.vz = p.velocity.z;
+    this.yaw = p.facing;
     this.swimK = 0;
     this.diveK = 0;
-    this.snap = true;
+    this.snap = false; // no jump: the swimmer continues exactly where the falling / walking player was
+    if (how === 'fall') {
+      // The fall's momentum carries on into the water (a splash, then the water slows the body down).
+      this.vy = Math.max(-6, Math.min(0, vy)) * 0.4;
+      this.mode = -seabedY(x, z) > SWIM_DEPTH ? 'swim' : 'wade';
+      this.splash(x, z, 1 + Math.min(1, -vy / 6));
+    } else {
+      this.vy = 0;
+      this.mode = 'wade';
+    }
     ctx.game.setSkills({ laser: false, shield: false, fly: false });
     ctx.game.setTransformAllowed(false);
     document.body.classList.add('sg-diving');
@@ -379,11 +487,10 @@ export class BeachDive {
     this.hintT = Quality.isTouch ? 0 : 7;
     this.hintEl.classList.toggle('show', this.hintT > 0);
     this.iconT = 0;
-    ctx.fx.sparkles.burst(x, 0.1, z, 24, 2.6, 0xe8fdff, { life: 0.6, up: 2.4, gravity: 5 });
-    ctx.sfx.land(0.4);
     this.publishInfo();
   }
 
+  /** The walking player takes over again at the swimmer's own spot (feet on `y`): no visible change. */
   private exitTo(x: number, y: number, z: number, yaw: number): void {
     const ctx = this.ctx;
     this.swimming = false;
@@ -399,8 +506,35 @@ export class BeachDive {
     this.diveHeld = false;
     this.btn.classList.remove('held');
     this.setUnderwater(false);
-    ctx.fx.sparkles.burst(this.sx, 0.15, this.sz, 18, 2.2, 0xe8fdff, { life: 0.5, up: 2.0, gravity: 5 });
     this.publishInfo();
+  }
+
+  /** Splash: droplets, a ripple ring and the landing sound. `big` 1..2. */
+  private splash(x: number, z: number, big: number): void {
+    const y = waveH(x, z, seaUniforms.uTime.value) + 0.05;
+    this.ctx.fx.sparkles.burst(x, y, z, Math.round(20 * big), 2.4 * big, 0xe8fdff, { life: 0.6, up: 2.6 * big, gravity: 5 });
+    this.ctx.sfx.land(Math.min(1, 0.35 * big));
+    const r = this.ripples.find((e) => e.t > 1) ?? this.ripples[0];
+    r.t = 0;
+    r.size = big;
+    r.mesh.position.set(x, y, z);
+    r.mesh.visible = true;
+  }
+
+  private startClimb(px: number, yaw1: number): void {
+    const c = this.climb;
+    c.t = 0;
+    c.x0 = this.sx;
+    c.z0 = this.sz;
+    c.f0 = this.sy - SINK * smooth01(this.swimK);
+    c.x1 = px;
+    c.z1 = this.sz;
+    c.yaw0 = this.yaw;
+    c.yaw1 = yaw1;
+    this.mode = 'climb';
+    this.vx = this.vy = this.vz = 0;
+    this.ctx.sfx.land(0.25);
+    this.splash(this.sx, this.sz, 0.8);
   }
 
   private step(dt: number): void {
@@ -409,6 +543,13 @@ export class BeachDive {
     const ctl = ctx.game.controlsEnabled && !this.frozen;
     this.time += dt;
     this.bobT += dt;
+    const tNow = seaUniforms.uTime.value;
+    const pl = ctx.player;
+
+    if (this.mode === 'climb') {
+      this.stepClimb(dt);
+      return;
+    }
 
     // ---- horizontal: stick relative to the camera ----
     let mx = ctl ? inp.move.x : 0;
@@ -431,26 +572,34 @@ export class BeachDive {
       wz = -dx * sn - dy * cs;
       amt = 0.45 + 0.55 * Math.min(1, len / 0.8);
     }
-    const under = this.sy < -0.5;
-    const sp = (under ? UNDER_SPEED : SURFACE_SPEED) * amt;
-    const k = 1 - Math.exp(-dt * (amt > 0 ? 5 : 3));
-    this.vx += (wx * sp - this.vx) * k;
-    this.vz += (wz * sp - this.vz) * k;
-
-    // ---- vertical: Selam (down), Naik / jump (up), otherwise gentle buoyancy ----
+    const bed = seabedY(this.sx, this.sz);
+    const depth = -bed;
     const goDown = ctl && (this.forced ?? (this.diveHeld || this.keyDive || this.tapT > 0));
     const goUp = ctl && inp.isDown('jump') && !goDown;
     if (this.tapT > 0) this.tapT = Math.max(0, this.tapT - dt);
-    let vyT = 0;
-    if (goDown) vyT = -VERT_SPEED;
-    else if (goUp) vyT = VERT_SPEED;
-    else if (this.sy < -0.2) vyT = 0.75;
-    this.vy += (vyT - this.vy) * (1 - Math.exp(-dt * (goDown || goUp ? 6 : 2.4)));
 
-    // ---- integrate ----
+    // ---- wading <-> swimming (hysteresis), and the blend of the pose ----
+    if (this.mode === 'wade' && depth > SWIM_DEPTH) {
+      this.mode = 'swim';
+      this.vy = Math.max(this.vy, -0.6); // the slope's fall must not become a plunge
+    }
+    else if (this.mode === 'swim' && depth < WADE_DEPTH && !goDown) this.mode = 'wade';
+    const kTarget = this.mode === 'swim' ? 1 : 0;
+    const dk = dt / BLEND;
+    this.swimK += Math.max(-dk, Math.min(dk, kTarget - this.swimK));
+    const k = smooth01(this.swimK);
+
+    const under = this.sy < -0.5 && this.mode === 'swim';
+    const wadeSp = 5.0 - 1.9 * Math.min(1, depth / SWIM_DEPTH);
+    const swimSp = under ? UNDER_SPEED : SURFACE_SPEED;
+    const sp = (wadeSp + (swimSp - wadeSp) * k) * amt;
+    const kk = 1 - Math.exp(-dt * (amt > 0 ? 5 : 3));
+    this.vx += (wx * sp - this.vx) * kk;
+    this.vz += (wz * sp - this.vz) * kk;
+
+    // ---- integrate horizontally ----
     this.sx += this.vx * dt;
     this.sz += this.vz * dt;
-    this.sy += this.vy * dt;
 
     // Soft walls at the buoys: the swimmer is eased back, never stuck.
     const m = 1.2;
@@ -460,30 +609,57 @@ export class BeachDive {
     this.sx = Math.min(SEA.maxX - 0.3, Math.max(SEA.minX + 0.3, this.sx));
     this.sz = Math.max(SEA.minZ + 0.3, this.sz);
 
-    const bed = seabedY(this.sx, this.sz);
-    const surf = Math.max(0, bed + 0.4) + Math.sin(this.bobT * 2.1) * 0.025;
-    if (this.sy > surf) {
-      this.sy = surf;
-      if (this.vy > 0) this.vy = 0;
-    }
-    const floorY = bed + 0.9;
-    if (this.sy < floorY && floorY < surf) {
-      this.sy = floorY;
-      if (this.vy < 0) this.vy = 0;
+    const bed2 = seabedY(this.sx, this.sz);
+    const wv = waveH(this.sx, this.sz, tNow);
+    let airborne = false;
+    if (this.mode === 'wade') {
+      // Feet on the sloping sea floor; a fall that has not reached it yet keeps falling (gravity), landing with a little splash.
+      const wadeY = Math.max(bed2, -0.5); // waist-deep at most: where the floor is deeper the body already floats up
+      if (this.sy > wadeY + 0.005) {
+        this.vy -= 20 * dt;
+        this.sy += this.vy * dt;
+        airborne = this.sy > wadeY + 0.1;
+        if (this.sy <= wadeY) {
+          this.sy = wadeY;
+          if (this.vy < -2.2) this.splash(this.sx, this.sz, 0.7);
+          this.vy = 0;
+        }
+      } else {
+        this.sy = wadeY;
+        this.vy = 0;
+      }
+    } else {
+      // ---- vertical: Selam (down), Naik / jump (up), otherwise gentle buoyancy ----
+      let vyT = 0;
+      if (goDown) vyT = -VERT_SPEED;
+      else if (goUp) vyT = VERT_SPEED;
+      else if (this.sy < -0.2) vyT = 0.75;
+      this.vy += (vyT - this.vy) * (1 - Math.exp(-dt * (goDown || goUp ? 6 : 2.4)));
+      this.sy += this.vy * dt;
+      const surf = wv * 0.9 + Math.sin(this.bobT * 2.1) * 0.015;
+      if (this.sy > surf) {
+        this.sy = surf;
+        if (this.vy > 0) this.vy = 0;
+      }
+      const floorY = bed2 + 0.9 * k;
+      if (this.sy < floorY && floorY < surf) {
+        this.sy = floorY;
+        if (this.vy < 0) this.vy = 0;
+      }
+      airborne = true;
     }
 
-    // ---- leaving the water: the beach, or the pier ----
-    const surface = this.sy > -0.5;
-    if (this.sz > SEA.exitZ && surface) {
-      this.exitTo(this.sx, 0, SEA.exitZ + 0.7, 0);
+    // ---- leaving the water: wade onto the beach, or climb up the pier ----
+    if (this.mode === 'wade' && this.sz > SEA.exitZ && this.sy > -0.1) {
+      this.exitTo(this.sx, 0, this.sz, this.yaw);
       return;
     }
+    const surface = this.sy > -0.5;
     const ax = Math.abs(this.sx);
-    if (surface && ax > 2.7 && ax < 4.7 && this.sz < 3.2 && this.sz > -12.3) {
+    if (this.mode === 'swim' && surface && ax > 2.7 && ax < 4.7 && this.sz < 3.2 && this.sz > -12.3) {
       const towards = (this.sx > 0 ? -wx : wx) > 0.3 || goUp;
       if (towards && (amt > 0 || goUp)) {
-        const px = this.sx > 0 ? 2.5 : -2.5;
-        this.exitTo(px, 0.34, this.sz, this.sx > 0 ? -Math.PI / 2 : Math.PI / 2);
+        this.startClimb(this.sx > 0 ? 2.5 : -2.5, this.sx > 0 ? -Math.PI / 2 : Math.PI / 2);
         return;
       }
     }
@@ -496,27 +672,32 @@ export class BeachDive {
       d = Math.atan2(Math.sin(d), Math.cos(d));
       this.yaw += d * (1 - Math.exp(-dt * 9));
     }
-    this.swimK += (1 - this.swimK) * (1 - Math.exp(-dt * 9));
-    const diveT = this.sy < -0.7 && (this.vy < -0.5 || hs < 0.6) ? 1 : 0;
+    const diveT = this.mode === 'swim' && this.sy < -0.7 && (this.vy < -0.5 || hs < 0.6) ? 1 : 0;
     this.diveK += (diveT - this.diveK) * (1 - Math.exp(-dt * 6));
     this.clock += dt * (0.35 + 0.75 * Math.min(1, hs / SURFACE_SPEED)) * (under ? 0.8 : 1.05);
     const roll = Math.sin(this.clock * Math.PI * 2 + 0.6) * 0.18;
-    const pl = ctx.player;
-    pl.setExternalPose(this.sx, this.sy - SINK * this.swimK, this.sz, this.yaw, hs, true, this.vy, 0, this.snap, false, 0);
-    pl.setExternalSwim(this.swimK, this.diveK, this.clock, roll);
+    pl.setExternalPose(this.sx, this.sy - SINK * k, this.sz, this.yaw, hs, airborne || k > 0.2, this.vy, 0, this.snap, false, 0);
+    pl.setExternalSwim(k, this.diveK, this.clock, roll);
     this.snap = false;
 
     // ---- splashes and bubbles ----
     const fx = ctx.fx.sparkles;
-    if (!under && this.swimK > 0.6) {
+    if (this.mode === 'swim' && !under && k > 0.6) {
       const idx = Math.floor(this.clock * 2);
       if (idx !== this.armIdx) {
         this.armIdx = idx;
         if (hs > 0.4) {
           const sdx = Math.cos(this.yaw) * (idx % 2 === 0 ? -0.28 : 0.28);
           const sdz = -Math.sin(this.yaw) * (idx % 2 === 0 ? -0.28 : 0.28);
-          fx.burst(this.sx + Math.sin(this.yaw) * 0.7 + sdx, 0.08, this.sz + Math.cos(this.yaw) * 0.7 + sdz, 4, 1.1, 0xf2feff, { life: 0.4, up: 1.4, gravity: 4 });
+          fx.burst(this.sx + Math.sin(this.yaw) * 0.7 + sdx, wv + 0.08, this.sz + Math.cos(this.yaw) * 0.7 + sdz, 4, 1.1, 0xf2feff, { life: 0.4, up: 1.4, gravity: 4 });
         }
+      }
+    } else if (this.mode === 'wade' && hs > 1.2 && depth > 0.1) {
+      // Wading: little splashes at the feet.
+      const idx = Math.floor(this.time * 3.4);
+      if (idx !== this.armIdx) {
+        this.armIdx = idx;
+        fx.burst(this.sx, wv + 0.06, this.sz, 3, 1.0, 0xf2feff, { life: 0.35, up: 1.3, gravity: 4 });
       }
     }
     this.bubbleT -= dt;
@@ -525,13 +706,14 @@ export class BeachDive {
       fx.burst(this.sx + Math.sin(this.yaw) * 0.5, this.sy + 0.4, this.sz + Math.cos(this.yaw) * 0.5, 2, 0.4, 0xbdf3ff, { life: 1.3, up: 0.9, gravity: -2.2 });
     }
     // Crossing the surface: one splash.
-    if (under !== this.lastUnder) {
+    if (this.mode === 'swim' && under !== this.lastUnder) {
       this.lastUnder = under;
-      fx.burst(this.sx, 0.1, this.sz, under ? 18 : 22, under ? 2.2 : 2.8, 0xe8fdff, { life: 0.55, up: under ? 2.0 : 2.6, gravity: 5 });
+      fx.burst(this.sx, wv + 0.1, this.sz, under ? 18 : 22, under ? 2.2 : 2.8, 0xe8fdff, { life: 0.55, up: under ? 2.0 : 2.6, gravity: 5 });
       if (!under) ctx.sfx.land(0.3);
     }
 
-    // ---- pearls ----
+    if (this.mode !== 'swim') return;
+    // ---- pearls, coins, rings and the lost things ----
     for (let i = 0; i < this.pearlAt.length; i++) {
       const p = this.pearlAt[i];
       if (p.taken) continue;
@@ -548,8 +730,32 @@ export class BeachDive {
         this.publishInfo();
       }
     }
+    this.quest.collect(this.sx, this.sy, this.sz);
   }
   private lastUnder = false;
+
+  /** Climbing out at the pier: a short hop from the water onto the deck while the body stands up. */
+  private stepClimb(dt: number): void {
+    const c = this.climb;
+    c.t += dt;
+    const u = Math.min(1, c.t / CLIMB_TIME);
+    const e = u * u * (3 - 2 * u);
+    this.swimK = Math.max(0, this.swimK - dt / BLEND);
+    const k = smooth01(this.swimK);
+    this.sx = c.x0 + (c.x1 - c.x0) * e;
+    this.sz = c.z0;
+    const feet = c.f0 + (PIER_Y - c.f0) * e + Math.sin(Math.PI * e) * 0.45;
+    let d = c.yaw1 - c.yaw0;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    this.yaw = c.yaw0 + d * e;
+    this.diveK += (0 - this.diveK) * (1 - Math.exp(-dt * 6));
+    this.clock += dt * 0.6;
+    this.sy = feet;
+    const airborne = u < 0.92;
+    this.ctx.player.setExternalPose(this.sx, feet, this.sz, this.yaw, 1.2 * (1 - e), airborne, 0, 0, false, false, 0);
+    this.ctx.player.setExternalSwim(k, this.diveK, this.clock, 0);
+    if (u >= 1) this.exitTo(c.x1, PIER_Y, this.sz, c.yaw1);
+  }
 
   // ------------------------------------------------------------------------------------------------------------------------------
   // Frame update: sea animation, underwater look, camera, UI
@@ -560,40 +766,74 @@ export class BeachDive {
     const cam = this.ctx.cameraRig.camera;
     const pv = this.ctx.player.visualPosition;
 
-    // Camera: keep it under water while the swimmer is deep, and above the sea floor.
-    let uw = false;
+    // Camera: keep it under water while the swimmer is deep, and above the sea floor. The view target stays the rig's own, and the
+    // correction is blended in, so diving or surfacing never snaps the picture.
+    let camY = cam.position.y;
     if (this.swimming) {
-      const deep = this.sy < -1.1;
-      if (deep && cam.position.y > -0.3) cam.position.y = -0.3;
+      cam.getWorldDirection(this.fwd);
+      this.tmpV.copy(pv).sub(cam.position);
+      this.lookT.copy(cam.position).addScaledVector(this.fwd, this.tmpV.dot(this.fwd));
+      const deep = this.mode === 'swim' && this.sy < -1.1;
+      this.camBlend += ((deep ? 1 : 0) - this.camBlend) * (1 - Math.exp(-dt * 3.5));
+      let y = cam.position.y;
+      if (y > -0.3) y += (-0.3 - y) * this.camBlend;
       const fl = seabedY(cam.position.x, cam.position.z) + 0.35;
-      if (cam.position.y < fl) cam.position.y = fl;
-      cam.lookAt(pv.x, pv.y + 0.3, pv.z);
-      uw = cam.position.y < -0.02;
+      if (y < fl) y = fl;
+      cam.position.y = y;
+      cam.lookAt(this.lookT);
+      camY = y;
+    } else {
+      this.camBlend = 0;
     }
+    const uw = this.swimming && (this.underwater ? camY < 0.08 : camY < -0.12);
     this.setUnderwater(uw);
     seaUniforms.uCaus.value = uw ? 1 : 0.55;
 
+    // The deeper, the darker and bluer: colour, fog distance, light and a dark vignette.
+    const depthT = uw ? Math.min(1, Math.max(0, -camY / 7)) : 0;
     if (uw) {
-      const depthT = Math.min(1, -cam.position.y / 9);
-      this.tmpC.copy(this.shallowC).lerp(this.deepC, depthT * 0.85);
+      this.tmpC.copy(this.shallowC).lerp(this.deepC, Math.pow(depthT, 0.75));
       this.uwColor.copy(this.tmpC);
       this.uwFog.color.copy(this.tmpC);
+      this.uwFog.far = this.uwFogFar * (1 - 0.5 * depthT);
       (this.ctx.scene.background as THREE.Color | null)?.copy?.(this.tmpC);
     }
     this.hemiK += ((uw ? 1 : 0) - this.hemiK) * (1 - Math.exp(-dt * 6));
+    if (this.hemiK < 0.01 && !uw) {
+      // Above water the level owns the lights (the sky loads later and changes them): just remember them.
+      this.hemiBase = this.deps.hemi.intensity;
+      this.sunBase = this.deps.sun.intensity;
+    } else {
+      this.deps.hemi.intensity = this.hemiBase * (1 - 0.6 * depthT * this.hemiK);
+      this.deps.sun.intensity = this.sunBase * (1 - this.hemiK * (0.2 + 0.7 * depthT));
+    }
     this.deps.hemi.color.copy(this.hemiAbove).lerp(this.hemiUw, this.hemiK);
     this.deps.hemi.groundColor.copy(this.hemiGroundAbove).lerp(this.hemiGroundUw, this.hemiK);
-    this.deps.sun.intensity = this.sunAbove * (1 - 0.2 * this.hemiK);
+    const dark = uw ? Math.min(0.62, depthT * 0.7) : 0;
+    if (Math.abs(dark - this.darkOp) > 0.01) {
+      this.darkOp = dark;
+      this.darkEl.style.opacity = dark.toFixed(2);
+    }
 
     // Sea animation (always: the child sees fish from the beach through the clear water).
-    this.fish.update(dt, pv.x, pv.y, pv.z, this.swimming);
+    this.fish.update(dt, pv.x, pv.y, pv.z, this.swimming && this.mode === 'swim');
     this.creatures.update(t);
     this.floor.bobBuoys(t);
     this.updatePearls(t);
+    this.quest.update(dt, t, true);
     for (let i = 0; i < this.shafts.length; i++) {
       const s = this.shafts[i];
-      (s.material as THREE.MeshBasicMaterial).opacity = 0.17 + 0.07 * Math.sin(t * 0.6);
+      (s.material as THREE.MeshBasicMaterial).opacity = (0.17 + 0.07 * Math.sin(t * 0.6)) * (1 - 0.7 * depthT);
       s.rotation.y += dt * 0.02 * (i % 2 === 0 ? 1 : -1);
+    }
+    for (const r of this.ripples) {
+      if (r.t > 1) continue;
+      r.t += dt / 0.9;
+      const u = Math.min(1, r.t);
+      const sc = (0.35 + u * 2.3) * r.size;
+      r.mesh.scale.set(sc, 1, sc);
+      (r.mesh.material as THREE.MeshBasicMaterial).opacity = 0.7 * (1 - u);
+      if (u >= 1) r.mesh.visible = false;
     }
     if (this.snow && this.snowPos) {
       this.snow.visible = uw;
@@ -654,6 +894,8 @@ export class BeachDive {
       if (this.aboveBg !== null) scene.background = this.aboveBg;
       this.aboveFog = null;
       this.aboveBg = null;
+      this.darkOp = 0;
+      this.darkEl.style.opacity = '0';
     }
   }
 
@@ -675,23 +917,26 @@ export class BeachDive {
     this.halo.instanceMatrix.needsUpdate = true;
   }
 
-  /** The Selam button sits to the left of the (big) jump button, wherever the touch layout put it. */
+  /**
+   * The Selam button is exactly as big as the (big) jump button, which is "Naik" while swimming, and sits right next to it on the same
+   * bottom line, wherever the touch layout put the jump button.
+   */
   private positionButton(): void {
     const jump = document.querySelector('.tc-button[data-action="jump"]') as HTMLElement | null;
     const b = this.btn.style;
     if (jump) {
       const r = jump.getBoundingClientRect();
       if (r.width > 0) {
-        const size = Math.max(88, Math.round(r.width * 0.92));
+        const size = Math.round(r.width);
         b.width = b.height = `${size}px`;
-        b.right = `${Math.round(window.innerWidth - r.left + 12)}px`;
-        b.bottom = `${Math.round(window.innerHeight - r.bottom + 6)}px`;
+        b.right = `${Math.round(window.innerWidth - r.left + 10)}px`;
+        b.bottom = `${Math.round(window.innerHeight - r.bottom)}px`;
         return;
       }
     }
-    b.width = b.height = '92px';
-    b.right = '150px';
-    b.bottom = '30px';
+    b.width = b.height = '104px';
+    b.right = '140px';
+    b.bottom = '24px';
   }
 
   /** While swimming the jump button is "Naik": an up arrow (restored by the layout when the skills come back). */

@@ -7,7 +7,7 @@ import { SEA, mulberry, patchSea, seabedY, tierCount } from './SeaShared';
 type Disposables = { dispose(): void }[];
 
 /** Coral reef patches: centre x, z and radius. They sit north of the pier so the way out is an adventure. */
-const REEFS: readonly [number, number, number][] = [
+export const REEFS: readonly [number, number, number][] = [
   [-8.5, -9.5, 4.2],
   [9.5, -11, 4.0],
   [0, -16, 3.6],
@@ -283,8 +283,8 @@ export class SeaFloor {
     const p = geo.attributes.position as THREE.BufferAttribute;
     const col = new Float32Array(p.count * 3);
     const cz0 = SEA.shoreZ + 0.6 - D / 2;
-    const sandC = new THREE.Color(0xf2d8a0);
-    const deepC = new THREE.Color(0xa9c49c);
+    const sandC = new THREE.Color(0xe6dcc2);
+    const deepC = new THREE.Color(0x7fa5a3);
     const tmp = new THREE.Color();
     const rnd = mulberry(901);
     for (let i = 0; i < p.count; i++) {

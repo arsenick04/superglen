@@ -9,7 +9,7 @@ function seeded(seed: number): () => number {
   };
 }
 
-/** Sunlit warm golden tropical beach sand PBR texture + gentle wave-ripple bump map & tiny shells. */
+/** Soft pale beige / cream beach sand (not yellow) with grain, wind ripples, soft blotches, a bump map and a few muted tiny shells. */
 export function makeBeachSandTextures(repeatX = 16, repeatY = 16): { map: THREE.CanvasTexture; bump: THREE.CanvasTexture } {
   const s = 512;
   const col = document.createElement('canvas');
@@ -22,7 +22,7 @@ export function makeBeachSandTextures(repeatX = 16, repeatY = 16): { map: THREE.
   bump.height = s;
   const bg = bump.getContext('2d')!;
 
-  g.fillStyle = '#f5d794';
+  g.fillStyle = '#e6d8b8';
   g.fillRect(0, 0, s, s);
   bg.fillStyle = '#808080';
   bg.fillRect(0, 0, s, s);
@@ -30,9 +30,9 @@ export function makeBeachSandTextures(repeatX = 16, repeatY = 16): { map: THREE.
   // Soft wind-blown sand ripples.
   for (let y = 0; y < s; y += 16) {
     const gr = g.createLinearGradient(0, y, 0, y + 16);
-    gr.addColorStop(0, 'rgba(255, 245, 214, 0.26)');
-    gr.addColorStop(0.5, 'rgba(218, 174, 96, 0.2)');
-    gr.addColorStop(1, 'rgba(255, 245, 214, 0.26)');
+    gr.addColorStop(0, 'rgba(250, 245, 230, 0.24)');
+    gr.addColorStop(0.5, 'rgba(176, 156, 124, 0.2)');
+    gr.addColorStop(1, 'rgba(250, 245, 230, 0.24)');
     g.fillStyle = gr;
     g.fillRect(0, y, s, 16);
 
@@ -43,15 +43,34 @@ export function makeBeachSandTextures(repeatX = 16, repeatY = 16): { map: THREE.
   }
 
   const rnd = seeded(41199);
-  for (let i = 0; i < 2400; i++) {
+  // Soft low-frequency blotches (damp patches, drifts) so large sand areas are not flat; tiled by wrapping at the edges.
+  for (let i = 0; i < 46; i++) {
     const x = rnd() * s;
     const y = rnd() * s;
-    g.fillStyle = rnd() > 0.5 ? 'rgba(255, 248, 224, 0.4)' : 'rgba(196, 148, 72, 0.34)';
-    g.fillRect(x, y, 2.2, 2.2);
+    const r = 30 + rnd() * 70;
+    const dark = rnd() > 0.5;
+    for (const ox of [-s, 0, s]) {
+      for (const oy of [-s, 0, s]) {
+        const gr = g.createRadialGradient(x + ox, y + oy, 0, x + ox, y + oy, r);
+        gr.addColorStop(0, dark ? 'rgba(150, 132, 104, 0.16)' : 'rgba(255, 250, 238, 0.18)');
+        gr.addColorStop(1, 'rgba(0, 0, 0, 0)');
+        g.fillStyle = gr;
+        g.fillRect(x + ox - r, y + oy - r, r * 2, r * 2);
+      }
+    }
+  }
+  for (let i = 0; i < 3600; i++) {
+    const x = rnd() * s;
+    const y = rnd() * s;
+    const k = rnd();
+    g.fillStyle = k > 0.6 ? 'rgba(255, 252, 240, 0.38)' : k > 0.15 ? 'rgba(150, 130, 104, 0.3)' : 'rgba(96, 84, 70, 0.34)';
+    g.fillRect(x, y, 1.6 + rnd() * 1.4, 1.6 + rnd() * 1.4);
+    bg.fillStyle = k > 0.6 ? 'rgba(190,190,190,0.5)' : 'rgba(90,90,90,0.5)';
+    bg.fillRect(x, y, 2, 2);
   }
 
   // Cheerful tiny pastel sea shells & coral flecks.
-  const shells = ['#fff8f0', '#ffb4a2', '#ffd166', '#e0fbfc'];
+  const shells = ['#fbf5ea', '#eec4b4', '#e6d3a0', '#d6e8e6'];
   for (let i = 0; i < 32; i++) {
     g.fillStyle = shells[i % shells.length];
     g.beginPath();

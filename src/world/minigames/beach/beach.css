@@ -7,14 +7,18 @@
     radial-gradient(ellipse at 50% 45%, rgba(120, 230, 255, 0.10) 0%, rgba(20, 120, 190, 0.18) 55%, rgba(0, 50, 110, 0.42) 100%);
 }
 .sg-dive-uw.on { opacity: 1; }
+.sg-dive-dark { position: absolute; inset: 0; opacity: 0; background: radial-gradient(ellipse at 50% 40%, rgba(0, 20, 60, 0.35) 0%, rgba(0, 6, 30, 0.9) 100%); transition: opacity 0.25s linear; }
+/* Same size, same look and the same bottom line as the jump ("Naik") button: the size and place are set from the jump button in BeachDive.positionButton(). */
 .sg-dive-btn {
-  position: absolute; right: 150px; bottom: 30px; width: 92px; height: 92px; min-width: 88px; min-height: 88px;
-  padding: 0; border: 0; border-radius: 50%; background: transparent; pointer-events: auto; z-index: 7;
+  position: absolute; right: 140px; bottom: 24px; width: 104px; height: 104px; box-sizing: border-box;
+  padding: 0; border: 0; border-radius: 50%; background: transparent; pointer-events: auto; z-index: 7; opacity: 0.9;
   touch-action: none; -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
-  filter: drop-shadow(0 4px 8px rgba(0, 40, 80, 0.45)); cursor: pointer; display: none;
+  cursor: pointer; display: none; align-items: center; justify-content: center;
 }
-.sg-dive.touch .sg-dive-btn { display: block; }
-.sg-dive-btn.held { transform: scale(0.92); filter: brightness(1.15) drop-shadow(0 2px 6px rgba(0, 40, 80, 0.5)); }
+.sg-dive.touch .sg-dive-btn { display: flex; }
+.sg-dive-btn svg { width: 62%; height: 62%; filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25)); }
+.sg-dive-btn.held { opacity: 1; }
+.sg-dive-btn.held .tc-button-visual { transform: scale(0.9); filter: brightness(1.25); box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.45); }
 .sg-dive-hint {
   position: absolute; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%);
   padding: 8px 18px; border-radius: 999px; background: rgba(8, 35, 58, 0.78); color: #fff;
@@ -24,3 +28,17 @@
 .sg-dive-hint.show { opacity: 1; }
 /* While swimming only jump ("Naik") and the Selam button stay on the touch layout. */
 .sg-diving .tc-button:not([data-action="jump"]) { display: none !important; }
+
+/* Tracker pill of the mission "Harta Karun Warga": top centre, big dots so it reads without words. */
+.sg-hunt-pill {
+  position: fixed; top: max(10px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%) translateY(-8px);
+  z-index: 6; pointer-events: none; display: none; align-items: center; gap: 10px;
+  padding: 7px 16px; border-radius: 999px; background: linear-gradient(135deg, rgba(8, 47, 73, 0.92), rgba(14, 116, 144, 0.92));
+  border: 3px solid #ffd23f; box-shadow: 0 5px 16px rgba(0, 0, 0, 0.35); color: #fff; white-space: nowrap;
+  font: 800 clamp(13px, 2.1vw, 18px)/1.1 system-ui, "Arial Rounded MT Bold", sans-serif; text-shadow: 0 2px 3px rgba(0, 0, 0, 0.45);
+}
+.sg-hunt-pill.on { display: flex; transform: translateX(-50%); }
+.sg-hunt-pill.done { border-color: #7CFC9a; }
+.sg-hunt-dots { display: inline-flex; gap: 5px; }
+.sg-hunt-dots i { width: 14px; height: 14px; border-radius: 50%; background: rgba(255, 255, 255, 0.25); border: 2px solid #ffd23f; box-sizing: border-box; }
+.sg-hunt-dots i.on { background: #ffd23f; box-shadow: 0 0 8px #ffe27a; }

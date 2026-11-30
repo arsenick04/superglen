@@ -2560,5 +2560,47 @@
     "lang": "id",
     "text": "Ikan segar! Byur, terima kasih, teman!",
     "delivery": "[gruff laugh] Ikan segar! Byur, terima kasih, teman!"
+  },
+  {
+    "id": "pantai_harta_1",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Halo, {nama}! Barang-barang kami jatuh ke laut. Tolong carikan, ya?",
+    "delivery": "[cheerful] Halo, {nama}! Barang-barang kami jatuh ke laut. Tolong carikan, ya?"
+  },
+  {
+    "id": "pantai_harta_2",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Cari 5 barang yang berkilau di dasar laut! Selam dan ikuti cahayanya!",
+    "delivery": "[excited] Cari lima barang yang berkilau di dasar laut! Selam dan ikuti cahayanya!"
+  },
+  {
+    "id": "pantai_harta_again",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Ada barang yang jatuh lagi ke laut! Tolong carikan lagi, ya?",
+    "delivery": "[cheerful] Ada barang yang jatuh lagi ke laut! Tolong carikan lagi, ya?"
+  },
+  {
+    "id": "pantai_harta_remind",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Ikuti cahaya yang berkilau di dalam laut, ya!",
+    "delivery": "[cheerful] Ikuti cahaya yang berkilau di dalam laut, ya!"
+  },
+  {
+    "id": "pantai_harta_done_1",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Horeee! Semua barang sudah kembali! Terima kasih, Superglen!",
+    "delivery": "[excited] Horeee! Semua barang sudah kembali! Terima kasih, Superglen!"
+  },
+  {
+    "id": "pantai_harta_done_2",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Ini hadiah koin untukmu!",
+    "delivery": "[cheerful] Ini hadiah koin untukmu!"
   }
 ]
