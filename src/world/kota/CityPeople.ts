@@ -269,6 +269,8 @@ export class CityPeople {
     /** False between Chapter 1 and 2 (the story's own beam is on): residents only wave. */
     private readonly canOffer: () => boolean,
     private readonly crowd: Crowd,
+    /** False while the mission's chapter is not reached yet: no marker, no star, no talk prompt (see config/cityMissions.ts). */
+    private readonly unlocked: (missionId: string) => boolean = () => true,
   ) {
     for (const m of missions) this.missions.set(m.id, m);
     this.done = new Set(ctx.save.data.city.missions);
@@ -306,7 +308,7 @@ export class CityPeople {
         radius: PeopleConfig.talkRadius,
         icon: 'talk',
         promptHeight: 1.9,
-        enabled: () => !this.bike.isRiding && !this.busy && !this.yn.open,
+        enabled: () => !this.bike.isRiding && !this.busy && !this.yn.open && (this.unlocked(r.mission) || this.active?.m.deliverTo === r.id),
         onInteract: () => this.talk(i),
       });
     });
@@ -330,12 +332,22 @@ export class CityPeople {
   }
 
   /** Test helper: `id mission x z available`. */
-  list(): { id: string; mission: string; x: number; z: number; available: boolean }[] {
-    return this.people.map((p) => ({ id: p.data.id, mission: p.data.mission, x: p.data.x, z: p.data.z, available: this.isAvailable(p.data.mission) }));
+  list(): { id: string; mission: string; x: number; z: number; available: boolean; unlocked: boolean; done: boolean }[] {
+    return this.people.map((p) => ({ id: p.data.id, mission: p.data.mission, x: p.data.x, z: p.data.z, available: this.isAvailable(p.data.mission), unlocked: this.unlocked(p.data.mission), done: this.done.has(p.data.mission) }));
   }
 
   private isAvailable(id: string): boolean {
-    return !this.done.has(id) && this.active?.m.id !== id && this.canOffer();
+    return !this.done.has(id) && this.active?.m.id !== id && this.canOffer() && this.unlocked(id);
+  }
+
+  /** Where the giver of a mission stands (for the story gate's beam), or null. */
+  giverSpot(missionId: string): { x: number; z: number; name: string } | null {
+    const p = this.people.find((q) => q.data.mission === missionId);
+    return p ? { x: p.data.x, z: p.data.z, name: p.data.name } : null;
+  }
+
+  isDone(missionId: string): boolean {
+    return this.done.has(missionId);
   }
 
   private refreshMarkers(): void {

@@ -31,13 +31,14 @@ export class CityD3 {
     map: CityMap,
     canOffer: () => boolean,
     crowd: Crowd,
+    missionUnlocked: (missionId: string) => boolean = () => true,
   ) {
     const P = CITY_LAYOUT.places;
     this.signs = new Signposts(ctx, P.signs, P.signDests);
     this.coins = new CityCoins(ctx, P.coins);
     this.bike = new BikeSystem(ctx, lit, P.bikes);
     this.skate = new SkateSystem(ctx, lit);
-    this.people = new CityPeople(ctx, lit, P.residents, P.missions, this.bike, canOffer, crowd);
+    this.people = new CityPeople(ctx, lit, P.residents, P.missions, this.bike, canOffer, crowd, missionUnlocked);
     this.care = new CityCare(ctx, lit, crowd);
     this.shop = new CityShop(ctx, lit, crowd);
     // Map: residents with a mission to give (mini map and full map) and parked bikes (full map).
