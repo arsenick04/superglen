@@ -371,6 +371,93 @@ class JumpLayer {
   }
 }
 
+
+// ---------------------------------------------------------------------------------------------------------------------------------
+// Procedural freestyle swim (shark race): on top of the idle clip, the arms windmill (pull under the body, recover over the back),
+// the legs flutter-kick and the head lifts. The body itself is laid flat by the Player (spinGroup pitch). `phase` is in cycles
+// (one cycle = one full stroke of the right arm); the caller owns the clock so splashes can follow the strokes.
+// ---------------------------------------------------------------------------------------------------------------------------------
+const SWIM_BONES = ['Spine', 'Spine1', 'Spine2', 'Neck', 'Head', 'LeftUpLeg', 'LeftLeg', 'RightUpLeg', 'RightLeg', 'LeftArm', 'LeftForeArm', 'RightArm', 'RightForeArm'] as const;
+type SwimBone = (typeof SWIM_BONES)[number];
+const KICKS_PER_STROKE = 3;
+
+export class SwimLayer {
+  private readonly bones = new Map<SwimBone, THREE.Bone>();
+  private on = false;
+  private phase = 0;
+  w = 0;
+  readonly ready: boolean;
+
+  constructor(private readonly root: THREE.Object3D) {
+    root.traverse((o) => {
+      if (!(o as THREE.Bone).isBone) return;
+      const n = o.name.replace(/^mixamorig:?/, '') as SwimBone;
+      if ((SWIM_BONES as readonly string[]).includes(n)) this.bones.set(n, o as THREE.Bone);
+    });
+    this.ready = this.bones.size === SWIM_BONES.length;
+  }
+
+  set(on: boolean, phase: number): void {
+    this.on = on;
+    this.phase = phase;
+  }
+
+  update(dt: number): void {
+    const wt = this.on ? 1 : 0;
+    this.w += (wt - this.w) * (1 - Math.exp(-dt * (wt ? 12 : 16)));
+    if (wt === 0 && this.w < 0.01) this.w = 0;
+  }
+
+  private rotX(name: SwimBone, deg: number): void {
+    const b = this.bones.get(name)!;
+    qR.setFromAxisAngle(AX, deg * D2R);
+    qP.identity();
+    for (let n: THREE.Object3D | null = b.parent; n && n !== this.root; n = n.parent) qP.premultiply(n.quaternion);
+    qC.copy(qP).invert();
+    qT.copy(qC).multiply(qR).multiply(qP);
+    b.quaternion.premultiply(qT);
+  }
+
+  private arm(name: SwimBone, flex: number, abd: number, side: number): void {
+    const b = this.bones.get(name)!;
+    qT.setFromAxisAngle(AX, -flex * D2R);
+    qR.setFromAxisAngle(AZ, abd * D2R * side);
+    qR.premultiply(qT);
+    qP.identity();
+    for (let n: THREE.Object3D | null = b.parent; n && n !== this.root; n = n.parent) qP.premultiply(n.quaternion);
+    qC.copy(qP).invert();
+    qT.copy(qC).multiply(qR).multiply(qP);
+    b.quaternion.premultiply(qT);
+  }
+
+  /** Call after the mixer (and the jump layer) wrote the pose. */
+  apply(): void {
+    if (!this.ready || this.w <= 0) return;
+    const w = this.w;
+    const TAU = Math.PI * 2;
+    // Head up so the face looks ahead, a slight back arch.
+    this.rotX('Spine', -4 * w);
+    this.rotX('Spine2', -6 * w);
+    this.rotX('Neck', -26 * w);
+    this.rotX('Head', -18 * w);
+    for (let s = 0; s < 2; s++) {
+      const L = s === 0;
+      const side = L ? 1 : -1;
+      const ph = this.phase + (L ? 0.5 : 0);
+      const frac = ph - Math.floor(ph);
+      // Windmill: 180 = reaching overhead (forward), 90 = pulling under the body, 0 = at the hip, negative = recovering over the back.
+      const theta = 180 - 360 * frac;
+      this.arm(L ? 'LeftArm' : 'RightArm', theta * w, 8, side);
+      const recover = theta < 0 ? Math.sin((-theta / 180) * Math.PI) : 0;
+      this.rotX(L ? 'LeftForeArm' : 'RightForeArm', -(18 + 60 * recover) * w);
+      // Flutter kick, the two legs in opposite phase.
+      const k = Math.sin((this.phase * KICKS_PER_STROKE * 2 + (L ? 0 : 0.5)) * TAU);
+      this.rotX(L ? 'LeftUpLeg' : 'RightUpLeg', -(6 + 20 * k) * w);
+      this.rotX(L ? 'LeftLeg' : 'RightLeg', (14 + 12 * k) * w);
+    }
+  }
+}
+
 /** One-shot clip window: play `clip` from `from` to `to` seconds (to <= 0: the whole clip) at `rate`. */
 export interface Shot {
   clip: string;
@@ -397,6 +484,8 @@ export class CharacterRig {
   private running = false;
   private t = 0;
   readonly jumpLayer: JumpLayer;
+  /** Freestyle swim pose (shark race). */
+  readonly swimLayer: SwimLayer;
   /** Riding pose (bike): hips on the saddle, feet on the pedals, hands on the grips. */
   readonly rideLayer: RideLayer;
   /** Animated 3D energy aura & lightning for special Superglen costumes (Merah Putih, Hologram). */
@@ -439,6 +528,7 @@ export class CharacterRig {
     this.mixer = new THREE.AnimationMixer(scene);
     scene.updateMatrixWorld(true);
     this.jumpLayer = new JumpLayer(scene);
+    this.swimLayer = new SwimLayer(scene);
     this.rideLayer = new RideLayer(scene);
   }
 
@@ -559,6 +649,8 @@ export class CharacterRig {
     this.mixer.update(dt);
     this.jumpLayer.update(dt);
     this.jumpLayer.apply();
+    this.swimLayer.update(dt);
+    this.swimLayer.apply();
     this.rideLayer.run(dt);
     this.aura?.update(dt);
   }
@@ -583,6 +675,9 @@ export interface AvatarState extends FigureState {
   tuck?: boolean;
   /** Jump strength 0..1 (the Lompat Irama rhythm level): a bigger stretch. */
   power?: number;
+  /** Swimming flat in the water (the body is laid down by the Player); `swimPhase` = stroke cycles. */
+  swimming?: boolean;
+  swimPhase?: number;
 }
 
 /**
@@ -747,8 +842,13 @@ export class Avatar {
 
   private drive(rig: CharacterRig, s: AvatarState): void {
     const jl = rig.jumpLayer;
-    jl.set(!!s.airborne && !s.flying && !s.riding, s.vy, !!s.tuck);
+    jl.set(!!s.airborne && !s.flying && !s.riding && !s.swimming, s.vy, !!s.tuck);
     jl.setPower(s.power ?? 0);
+    rig.swimLayer.set(!!s.swimming, s.swimPhase ?? 0);
+    if (s.swimming) {
+      rig.loop('idle', 0.2, 1);
+      return;
+    }
     if (s.riding) {
       if (rig.rideLayer.active) rig.loop('idle', 0.25, 1);
       else if (rig.hasClip('ride')) rig.loop('ride', 0.25, 1);

@@ -2664,6 +2664,258 @@
     "category": "bab12"
   },
   {
+    "id": "gerbang_hitung_1_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Satu tambah satu, berapa?",
+    "tts": "[cheerful] Satu tambah satu, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_1_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Satu tambah dua, berapa?",
+    "tts": "[cheerful] Satu tambah dua, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_2_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Dua tambah satu, berapa?",
+    "tts": "[cheerful] Dua tambah satu, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_2_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Dua tambah dua, berapa?",
+    "tts": "[cheerful] Dua tambah dua, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_3_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Tiga tambah satu, berapa?",
+    "tts": "[cheerful] Tiga tambah satu, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_2_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Dua tambah tiga, berapa?",
+    "tts": "[cheerful] Dua tambah tiga, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_4_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Empat tambah satu, berapa?",
+    "tts": "[cheerful] Empat tambah satu, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_3_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Tiga tambah dua, berapa?",
+    "tts": "[cheerful] Tiga tambah dua, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_3_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Tiga tambah tiga, berapa?",
+    "tts": "[cheerful] Tiga tambah tiga, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_4_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Empat tambah dua, berapa?",
+    "tts": "[cheerful] Empat tambah dua, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_5_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lima tambah satu, berapa?",
+    "tts": "[cheerful] Lima tambah satu, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_4_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Empat tambah tiga, berapa?",
+    "tts": "[cheerful] Empat tambah tiga, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_5_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lima tambah dua, berapa?",
+    "tts": "[cheerful] Lima tambah dua, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_4_4",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Empat tambah empat, berapa?",
+    "tts": "[cheerful] Empat tambah empat, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_5_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lima tambah tiga, berapa?",
+    "tts": "[cheerful] Lima tambah tiga, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_5_4",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lima tambah empat, berapa?",
+    "tts": "[cheerful] Lima tambah empat, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_5_5",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lima tambah lima, berapa?",
+    "tts": "[cheerful] Lima tambah lima, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_1",
+    "speaker": "english",
+    "lang": "en",
+    "text": "One!",
+    "tts": "[cheerful] One!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_2",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Two!",
+    "tts": "[cheerful] Two!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_3",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Three!",
+    "tts": "[cheerful] Three!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_4",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Four!",
+    "tts": "[cheerful] Four!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_5",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Five!",
+    "tts": "[cheerful] Five!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_6",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Six!",
+    "tts": "[cheerful] Six!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_7",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Seven!",
+    "tts": "[cheerful] Seven!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_8",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Eight!",
+    "tts": "[cheerful] Eight!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_9",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Nine!",
+    "tts": "[cheerful] Nine!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_10",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Ten!",
+    "tts": "[cheerful] Ten!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_nino_angka",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Itu angka berapa? Pilih jalurnya!",
+    "tts": "[curious] Itu angka berapa? Pilih jalurnya!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
     "id": "quiz_hitung_001",
     "speaker": "nino",
     "lang": "id",
