@@ -23,7 +23,9 @@ const STUMBLE_MULT = 0.64;
 const JUMP_VEL = 10.6;
 const DOLPHIN_JUMP_VEL = 14.8;
 const GRAVITY = 27.0;
-const DIVE_Y = -0.88;
+const DIVE_Y = -1.0;
+/** How far the swimmer's feet-origin sinks so the flat body floats with its back at the surface. */
+const SWIM_SINK = 0.32;
 const DIVE_DUR = 0.95;
 const BUBBLE_DUR = 4.6;
 const WIN_BONUS = 15;
@@ -198,6 +200,14 @@ export class SharkSwimLevel implements Level {
   private playerZ = 0;
   private playerTilt = 0;
   private diveT = 0;
+  /** Swim pose blend (0 = upright for jumps, 1 = flat in the water), nose-down blend, stroke clock (cycles), underwater tint, splash timers. */
+  private swimK = 1;
+  private diveK = 0;
+  private swimClock = 0;
+  private uwK = 0;
+  private wasUnder = false;
+  private lastArmSplash = 0;
+  private bubbleTimer = 0;
   private turboT = 0;
   private turboExtra = 0;
   private bubbleT = 0;
@@ -241,6 +251,7 @@ export class SharkSwimLevel implements Level {
   // HUD DOM elements
   private hudRoot!: HTMLDivElement;
   private speedEl!: HTMLDivElement;
+  private uwEl!: HTMLDivElement;
   private timerEl!: HTMLSpanElement;
   private bestEl!: HTMLSpanElement;
   private coinEl!: HTMLSpanElement;
@@ -335,6 +346,7 @@ export class SharkSwimLevel implements Level {
     ctx.root.add(this.shark.root);
 
     this.buildHud(ctx.ui);
+    document.documentElement.classList.add('sg-race-mode');
     this.bindInputs();
     this.resetRun(true);
 
@@ -392,6 +404,7 @@ export class SharkSwimLevel implements Level {
       this.disposables.length = 0;
       this.unbindInputs();
       this.hudRoot.remove();
+      document.documentElement.classList.remove('sg-race-mode');
       delete (window as unknown as { __sharkSwim?: unknown }).__sharkSwim;
     });
   }
@@ -786,6 +799,7 @@ export class SharkSwimLevel implements Level {
     const root = document.createElement('div');
     root.className = 'sg-swim';
     root.innerHTML = `
+      <div class="sg-swim-uw"></div>
       <div class="sg-swim-speed"></div>
       <div class="sg-swim-top">
         <div class="sg-swim-progress" aria-label="Kemajuan balap renang">
@@ -835,6 +849,7 @@ export class SharkSwimLevel implements Level {
     this.hudRoot = root;
 
     this.speedEl = root.querySelector('.sg-swim-speed')!;
+    this.uwEl = root.querySelector('.sg-swim-uw')!;
     this.timerEl = root.querySelector('.sg-s-time')!;
     this.bestEl = root.querySelector('.sg-s-best')!;
     this.coinEl = root.querySelector('.sg-s-coin')!;
@@ -1084,7 +1099,11 @@ export class SharkSwimLevel implements Level {
     this.glenMarkerEl.style.left = '6%';
     this.sharkMarkerEl.style.left = '6%';
 
-    this.ctx.player.setExternalPose(this.playerX, 0, this.playerZ, Math.PI, 0, true, 0, 0, true, true, 0);
+    this.swimK = 1;
+    this.diveK = 0;
+    this.uwK = 0;
+    this.wasUnder = false;
+    this.poseSwimmer(0, Math.PI, 0, true, 0);
     this.shark.root.position.set(this.sharkX, -0.25, this.sharkZ);
     this.camX = 0;
     this.camFov = 50;
@@ -1107,14 +1126,14 @@ export class SharkSwimLevel implements Level {
     const targetFov = this.bubbleT > 0 || this.turboT > 0 ? baseFov + 5 : baseFov;
     this.camFov += (targetFov - this.camFov) * (1 - Math.exp(-Math.min(1, dt * 6)));
 
-    const backZ = portrait ? 5.15 : 4.45;
+    const backZ = portrait ? 5.7 : 5.0;
     const shake = this.stumbleT > 0.25 && !this.ctx.save.data.settings.reduceShake ? Math.sin(this.totalTime * 55) * 0.12 : 0;
     this.camPose[0] = this.camX + shake;
-    this.camPose[1] = 2.7 + Math.max(-0.25, this.playerY * 0.58);
+    this.camPose[1] = 3.0 + Math.max(-0.25, this.playerY * 0.58);
     this.camPose[2] = this.playerZ + backZ;
     this.camPose[3] = this.camX * 0.72;
-    this.camPose[4] = 1.15 + Math.max(-0.35, this.playerY * 0.45);
-    this.camPose[5] = this.playerZ - 11.4;
+    this.camPose[4] = -0.1 + Math.max(-0.35, this.playerY * 0.45);
+    this.camPose[5] = this.playerZ - 5.5;
     this.ctx.cameraRig.setArenaPose(this.camPose, this.camFov);
   }
 
@@ -1145,11 +1164,15 @@ export class SharkSwimLevel implements Level {
           this.ctx.sfx.blip();
         }
       }
-      this.ctx.player.setExternalPose(this.playerX, 0, this.playerZ, Math.PI, 0, true, 0, 0, false, true, 0);
+      this.poseSwimmer(dt, Math.PI, 0, false, 0);
       return;
     }
 
     if (this.phase === 'finished') {
+      this.swimK = 0;
+      this.diveK = 0;
+      this.ctx.player.setExternalSwim(0, 0, 0, 0);
+      this.setUnderwater(0, dt);
       this.ctx.player.setExternalPose(this.playerX, 0.25, this.playerZ, 0, 0, false, 0, 0, false, false, 0);
       return;
     }
@@ -1200,20 +1223,7 @@ export class SharkSwimLevel implements Level {
 
     const yaw = Math.PI - dx * 0.12;
     const auraLvl = this.dolphinT > 0 ? 1.8 : hasBubble ? 1.4 : this.turboT > 0 ? 1.0 : 0;
-    const swimPose = this.playerY <= 0.25;
-    this.ctx.player.setExternalPose(
-      this.playerX,
-      this.playerY,
-      this.playerZ,
-      yaw,
-      speed,
-      true,
-      this.playerVy,
-      this.playerTilt,
-      false,
-      swimPose,
-      auraLvl,
-    );
+    this.poseSwimmer(dt, yaw, speed, false, auraLvl);
 
     // Bubble shield visual hugs Superglen smoothly.
     this.bubbleShield.visible = hasBubble;
@@ -1241,6 +1251,59 @@ export class SharkSwimLevel implements Level {
     if (this.playerZ <= -TRACK_LEN && !this.finishing) {
       this.finishSwim();
     }
+  }
+
+  /**
+   * Pose Glen / Superglen: flat in the water (prone, back just above the surface) while swimming, upright only for jumps.
+   * Also runs the stroke clock, hand splashes, the dive bubbles and the underwater tint.
+   */
+  private poseSwimmer(dt: number, yaw: number, speed: number, snap: boolean, aura: number): void {
+    const swimming = this.playerY <= 0.25 && this.dolphinT <= 0;
+    this.swimK += ((swimming ? 1 : 0) - this.swimK) * (1 - Math.exp(-dt * 12));
+    this.diveK += ((this.diveT > 0 ? 1 : 0) - this.diveK) * (1 - Math.exp(-dt * 7));
+    this.swimClock += dt * (this.phase === 'swimming' ? (this.diveT > 0 ? 0.75 : 1.15) * (this.turboT > 0 || this.bubbleT > 0 ? 1.4 : 1) : 0.4);
+    const k = this.swimK;
+    const roll = Math.sin(this.swimClock * Math.PI * 2 + 0.6) * 0.2 - this.playerTilt * 0.9;
+    this.ctx.player.setExternalPose(this.playerX, this.playerY - SWIM_SINK * k, this.playerZ, yaw, speed, true, this.playerVy, 0, snap, false, aura);
+    this.ctx.player.setExternalSwim(k, this.diveK, this.swimClock, roll);
+
+    const under = this.playerY < -0.3;
+    this.setUnderwater(under ? 1 : 0, dt);
+    if (this.phase !== 'swimming') {
+      this.wasUnder = under;
+      return;
+    }
+    const fx = this.ctx.fx.sparkles;
+    // Entering / leaving the water: a ring of splash at the surface.
+    if (under !== this.wasUnder) {
+      this.wasUnder = under;
+      fx.burst(this.playerX, 0.1, this.playerZ, under ? 22 : 26, under ? 2.4 : 3.0, 0xe8fdff, { life: 0.6, up: under ? 2.2 : 2.8, gravity: 5 });
+      fx.burst(this.playerX, 0.05, this.playerZ, 12, 1.2, 0x72efdd, { life: 0.5, up: 0.4, gravity: 1 });
+      if (!under) this.ctx.sfx.land(0.4);
+    }
+    if (k > 0.6) {
+      // A hand enters the water ahead of the head once per stroke (left and right alternate): splash.
+      const c2 = this.swimClock * 2;
+      const idx = Math.floor(c2);
+      if (idx !== this.lastArmSplash) {
+        this.lastArmSplash = idx;
+        if (!under) {
+          const sx = this.playerX + (idx % 2 === 0 ? -0.28 : 0.28);
+          fx.burst(sx, 0.08, this.playerZ - 0.75, 4, 1.1, 0xf2feff, { life: 0.4, up: 1.4, gravity: 4 });
+        }
+      }
+    }
+    // Bubbles rising from the diver.
+    this.bubbleTimer -= dt;
+    if (under && this.bubbleTimer <= 0) {
+      this.bubbleTimer = 0.07;
+      fx.burst(this.playerX, this.playerY + 0.1, this.playerZ - 0.3, 2, 0.5, 0xbdf3ff, { life: 1.1, up: 0.9, gravity: -2.2 });
+    }
+  }
+
+  private setUnderwater(target: number, dt: number): void {
+    this.uwK += (target - this.uwK) * (1 - Math.exp(-dt * 9));
+    this.uwEl.style.opacity = this.uwK < 0.01 ? '0' : this.uwK.toFixed(2);
   }
 
   private checkCoins(): void {
