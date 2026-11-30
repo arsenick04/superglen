@@ -358,6 +358,7 @@ export class CheetahRaceLevel implements Level {
     ctx.root.add(this.cheetah.root);
 
     this.buildHud(ctx.ui);
+    document.documentElement.classList.add('sg-race-mode');
     this.bindInputs();
     this.resetRun(true);
 
@@ -412,6 +413,7 @@ export class CheetahRaceLevel implements Level {
       this.disposables.length = 0;
       this.unbindInputs();
       this.hudRoot.remove();
+      document.documentElement.classList.remove('sg-race-mode');
       delete (window as unknown as { __cheetahRace?: unknown }).__cheetahRace;
     });
   }

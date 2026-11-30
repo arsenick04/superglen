@@ -439,3 +439,22 @@
 .sg-swim-cta:active {
   transform: scale(0.96);
 }
+
+/* Race mode (html.sg-race-mode): the race has its own buttons, so the global touch layer (stick, talk, fly), zoom, coin pill and FPS badge are hidden to avoid overlap. */
+html.sg-race-mode .touch-layer,
+html.sg-race-mode .zoom-col,
+html.sg-race-mode .coin-hud,
+html.sg-race-mode .hud-fps,
+html.sg-race-mode .drums,
+html.sg-race-mode .minimap {
+  display: none !important;
+}
+
+/* Underwater tint while diving (fades in and out). */
+.sg-swim-uw {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(ellipse at 50% 45%, rgba(0, 130, 200, 0.18) 0%, rgba(0, 70, 150, 0.46) 100%);
+}

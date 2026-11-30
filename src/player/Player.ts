@@ -218,7 +218,7 @@ export class Player {
   private glowing = false;
   private glenFig!: Avatar;
   private superFig!: Avatar;
-  private figState = { speed: 0, airborne: false, vy: 0, flying: false, riding: false, shield: false, tuck: false, power: 0 };
+  private figState = { speed: 0, airborne: false, vy: 0, flying: false, riding: false, shield: false, tuck: false, power: 0, swimming: false, swimPhase: 0 };
   private shadow!: THREE.Mesh;
   private shadowMat!: THREE.MeshBasicMaterial;
   private aura!: THREE.Mesh;
@@ -405,6 +405,10 @@ export class Player {
   private extTiltZ = 0;
   private extFlying = false;
   private extAura = 0;
+  private extSwim = 0;
+  private extDive = 0;
+  private extSwimPhase = 0;
+  private extRoll = 0;
 
   /**
    * Drive the player's pose directly from a mini-game (skipping the Rapier character controller)
@@ -450,6 +454,14 @@ export class Player {
     this.extAura = extAura;
   }
 
+  /** Lay the body flat for swimming: `k` 0..1 (smoothed by the caller), `dive` 0..1 nose-down, `phase` stroke cycles, `roll` body roll (rad). */
+  setExternalSwim(k: number, dive: number, phase: number, roll: number): void {
+    this.extSwim = k;
+    this.extDive = dive;
+    this.extSwimPhase = phase;
+    this.extRoll = roll;
+  }
+
   /** Trigger Superglen's iconic Barongsai forward flip during an external-pose mini-game. */
   triggerExternalFlip(): void {
     this.spinning = true;
@@ -462,6 +474,10 @@ export class Player {
     this.extTiltZ = 0;
     this.extFlying = false;
     this.extAura = 0;
+    this.extSwim = this.extDive = this.extRoll = 0;
+    this.extSwim = 0;
+    this.extDive = 0;
+    this.extRoll = 0;
   }
 
   fixedUpdate(dt: number, cameraYaw: number): void {
@@ -1268,6 +1284,8 @@ export class Player {
       fs.vy = this.verticalVelocity;
       fs.flying = isFly;
       fs.riding = this.rideLift > 0.01;
+      fs.swimming = this.extSwim > 0.5;
+      fs.swimPhase = this.extSwimPhase;
       fs.shield = this.skills.shield.up;
       fs.tuck = this.spinning;
       fs.power = this._mode === 'superglen' ? Math.min(1, Math.max(this.rhythm.level, this.extAura) / 4) : 0;
@@ -1280,12 +1298,12 @@ export class Player {
         gm.emissiveIntensity = this.bodyMat.emissiveIntensity * (this.glowing ? 1 : RIG_FILL);
       }
     }
-    const extPitch = this.extFlying ? 0.56 : 0;
-    this.spinGroup.rotation.set(this.spinAngle + F.tiltX + extPitch, 0, F.tiltZ + this.extTiltZ);
+    const extPitch = (this.extFlying ? 0.56 : 0) + this.extSwim * (1.42 + 0.42 * this.extDive);
+    this.spinGroup.rotation.set(this.spinAngle + F.tiltX + extPitch, this.extRoll * this.extSwim, F.tiltZ + this.extTiltZ);
     this.spinGroup.position.y = CENTER_TO_FEET + F.bob + this.rideLift;
 
     // Blob shadow on the ground below: shrinks and fades with height.
-    if (this.hasGround) {
+    if (this.hasGround && !(this.externalDrive && this.extSwim > 0.3)) {
       const k = Math.min(this.airHeight / 4, 1);
       this.shadow.visible = true;
       this.shadow.position.set(this.visualPosition.x, this.groundY + 0.03, this.visualPosition.z);
