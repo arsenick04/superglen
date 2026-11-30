@@ -424,6 +424,7 @@ export class BeachHubLevel implements Level {
           { id: 'bab11_meet_3', speaker: 'nino', text: 'Geser jalur, lompati papan ombak, menyelam di bawah tali pelampung, ambil Gelembung Turbo, dan pilih angka Bahasa Inggris yang benar di Gerbang Pintar, {nama}!' },
           { lockControls: true },
         );
+        await ctx.game.playCinematic('shark-before');
       } else {
         ctx.sfx.coin();
         ctx.fx.sparkles.burst(0, 1.2, -8.5, 22, 2.4, 0x00f5d4, { life: 0.7, up: 2.5, gravity: 2 });
