@@ -895,7 +895,7 @@
     "speaker": "rakus",
     "lang": "id",
     "text": "Hihihi, semua makanan ini milikku!",
-    "tts": "[mischievous giggle] Hihihi, [playful] semua makanan ini milikku!",
+    "tts": "[sinister chuckle] Heheheh... [greedy] semua makanan ini milikku!",
     "source": "audio/dialog.json",
     "category": "bab3"
   },
@@ -913,7 +913,7 @@
     "speaker": "rakus",
     "lang": "id",
     "text": "Suatu hari aku akan jadi RAJA kota ini!",
-    "tts": "[dramatic] Suatu hari aku akan jadi [proudly] RAJA kota ini!",
+    "tts": "[menacing] Suatu hari aku akan jadi [booming] RAJA kota ini!",
     "source": "audio/dialog.json",
     "category": "bab3"
   },
@@ -1606,7 +1606,7 @@
     "speaker": "rakus",
     "lang": "id",
     "text": "Hihihi! Makin banyak kumakan, makin besar aku!",
-    "tts": "[greedy giggle] Hihihi! [playful] Makin banyak kumakan, makin besar aku!",
+    "tts": "[greedy, sinister chuckle] Heheheh! [menacing] Makin banyak kumakan, makin besar aku!",
     "source": "audio/dialog.json",
     "category": "bab6"
   },
@@ -1624,7 +1624,7 @@
     "speaker": "rakus",
     "lang": "id",
     "text": "Tidak mau! Lihat mahkotaku! Curut-curut, jaga makananku!",
-    "tts": "[cheeky] Tidak mau! [proudly] Lihat mahkotaku! [bossy] Curut-curut, jaga makananku!",
+    "tts": "[growls] Tidak mau! [proudly] Lihat mahkotaku! [bossy, booming] Curut-curut, jaga makananku!",
     "source": "audio/dialog.json",
     "category": "bab6"
   },
@@ -1921,7 +1921,7 @@
     "speaker": "gorila",
     "lang": "id",
     "text": "Kamu manusia yang membakar hutanku? Pergi dari sini!",
-    "tts": "[angry] Kamu manusia yang membakar hutanku? [sad] Pergi dari sini!",
+    "tts": "[angry, deep growl] Kamu manusia yang membakar hutanku? [roars] Pergi dari sini!",
     "source": "audio/dialog.json",
     "category": "lainnya"
   },
@@ -2575,10 +2575,10 @@
   },
   {
     "id": "bab11_meet_2",
-    "speaker": "aara",
+    "speaker": "hiu",
     "lang": "id",
-    "text": "Hiu Biru bilang: \"Splash! Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!\"",
-    "tts": "[playful] Hiu Biru bilang: Splash! Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!",
+    "text": "Splash! Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!",
+    "tts": "[gruff, challenging] Splash! Ayo balap renang melintasi Teluk Botanica! [growls] Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!",
     "source": "audio/dialog.json",
     "category": "bab11"
   },
@@ -2932,6 +2932,60 @@
     "tts": "[excited] Hebat! Warga senang sekali. Ayo lanjut petualangan!",
     "source": "audio/dialog.json",
     "category": "lainnya"
+  },
+  {
+    "id": "bab12_greet_rakus",
+    "speaker": "rakus",
+    "lang": "id",
+    "text": "Halo, teman! Sekarang aku suka berbagi makanan, tidak rakus lagi!",
+    "tts": "[deep, friendly chuckle] Halo, teman! Sekarang aku suka berbagi makanan, tidak rakus lagi!",
+    "source": "audio/dialog.json",
+    "category": "bab12"
+  },
+  {
+    "id": "bab12_thanks_rakus",
+    "speaker": "rakus",
+    "lang": "id",
+    "text": "Jagung manis! Aku mau berbagi dengan semua teman!",
+    "tts": "[happy] Jagung manis! Aku mau berbagi dengan semua teman!",
+    "source": "audio/dialog.json",
+    "category": "bab12"
+  },
+  {
+    "id": "bab12_greet_gorila",
+    "speaker": "gorila",
+    "lang": "id",
+    "text": "Uu-uu-aa, halo teman! Hutanku sudah hijau lagi. Terima kasih sudah menolong!",
+    "tts": "[deep, warm growl] Uu-uu-aa, halo teman! Hutanku sudah hijau lagi. Terima kasih sudah menolong!",
+    "source": "audio/dialog.json",
+    "category": "bab12"
+  },
+  {
+    "id": "bab12_thanks_gorila",
+    "speaker": "gorila",
+    "lang": "id",
+    "text": "Pisang! Manis sekali. Uu-uu-aa, terima kasih!",
+    "tts": "[happy rumble] Pisang! Manis sekali. Uu-uu-aa, terima kasih!",
+    "source": "audio/dialog.json",
+    "category": "bab12"
+  },
+  {
+    "id": "bab12_greet_hiu",
+    "speaker": "hiu",
+    "lang": "id",
+    "text": "Splash! Halo, teman! Air di taman ini jernih dan segar sekali!",
+    "tts": "[gruff, friendly] Splash! Halo, teman! Air di taman ini jernih dan segar sekali!",
+    "source": "audio/dialog.json",
+    "category": "bab12"
+  },
+  {
+    "id": "bab12_thanks_hiu",
+    "speaker": "hiu",
+    "lang": "id",
+    "text": "Ikan segar! Byur, terima kasih, teman!",
+    "tts": "[gruff laugh] Ikan segar! Byur, terima kasih, teman!",
+    "source": "audio/dialog.json",
+    "category": "bab12"
   },
   {
     "id": "quiz_hitung_001",

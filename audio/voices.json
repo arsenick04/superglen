@@ -158,14 +158,14 @@
     "note": "D4 L5 2026-11-14: Bu Lina, penjual kue pasar, ibu hangat (beda dari Serena dan Citra)"
   },
   "rakus": {
-    "voice_id": "UafGxvF2q1XMC9Qy4tPR",
-    "name": "Clowny - Funny and Cheerful",
+    "voice_id": "oXdwlI0Cmqzn74pxQ5KN",
+    "name": "Jatmiko_NJawani",
     "model": "eleven_v4",
     "stability": 0.3,
     "similarity_boost": 0.8,
-    "pitchSemitones": 3,
-    "labels": "id, standard accent, young male, high-pitched clowny",
-    "note": "D4 L5 2026-11-14: Si Tikus Rakus, cempreng dan jenaka, nada +3 semiton"
+    "pitchSemitones": 0,
+    "labels": "id, javanese accent, male, deep, heavy",
+    "note": "2026-11-30: pilihan pemilik, Tikus Rakus berat, rakus dan licik"
   },
   "misterius": {
     "voice_id": "HmwgE8AfbDbaZpgAi4Bn",
@@ -208,13 +208,23 @@
     "note": "L11b 2026-11-15: Ular Melar, lucu dan mendesis, tidak menakutkan; Ami (Voice Library) nada -1 semiton"
   },
   "gorila": {
-    "voice_id": "aJiaMo73BheNakP6EPev",
-    "name": "Bagas - Deep & Relaxed",
+    "voice_id": "LxiqOV1uxBCgYTeitAHf",
+    "name": "A Serak - Deep, hoarse",
     "model": "eleven_v4",
     "stability": 0.3,
     "similarity_boost": 0.8,
-    "pitchSemitones": -2,
-    "labels": "id, standard accent, deep, gentle, friendly",
-    "note": "Fase hutan 2026-11-22: Gorilla Gembira, dalam, hangat, lembut; sedih lalu gembira lewat tag penyampaian. Nada -2 semiton supaya terdengar besar tapi tidak menakutkan"
+    "pitchSemitones": 0,
+    "labels": "id, standard accent, old male, deep, hoarse, menacing",
+    "note": "2026-11-30: pilihan pemilik, Gorilla Gembira lebih garang dan berkarakter (menggeram), tetap ramah setelah ditolong lewat tag penyampaian"
+  },
+  "hiu": {
+    "voice_id": "tqu2FgJzLu4PdJziSqSq",
+    "name": "kurnia",
+    "model": "eleven_v4",
+    "stability": 0.3,
+    "similarity_boost": 0.8,
+    "pitchSemitones": 0,
+    "labels": "id, javanese accent, middle-aged male, galak, tegas",
+    "note": "2026-11-30: pilihan pemilik, Hiu Biru kasar dan menantang"
   }
 }
