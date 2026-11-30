@@ -81,6 +81,9 @@ async function boot(): Promise<void> {
   if (!container) throw new Error('#game container missing');
   const ui = document.getElementById('ui');
   const launch = (mode: 'plain' | 'new' | 'continue' | 'parents'): Game => {
+    // "Main Baru" always starts with the opening film (it is otherwise shown once per device, so an installed PWA or a
+    // second play-through never saw it again).
+    if (mode === 'new') { try { localStorage.removeItem('superglen.opening-seen.v1'); } catch { /* storage may be blocked */ } }
     const game = new Game(container);
     if (!document.hidden) game.start();
     void versionGuard.check(); // on the start screen a newer build reloads right away
