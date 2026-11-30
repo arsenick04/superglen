@@ -2988,6 +2988,42 @@
     "category": "bab12"
   },
   {
+    "id": "pantai_harta_2",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Cari 5 barang yang berkilau di dasar laut! Selam dan ikuti cahayanya!",
+    "tts": "[excited] Cari lima barang yang berkilau di dasar laut! Selam dan ikuti cahayanya!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "pantai_harta_again",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Ada barang yang jatuh lagi ke laut! Tolong carikan lagi, ya?",
+    "tts": "[cheerful] Ada barang yang jatuh lagi ke laut! Tolong carikan lagi, ya?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "pantai_harta_remind",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Ikuti cahaya yang berkilau di dalam laut, ya!",
+    "tts": "[cheerful] Ikuti cahaya yang berkilau di dalam laut, ya!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "pantai_harta_done_2",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Ini hadiah koin untukmu!",
+    "tts": "[cheerful] Ini hadiah koin untukmu!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
     "id": "quiz_hitung_001",
     "speaker": "nino",
     "lang": "id",
@@ -15665,6 +15701,42 @@
     "lang": "id",
     "text": "Sampai jumpa di petualangan berikutnya, Superglen! Semua sahabat akan selalu menunggumu di sini!",
     "tts": "[cheerful] Sampai jumpa di petualangan berikutnya, Superglen! Semua sahabat akan selalu menunggumu di sini!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "pantai_harta_1_g",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Halo, Glen! Barang-barang kami jatuh ke laut. Tolong carikan, ya?",
+    "tts": "[cheerful] Halo, Glen! Barang-barang kami jatuh ke laut. Tolong carikan, ya?",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "pantai_harta_1_sg",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Halo, Superglen! Barang-barang kami jatuh ke laut. Tolong carikan, ya?",
+    "tts": "[cheerful] Halo, Superglen! Barang-barang kami jatuh ke laut. Tolong carikan, ya?",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "pantai_harta_done_1_g",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Horeee! Semua barang sudah kembali! Terima kasih, Glen!",
+    "tts": "[excited] Horeee! Semua barang sudah kembali! Terima kasih, Glen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "pantai_harta_done_1_sg",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Horeee! Semua barang sudah kembali! Terima kasih, Superglen!",
+    "tts": "[excited] Horeee! Semua barang sudah kembali! Terima kasih, Superglen!",
     "source": "audio/name-lines.json",
     "category": "nama"
   }

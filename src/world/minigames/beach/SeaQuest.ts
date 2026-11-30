@@ -293,7 +293,7 @@ export class SeaQuest {
           this.cheerT = 2.6;
           ctx.sfx.fanfare();
           ctx.synth.cheer();
-          await joko('pantai_harta_done_1', 'Horeee! Semua barang sudah kembali! Terima kasih, Superglen!');
+          await joko('pantai_harta_done_1', 'Horeee! Semua barang sudah kembali! Terima kasih, {nama}!');
           this.reward();
           await joko('pantai_harta_done_2', 'Ini hadiah koin untukmu!');
           this.phase = 'idle';

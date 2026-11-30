@@ -2593,8 +2593,8 @@
     "id": "pantai_harta_done_1",
     "speaker": "res_joko",
     "lang": "id",
-    "text": "Horeee! Semua barang sudah kembali! Terima kasih, Superglen!",
-    "delivery": "[excited] Horeee! Semua barang sudah kembali! Terima kasih, Superglen!"
+    "text": "Horeee! Semua barang sudah kembali! Terima kasih, {nama}!",
+    "delivery": "[excited] Horeee! Semua barang sudah kembali! Terima kasih, {nama}!"
   },
   {
     "id": "pantai_harta_done_2",
