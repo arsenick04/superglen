@@ -15,10 +15,22 @@ import './giraffe.css';
 const ARENA_HALF = 17.5;
 const TREE_RING_R = 10.2;
 const TREE_COUNT = 6;
-const MATCH_SECONDS = 60;
+const MATCH_SECONDS = 75;
 const PICK_RADIUS = 1.9;
 const WIN_BONUS = 15;
 const FINISH_BONUS = 10;
+/** A taken fruit never regrows on the same spot: its slot rests this long, and a fresh fruit appears on ANOTHER slot. */
+const SLOT_COOLDOWN = 9;
+const REGROW_DELAY = 4.5;
+/** New fruit never appears closer than this to the player (so it cannot be re-grabbed at once). */
+const REGROW_MIN_PLAYER_DIST = 4;
+/** Giraffe tuning (a decent 5-year-old should win): speeds in m/s, reach times in seconds. */
+const G_SPEED = 3.3;
+const G_SPEED_SLOW = 2.5;
+const G_SPEED_FAST = 4.3;
+const G_REACH = 1.75;
+const G_REACH_SLOW = 2.4;
+const G_REACH_FAST = 1.45;
 
 type OrchardPhase = 'explore' | 'waiting' | 'countdown' | 'playing' | 'finished';
 type FruitKind = 'apple' | 'mango' | 'star';
@@ -199,7 +211,11 @@ export class OrchardLevel implements Level {
   private gX = 2.0;
   private gZ = -2.0;
   private gYaw = -0.3;
-  private gTargetTree = 0;
+  private gTarget: FruitNode | null = null;
+  private gStandX = 0;
+  private gStandZ = 0;
+  private regrowTimers: number[] = [];
+  private frozenGiraffe = false;
   private gState: 'walk' | 'reach' = 'walk';
   private gReachT = 0;
   private gReachDur = 1.4;
@@ -300,6 +316,9 @@ export class OrchardLevel implements Level {
           giraffeScore: this.giraffeScore,
           starPicked: this.starPicked,
           activeFruits: this.fruits.filter((f) => f.active).length,
+          fruits: this.fruits.map((f) => ({ x: f.x, y: f.y, z: f.z, kind: f.kind, active: f.active })),
+          giraffeTarget: this.gTarget ? { x: this.gTarget.x, y: this.gTarget.y, z: this.gTarget.z } : null,
+          giraffeState: this.gState,
           orderKind: this.orderKind,
         }),
         startNow: () => {
@@ -317,6 +336,15 @@ export class OrchardLevel implements Level {
           return { x: f.x, y: f.y, z: f.z, kind: f.kind };
         },
         spawnStarNow: () => this.spawnStarFruit(),
+        /** Test: run the gameplay step for this many seconds at once (the headless renderer is too slow to wait in real time). */
+        simulate: (sec: number) => {
+          for (let t = 0; t < sec; t += 1 / 60) this.fixedUpdate(1 / 60);
+        },
+        freezeGiraffe: (on: boolean) => {
+          this.frozenGiraffe = on;
+        },
+        /** Test: a giraffe pick of the fruit at this index (same code path as the AI). */
+        giraffeTake: (idx: number) => this.takeFruit(this.fruits[idx]),
         setTimeLeft: (s: number) => {
           this.timeLeft = s;
         },
@@ -646,7 +674,7 @@ export class OrchardLevel implements Level {
       <div class="sg-harv-top">
         <span class="sg-harv-pill glen">⭐ Superglen: <span class="sg-h-pscore">0</span></span>
         <span class="sg-harv-pill giraffe">🦒 Jerapah: <span class="sg-h-gscore">0</span></span>
-        <span class="sg-harv-pill time">⏱️ <span class="sg-h-time">60 dtk</span></span>
+        <span class="sg-harv-pill time">⏱️ <span class="sg-h-time">75 dtk</span></span>
         <span class="sg-harv-pill best">🏆 <span class="sg-h-best">--</span></span>
         <button type="button" class="sg-harv-exit">Keluar</button>
       </div>
@@ -797,7 +825,8 @@ export class OrchardLevel implements Level {
     this.gX = 0;
     this.gZ = -4.2;
     this.gYaw = 0;
-    this.gTargetTree = Math.floor(Math.random() * TREE_COUNT);
+    this.gTarget = null;
+    this.regrowTimers.length = 0;
     this.gState = 'walk';
     this.gReachT = 0;
     this.gSpeed = 0;
@@ -834,12 +863,10 @@ export class OrchardLevel implements Level {
   }
 
   private spawnStarFruit(): void {
-    const highNodes = this.fruits.filter((f, idx) => idx % 3 !== 0 && f.kind !== 'star');
+    const highNodes = this.fruits.filter((f, idx) => idx % 3 !== 0 && f.kind !== 'star' && f.active);
     if (highNodes.length === 0) return;
     const pick = highNodes[Math.floor(Math.random() * highNodes.length)];
     pick.kind = 'star';
-    pick.active = true;
-    pick.respawnT = 0;
     this.applyFruitVisual(pick);
     this.ctx.sfx.bling();
     this.ctx.fx.sparkles.burst(pick.x, pick.y, pick.z, 22, 2.5, 0xffe066, { life: 0.85, up: 2.5, gravity: 2 });
@@ -864,53 +891,125 @@ export class OrchardLevel implements Level {
     }
   }
 
-  private stepGiraffe(dt: number): void {
-    const tr = this.trees[this.gTargetTree];
-    const standX = tr.x - Math.cos(tr.angle) * 2.65;
-    const standZ = tr.z - Math.sin(tr.angle) * 2.65;
+  /** The one place a fruit leaves the pool (player and giraffe). Returns false when somebody already took it. */
+  private takeFruit(f: FruitNode): boolean {
+    if (!f.active) return false;
+    f.active = false;
+    f.group.visible = false;
+    f.respawnT = SLOT_COOLDOWN;
+    this.regrowTimers.push(REGROW_DELAY);
+    return true;
+  }
 
+  /** A fresh fruit grows on a slot that is not resting and not next to the player. */
+  private regrowOne(): boolean {
+    const px = this.pPos.x;
+    const pz = this.pPos.z;
+    let count = 0;
+    for (let i = 0; i < this.fruits.length; i++) {
+      const f = this.fruits[i];
+      if (f.active || f.respawnT > 0) continue;
+      const dx = px - f.x;
+      const dz = pz - f.z;
+      if (dx * dx + dz * dz < REGROW_MIN_PLAYER_DIST * REGROW_MIN_PLAYER_DIST) continue;
+      count++;
+    }
+    if (count === 0) return false;
+    let k = Math.floor(Math.random() * count);
+    for (let i = 0; i < this.fruits.length; i++) {
+      const f = this.fruits[i];
+      if (f.active || f.respawnT > 0) continue;
+      const dx = px - f.x;
+      const dz = pz - f.z;
+      if (dx * dx + dz * dz < REGROW_MIN_PLAYER_DIST * REGROW_MIN_PLAYER_DIST) continue;
+      if (k-- === 0) {
+        f.active = true;
+        f.kind = Math.random() < 0.5 ? 'apple' : 'mango';
+        this.applyFruitVisual(f);
+        this.ctx.fx.sparkles.burst(f.x, f.y, f.z, 6, 1.2, 0xfff3b0, { life: 0.45, up: 1.2, gravity: 2 });
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** Giraffe picks the nearest real fruit; fruit the child is closing in on counts as nearer (so it really competes). */
+  private chooseGiraffeTarget(): void {
+    let best: FruitNode | null = null;
+    let bestCost = Infinity;
+    for (let i = 0; i < this.fruits.length; i++) {
+      const f = this.fruits[i];
+      if (!f.active) continue;
+      const gx = f.x - this.gX;
+      const gz = f.z - this.gZ;
+      let cost = Math.sqrt(gx * gx + gz * gz);
+      const px = f.x - this.pPos.x;
+      const pz = f.z - this.pPos.z;
+      if (px * px + pz * pz < 36) cost -= 2.5;
+      if (cost < bestCost) {
+        bestCost = cost;
+        best = f;
+      }
+    }
+    this.gTarget = best;
+    if (best) {
+      // Stand on the inner side of the fruit (towards the plaza) so the giraffe is not inside the tree.
+      const len = Math.hypot(best.x, best.z) || 1;
+      this.gStandX = best.x - (best.x / len) * 1.5;
+      this.gStandZ = best.z - (best.z / len) * 1.5;
+    }
+  }
+
+  private stepGiraffe(dt: number): void {
+    if (this.frozenGiraffe) {
+      this.gSpeed = 0;
+      return;
+    }
+    const lead = this.giraffeScore - this.playerScore;
     if (this.gState === 'walk') {
-      const dx = standX - this.gX;
-      const dz = standZ - this.gZ;
-      const dist = Math.hypot(dx, dz);
-      const lead = this.giraffeScore - this.playerScore;
-      const speed = lead > 3 ? 2.9 : lead < -4 ? 4.9 : 3.9;
-      if (dist < 0.45) {
-        this.gState = 'reach';
-        this.gReachT = 0;
-        this.gReachDur = lead > 3 ? 2.2 : 1.45;
+      if (!this.gTarget || !this.gTarget.active) this.chooseGiraffeTarget();
+      const tgt = this.gTarget;
+      if (!tgt) {
         this.gSpeed = 0;
-        this.gYaw = Math.atan2(tr.x - this.gX, tr.z - this.gZ);
       } else {
-        this.gSpeed = speed;
-        const step = Math.min(dist, speed * dt);
-        this.gX += (dx / dist) * step;
-        this.gZ += (dz / dist) * step;
-        const wantYaw = Math.atan2(dx, dz);
-        let diff = wantYaw - this.gYaw;
-        while (diff > Math.PI) diff -= Math.PI * 2;
-        while (diff < -Math.PI) diff += Math.PI * 2;
-        this.gYaw += diff * Math.min(1, dt * 6);
+        const dx = this.gStandX - this.gX;
+        const dz = this.gStandZ - this.gZ;
+        const dist = Math.hypot(dx, dz);
+        const speed = lead > 2 ? G_SPEED_SLOW : lead < -3 ? G_SPEED_FAST : G_SPEED;
+        if (dist < 0.5) {
+          this.gState = 'reach';
+          this.gReachT = 0;
+          this.gReachDur = lead > 2 ? G_REACH_SLOW : lead < -3 ? G_REACH_FAST : G_REACH;
+          this.gSpeed = 0;
+          this.gYaw = Math.atan2(tgt.x - this.gX, tgt.z - this.gZ);
+        } else {
+          this.gSpeed = speed;
+          const step = Math.min(dist, speed * dt);
+          this.gX += (dx / dist) * step;
+          this.gZ += (dz / dist) * step;
+          const wantYaw = Math.atan2(dx, dz);
+          let diff = wantYaw - this.gYaw;
+          while (diff > Math.PI) diff -= Math.PI * 2;
+          while (diff < -Math.PI) diff += Math.PI * 2;
+          this.gYaw += diff * Math.min(1, dt * 6);
+        }
       }
     } else {
       this.gSpeed = 0;
       this.gReachT += dt;
-      if (this.gReachT >= this.gReachDur) {
-        const fruit = this.fruits.find((f) => f.treeIdx === this.gTargetTree && f.active && f.kind !== 'star');
-        if (fruit) {
-          fruit.active = false;
-          fruit.respawnT = 3.2;
-          fruit.group.visible = false;
-          this.giraffeScore += 1;
+      const tgt = this.gTarget;
+      if (!tgt || !tgt.active) {
+        // The child was faster: the fruit is gone, the giraffe looks for another one.
+        this.gState = 'walk';
+        this.gTarget = null;
+      } else if (this.gReachT >= this.gReachDur) {
+        if (this.takeFruit(tgt)) {
+          const pts = tgt.kind === 'star' ? 3 : 1;
+          this.giraffeScore += pts;
           this.giraffeScoreEl.textContent = String(this.giraffeScore);
-          this.ctx.fx.sparkles.burst(fruit.x, fruit.y, fruit.z, 10, 1.5, 0x80ed99, { life: 0.5, up: 1.5, gravity: 3 });
+          this.ctx.fx.sparkles.burst(tgt.x, tgt.y, tgt.z, 10, 1.5, 0x80ed99, { life: 0.5, up: 1.5, gravity: 3 });
         }
-        const nextTrees = this.trees
-          .map((_, idx) => idx)
-          .filter((idx) => idx !== this.gTargetTree && this.fruits.some((f) => f.treeIdx === idx && f.active));
-        this.gTargetTree = nextTrees.length > 0
-          ? nextTrees[Math.floor(Math.random() * nextTrees.length)]
-          : (this.gTargetTree + 1) % TREE_COUNT;
+        this.gTarget = null;
         this.gState = 'walk';
       }
     }
@@ -1014,21 +1113,14 @@ export class OrchardLevel implements Level {
     for (let i = 0; i < this.fruits.length; i++) {
       const f = this.fruits[i];
       if (!f.active) {
-        f.respawnT -= dt;
-        if (f.respawnT <= 0) {
-          f.active = true;
-          f.kind = Math.random() < 0.5 ? 'apple' : 'mango';
-          this.applyFruitVisual(f);
-        }
+        if (f.respawnT > 0) f.respawnT -= dt;
         continue;
       }
       const dx = this.pPos.x - f.x;
       const dy = this.pPos.y - f.y;
       const dz = this.pPos.z - f.z;
       if (dx * dx + dy * dy + dz * dz <= PICK_RADIUS * PICK_RADIUS) {
-        f.active = false;
-        f.respawnT = 2.8;
-        f.group.visible = false;
+        if (!this.takeFruit(f)) continue;
 
         let pts = f.kind === 'star' ? 3 : 1;
         let bonus = false;
@@ -1049,6 +1141,14 @@ export class OrchardLevel implements Level {
         this.glenScoreEl.textContent = String(this.playerScore);
         const col = f.kind === 'star' ? 0xffe066 : f.kind === 'apple' ? 0xff595e : 0xffbe0b;
         this.ctx.fx.sparkles.burst(f.x, f.y, f.z, bonus || f.kind === 'star' ? 24 : 12, 2.2, col, { life: 0.65, up: 2.2, gravity: 3 });
+      }
+    }
+
+    for (let i = this.regrowTimers.length - 1; i >= 0; i--) {
+      this.regrowTimers[i] -= dt;
+      if (this.regrowTimers[i] <= 0 && this.regrowOne()) {
+        this.regrowTimers[i] = this.regrowTimers[this.regrowTimers.length - 1];
+        this.regrowTimers.pop();
       }
     }
 

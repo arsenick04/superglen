@@ -2308,5 +2308,201 @@
     "lang": "id",
     "text": "Sampai jumpa di petualangan berikutnya, {nama}! Semua sahabat akan selalu menunggumu di sini!",
     "delivery": "[cheerful] Sampai jumpa di petualangan berikutnya, {nama}! Semua sahabat akan selalu menunggumu di sini!"
+  },
+  {
+    "id": "gerbang_hitung_1_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Satu tambah satu, berapa?",
+    "delivery": "[cheerful] Satu tambah satu, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_1_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Satu tambah dua, berapa?",
+    "delivery": "[cheerful] Satu tambah dua, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_2_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Dua tambah satu, berapa?",
+    "delivery": "[cheerful] Dua tambah satu, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_2_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Dua tambah dua, berapa?",
+    "delivery": "[cheerful] Dua tambah dua, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_3_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Tiga tambah satu, berapa?",
+    "delivery": "[cheerful] Tiga tambah satu, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_2_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Dua tambah tiga, berapa?",
+    "delivery": "[cheerful] Dua tambah tiga, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_4_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Empat tambah satu, berapa?",
+    "delivery": "[cheerful] Empat tambah satu, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_3_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Tiga tambah dua, berapa?",
+    "delivery": "[cheerful] Tiga tambah dua, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_3_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Tiga tambah tiga, berapa?",
+    "delivery": "[cheerful] Tiga tambah tiga, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_4_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Empat tambah dua, berapa?",
+    "delivery": "[cheerful] Empat tambah dua, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_5_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lima tambah satu, berapa?",
+    "delivery": "[cheerful] Lima tambah satu, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_4_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Empat tambah tiga, berapa?",
+    "delivery": "[cheerful] Empat tambah tiga, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_5_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lima tambah dua, berapa?",
+    "delivery": "[cheerful] Lima tambah dua, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_4_4",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Empat tambah empat, berapa?",
+    "delivery": "[cheerful] Empat tambah empat, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_5_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lima tambah tiga, berapa?",
+    "delivery": "[cheerful] Lima tambah tiga, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_5_4",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lima tambah empat, berapa?",
+    "delivery": "[cheerful] Lima tambah empat, berapa?"
+  },
+  {
+    "id": "gerbang_hitung_5_5",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lima tambah lima, berapa?",
+    "delivery": "[cheerful] Lima tambah lima, berapa?"
+  },
+  {
+    "id": "gerbang_en_1",
+    "speaker": "english",
+    "lang": "en",
+    "text": "One!",
+    "delivery": "[cheerful] One!"
+  },
+  {
+    "id": "gerbang_en_2",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Two!",
+    "delivery": "[cheerful] Two!"
+  },
+  {
+    "id": "gerbang_en_3",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Three!",
+    "delivery": "[cheerful] Three!"
+  },
+  {
+    "id": "gerbang_en_4",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Four!",
+    "delivery": "[cheerful] Four!"
+  },
+  {
+    "id": "gerbang_en_5",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Five!",
+    "delivery": "[cheerful] Five!"
+  },
+  {
+    "id": "gerbang_en_6",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Six!",
+    "delivery": "[cheerful] Six!"
+  },
+  {
+    "id": "gerbang_en_7",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Seven!",
+    "delivery": "[cheerful] Seven!"
+  },
+  {
+    "id": "gerbang_en_8",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Eight!",
+    "delivery": "[cheerful] Eight!"
+  },
+  {
+    "id": "gerbang_en_9",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Nine!",
+    "delivery": "[cheerful] Nine!"
+  },
+  {
+    "id": "gerbang_en_10",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Ten!",
+    "delivery": "[cheerful] Ten!"
+  },
+  {
+    "id": "gerbang_nino_angka",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Itu angka berapa? Pilih jalurnya!",
+    "delivery": "[curious] Itu angka berapa? Pilih jalurnya!"
   }
 ]

@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { Quality } from '../../core/Quality';
 import { ShadowFollower } from '../../core/ShadowSnap';
 import { startGate } from '../../core/StartGate';
+import { GateVoice, mathGateClips } from '../../audio/GateVoice';
 import type { Level, LevelContext } from '../Level';
 import { applySky } from '../kota/Sky';
 import { natureAsset } from '../kota/CityNature';
@@ -258,6 +259,7 @@ export class CheetahRaceLevel implements Level {
   private finishing = false;
   private leaving = false;
   private activeGateIdx = -1;
+  private gateVoice!: GateVoice;
   private isStoryRun = false;
 
   // Cheetah rival state
@@ -340,6 +342,7 @@ export class CheetahRaceLevel implements Level {
     ctx.root.add(hemi, this.sun, this.sun.target);
 
     ctx.audio.music.setScene('pertarungan');
+    this.gateVoice = new GateVoice(ctx.audio);
 
     // Superglen costume ready, normal Rapier movement locked while runner owns motion.
     ctx.game.setPlayerMode('superglen', false);
@@ -405,6 +408,7 @@ export class CheetahRaceLevel implements Level {
     }
 
     ctx.onDispose(() => {
+      this.gateVoice.stop();
       ctx.player.clearExternalPose();
       ctx.cameraRig.setArenaPose(null);
       this.cheetah.dispose();
@@ -1477,9 +1481,11 @@ export class CheetahRaceLevel implements Level {
           this.ctx.sfx.bling();
           this.ctx.fx.sparkles.burst(this.playerX, 1.4, g.z, 28, 3.2, 0xffd166, { life: 0.9, up: 3, gravity: 3 });
           this.showToast(`PINTAR! +${GATE_BONUS} Koin ⚡`, 'good');
+          this.gateVoice.praise();
         } else {
           this.ctx.sfx.quizWrong();
           this.showToast(`Jawabannya ${g.answer}! Semangat!`, 'oops');
+          this.gateVoice.retry();
         }
       }
     }
@@ -1489,6 +1495,7 @@ export class CheetahRaceLevel implements Level {
       if (nearIdx >= 0) {
         this.gateQuestionEl.textContent = this.gates[nearIdx].question;
         this.gatePromptEl.classList.add('show');
+        this.askGate(this.gates[nearIdx]);
       } else {
         this.gatePromptEl.classList.remove('show', 'focus');
       }
@@ -1497,6 +1504,12 @@ export class CheetahRaceLevel implements Level {
       this.gatePromptEl.classList.toggle('focus', focusNow);
       this.gateSubEl.textContent = focusNow ? 'FOKUS! PILIH JALUR JAWABAN' : 'GERBANG PINTAR';
     }
+  }
+
+  /** Reads the gate question aloud ("1 + 2 = ?" -> clip for 1 + 2, or the generic "Berapa hasil tambahnya?"). */
+  private askGate(g: SmartGate): void {
+    const m = /^(\d+)\s*\+\s*(\d+)/.exec(g.question);
+    this.gateVoice.ask(m ? mathGateClips(Number(m[1]), Number(m[2])) : { ids: [], fallback: ['quiz_hitung_015'] });
   }
 
   private stepCheetah(dt: number): void {

@@ -309,8 +309,8 @@
     "id": "bab2_nino_coba_lagi",
     "speaker": "nino",
     "lang": "id",
-    "text": "Hampir! Coba lagi.",
-    "tts": "[encouraging] Hampir! Coba lagi, ya.",
+    "text": "Hmm, belum tepat. Coba lagi ya!",
+    "tts": "[warm] Hmm, belum tepat. Coba lagi ya!",
     "source": "audio/dialog.json",
     "category": "bab2"
   },
@@ -372,8 +372,8 @@
     "id": "quiz_nino_hampir",
     "speaker": "nino",
     "lang": "id",
-    "text": "Hampir! Coba lagi.",
-    "tts": "[encouraging] Hampir! Coba lagi, ya.",
+    "text": "Hmm, belum tepat. Coba lagi ya!",
+    "tts": "[warm] Hmm, belum tepat. Coba lagi ya!",
     "source": "audio/dialog.json",
     "category": "quiz_nino"
   },
@@ -381,8 +381,8 @@
     "id": "quiz_nino_tinggal",
     "speaker": "nino",
     "lang": "id",
-    "text": "Ini dia! Ketuk yang ini ya.",
-    "tts": "[cheerful] Ini dia! Ketuk yang ini ya.",
+    "text": "Belum tepat. Tinggal satu, ketuk yang bersinar ya!",
+    "tts": "[warm] Belum tepat. Tinggal satu, ketuk yang bersinar ya!",
     "source": "audio/dialog.json",
     "category": "quiz_nino"
   },
@@ -1020,8 +1020,8 @@
     "id": "bab4_aara_papan",
     "speaker": "aara",
     "lang": "id",
-    "text": "Dekati papan itu, lalu tekan tombol tangan.",
-    "tts": "[cheerful] Dekati papan itu, lalu tekan tombol tangan.",
+    "text": "Dekati papan itu, lalu tekan tombol aksi.",
+    "tts": "[cheerful] Dekati papan itu, lalu tekan tombol aksi.",
     "source": "audio/dialog.json",
     "category": "bab4"
   },
@@ -1164,8 +1164,8 @@
     "id": "nino_coba_01",
     "speaker": "nino",
     "lang": "id",
-    "text": "Hampir! Coba lagi, ya.",
-    "tts": "[warm] Hampir! Coba lagi, ya.",
+    "text": "Hmm, belum tepat. Coba lagi ya!",
+    "tts": "[warm] Hmm, belum tepat. Coba lagi ya!",
     "source": "audio/dialog.json",
     "category": "lainnya"
   },
@@ -1182,8 +1182,8 @@
     "id": "nino_coba_03",
     "speaker": "nino",
     "lang": "id",
-    "text": "Hampir sekali! Ayo coba lagi.",
-    "tts": "[playful] Hampir sekali! Ayo coba lagi.",
+    "text": "Belum tepat, tidak apa-apa. Ayo coba lagi!",
+    "tts": "[warm] Belum tepat, tidak apa-apa. Ayo coba lagi!",
     "source": "audio/dialog.json",
     "category": "lainnya"
   },
@@ -1857,8 +1857,8 @@
     "id": "forest_nino_rescue_ten",
     "speaker": "nino",
     "lang": "id",
-    "text": "Selamatkan sepuluh monyet dari atas pohon. Dekati mereka, lalu tekan tangan. Jangan menyentuh tanah! Kalau jatuh, penyelamatan diulang dari awal.",
-    "tts": "[encouraging] Selamatkan sepuluh monyet dari atas pohon. Dekati mereka, lalu tekan tangan. [serious] Jangan menyentuh tanah! [warm] Kalau jatuh, penyelamatan diulang dari awal.",
+    "text": "Selamatkan sepuluh monyet dari atas pohon. Dekati mereka, lalu tekan tombol aksi. Jangan menyentuh tanah! Kalau jatuh, penyelamatan diulang dari awal.",
+    "tts": "[encouraging] Selamatkan sepuluh monyet dari atas pohon. Dekati mereka, lalu tekan tombol aksi. [serious] Jangan menyentuh tanah! [warm] Kalau jatuh, penyelamatan diulang dari awal.",
     "source": "audio/dialog.json",
     "category": "lainnya"
   },
@@ -2109,8 +2109,8 @@
     "id": "aara_nino_coba_01",
     "speaker": "aara",
     "lang": "id",
-    "text": "Hampir! Coba lagi, ya.",
-    "tts": "[warm] Hampir! Coba lagi, ya.",
+    "text": "Hmm, belum tepat. Coba lagi ya!",
+    "tts": "[warm] Hmm, belum tepat. Coba lagi ya!",
     "source": "audio/dialog.json",
     "category": "lainnya"
   },
@@ -2127,8 +2127,8 @@
     "id": "aara_nino_coba_03",
     "speaker": "aara",
     "lang": "id",
-    "text": "Hampir sekali! Ayo coba lagi.",
-    "tts": "[playful] Hampir sekali! Ayo coba lagi.",
+    "text": "Belum tepat, tidak apa-apa. Ayo coba lagi!",
+    "tts": "[warm] Belum tepat, tidak apa-apa. Ayo coba lagi!",
     "source": "audio/dialog.json",
     "category": "lainnya"
   },
@@ -2154,8 +2154,8 @@
     "id": "aara_quiz_nino_tinggal",
     "speaker": "aara",
     "lang": "id",
-    "text": "Ini dia! Ketuk yang ini ya.",
-    "tts": "[cheerful] Ini dia! Ketuk yang ini ya.",
+    "text": "Belum tepat. Tinggal satu, ketuk yang bersinar ya!",
+    "tts": "[warm] Belum tepat. Tinggal satu, ketuk yang bersinar ya!",
     "source": "audio/dialog.json",
     "category": "lainnya"
   },
@@ -2590,6 +2590,330 @@
     "tts": "[excited] Horeee! Hiu Biru senang sekali berenang bersama Superglen! [cheerful] Dia bilang kita sekarang sahabat lautan!",
     "source": "audio/dialog.json",
     "category": "bab11"
+  },
+  {
+    "id": "bab12_kota_2",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Mereka mengundang kita ke Pesta Sahabat! Di Jalan Utara ada jejak cakar, bulu, dan daun yang menunjukkan jalannya!",
+    "tts": "[excited] Mereka mengundang kita ke Pesta Sahabat! Di Jalan Utara ada jejak cakar, bulu, dan daun yang menunjukkan jalannya!",
+    "source": "audio/dialog.json",
+    "category": "bab12"
+  },
+  {
+    "id": "bab12_clue_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Jejak cakar! Pasti ada sahabat yang menunggu di ujung Jalan Utara!",
+    "tts": "[amazed] Jejak cakar! Pasti ada sahabat yang menunggu di ujung Jalan Utara!",
+    "source": "audio/dialog.json",
+    "category": "bab12"
+  },
+  {
+    "id": "bab12_clue_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Bulu yang cantik! Kita makin dekat dengan taman!",
+    "tts": "[cheerful] Bulu yang cantik! Kita makin dekat dengan taman!",
+    "source": "audio/dialog.json",
+    "category": "bab12"
+  },
+  {
+    "id": "bab12_clue_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Daun hijau! Gerbang Kebun Binatang Botanica ada di depan kita!",
+    "tts": "[excited] Daun hijau! Gerbang Kebun Binatang Botanica ada di depan kita!",
+    "source": "audio/dialog.json",
+    "category": "bab12"
+  },
+  {
+    "id": "bab12_zoo_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Sapa setiap sahabat, lalu beri kudapan sehat yang cocok untuknya. Kalau semua sudah, kita mulai Pesta Sahabat!",
+    "tts": "[cheerful] Sapa setiap sahabat, lalu beri kudapan sehat yang cocok untuknya. Kalau semua sudah, kita mulai Pesta Sahabat!",
+    "source": "audio/dialog.json",
+    "category": "bab12"
+  },
+  {
+    "id": "bab12_zoo_3",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Ada juga tiga Pos Tantangan Pintar di taman. Coba jawab pertanyaannya, ya!",
+    "tts": "[cheerful] Ada juga tiga Pos Tantangan Pintar di taman. Coba jawab pertanyaannya, ya!",
+    "source": "audio/dialog.json",
+    "category": "bab12"
+  },
+  {
+    "id": "bab12_half",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Hebat! Sudah separuh sahabat yang kita beri kudapan!",
+    "tts": "[proud] Hebat! Sudah separuh sahabat yang kita beri kudapan!",
+    "source": "audio/dialog.json",
+    "category": "bab12"
+  },
+  {
+    "id": "bab12_party_3",
+    "speaker": "glen",
+    "lang": "id",
+    "text": "Aku senang sekali punya banyak sahabat!",
+    "tts": "[excited] Aku senang sekali punya banyak sahabat!",
+    "source": "audio/dialog.json",
+    "category": "bab12"
+  },
+  {
+    "id": "gerbang_hitung_1_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Satu tambah satu, berapa?",
+    "tts": "[cheerful] Satu tambah satu, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_1_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Satu tambah dua, berapa?",
+    "tts": "[cheerful] Satu tambah dua, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_2_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Dua tambah satu, berapa?",
+    "tts": "[cheerful] Dua tambah satu, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_2_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Dua tambah dua, berapa?",
+    "tts": "[cheerful] Dua tambah dua, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_3_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Tiga tambah satu, berapa?",
+    "tts": "[cheerful] Tiga tambah satu, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_2_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Dua tambah tiga, berapa?",
+    "tts": "[cheerful] Dua tambah tiga, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_4_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Empat tambah satu, berapa?",
+    "tts": "[cheerful] Empat tambah satu, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_3_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Tiga tambah dua, berapa?",
+    "tts": "[cheerful] Tiga tambah dua, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_3_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Tiga tambah tiga, berapa?",
+    "tts": "[cheerful] Tiga tambah tiga, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_4_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Empat tambah dua, berapa?",
+    "tts": "[cheerful] Empat tambah dua, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_5_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lima tambah satu, berapa?",
+    "tts": "[cheerful] Lima tambah satu, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_4_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Empat tambah tiga, berapa?",
+    "tts": "[cheerful] Empat tambah tiga, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_5_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lima tambah dua, berapa?",
+    "tts": "[cheerful] Lima tambah dua, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_4_4",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Empat tambah empat, berapa?",
+    "tts": "[cheerful] Empat tambah empat, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_5_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lima tambah tiga, berapa?",
+    "tts": "[cheerful] Lima tambah tiga, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_5_4",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lima tambah empat, berapa?",
+    "tts": "[cheerful] Lima tambah empat, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_hitung_5_5",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lima tambah lima, berapa?",
+    "tts": "[cheerful] Lima tambah lima, berapa?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_1",
+    "speaker": "english",
+    "lang": "en",
+    "text": "One!",
+    "tts": "[cheerful] One!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_2",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Two!",
+    "tts": "[cheerful] Two!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_3",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Three!",
+    "tts": "[cheerful] Three!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_4",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Four!",
+    "tts": "[cheerful] Four!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_5",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Five!",
+    "tts": "[cheerful] Five!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_6",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Six!",
+    "tts": "[cheerful] Six!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_7",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Seven!",
+    "tts": "[cheerful] Seven!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_8",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Eight!",
+    "tts": "[cheerful] Eight!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_9",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Nine!",
+    "tts": "[cheerful] Nine!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_en_10",
+    "speaker": "english",
+    "lang": "en",
+    "text": "Ten!",
+    "tts": "[cheerful] Ten!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "gerbang_nino_angka",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Itu angka berapa? Pilih jalurnya!",
+    "tts": "[curious] Itu angka berapa? Pilih jalurnya!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
   },
   {
     "id": "quiz_hitung_001",
@@ -15089,6 +15413,186 @@
     "lang": "id",
     "text": "Hebat, Superglen! Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu! Kamu juga bisa latihan renang lagi di Ruang Latihan kapan saja!",
     "tts": "[proud] Hebat, Superglen! [cheerful] Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu! Kamu juga bisa latihan renang lagi di Ruang Latihan kapan saja!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_kota_1_g",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Halo Glen! Aku punya kabar gembira! Semua sahabat hewan kita sekarang tinggal di taman baru, Kebun Binatang Botanica!",
+    "tts": "[cheerful] Halo Glen! Aku punya kabar gembira! Semua sahabat hewan kita sekarang tinggal di taman baru, Kebun Binatang Botanica!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_kota_1_sg",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Halo Superglen! Aku punya kabar gembira! Semua sahabat hewan kita sekarang tinggal di taman baru, Kebun Binatang Botanica!",
+    "tts": "[cheerful] Halo Superglen! Aku punya kabar gembira! Semua sahabat hewan kita sekarang tinggal di taman baru, Kebun Binatang Botanica!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_kota_3_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Ayo, Glen! Ikuti jejak cakar, bulu, dan daun di Jalan Utara sampai Gerbang Kebun Binatang Botanica!",
+    "tts": "[cheerful] Ayo, Glen! Ikuti jejak cakar, bulu, dan daun di Jalan Utara sampai Gerbang Kebun Binatang Botanica!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_kota_3_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Ayo, Superglen! Ikuti jejak cakar, bulu, dan daun di Jalan Utara sampai Gerbang Kebun Binatang Botanica!",
+    "tts": "[cheerful] Ayo, Superglen! Ikuti jejak cakar, bulu, dan daun di Jalan Utara sampai Gerbang Kebun Binatang Botanica!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_zoo_1_g",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Selamat datang di Kebun Binatang Botanica, Glen! Lihat, semua sahabat kita ada di sini!",
+    "tts": "[excited] Selamat datang di Kebun Binatang Botanica, Glen! Lihat, semua sahabat kita ada di sini!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_zoo_1_sg",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Selamat datang di Kebun Binatang Botanica, Superglen! Lihat, semua sahabat kita ada di sini!",
+    "tts": "[excited] Selamat datang di Kebun Binatang Botanica, Superglen! Lihat, semua sahabat kita ada di sini!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_pos_hewan_g",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Ini Pos Tantangan Hewan! Ayo coba jawab, Glen!",
+    "tts": "[cheerful] Ini Pos Tantangan Hewan! Ayo coba jawab, Glen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_pos_hewan_sg",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Ini Pos Tantangan Hewan! Ayo coba jawab, Superglen!",
+    "tts": "[cheerful] Ini Pos Tantangan Hewan! Ayo coba jawab, Superglen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_pos_mandarin_g",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Ini Pos Tantangan Mandarin! Ayo belajar bersama, Glen!",
+    "tts": "[cheerful] Ini Pos Tantangan Mandarin! Ayo belajar bersama, Glen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_pos_mandarin_sg",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Ini Pos Tantangan Mandarin! Ayo belajar bersama, Superglen!",
+    "tts": "[cheerful] Ini Pos Tantangan Mandarin! Ayo belajar bersama, Superglen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_pos_membaca_g",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Ini Pos Tantangan Membaca! Siap membaca, Glen?",
+    "tts": "[cheerful] Ini Pos Tantangan Membaca! Siap membaca, Glen?",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_pos_membaca_sg",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Ini Pos Tantangan Membaca! Siap membaca, Superglen?",
+    "tts": "[cheerful] Ini Pos Tantangan Membaca! Siap membaca, Superglen?",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_party_1_g",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Semua sahabat sudah kita sapa dan kenyang! Waktunya Pesta Sahabat, Glen!",
+    "tts": "[excited] Semua sahabat sudah kita sapa dan kenyang! Waktunya Pesta Sahabat, Glen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_party_1_sg",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Semua sahabat sudah kita sapa dan kenyang! Waktunya Pesta Sahabat, Superglen!",
+    "tts": "[excited] Semua sahabat sudah kita sapa dan kenyang! Waktunya Pesta Sahabat, Superglen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_party_2_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Hore! Kota Botanica dan semua sahabat hewan sekarang hidup rukun. Terima kasih, Glen, kamu pahlawan yang baik hati!",
+    "tts": "[proud] Hore! Kota Botanica dan semua sahabat hewan sekarang hidup rukun. Terima kasih, Glen, kamu pahlawan yang baik hati!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_party_2_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Hore! Kota Botanica dan semua sahabat hewan sekarang hidup rukun. Terima kasih, Superglen, kamu pahlawan yang baik hati!",
+    "tts": "[proud] Hore! Kota Botanica dan semua sahabat hewan sekarang hidup rukun. Terima kasih, Superglen, kamu pahlawan yang baik hati!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_outro_1_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Perjalanan Part 2 selesai, Glen! Kamu boleh bermain di taman sesukamu. Kalau mau pulang, lewat gerbang biru di dekat pintu masuk!",
+    "tts": "[proud] Perjalanan Part 2 selesai, Glen! Kamu boleh bermain di taman sesukamu. Kalau mau pulang, lewat gerbang biru di dekat pintu masuk!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_outro_1_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Perjalanan Part 2 selesai, Superglen! Kamu boleh bermain di taman sesukamu. Kalau mau pulang, lewat gerbang biru di dekat pintu masuk!",
+    "tts": "[proud] Perjalanan Part 2 selesai, Superglen! Kamu boleh bermain di taman sesukamu. Kalau mau pulang, lewat gerbang biru di dekat pintu masuk!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_outro_2_g",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Sampai jumpa di petualangan berikutnya, Glen! Semua sahabat akan selalu menunggumu di sini!",
+    "tts": "[cheerful] Sampai jumpa di petualangan berikutnya, Glen! Semua sahabat akan selalu menunggumu di sini!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab12_outro_2_sg",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Sampai jumpa di petualangan berikutnya, Superglen! Semua sahabat akan selalu menunggumu di sini!",
+    "tts": "[cheerful] Sampai jumpa di petualangan berikutnya, Superglen! Semua sahabat akan selalu menunggumu di sini!",
     "source": "audio/name-lines.json",
     "category": "nama"
   }
