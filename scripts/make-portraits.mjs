@@ -25,6 +25,10 @@ const ENEMY_CROPS = {
   tikus_rakus: [0.3, 0.1, 0.4, 0.4],
   elang_belang: [0.35, 0.14, 0.3, 0.3],
   gorilla_gembira: [0.35, 0.1, 0.3, 0.3],
+  // Part 2: the owner's character sheets (front view on the left third).
+  jerapah_serakah: [0.148, 0.028, 0.105, 0.188],
+  hiu_biru: [0.146, 0.073, 0.122, 0.219],
+  cheetah_lincah: [0.146, 0.052, 0.122, 0.219],
 };
 
 async function main() {

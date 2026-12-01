@@ -968,6 +968,28 @@
     "bab12_outro_2_g",
     "bab12_outro_2_sg"
    ]
+  },
+  {
+   "id": "pantai_harta_1",
+   "speaker": "res_joko",
+   "template": "Halo, {nama}! Barang-barang kami jatuh ke laut. Tolong carikan, ya?",
+   "delivery": "[cheerful] Halo, {nama}! Barang-barang kami jatuh ke laut. Tolong carikan, ya?",
+   "file": "src/world/minigames/beach/SeaQuest.ts",
+   "clips": [
+    "pantai_harta_1_g",
+    "pantai_harta_1_sg"
+   ]
+  },
+  {
+   "id": "pantai_harta_done_1",
+   "speaker": "res_joko",
+   "template": "Horeee! Semua barang sudah kembali! Terima kasih, {nama}!",
+   "delivery": "[excited] Horeee! Semua barang sudah kembali! Terima kasih, {nama}!",
+   "file": "src/world/minigames/beach/SeaQuest.ts",
+   "clips": [
+    "pantai_harta_done_1_g",
+    "pantai_harta_done_1_sg"
+   ]
   }
  ],
  "skipped": [

@@ -102,7 +102,7 @@ export const FRIENDS: readonly FriendDef[] = [
   {
     id: 'hiu', name: 'Hiu Biru', speaker: 'hiu', x: 3.6, z: -25.2, yaw: -Math.PI / 2, spot: { x: 0, z: -23.4, r: 3.6 },
     snacks: [PISANG, IKAN, DAUN], correct: 1,
-    greet: 'Splash! Halo, teman! Air di taman ini jernih dan segar sekali!',
+    greet: 'Halo, teman! Air di taman ini jernih dan segar sekali!',
     thanks: 'Ikan segar! Byur, terima kasih, teman!',
     color: 0x66d9e8,
   },

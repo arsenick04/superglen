@@ -7,9 +7,9 @@ export const SEA = {
   maxX: 18,
   minZ: -44,
   shoreZ: 0.9,
-  /** Walking into the water: the walking player switches to swimming at this z (before the ground ends at shoreZ). */
-  enterZ: 1.25,
-  /** Swimming back to the beach: stand up again at this z. */
+  /** Walking into the water: the walking player starts wading (BeachDive drives the feet along the sea floor) at this z, before the ground ends at shoreZ. */
+  wadeZ: 1.7,
+  /** Wading back to the beach: the walking player takes over again at this z. */
   exitZ: 2.0,
   maxDepth: 9.2,
 } as const;
@@ -121,30 +121,129 @@ export function tierCount(n: number, min = 1): number {
   return Math.max(min, Math.round(n * k));
 }
 
+/** Height of the sea surface above its rest level at (x, z) and time t. MUST match `seaWave` in WAVE_GLSL (the swimmer rides the waves). */
+export function waveH(x: number, z: number, t: number): number {
+  const far = smooth(2, 38, -z);
+  const near = 0.45 + 0.55 * smooth(-3, 3, -z);
+  const a = (0.06 + 0.1 * far) * near;
+  let h = Math.sin(z * 0.55 + t * 1.5 + 0.5 * Math.sin(x * 0.21)) * a;
+  h += Math.sin(x * 0.37 + z * 0.29 + t * 1.1) * (0.035 + 0.05 * far) * near;
+  h += Math.sin(x * 1.15 - z * 0.83 + t * 2.3) * 0.018 * near;
+  return h;
+}
+
+const WAVE_GLSL = /* glsl */ `
+uniform float uTime;
+float seaWave(vec2 p, float t) {
+  float far = smoothstep(2.0, 38.0, -p.y);
+  float near = 0.45 + 0.55 * smoothstep(-3.0, 3.0, -p.y);
+  float a = (0.06 + 0.1 * far) * near;
+  float h = sin(p.y * 0.55 + t * 1.5 + 0.5 * sin(p.x * 0.21)) * a;
+  h += sin(p.x * 0.37 + p.y * 0.29 + t * 1.1) * (0.035 + 0.05 * far) * near;
+  h += sin(p.x * 1.15 - p.y * 0.83 + t * 2.3) * 0.018 * near;
+  return h;
+}
+`;
+
+/** Vertex waves for a mesh that is the sea surface (no lighting needed: the under-side). */
+export function patchWavesOnly(mat: THREE.Material): void {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = seaUniforms.uTime;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', `#include <common>\n${WAVE_GLSL}`)
+      .replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        { vec2 wp = (modelMatrix * vec4(position, 1.0)).xz; transformed.y += seaWave(wp, uTime); }`,
+      );
+  };
+  mat.customProgramCacheKey = () => 'seaWavesOnly';
+}
+
 /**
- * The ocean surface seen from above: clear (see-through) over the swim area so the child can see the reef and the fish from the
- * beach and the pier, milky further out toward the horizon.
+ * The ocean surface seen from above: animated waves (vertex heights + matching normals), a depth gradient (turquoise at the shore,
+ * deep blue further out; the sea floor and the fish show through the shallows), lapping foam at the shoreline and whitecaps far out.
+ * The world position of the plane is used, so any plane that covers the bay works.
  */
-export function patchOceanAlpha(mat: THREE.MeshStandardMaterial): void {
+export function patchOcean(mat: THREE.MeshStandardMaterial): void {
   mat.transparent = true;
   mat.opacity = 1;
   mat.depthWrite = false;
   mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = seaUniforms.uTime;
     sh.vertexShader = sh.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vOcPos;')
+      .replace('#include <common>', `#include <common>\n${WAVE_GLSL}\nvarying vec3 vOcPos;\nvarying float vOcH;`)
+      .replace(
+        '#include <beginnormal_vertex>',
+        `#include <beginnormal_vertex>
+        vec2 wp0 = (modelMatrix * vec4(position, 1.0)).xz;
+        float wh = seaWave(wp0, uTime);
+        {
+          float e = 0.5;
+          float hx = seaWave(wp0 + vec2(e, 0.0), uTime) - seaWave(wp0 - vec2(e, 0.0), uTime);
+          float hz = seaWave(wp0 + vec2(0.0, e), uTime) - seaWave(wp0 - vec2(0.0, e), uTime);
+          objectNormal = normalize(vec3(-hx / (2.0 * e) * 3.0, 1.0, -hz / (2.0 * e) * 3.0));
+        }`,
+      )
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\n transformed.y += wh; vOcH = wh;')
       .replace('#include <project_vertex>', '#include <project_vertex>\nvOcPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
     sh.fragmentShader = sh.fragmentShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vOcPos;')
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec3 vOcPos;\nvarying float vOcH;')
       .replace(
         '#include <color_fragment>',
         `#include <color_fragment>
         {
-          float inX = 1.0 - smoothstep(18.0, 30.0, abs(vOcPos.x));
-          float inZ = 1.0 - smoothstep(40.0, 62.0, -vOcPos.z);
-          float clear = inX * inZ;
-          diffuseColor.a = mix(0.93, 0.5, clear);
+          // Depth gradient (same shape as seabedY): shallow turquoise -> mid blue -> deep navy.
+          float dz = clamp((0.9 - vOcPos.z) / 26.0, 0.0, 1.0);
+          float depth01 = 1.0 - (1.0 - dz) * (1.0 - dz);
+          depth01 = max(depth01, 0.7 * smoothstep(16.0, 34.0, abs(vOcPos.x)));
+          vec3 cShallow = vec3(0.02, 0.66, 0.62);
+          vec3 cMid = vec3(0.0, 0.25, 0.60);
+          vec3 cDeep = vec3(0.0, 0.05, 0.30);
+          vec3 col = mix(cShallow, cMid, smoothstep(0.0, 0.42, depth01));
+          col = mix(col, cDeep, smoothstep(0.35, 1.0, depth01));
+          float lum = dot(diffuseColor.rgb, vec3(0.3, 0.59, 0.11));
+          col *= 0.62 + 0.9 * lum;
+          // Lapping foam at the shoreline (the plane ends at z = 1.0) and a thin foam line ahead of it.
+          float fd = 1.0 - vOcPos.z;
+          float lap = 0.5 + 0.5 * sin(uTime * 0.9);
+          float nz = 0.5 * sin(vOcPos.x * 1.7 + uTime * 0.6) + 0.5 * sin(vOcPos.x * 0.63 - uTime * 0.4);
+          float reach = 0.6 + 1.2 * lap + 0.3 * nz;
+          float foam = smoothstep(0.0, 0.4, reach - fd) * (0.55 + 0.45 * (1.0 - smoothstep(0.0, reach, fd)));
+          foam = max(foam, (1.0 - smoothstep(0.0, 0.13, abs(fd - (reach + 0.5)))) * 0.75);
+          float crest = smoothstep(0.075, 0.2, vOcH) * (0.5 + 0.5 * sin(vOcPos.x * 3.1 + vOcPos.z * 2.3 + uTime * 1.4)) * smoothstep(4.0, 14.0, -vOcPos.z);
+          float white = clamp(foam + crest * 0.8, 0.0, 1.0);
+          diffuseColor.rgb = mix(col, vec3(1.0), white * 0.9);
+          float clearA = mix(0.42, 0.93, smoothstep(0.05, 0.75, depth01));
+          diffuseColor.a = mix(clearA, 1.0, white);
         }`,
       );
   };
-  mat.customProgramCacheKey = () => 'oceanAlpha';
+  mat.customProgramCacheKey = () => 'oceanWaves2';
+}
+
+/** Wet sand: the sand darkens and turns a little cooler near the waterline (z = 1), following the lapping foam. */
+export function patchWetSand(mat: THREE.Material): void {
+  mat.onBeforeCompile = (sh) => {
+    sh.uniforms.uTime = seaUniforms.uTime;
+    sh.vertexShader = sh.vertexShader
+      .replace('#include <common>', '#include <common>\nvarying vec3 vWetPos;')
+      .replace('#include <project_vertex>', '#include <project_vertex>\nvWetPos = (modelMatrix * vec4(transformed, 1.0)).xyz;');
+    sh.fragmentShader = sh.fragmentShader
+      .replace('#include <common>', '#include <common>\nuniform float uTime;\nvarying vec3 vWetPos;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        {
+          float lap = 0.5 + 0.5 * sin(uTime * 0.9);
+          float nz = 0.5 * sin(vWetPos.x * 1.7 + uTime * 0.6) + 0.5 * sin(vWetPos.x * 0.63 - uTime * 0.4);
+          float d = vWetPos.z - 1.0 - (0.9 + 1.2 * lap + 0.3 * nz);
+          float wet = 1.0 - smoothstep(0.0, 3.2, d);
+          float mottle = 0.5 + 0.5 * sin(vWetPos.x * 0.21 + sin(vWetPos.z * 0.17) * 2.0) * sin(vWetPos.z * 0.23 + vWetPos.x * 0.07);
+          diffuseColor.rgb *= 1.0 - 0.06 * mottle;
+          diffuseColor.rgb *= mix(vec3(1.0), vec3(0.58, 0.55, 0.52), wet);
+        }`,
+      );
+  };
+  mat.customProgramCacheKey = () => 'wetSand';
 }

@@ -62,7 +62,7 @@
   flex: 1 1 180px;
   min-width: 150px;
   max-width: 360px;
-  height: 26px;
+  height: 32px;
   background: rgba(15, 25, 42, 0.76);
   border: 2px solid rgba(255, 255, 255, 0.45);
   border-radius: 999px;
@@ -97,7 +97,7 @@
   position: absolute;
   top: 50%;
   transform: translate(-50%, -50%);
-  font-size: 18px;
+  font-size: 27px; /* big enough to read the race at a glance */
   line-height: 1;
   filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
   transition: left 80ms linear;
@@ -105,6 +105,7 @@
 
 .sg-race-marker.cheetah {
   z-index: 1;
+  filter: drop-shadow(0 0 5px #ff595e) drop-shadow(0 2px 3px rgba(0, 0, 0, 0.5));
 }
 
 .sg-race-marker.glen {

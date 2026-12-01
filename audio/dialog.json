@@ -2159,8 +2159,8 @@
     "id": "bab11_meet_2",
     "speaker": "hiu",
     "lang": "id",
-    "text": "Splash! Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!",
-    "delivery": "[gruff, challenging] Splash! Ayo balap renang melintasi Teluk Botanica! [growls] Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!"
+    "text": "Ayo balap renang melintasi Teluk Botanica! Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!",
+    "delivery": "[gruff, challenging] Ayo balap renang melintasi Teluk Botanica! [growls] Kalau Superglen sampai finis duluan, aku jadi sahabat laut kalian!"
   },
   {
     "id": "bab11_meet_3",
@@ -2551,8 +2551,8 @@
     "id": "bab12_greet_hiu",
     "speaker": "hiu",
     "lang": "id",
-    "text": "Splash! Halo, teman! Air di taman ini jernih dan segar sekali!",
-    "delivery": "[gruff, friendly] Splash! Halo, teman! Air di taman ini jernih dan segar sekali!"
+    "text": "Halo, teman! Air di taman ini jernih dan segar sekali!",
+    "delivery": "[gruff, friendly] Halo, teman! Air di taman ini jernih dan segar sekali!"
   },
   {
     "id": "bab12_thanks_hiu",
@@ -2560,5 +2560,47 @@
     "lang": "id",
     "text": "Ikan segar! Byur, terima kasih, teman!",
     "delivery": "[gruff laugh] Ikan segar! Byur, terima kasih, teman!"
+  },
+  {
+    "id": "pantai_harta_1",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Halo, {nama}! Barang-barang kami jatuh ke laut. Tolong carikan, ya?",
+    "delivery": "[cheerful] Halo, {nama}! Barang-barang kami jatuh ke laut. Tolong carikan, ya?"
+  },
+  {
+    "id": "pantai_harta_2",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Cari 5 barang yang berkilau di dasar laut! Selam dan ikuti cahayanya!",
+    "delivery": "[excited] Cari lima barang yang berkilau di dasar laut! Selam dan ikuti cahayanya!"
+  },
+  {
+    "id": "pantai_harta_again",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Ada barang yang jatuh lagi ke laut! Tolong carikan lagi, ya?",
+    "delivery": "[cheerful] Ada barang yang jatuh lagi ke laut! Tolong carikan lagi, ya?"
+  },
+  {
+    "id": "pantai_harta_remind",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Ikuti cahaya yang berkilau di dalam laut, ya!",
+    "delivery": "[cheerful] Ikuti cahaya yang berkilau di dalam laut, ya!"
+  },
+  {
+    "id": "pantai_harta_done_1",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Horeee! Semua barang sudah kembali! Terima kasih, {nama}!",
+    "delivery": "[excited] Horeee! Semua barang sudah kembali! Terima kasih, {nama}!"
+  },
+  {
+    "id": "pantai_harta_done_2",
+    "speaker": "res_joko",
+    "lang": "id",
+    "text": "Ini hadiah koin untukmu!",
+    "delivery": "[cheerful] Ini hadiah koin untukmu!"
   }
 ]
