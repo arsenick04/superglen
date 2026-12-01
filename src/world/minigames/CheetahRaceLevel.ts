@@ -17,6 +17,7 @@ import {
   mountSavanaNature,
   type SavanaProp,
 } from './SavanaAssets';
+import { CheetahRival, HitPenalty, rivalBandSpeed } from '../../config/miniRivals';
 import './cheetah.css';
 
 const LANES = [-2.5, 0, 2.5] as const;
@@ -28,7 +29,7 @@ const TURBO_EXTRA = 3.2;
 const SUPER_TURBO_EXTRA = 4.2;
 const FLY_SPEED_EXTRA = 3.6;
 const GATE_FOCUS_MULT = 0.66;
-const STUMBLE_MULT = 0.62;
+const STUMBLE_MULT = HitPenalty.mult;
 const JUMP_VEL = 10.6;
 const BARONGSAI_JUMP_VEL = 15.2;
 const GRAVITY = 27.5;
@@ -270,6 +271,15 @@ export class CheetahRaceLevel implements Level {
   private cheetahZ = 0;
   private cheetahFinishT = 0;
   private cheetahLaneCooldown = 0;
+  /** Rival AI (see config/miniRivals.ts): sprint clocks, trips, per-obstacle plan (0 undecided, 1 handles it, 2 misjudges, 3 tripped). */
+  private rivalBurstT = 0;
+  private rivalBurstTimer = 6;
+  private rivalStumbleT = 0;
+  private rivalPlan = new Uint8Array(0);
+  private rivalSeed = 1;
+  private rivalSide = 0;
+  private rivalNoteCool = 0;
+  private cheetahSpeedNow = 9.5;
 
   // Input / swipe state
   private swipeId: number | null = null;
@@ -379,6 +389,10 @@ export class CheetahRaceLevel implements Level {
           playerY: Math.round(this.playerY * 100) / 100,
           playerZ: Math.round(this.playerZ * 100) / 100,
           cheetahZ: Math.round(this.cheetahZ * 100) / 100,
+          cheetahFinishT: Math.round(this.cheetahFinishT * 100) / 100,
+          stumbleT: Math.round(this.stumbleT * 100) / 100,
+          obstacles: this.obstacles.map((o) => ({ kind: o.kind, lane: o.lane, z: o.z, hit: o.hit })),
+          pads: this.pads.map((q) => ({ lane: q.lane, z: q.z, used: q.used })),
           elapsed: Math.round(this.elapsed * 100) / 100,
           flyT: Math.round(this.flyT * 100) / 100,
           barongsaiCount: this.barongsaiCount,
@@ -820,10 +834,18 @@ export class CheetahRaceLevel implements Level {
     addRock(0, -652); addBoost(2, -654); addCoin(2, -660); addCoin(2, -664); addCoin(2, -668);
 
     // 5 Kid-friendly "Gerbang Pintar" math turbo gates along the 680 m course!
+    // Test runs (headless difficulty simulations) get a fixed gate layout; real play is random.
+    let courseSeed = 20240607;
+    const courseRand = (window as unknown as { __SG_TEST?: boolean }).__SG_TEST === true
+      ? (): number => {
+          courseSeed = (Math.imul(courseSeed, 1664525) + 1013904223) >>> 0;
+          return courseSeed / 4294967296;
+        }
+      : Math.random;
     const shuffle = <T>(arr: readonly T[]): T[] => {
       const a = [...arr];
       for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor(courseRand() * (i + 1));
         const tmp = a[i];
         a[i] = a[j];
         a[j] = tmp;
@@ -841,10 +863,10 @@ export class CheetahRaceLevel implements Level {
     for (let gi = 0; gi < gateZs.length; gi++) {
       const z = gateZs[gi];
       const prompt = gi < 2 ? easyPool[gi] : medPool[gi - 2];
-      const correctLane = Math.floor(Math.random() * 3);
+      const correctLane = Math.floor(courseRand() * 3);
       const wrong = new Set<number>();
       while (wrong.size < 2) {
-        const delta = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 2));
+        const delta = (courseRand() < 0.5 ? -1 : 1) * (1 + Math.floor(courseRand() * 2));
         const cand = Math.max(1, Math.min(10, prompt.ans + delta));
         if (cand !== prompt.ans) wrong.add(cand);
       }
@@ -1163,9 +1185,17 @@ export class CheetahRaceLevel implements Level {
     this.cheetahX = LANES[2];
     this.cheetahY = 0;
     this.cheetahVy = 0;
-    this.cheetahZ = 0;
+    this.cheetahZ = -CheetahRival.startLead;
     this.cheetahFinishT = 0;
     this.cheetahLaneCooldown = 0;
+    this.rivalBurstT = 0;
+    this.rivalBurstTimer = CheetahRival.burstEvery * 0.45;
+    this.rivalStumbleT = 0;
+    this.rivalPlan = new Uint8Array(this.obstacles.length);
+    this.rivalSeed = (window as unknown as { __SG_TEST?: boolean }).__SG_TEST === true ? 12345 : (Math.random() * 2147483647) | 1;
+    this.rivalSide = 0;
+    this.rivalNoteCool = 0;
+    this.cheetahSpeedNow = CheetahRival.pace;
 
     for (const o of this.obstacles) {
       o.hit = false;
@@ -1452,7 +1482,7 @@ export class CheetahRaceLevel implements Level {
         if (this.playerY < clearH) {
           o.hit = true;
           o.mesh.visible = false;
-          this.stumbleT = 0.55;
+          this.stumbleT = HitPenalty.dur;
           this.invulnT = 1.1;
           this.turboT = 0;
           this.ctx.sfx.thump();
@@ -1530,15 +1560,34 @@ export class CheetahRaceLevel implements Level {
     this.gateVoice.ask(m ? mathGateClips(Number(m[1]), Number(m[2])) : { ids: [], fallback: ['quiz_hitung_015'] });
   }
 
+  private rivalRand(): number {
+    this.rivalSeed = (Math.imul(this.rivalSeed, 1664525) + 1013904223) >>> 0;
+    return this.rivalSeed / 4294967296;
+  }
+
   private stepCheetah(dt: number): void {
+    const R = CheetahRival;
     if (this.cheetahLaneCooldown > 0) this.cheetahLaneCooldown -= dt;
+    if (this.rivalStumbleT > 0) this.rivalStumbleT -= dt;
+    if (this.rivalNoteCool > 0) this.rivalNoteCool -= dt;
 
     let hazardLog = false;
     let hazardRock = false;
     for (let i = 0; i < this.obstacles.length; i++) {
       const o = this.obstacles[i];
       const ahead = this.cheetahZ - o.z;
-      if (ahead > 0 && ahead < 6.5 && o.lane === this.cheetahLane) {
+      if (o.lane !== this.cheetahLane || ahead > 6.5 || ahead < -0.6) continue;
+      if (this.rivalPlan[i] === 0) this.rivalPlan[i] = this.rivalRand() < R.stumbleChance ? 2 : 1;
+      if (this.rivalPlan[i] === 2) {
+        // Misjudged it: runs straight in and trips (dizzy stars), then the child can catch up.
+        if (ahead < 0.6 && this.cheetahY < (o.kind === 'log' ? 0.58 : 1.95)) {
+          this.rivalPlan[i] = 3;
+          this.rivalStumbleT = R.stumbleDur;
+          this.ctx.fx.stars.show(this.cheetah.root.position, 0.8, 0.6);
+        }
+        continue;
+      }
+      if (this.rivalPlan[i] === 1 && ahead > 0) {
         if (o.kind === 'log') hazardLog = true;
         else hazardRock = true;
       }
@@ -1557,11 +1606,42 @@ export class CheetahRaceLevel implements Level {
       this.cheetahVy = 9.2;
     }
 
-    const diff = this.playerZ - this.cheetahZ;
-    let cSpeed = 9.2;
-    if (diff > 9) cSpeed = 7.6;
-    else if (diff < -10) cSpeed = 10.6;
-    if (this.gateFocus) cSpeed *= 0.72;
+    // Speed: rubber band around the child (catches up when behind, eases a little when far ahead) + sprints + gate hesitation.
+    const lead = this.cheetahZ - this.playerZ; // metres the child is ahead
+    let cSpeed = rivalBandSpeed(R, lead);
+    if (this.rivalBurstT > 0) {
+      this.rivalBurstT -= dt;
+      cSpeed += R.burstExtra;
+      if (this.cheetahY <= 0.05) this.ctx.fx.sparkles.burst(this.cheetahX, 0.2, this.cheetahZ + 0.8, 1, 0.9, 0xffd166, { life: 0.3, up: 0.6, gravity: 1 });
+    } else {
+      this.rivalBurstTimer -= dt;
+      if (this.rivalBurstTimer <= 0) {
+        this.rivalBurstTimer = R.burstEvery * (0.7 + 0.6 * this.rivalRand());
+        if (lead > -R.burstMaxAhead) {
+          this.rivalBurstT = R.burstDur;
+          if (this.toastTimer <= 0) this.showToast('Cheetah ngebut! 💨', 'oops');
+        }
+      }
+    }
+    for (let i = 0; i < this.gates.length; i++) {
+      const dz = this.cheetahZ - this.gates[i].z;
+      if (dz > 0 && dz < R.gateSlowDist) {
+        cSpeed *= R.gateSlowMult;
+        break;
+      }
+    }
+    if (this.rivalStumbleT > 0) cSpeed *= R.stumbleMult;
+    this.cheetahSpeedNow = cSpeed;
+
+    // Overtake notes (with hysteresis) so the child feels the race.
+    const side = lead > 4 ? 1 : lead < -4 ? -1 : this.rivalSide;
+    if (side !== this.rivalSide) {
+      if (this.rivalSide !== 0 && this.rivalNoteCool <= 0 && this.toastTimer <= 0) {
+        this.showToast(side === 1 ? 'Kamu menyalip Cheetah! 🏁' : 'Cheetah menyalip! Ayo kejar! 🐆', side === 1 ? 'good' : 'oops');
+        this.rivalNoteCool = 5;
+      }
+      this.rivalSide = side;
+    }
 
     this.cheetahZ -= cSpeed * dt;
     if (this.cheetahZ <= -TRACK_LEN && this.cheetahFinishT === 0) {
@@ -1654,7 +1734,7 @@ export class CheetahRaceLevel implements Level {
     }
 
     if (this.phase === 'running') {
-      this.cheetah.updateRun(dt, 11.2, this.cheetahY);
+      this.cheetah.updateRun(dt, 11.2 * Math.max(0.85, Math.min(1.4, this.cheetahSpeedNow / CheetahRival.pace)), this.cheetahY);
       this.timerEl.textContent = fmtSec(this.elapsed);
       const gp = Math.max(0, Math.min(1, -this.playerZ / TRACK_LEN));
       const cp = Math.max(0, Math.min(1, -this.cheetahZ / TRACK_LEN));
