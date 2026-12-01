@@ -146,6 +146,22 @@ export function writePrefs(musicVol: number, sfxVol: number): void {
 export type PreviewChapter = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
 
 /** Only an unambiguous, exact chapter number enables a temporary play session. */
+/** Highest coin total of the tester cheat (4 digits). */
+export const MAX_COINS = 9999;
+
+/** `?coins=max` or `?coins=<number>`: the coin total to set on load, or null when the param is absent / invalid. */
+export function coinCheatFromUrl(): number | null {
+  try {
+    const v = new URLSearchParams(window.location.search).get('coins');
+    if (v === null || v === '') return null;
+    if (v.toLowerCase() === 'max') return MAX_COINS;
+    const n = Number(v);
+    return Number.isFinite(n) && n >= 0 ? Math.min(MAX_COINS, Math.floor(n)) : null;
+  } catch {
+    return null;
+  }
+}
+
 export function previewChapterFor(query: URLSearchParams): PreviewChapter | null {
   const values = query.getAll('chapter');
   return values.length === 1 && values[0].length === 1 && /^[1-8]$/.test(values[0]) ? Number(values[0]) as PreviewChapter : null;
@@ -762,6 +778,12 @@ export class SaveStore {
     this.data.quiz.coins -= n;
     this.persist();
     return true;
+  }
+
+  /** Tester / parents' cheat: set the coin total (clamped to 0..MAX_COINS) and persist. */
+  setCoins(n: number): void {
+    this.data.quiz.coins = Math.max(0, Math.min(MAX_COINS, Math.floor(n) || 0));
+    this.persist();
   }
 
   /** Award coins (practice boss wins, bonuses) into the shared total and persist. */

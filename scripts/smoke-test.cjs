@@ -14278,7 +14278,7 @@ async function shopScenario(page, check, touch) {
   s = await shopSt(page);
   check(`shop ${tag}: a bike colour (20 coins) is bought and worn`, s.coins === 15 && s.inv.equipped.bike === 'bike-red', JSON.stringify([s.coins, s.inv.equipped]));
   const prices = await page.evaluate(() => Array.from(document.querySelectorAll('.shop-card')).length);
-  check(`shop ${tag}: the Sepeda tab lists 8 items (default, 5 colours + sparkle, racing)`, prices === 8, String(prices));
+  check(`shop ${tag}: the Sepeda tab lists 11 items (default, 5 colours + sparkle, racing, krom, hitam emas, pelangi)`, prices === 11, String(prices));
   await page.evaluate(() => window.__shop.tab('ride'));
   const rideCards = await page.evaluate(() => Array.from(document.querySelectorAll('.shop-card')).map((e) => e.dataset.item));
   check(`shop ${tag}: the Kendaraan tab lists the bike and the skateboard`, rideCards.join() === 'ride-bike,skateboard', rideCards.join());
@@ -14312,6 +14312,71 @@ async function shopScenario(page, check, touch) {
   const after = await page.evaluate(() => ({ shop: window.__shop.open, settings: window.__superglen.settings.open }));
   check(`shop ${tag}: closing the wardrobe returns to the pause menu`, !after.shop && after.settings, JSON.stringify(after));
   // Contract helper: equip ride skateboard needs ownership.
+  await page.evaluate(() => localStorage.removeItem('superglen.save.v1'));
+}
+
+// ---- Extra shop items + the ?coins=max cheat: group `shop2` --------------------------------------------------------------------
+async function shop2Scenario(page, check) {
+  const SHOTS = process.env.SHOP2_SHOTS || '';
+  const snap = async (name) => { if (SHOTS) { fs.mkdirSync(SHOTS, { recursive: true }); await page.addStyleTag({ content: '.hud-card,[class*="dialog"],[class*="bubble"],.tip-card{display:none!important}' }); await page.evaluate(() => { for (const e of document.querySelectorAll('#ui *, body > div *')) { if (e.children.length === 0 && /koinmu sudah|Belanjakan di Toko/.test(e.textContent || '')) { let a = e; while (a.parentElement && getComputedStyle(a).position === 'static') a = a.parentElement; a.style.display = 'none'; } } window.__superglen.advance(3, true); }); await page.screenshot({ path: path.join(SHOTS, name + '.png') }); } };
+  const quiz = { cats: {}, coins: 3, stickers: [], challenges: 0, fragments: 0, recent: [] };
+  const save = ch3Save({ chaptersDone: ['bab1', 'bab2', 'bab3', 'bab4', 'bab5', 'bab6'], quiz });
+  await page.evaluate(() => localStorage.setItem('superglen.opening-seen.v1', '1'));
+  await page.evaluate((d) => localStorage.setItem('superglen.save.v1', JSON.stringify(d)), save);
+  await page.goto(URL + '?fps=0&coins=max');
+  await page.waitForFunction(() => !!window.__superglen && !window.__superglen.loading && window.__superglen.level === 'kota', null, { timeout: 30000 });
+  await sleep(900);
+  await page.mouse.click(640, 360);
+  await sleep(500);
+  await page.evaluate(() => window.__superglen.pause(true));
+  await d3Adv(page, 20);
+  let s = await shopSt(page);
+  check('shop2: ?coins=max sets 9999 coins in the save', s.coins === 9999, String(s.coins));
+  const hud = await page.evaluate(() => document.querySelector('.coin-hud b').textContent);
+  check('shop2: the HUD coin counter shows 9999', hud === '9999', hud);
+  await page.evaluate(() => window.__shop.open_('shop'));
+  await d3Adv(page, 4);
+  const lbl = await page.evaluate(() => { const e = document.querySelector('.shop-coins'); const t = document.querySelector('.shop-top').getBoundingClientRect(); const r = e.getBoundingClientRect(); return { text: e.textContent, inside: r.right <= t.right + 1 && r.left >= t.left }; });
+  check('shop2: the shop coin label shows 9999 inside the bar', lbl.text.trim() === '9999' && lbl.inside, JSON.stringify(lbl));
+  await page.evaluate(() => window.__shop.pick('sg-hitamemas'));
+  s = await shopSt(page);
+  check('shop2: Hitam Emas asks for confirmation', s.panel.confirming === 'sg-hitamemas', JSON.stringify(s.panel));
+  await page.evaluate(() => window.__shop.yes());
+  await d3Adv(page, 4);
+  s = await shopSt(page);
+  check('shop2: Hitam Emas is bought (350 coins), owned and equipped in the superglen slot', s.coins === 9649 && s.inv.owned.includes('sg-hitamemas') && s.inv.equipped.superglen === 'sg-hitamemas', JSON.stringify([s.coins, s.inv.equipped]));
+  check('shop2: the Superglen look uses the Hitam Emas mode (5)', s.looks.some((l) => l.kind === 'superglen' && l.mode === 5), JSON.stringify(s.looks));
+  await snap('shop-grid-superglen');
+  const nCards = await page.evaluate(() => document.querySelectorAll('.shop-card').length);
+  check('shop2: the Superglen tab lists 13 costumes', nCards === 13, String(nCards));
+  await page.evaluate(() => window.__shop.tab('glen'));
+  await page.evaluate(() => { window.__shop.pick('glen-kaossg'); window.__shop.yes(); });
+  s = await shopSt(page);
+  check('shop2: a new Glen shirt (Kaos Superglen, 200) is bought and worn', s.coins === 9449 && s.inv.equipped.glen === 'glen-kaossg' && s.looks.some((l) => l.kind === 'glen' && l.mode === 13), JSON.stringify([s.coins, s.inv.equipped]));
+  await page.evaluate(() => { window.__shop.tab('bike'); window.__shop.pick('bike-hitamemas'); window.__shop.yes(); });
+  s = await shopSt(page);
+  check('shop2: a new bike paint (Hitam Emas, 220) is bought and worn', s.coins === 9229 && s.inv.equipped.bike === 'bike-hitamemas', JSON.stringify([s.coins, s.inv.equipped]));
+  await snap('shop-grid-bike');
+  await page.evaluate(() => window.__shop.close());
+  await page.evaluate(() => { const g = window.__superglen; g.setCameraYaw(g.state ? 0 : 0); });
+  await d3Adv(page, 30);
+  for (const id of ['sg-hitamemas', 'sg-perak', 'sg-pelangi', 'sg-api', 'sg-es', 'sg-galaksi']) {
+    await page.evaluate((i) => { window.__shop.open_('shop'); window.__shop.tab('superglen'); window.__shop.pick(i); if (window.__shop.confirming) window.__shop.yes(); window.__shop.close(); }, id);
+    await d3Adv(page, 20);
+    await snap('look-' + id);
+  }
+  s = await shopSt(page);
+  check('shop2: all six extra costumes could be bought and worn with the cheat coins', s.inv.equipped.superglen === 'sg-galaksi' && s.coins === 9229 - 300 - 400 - 250 - 250 - 500, JSON.stringify([s.coins, s.inv.equipped]));
+  // Glen shirts (transform back with Q).
+  await page.keyboard.press('q');
+  await d3Adv(page, 120);
+  for (const id of ['glen-hitamemas', 'glen-polkadot', 'glen-batik', 'glen-kaossg']) {
+    await page.evaluate((i) => { window.__shop.open_('shop'); window.__shop.tab('glen'); window.__shop.pick(i); if (window.__shop.confirming) window.__shop.yes(); window.__shop.close(); }, id);
+    await d3Adv(page, 20);
+    await snap('look-' + id);
+  }
+  s = await shopSt(page);
+  check('shop2: the Glen shirts are worn too (Kaos Superglen last)', s.inv.equipped.glen === 'glen-kaossg' && s.looks.some((l) => l.kind === 'glen' && l.visible && l.mode === 13), JSON.stringify(s.looks));
   await page.evaluate(() => localStorage.removeItem('superglen.save.v1'));
 }
 
@@ -14498,6 +14563,7 @@ async function main() {
     results.push(await runScenario(browser, 'tips-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, tipsTouchScenario, '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'shop', { viewport: { width: 1280, height: 720 } }, (p, c) => shopScenario(p, c, false), '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'shop-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, (p, c) => shopScenario(p, c, true), '?level=kota&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'shop2', { viewport: { width: 1280, height: 720 } }, shop2Scenario, '?level=kota&fps=0&reset=1'));
     const tinyPhone = { viewport: { width: 844, height: 281 }, hasTouch: true, isMobile: true, deviceScaleFactor: 2 };
     results.push(await runScenario(browser, 'menu-scroll', tinyPhone, menuScrollScenario, '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'menu-scroll-title', { ...tinyPhone, initScript: slotsInit }, menuScrollTitleScenario, '?menu=1&fps=0'));

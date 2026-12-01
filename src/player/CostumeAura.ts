@@ -152,13 +152,35 @@ function hash11(x: number): number {
   return (s - Math.floor(s)) * 2 - 1;
 }
 
-export type AuraMode = 'none' | 'merahputih' | 'holo';
+export type AuraMode = 'none' | 'merahputih' | 'holo' | 'tint';
+
+/** Gentle tinted auras for the extra shop costumes: ring colour, bolt colour (null = no bolts), spark colours, optional flame. */
+interface AuraTint {
+  ring: number;
+  ringOp: number;
+  bolt: number | null;
+  sparkA: number;
+  sparkB: number;
+  size: number;
+  flame?: { inner: number; outer: number };
+}
+const AURA_TINTS: Record<string, AuraTint> = {
+  'sg-hitamemas': { ring: 0xf2b632, ringOp: 0.55, bolt: null, sparkA: 0xfff0b0, sparkB: 0xe8a820, size: 24 },
+  'sg-perak': { ring: 0xdfe9f5, ringOp: 0.5, bolt: null, sparkA: 0xffffff, sparkB: 0xaec4e0, size: 22 },
+  'sg-pelangi': { ring: 0xff7ad9, ringOp: 0.5, bolt: null, sparkA: 0xff5f7a, sparkB: 0x5fb8ff, size: 24 },
+  'sg-api': { ring: 0xff7a1a, ringOp: 0.7, bolt: null, sparkA: 0xffe27a, sparkB: 0xff4a1a, size: 26, flame: { inner: 0xffe9a0, outer: 0xff4a10 } },
+  'sg-es': { ring: 0x9fe2ff, ringOp: 0.55, bolt: 0xcdf3ff, sparkA: 0xffffff, sparkB: 0x7fd0ff, size: 22 },
+  'sg-galaksi': { ring: 0x8a5cff, ringOp: 0.5, bolt: null, sparkA: 0xf5f0ff, sparkB: 0x9a6bff, size: 22 },
+};
 
 export class CostumeAura {
   readonly group = new THREE.Group();
   private mode: AuraMode = 'none';
   private time = 0;
   private boltStep = -1;
+  private lookId = '';
+  private boltsOn = 6;
+  private boltHalfW = 0.014;
 
   private readonly outerMesh: THREE.Mesh;
   private readonly innerMesh: THREE.Mesh;
@@ -303,11 +325,39 @@ export class CostumeAura {
 
   /** Activate the matching aura for the equipped costume id. */
   setLook(id: string): void {
-    const next: AuraMode = id === 'sg-merahputih' ? 'merahputih' : id === 'sg-holo' ? 'holo' : 'none';
-    if (next === this.mode) return;
+    const tint = AURA_TINTS[id];
+    const next: AuraMode = id === 'sg-merahputih' ? 'merahputih' : id === 'sg-holo' ? 'holo' : tint ? 'tint' : 'none';
+    if (id === this.lookId) return;
+    this.lookId = id;
     this.mode = next;
     this.group.visible = next !== 'none';
-    if (next === 'merahputih') {
+    this.boltsOn = next === 'merahputih' ? BOLT_COUNT : 3;
+    this.boltHalfW = next === 'merahputih' ? 0.014 : 0.010;
+    if (next === 'tint' && tint) {
+      const fl = tint.flame;
+      this.outerMesh.visible = !!fl;
+      this.innerMesh.visible = !!fl;
+      if (fl) {
+        this.outerUniforms.uColorInner.value.setHex(fl.inner);
+        this.outerUniforms.uColorOuter.value.setHex(fl.outer);
+        this.innerUniforms.uColorInner.value.setHex(0xffffff);
+        this.innerUniforms.uColorOuter.value.setHex(fl.inner);
+      }
+      this.ringMesh.visible = true;
+      this.sparks.visible = true;
+      this.boltMesh.visible = tint.bolt !== null;
+      if (tint.bolt !== null) this.boltMat.color.setHex(tint.bolt);
+      this.boltMat.opacity = 0.7;
+      this.ringUniforms.uColor.value.setHex(tint.ring);
+      this.ringUniforms.uOpacity.value = tint.ringOp;
+      this.sparkUniforms.uColorA.value.setHex(tint.sparkA);
+      this.sparkUniforms.uColorB.value.setHex(tint.sparkB);
+      this.sparkUniforms.uSize.value = tint.size;
+    } else if (next === 'merahputih') {
+      this.outerUniforms.uColorInner.value.setHex(0xfff4c2);
+      this.outerUniforms.uColorOuter.value.setHex(0xff2430);
+      this.innerUniforms.uColorInner.value.setHex(0xffffff);
+      this.innerUniforms.uColorOuter.value.setHex(0xffb82e);
       this.outerMesh.visible = true;
       this.innerMesh.visible = true;
       this.ringMesh.visible = true;
@@ -357,8 +407,8 @@ export class CostumeAura {
 
   private rebuildBolts(step: number): void {
     const arr = this.boltPos;
-    const activeBolts = this.mode === 'merahputih' ? BOLT_COUNT : 3;
-    const halfW = this.mode === 'merahputih' ? 0.014 : 0.010;
+    const activeBolts = this.boltsOn;
+    const halfW = this.boltHalfW;
     let ptr = 0;
     for (let b = 0; b < BOLT_COUNT; b++) {
       const seed = step * 19.37 + b * 7.13;
