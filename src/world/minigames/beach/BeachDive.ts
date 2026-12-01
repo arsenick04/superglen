@@ -42,10 +42,10 @@ const smooth01 = (v: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-const ICON_DOWN =
+export const ICON_DOWN =
   '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 12v28M19 29l13 15 13-15" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/>' +
   '<circle cx="14" cy="50" r="3.6" fill="#e0fbff"/><circle cx="50" cy="52" r="4.6" fill="#e0fbff"/><circle cx="40" cy="57" r="2.6" fill="#e0fbff"/></svg>';
-const ICON_UP =
+export const ICON_UP =
   '<svg viewBox="0 0 64 64" width="64%" height="64%" aria-hidden="true"><path d="M32 50V22M20 34l12-14 12 14" fill="none" stroke="#fff" stroke-width="8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
 function shaftTexture(): THREE.CanvasTexture {

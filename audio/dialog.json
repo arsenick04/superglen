@@ -2609,5 +2609,54 @@
     "lang": "id",
     "text": "Ini hadiah koin untukmu!",
     "delivery": "[cheerful] Ini hadiah koin untukmu!"
+  },
+  {
+    "id": "zoo_bola_start",
+    "speaker": "gorila",
+    "lang": "id",
+    "text": "Uu-uu-aa! Bolaku menggelinding ke mana-mana! Kejar semua bola, {nama}!",
+    "delivery": "[happy rumble] Uu-uu-aa! Bolaku menggelinding ke mana-mana! [excited] Kejar semua bola, {nama}!"
+  },
+  {
+    "id": "zoo_bola_win",
+    "speaker": "gorila",
+    "lang": "id",
+    "text": "Uu-uu-aa! Hebat, semua bola tertangkap! Ini koin untukmu!",
+    "delivery": "[happy rumble] Uu-uu-aa! [excited] Hebat, semua bola tertangkap! Ini koin untukmu!"
+  },
+  {
+    "id": "zoo_renang_start",
+    "speaker": "hiu",
+    "lang": "id",
+    "text": "Ayo balapan di kolam, {nama}! Berenanglah lewati semua cincin!",
+    "delivery": "[gruff, friendly] Ayo balapan di kolam, {nama}! [excited] Berenanglah lewati semua cincin!"
+  },
+  {
+    "id": "zoo_renang_win",
+    "speaker": "hiu",
+    "lang": "id",
+    "text": "Byur! Kamu cepat sekali berenang! Ini koin untukmu!",
+    "delivery": "[gruff, friendly] Byur! [excited] Kamu cepat sekali berenang! Ini koin untukmu!"
+  },
+  {
+    "id": "zoo_renang_tie",
+    "speaker": "hiu",
+    "lang": "id",
+    "text": "Byur! Aku sampai duluan, tapi kamu hebat! Ayo coba lagi!",
+    "delivery": "[gruff, friendly] Byur! Aku sampai duluan, tapi kamu hebat! [cheerful] Ayo coba lagi!"
+  },
+  {
+    "id": "zoo_bulu_start",
+    "speaker": "elang",
+    "lang": "id",
+    "text": "Kwiik! Bulu-buluku berjatuhan! Tangkap sebanyak mungkin, {nama}!",
+    "delivery": "[excited] Kwiik! Bulu-buluku berjatuhan! Tangkap sebanyak mungkin, {nama}!"
+  },
+  {
+    "id": "zoo_bulu_win",
+    "speaker": "elang",
+    "lang": "id",
+    "text": "Kwiik! Hebat, kamu pandai menangkap! Ini koin untukmu!",
+    "delivery": "[happy] Kwiik! Hebat, kamu pandai menangkap! Ini koin untukmu!"
   }
 ]

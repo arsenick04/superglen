@@ -11,7 +11,7 @@ import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.j
  * Ids: `curut_cemberut` (+ `curut_cemberut_lo`, the light copy for crowds), `ular_melar_head` (only the head: the stretching body is
  * drawn by SnakeBoss), `tikus_rakus`, `elang_belang`, `gorilla_gembira`.
  */
-export type EnemyId = 'curut_cemberut' | 'curut_cemberut_lo' | 'ular_melar_head' | 'tikus_rakus' | 'elang_belang' | 'gorilla_gembira';
+export type EnemyId = 'curut_cemberut' | 'curut_cemberut_lo' | 'ular_melar_head' | 'ular_melar' | 'tikus_rakus' | 'elang_belang' | 'gorilla_gembira';
 
 /** Loaded right away (the chapters that exist) and in the background (later chapters). */
 const NOW: EnemyId[] = ['curut_cemberut_lo', 'ular_melar_head', 'tikus_rakus'];
@@ -90,6 +90,20 @@ class EnemyModels {
     return this.entries.get(id)?.mat ?? null;
   }
 
+  private oneFn: ((id: EnemyId) => Promise<void>) | null = null;
+  private readonly extraPending = new Map<EnemyId, Promise<void>>();
+
+  /** On-demand load of a model outside the boot set (the zoo's full-body coiled `ular_melar`). Safe to call twice. */
+  extra(id: EnemyId): Promise<void> {
+    if (this.entries.has(id) || this.failed.includes(id)) return Promise.resolve();
+    let p = this.extraPending.get(id);
+    if (!p) {
+      p = this.load().then(() => (this.entries.has(id) || this.failed.includes(id) ? undefined : this.oneFn?.(id)));
+      this.extraPending.set(id, p);
+    }
+    return p;
+  }
+
   /** Load once; resolves (never rejects) when the needed models are in, failed or after `timeoutMs`. The rest keeps loading quietly. */
   load(timeoutMs = 8000): Promise<void> {
     this.promise ??= new Promise<void>((resolve) => {
@@ -134,6 +148,7 @@ class EnemyModels {
           console.warn(`Enemy model ${id} failed to load, using the procedural figure.`, err);
         }
       };
+      this.oneFn = one;
       void Promise.all(NOW.map(one)).then(() => {
         clearTimeout(timer);
         resolve();

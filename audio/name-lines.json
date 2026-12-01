@@ -1001,6 +1001,39 @@
     "pantai_harta_done_1_g",
     "pantai_harta_done_1_sg"
    ]
+  },
+  {
+   "id": "zoo_bola_start",
+   "speaker": "gorila",
+   "template": "Uu-uu-aa! Bolaku menggelinding ke mana-mana! Kejar semua bola, {nama}!",
+   "delivery": "[happy rumble] Uu-uu-aa! Bolaku menggelinding ke mana-mana! [excited] Kejar semua bola, {nama}!",
+   "file": "src/world/zoo/ZooGames.ts",
+   "clips": [
+    "zoo_bola_start_g",
+    "zoo_bola_start_sg"
+   ]
+  },
+  {
+   "id": "zoo_renang_start",
+   "speaker": "hiu",
+   "template": "Ayo balapan di kolam, {nama}! Berenanglah lewati semua cincin!",
+   "delivery": "[gruff, friendly] Ayo balapan di kolam, {nama}! [excited] Berenanglah lewati semua cincin!",
+   "file": "src/world/zoo/ZooGames.ts",
+   "clips": [
+    "zoo_renang_start_g",
+    "zoo_renang_start_sg"
+   ]
+  },
+  {
+   "id": "zoo_bulu_start",
+   "speaker": "elang",
+   "template": "Kwiik! Bulu-buluku berjatuhan! Tangkap sebanyak mungkin, {nama}!",
+   "delivery": "[excited] Kwiik! Bulu-buluku berjatuhan! Tangkap sebanyak mungkin, {nama}!",
+   "file": "src/world/zoo/ZooGames.ts",
+   "clips": [
+    "zoo_bulu_start_g",
+    "zoo_bulu_start_sg"
+   ]
   }
  ],
  "skipped": [
