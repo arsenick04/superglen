@@ -477,7 +477,7 @@ export class KotaLevel implements Level {
     } else if ((!sandbox && bab10Done && !bab11Done) || ch11Preview) {
       this.ch11 = new Chapter11(ctx);
     } else if ((!sandbox && bab11Done && !bab12Done) || ch12Preview) {
-      this.ch12 = new Chapter12(ctx);
+      this.ch12 = new Chapter12(ctx, (label, color) => this.hud.show(label, color, true));
     }
 
     const info = game.debugInfo;

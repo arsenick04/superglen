@@ -226,5 +226,15 @@
     "pitchSemitones": 0,
     "labels": "id, javanese accent, middle-aged male, galak, tegas",
     "note": "2026-11-30: pilihan pemilik, Hiu Biru kasar dan menantang"
+  },
+  "elang": {
+    "voice_id": "xlBOShi2835jfBgaEld4",
+    "name": "Rafiq - Upbeat",
+    "model": "eleven_v4",
+    "stability": 0.3,
+    "similarity_boost": 0.8,
+    "pitchSemitones": 1,
+    "labels": "id, standard accent, young male, casual",
+    "note": "2026-12-01: sementara untuk Elang Belang di kebun binatang (suara Dimas, nada +1); bisa diganti pemilik"
   }
 }

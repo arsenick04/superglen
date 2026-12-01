@@ -189,3 +189,78 @@
   0% { transform: scale(0.2); opacity: 0; }
   100% { transform: scale(1); opacity: 1; }
 }
+
+/* Mini-games (ZooGames.ts): tracker pill under the progress pill, end card with two big buttons (no words). */
+.zoo-game-pill {
+  position: fixed;
+  top: calc(max(10px, env(safe-area-inset-top)) + 40px);
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 3;
+  pointer-events: none;
+  display: none;
+  align-items: center;
+  padding: 7px 20px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ff922b, #f76707);
+  border: 3px solid #fff;
+  color: #fff;
+  font: 900 clamp(14px, 2.4vw, 20px) system-ui, "Arial Rounded MT Bold", sans-serif;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.4);
+  box-shadow: 0 5px 16px rgba(0, 0, 0, 0.3);
+  white-space: nowrap;
+}
+.zoo-end {
+  position: fixed;
+  inset: 0;
+  z-index: 24;
+  display: none;
+  align-items: center;
+  justify-content: center;
+  background: rgba(20, 60, 40, 0.34);
+  pointer-events: auto;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  font-family: system-ui, "Arial Rounded MT Bold", -apple-system, sans-serif;
+}
+.zoo-end-panel {
+  box-sizing: border-box;
+  padding: 14px 26px 18px;
+  border-radius: 28px;
+  background: linear-gradient(180deg, #fffdf2, #fff3c4);
+  border: 5px solid #ffa94d;
+  box-shadow: 0 10px 34px rgba(0, 0, 0, 0.35);
+  text-align: center;
+  animation: zoo-pop 0.5s cubic-bezier(0.2, 1.6, 0.4, 1) both;
+}
+.zoo-end-title {
+  font-weight: 900;
+  font-size: clamp(30px, 8vh, 56px);
+  color: #e8590c;
+}
+.zoo-end-coins {
+  font-weight: 900;
+  font-size: clamp(30px, 8vh, 54px);
+  color: #f08c00;
+  margin: 2px 0 10px;
+}
+.zoo-end-row {
+  display: flex;
+  gap: 22px;
+  justify-content: center;
+}
+.zoo-end-btn {
+  width: 96px;
+  height: 96px;
+  border: 0;
+  border-radius: 26px;
+  font-size: 54px;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.25);
+}
+.zoo-end-btn.again { background: #ffe066; }
+.zoo-end-btn.ok { background: #8ce99a; }
+.zoo-end-btn:focus-visible { outline: 4px solid #4dabf7; }

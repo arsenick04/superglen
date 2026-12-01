@@ -3024,6 +3024,42 @@
     "category": "lainnya"
   },
   {
+    "id": "zoo_bola_win",
+    "speaker": "gorila",
+    "lang": "id",
+    "text": "Uu-uu-aa! Hebat, semua bola tertangkap! Ini koin untukmu!",
+    "tts": "[happy rumble] Uu-uu-aa! [excited] Hebat, semua bola tertangkap! Ini koin untukmu!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "zoo_renang_win",
+    "speaker": "hiu",
+    "lang": "id",
+    "text": "Byur! Kamu cepat sekali berenang! Ini koin untukmu!",
+    "tts": "[gruff, friendly] Byur! [excited] Kamu cepat sekali berenang! Ini koin untukmu!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "zoo_renang_tie",
+    "speaker": "hiu",
+    "lang": "id",
+    "text": "Byur! Aku sampai duluan, tapi kamu hebat! Ayo coba lagi!",
+    "tts": "[gruff, friendly] Byur! Aku sampai duluan, tapi kamu hebat! [cheerful] Ayo coba lagi!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "zoo_bulu_win",
+    "speaker": "elang",
+    "lang": "id",
+    "text": "Kwiik! Hebat, kamu pandai menangkap! Ini koin untukmu!",
+    "tts": "[happy] Kwiik! Hebat, kamu pandai menangkap! Ini koin untukmu!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
     "id": "quiz_hitung_001",
     "speaker": "nino",
     "lang": "id",
@@ -15525,6 +15561,24 @@
     "category": "nama"
   },
   {
+    "id": "bab11_outro_3_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Sahabat-sahabat kita menunggu di Kebun Binatang Botanica, Glen! Ayo kembali ke kota dan temui Aara di Alun-Alun!",
+    "tts": "[excited] Sahabat-sahabat kita menunggu di Kebun Binatang Botanica, Glen! [cheerful] Ayo kembali ke kota dan temui Aara di Alun-Alun!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab11_outro_3_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Sahabat-sahabat kita menunggu di Kebun Binatang Botanica, Superglen! Ayo kembali ke kota dan temui Aara di Alun-Alun!",
+    "tts": "[excited] Sahabat-sahabat kita menunggu di Kebun Binatang Botanica, Superglen! [cheerful] Ayo kembali ke kota dan temui Aara di Alun-Alun!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
     "id": "bab12_kota_1_g",
     "speaker": "aara",
     "lang": "id",
@@ -15737,6 +15791,60 @@
     "lang": "id",
     "text": "Horeee! Semua barang sudah kembali! Terima kasih, Superglen!",
     "tts": "[excited] Horeee! Semua barang sudah kembali! Terima kasih, Superglen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "zoo_bola_start_g",
+    "speaker": "gorila",
+    "lang": "id",
+    "text": "Uu-uu-aa! Bolaku menggelinding ke mana-mana! Kejar semua bola, Glen!",
+    "tts": "[happy rumble] Uu-uu-aa! Bolaku menggelinding ke mana-mana! [excited] Kejar semua bola, Glen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "zoo_bola_start_sg",
+    "speaker": "gorila",
+    "lang": "id",
+    "text": "Uu-uu-aa! Bolaku menggelinding ke mana-mana! Kejar semua bola, Superglen!",
+    "tts": "[happy rumble] Uu-uu-aa! Bolaku menggelinding ke mana-mana! [excited] Kejar semua bola, Superglen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "zoo_renang_start_g",
+    "speaker": "hiu",
+    "lang": "id",
+    "text": "Ayo balapan di kolam, Glen! Berenanglah lewati semua cincin!",
+    "tts": "[gruff, friendly] Ayo balapan di kolam, Glen! [excited] Berenanglah lewati semua cincin!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "zoo_renang_start_sg",
+    "speaker": "hiu",
+    "lang": "id",
+    "text": "Ayo balapan di kolam, Superglen! Berenanglah lewati semua cincin!",
+    "tts": "[gruff, friendly] Ayo balapan di kolam, Superglen! [excited] Berenanglah lewati semua cincin!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "zoo_bulu_start_g",
+    "speaker": "elang",
+    "lang": "id",
+    "text": "Kwiik! Bulu-buluku berjatuhan! Tangkap sebanyak mungkin, Glen!",
+    "tts": "[excited] Kwiik! Bulu-buluku berjatuhan! Tangkap sebanyak mungkin, Glen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "zoo_bulu_start_sg",
+    "speaker": "elang",
+    "lang": "id",
+    "text": "Kwiik! Bulu-buluku berjatuhan! Tangkap sebanyak mungkin, Superglen!",
+    "tts": "[excited] Kwiik! Bulu-buluku berjatuhan! Tangkap sebanyak mungkin, Superglen!",
     "source": "audio/name-lines.json",
     "category": "nama"
   }

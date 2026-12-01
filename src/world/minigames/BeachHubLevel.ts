@@ -178,9 +178,13 @@ export class BeachHubLevel implements Level {
         ctx.cameraRig.snapBehind(0);
         this.baseObjective = kotaGateTarget;
         ctx.objectives.set(kotaGateTarget);
-        this.showReturnGuide('🏙️ Misi Selesai! Jalan ke Gerbang KOTA BOTANICA di depanmu!');
+        this.showReturnGuide('🏙️ Misi Selesai! Jalan ke Gerbang KOTA BOTANICA, lalu temui Aara untuk ke Kebun Binatang!');
         await ctx.dialog.say(
           { id: 'bab11_outro_2', speaker: 'nino', text: 'Hebat, {nama}! Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu! Kamu juga bisa latihan renang lagi di Ruang Latihan kapan saja!' },
+          { lockControls: true },
+        );
+        await ctx.dialog.say(
+          { id: 'bab11_outro_3', speaker: 'nino', text: 'Sahabat-sahabat kita menunggu di Kebun Binatang Botanica, {nama}! Ayo kembali ke kota dan temui Aara di Alun-Alun!' },
           { lockControls: true },
         );
         ctx.save.markChapterDone('bab11-outro');
@@ -188,7 +192,7 @@ export class BeachHubLevel implements Level {
     } else if (arrival === 'beachAfterSwim') {
       this.baseObjective = kotaGateTarget;
       ctx.objectives.set(kotaGateTarget);
-      this.showReturnGuide('🏙️ Jalan ke Gerbang KOTA BOTANICA di depanmu untuk kembali ke kota!');
+      this.showReturnGuide('🏙️ Jalan ke Gerbang KOTA BOTANICA di depanmu, lalu temui Aara untuk ke Kebun Binatang!');
     }
 
     ctx.onDispose(() => {

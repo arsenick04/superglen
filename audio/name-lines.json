@@ -860,6 +860,17 @@
    ]
   },
   {
+   "id": "bab11_outro_3",
+   "speaker": "nino",
+   "template": "Sahabat-sahabat kita menunggu di Kebun Binatang Botanica, {nama}! Ayo kembali ke kota dan temui Aara di Alun-Alun!",
+   "delivery": "[excited] Sahabat-sahabat kita menunggu di Kebun Binatang Botanica, {nama}! [cheerful] Ayo kembali ke kota dan temui Aara di Alun-Alun!",
+   "file": "src/world/minigames/BeachHubLevel.ts",
+   "clips": [
+    "bab11_outro_3_g",
+    "bab11_outro_3_sg"
+   ]
+  },
+  {
    "id": "bab12_kota_1",
    "speaker": "aara",
    "template": "Halo {nama}! Aku punya kabar gembira! Semua sahabat hewan kita sekarang tinggal di taman baru, Kebun Binatang Botanica!",
@@ -989,6 +1000,39 @@
    "clips": [
     "pantai_harta_done_1_g",
     "pantai_harta_done_1_sg"
+   ]
+  },
+  {
+   "id": "zoo_bola_start",
+   "speaker": "gorila",
+   "template": "Uu-uu-aa! Bolaku menggelinding ke mana-mana! Kejar semua bola, {nama}!",
+   "delivery": "[happy rumble] Uu-uu-aa! Bolaku menggelinding ke mana-mana! [excited] Kejar semua bola, {nama}!",
+   "file": "src/world/zoo/ZooGames.ts",
+   "clips": [
+    "zoo_bola_start_g",
+    "zoo_bola_start_sg"
+   ]
+  },
+  {
+   "id": "zoo_renang_start",
+   "speaker": "hiu",
+   "template": "Ayo balapan di kolam, {nama}! Berenanglah lewati semua cincin!",
+   "delivery": "[gruff, friendly] Ayo balapan di kolam, {nama}! [excited] Berenanglah lewati semua cincin!",
+   "file": "src/world/zoo/ZooGames.ts",
+   "clips": [
+    "zoo_renang_start_g",
+    "zoo_renang_start_sg"
+   ]
+  },
+  {
+   "id": "zoo_bulu_start",
+   "speaker": "elang",
+   "template": "Kwiik! Bulu-buluku berjatuhan! Tangkap sebanyak mungkin, {nama}!",
+   "delivery": "[excited] Kwiik! Bulu-buluku berjatuhan! Tangkap sebanyak mungkin, {nama}!",
+   "file": "src/world/zoo/ZooGames.ts",
+   "clips": [
+    "zoo_bulu_start_g",
+    "zoo_bulu_start_sg"
    ]
   }
  ],

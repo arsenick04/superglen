@@ -13012,9 +13012,9 @@ async function raceSimScenario(page, check, kind, which) {
   await page.waitForFunction((a) => !!window[a], api, { timeout: 60000 });
   const r = await raceSimRun(page, kind, RACE_PROFILES[which]);
   console.log(`   [sim ${kind} ${which}] ${JSON.stringify(r)}`);
-  if (which === 'idle') check(`racesim ${kind}: a careless child loses clearly (rival >= 2 s ahead)`, !r.won && r.marginSec <= -2, JSON.stringify(r));
-  if (which === 'decent') check(`racesim ${kind}: a decent child wins narrowly (0.3..4 s, rival stays close)`, r.won && r.marginSec >= 0.3 && r.marginSec <= 4, JSON.stringify(r));
-  if (which === 'kid') check(`racesim ${kind}: a slower child is in a close race (within 4 s either way)`, Math.abs(r.marginSec) <= 4, JSON.stringify(r));
+  if (which === 'idle') check(`racesim ${kind}: a careless child still loses (rival >= ~1 s ahead)`, !r.won && r.marginSec <= -0.95, JSON.stringify(r));
+  if (which === 'decent') check(`racesim ${kind}: a decent child wins (1.5..4.5 s, easier tuning)`, r.won && r.marginSec >= 1.5 && r.marginSec <= 4.5, JSON.stringify(r));
+  if (which === 'kid') check(`racesim ${kind}: a slower child (60% gates, 70% hazards) still wins, by ~1-3 s`, r.won && r.marginSec >= 0.5 && r.marginSec <= 3.5, JSON.stringify(r));
   if (which === 'perfect') check(`racesim ${kind}: a perfect child wins comfortably (>= 2.2 s)`, r.won && r.marginSec >= 2.2, JSON.stringify(r));
 }
 
@@ -13078,6 +13078,31 @@ async function raceHudChurnScenario(page, check, kind) {
   check(`hudchurn ${kind}: no text node is rewritten faster than ~10 Hz`, r.maxText <= 36, JSON.stringify(r));
   check(`hudchurn ${kind}: toasts are not shown more than once per few seconds`, r.toastShown <= 2, JSON.stringify(r));
   check(`hudchurn ${kind}: total HUD mutations stay low (< 90 per second)`, r.total < 270, JSON.stringify(r));
+}
+
+/** Owner feedback: diving (under the rope banners) must keep the full forward speed; only an obstacle hit slows Glen. */
+async function sharkDiveSpeedScenario(page, check) {
+  await page.waitForFunction(() => !!window.__sharkSwim, null, { timeout: 60000 });
+  await page.evaluate(() => { window.__sharkSwim.skipCountdown(); });
+  // Early in the course (no obstacle / gate focus yet): speed before the dive vs. every frame while diveT > 0. A hit (stumbleT > 0) is excluded.
+  const r = await page.evaluate(() => {
+    const api = window.__sharkSwim;
+    const g = window.__superglen;
+    g.advance(20, false);
+    const before = api.getState();
+    api.dive();
+    const dives = [];
+    for (let i = 0; i < 25; i++) {
+      g.advance(1, false);
+      const s = api.getState();
+      if (s.diveT > 0) dives.push({ v: s.speedNow, st: s.stumbleT, f: s.gateFocus });
+    }
+    return { surface: before.speedNow, stumbleBefore: before.stumbleT, base: before.baseSpeed, dives };
+  });
+  console.log(`   [dive speed] ${JSON.stringify(r)}`);
+  const dived = r.dives.filter((d) => d.st === 0 && !d.f);
+  check('shark dive: the dive was active in several frames', r.dives.length >= 3, JSON.stringify(r));
+  check('shark dive: forward speed during the dive equals the surface speed (no slowdown)', dived.length >= 3 && r.stumbleBefore === 0 && dived.every((d) => Math.abs(d.v - r.surface) < 0.01 && d.v >= r.base - 0.01), JSON.stringify(r));
 }
 
 async function gateVoiceScenario(page, check, kind) {
@@ -13460,6 +13485,8 @@ async function bab12Scenario(page, check, touch) {
   const pic = async (name) => { if (touch) await uiShot(page, `bab12-${name}-${sn}`); };
   let z;
 
+  // Wait for the first load (the start gate only listens after it) before the first tap: the first scenario of a run loads the models cold.
+  await page.waitForFunction(() => !window.__superglen.loading, null, { timeout: 90000 }).catch(() => {});
   await sleep(1200);
   if (touch) await page.touchscreen.tap(422, 195); else await page.mouse.click(640, 360);
   await page.waitForFunction(() => window.__superglen.started, null, { timeout: 30000 });
@@ -13532,7 +13559,7 @@ async function bab12Scenario(page, check, touch) {
   };
   const openCard = async (i) => {
     await page.evaluate((i) => window.__zoo.interact(i), i);
-    return until(() => window.__zoo.state().card, 30000);
+    return until(() => window.__zoo.state().card, 70000);
   };
   const feedFriend = async (i, withWrong) => {
     if (!(await openCard(i))) return { ok: false, z: await zoo() };
@@ -13637,6 +13664,164 @@ async function bab12Scenario(page, check, touch) {
   s = await info();
   const pos = await page.evaluate(() => ({ x: window.__superglen.player.x, z: window.__superglen.player.z }));
   check(`bab12 ${tag}: the gate returns to Kota Botanica in front of the zoo gate (z ~ -98.5), Chapter 12 no longer runs`, s.lvl === 'kota' && Math.abs(pos.z + 98.5) < 3 && s.li.ch12Step === undefined, JSON.stringify({ l: s.lvl, pos, st: s.li.ch12Step }));
+}
+
+// ---- Kebun Binatang: pond swimming, posed animals, three replayable mini-games: groups `zoo-play`, `zoo-play-touch` -------------------------
+async function zooPlayScenario(page, check, touch) {
+  const tag = touch ? 'touch 844x390' : 'desktop 1280x720';
+  const sn = touch ? 'touch' : 'desktop';
+  const info = () => page.evaluate(() => window.__zoo.gameInfo());
+  const swimS = () => page.evaluate(() => window.__zoo.swim());
+  await sleep(1200);
+  if (touch) await page.touchscreen.tap(422, 195); else await page.mouse.click(640, 360);
+  await page.waitForFunction(() => window.__superglen.started, null, { timeout: 30000 });
+  await sleep(1200);
+  // Skip the welcome (3 lines) so that the zoo is free; then step the game by hand (paused): frames are exact, not timing luck.
+  for (let t = 0; t < 150 && !(await page.evaluate(() => window.__superglen.save.data.bab12.step === 'play' && !window.__superglen.dialog.open)); t++) {
+    if (await page.evaluate(() => window.__superglen.dialog.open)) await page.keyboard.press('Enter');
+    await sleep(200);
+  }
+  await page.evaluate(() => window.__superglen.pause(true));
+  const step = (n) => page.evaluate((n) => window.__superglen.advanceAsync(n, false), n);
+  /** Advance frames until `cond` (run in the page) holds; presses Enter whenever a dialog is open. */
+  const stepUntil = async (cond, arg, maxLoops = 400, frames = 6) => {
+    for (let i = 0; i < maxLoops; i++) {
+      if (await page.evaluate(cond, arg)) return true;
+      if (await page.evaluate(() => window.__superglen.dialog.open)) await page.keyboard.press('Enter');
+      await step(frames);
+    }
+    return false;
+  };
+  const shot = async (name) => { await step(2); await uiShot(page, `zoo-play-${name}-${sn}`); };
+  const coins = () => page.evaluate(() => window.__superglen.save.data.quiz.coins);
+
+  // ---- Pond: fall in from the dock, swim, dive, shark escort, climb out ----
+  await page.evaluate(() => window.__superglen.placePlayer(0, -23.6));
+  await step(30);
+  let s = await swimS();
+  check(`zoo-play ${tag}: standing on the dock the child does not swim`, !s.swimming, JSON.stringify(s));
+  // Walk forward (W, camera looking north) off the end of the dock: the child falls in, no cut.
+  await page.evaluate(() => { window.__superglen.placePlayer(0, -22.5); window.__superglen.health.face(Math.PI); window.__superglen.setCameraYaw(0); });
+  await step(10);
+  await page.keyboard.down('KeyW');
+  const swam = await stepUntil(() => window.__zoo.swim().swimming, null, 80, 5);
+  await page.keyboard.up('KeyW');
+  s = await swimS();
+  check(`zoo-play ${tag}: walking off the dock end drops the child into the pond and switches to the swim pose`, swam && s.k === 'swim' && s.entered === 1, JSON.stringify(s));
+  await step(40);
+  const pose = await page.evaluate(() => ({ y: window.__superglen.player.y }));
+  s = await swimS();
+  check(`zoo-play ${tag}: the swimmer floats at the water surface and stays inside the pond`, pose.y < 0.6 && s.x > -12 && s.x < 12 && s.z < -19.5 && s.z > -33, JSON.stringify({ pose, s }));
+  await shot('swim');
+  await page.evaluate(() => window.__zoo.swimWarp(-6, 0, -28));
+  await step(240);
+  s = await swimS();
+  const dShark = Math.hypot(s.shark.x - s.x, s.shark.z - s.z);
+  check(`zoo-play ${tag}: Hiu Biru swims alongside the swimming child, in prone swim pose (${dShark.toFixed(1)} m away)`, s.shark.escort && s.shark.swimming && dShark < 3.4 && dShark > 0.5, JSON.stringify(s));
+  await shot('swim-hiu');
+  await page.evaluate(() => window.__zoo.forceDive(true));
+  await step(60);
+  s = await swimS();
+  check(`zoo-play ${tag}: Selam dives a little (body under the surface, ${s.y.toFixed(2)} m)`, s.y < -0.3 && s.y >= -0.6, JSON.stringify(s));
+  await shot('dive');
+  await page.evaluate(() => window.__zoo.forceDive(null));
+  await step(120);
+  s = await swimS();
+  check(`zoo-play ${tag}: let go and the swimmer floats back up`, s.y > -0.08, JSON.stringify(s));
+  await page.evaluate(() => window.__zoo.swimWarp(2.4, 0, -22.5));
+  await page.keyboard.down('Space');
+  const out = await stepUntil(() => window.__zoo.swim().exited >= 1, null, 80, 4);
+  await page.keyboard.up('Space');
+  await step(20);
+  s = await swimS();
+  const pl = await page.evaluate(() => ({ x: window.__superglen.player.x, y: window.__superglen.player.y, z: window.__superglen.player.z }));
+  check(`zoo-play ${tag}: climbing out at the dock puts the child on the deck, standing (no longer swimming)`, out && !s.swimming && Math.abs(pl.x) < 1.6 && pl.z < -19 && pl.z > -24.6 && pl.y > 0.4, JSON.stringify({ s, pl }));
+  await page.evaluate(() => window.__superglen.placePlayer(0, -17));
+  await step(20);
+
+  // ---- Posed animals (pictures for the owner) ----
+  await page.evaluate(() => window.__superglen.lookFrom([-18, 1.4, -26, -23.4, 1.3, -28]));
+  await step(30);
+  await shot('gorilla');
+  await page.evaluate(() => window.__superglen.lookFrom([-18.5, 1.5, 1, -22.6, 1.2, 2]));
+  await step(60);
+  await shot('snake');
+  await page.evaluate(() => window.__superglen.lookFrom([18.5, 1.8, -12.2, 22.6, 1.3, -14]));
+  await step(30);
+  await shot('elang');
+  await page.evaluate(() => window.__superglen.lookFrom([-18, 1.3, -12.5, -22.6, 0.8, -14]));
+  await step(30);
+  await shot('rakus');
+  await page.evaluate(() => window.__superglen.lookFrom(null));
+
+  // ---- Mini-games ----
+  const play = async (id, name, doRound) => {
+    const c0 = await coins();
+    await page.evaluate((id) => window.__zoo.game(id), id);
+    const started = await stepUntil((id) => window.__zoo.gameInfo().active === id, id, 200, 6);
+    let g = await info();
+    check(`zoo-play ${tag}: ${name}: the animal explains, then the game runs with its tracker pill ("${g.pill}")`, started && g.pill.length > 3 && g.engaged, JSON.stringify(g));
+    await shot(`${id}-start`);
+    const done = await doRound(id);
+    g = await info();
+    check(`zoo-play ${tag}: ${name}: completing it ends the game and shows the end card with coins`, done && g.endOpen && g.lastCoins >= 2, JSON.stringify(g));
+    await sleep(900); // the card pops in with a CSS animation (real time)
+    const btn = await page.evaluate(() => [...document.querySelectorAll('.zoo-end-btn')].map((e) => { const r = e.getBoundingClientRect(); return { w: r.width, h: r.height }; }));
+    check(`zoo-play ${tag}: ${name}: end card buttons are 80 x 80 or bigger`, btn.length === 2 && btn.every((b) => b.w >= 80 && b.h >= 80), JSON.stringify(btn));
+    await shot(`${id}-end`);
+    check(`zoo-play ${tag}: ${name}: the reward is in the purse (+${g.lastCoins})`, (await coins()) === c0 + g.lastCoins, `${c0} -> ${await coins()}`);
+    await page.evaluate(() => window.__zoo.gameEnd(true));
+    const again = await stepUntil((id) => { const i = window.__zoo.gameInfo(); return i.active === id && i.count === 0; }, id, 100, 4);
+    g = await info();
+    check(`zoo-play ${tag}: ${name}: "main lagi" starts it again (play 2)`, again && g.plays[id] === 2, JSON.stringify(g));
+    await shot(`${id}-again`);
+    const done2 = await doRound(id);
+    check(`zoo-play ${tag}: ${name}: the second round also completes`, done2);
+    await page.evaluate(() => window.__zoo.gameEnd(false));
+    await step(10);
+    g = await info();
+    check(`zoo-play ${tag}: ${name}: "selesai" closes the card and frees the prompts`, !g.engaged && !g.endOpen && g.active === null, JSON.stringify(g));
+  };
+
+  await play('bola', 'Kejar Bola Gorila', async (id) => {
+    for (let i = 0; i < 120; i++) {
+      const g = await info();
+      if (g.endOpen || g.active !== id) break;
+      const t = g.targets[0];
+      if (t) await page.evaluate((t) => window.__superglen.placePlayer(t.x, t.z), t);
+      await step(4);
+    }
+    return stepUntil(() => window.__zoo.gameInfo().endOpen, null, 60, 6);
+  });
+  await page.evaluate(() => window.__superglen.placePlayer(-16.9, -29));
+  await play('bulu', 'Tangkap Bulu Elang', async (id) => {
+    for (let i = 0; i < 260; i++) {
+      const g = await info();
+      if (g.endOpen || g.active !== id) break;
+      const t = g.targets.sort((a, b) => a.y - b.y)[0];
+      if (t && t.y < 2.0) await page.evaluate((t) => window.__superglen.placePlayer(t.x, t.z), t);
+      await step(5);
+    }
+    return stepUntil(() => window.__zoo.gameInfo().endOpen, null, 60, 6);
+  });
+  await page.evaluate(() => window.__superglen.placePlayer(0, -17));
+  await play('renang', 'Balap Kolam Hiu', async (id) => {
+    await page.evaluate(() => window.__superglen.placePlayer(0, -25.4));
+    await stepUntil(() => window.__zoo.swim().swimming, null, 60, 6);
+    for (let i = 0; i < 80; i++) {
+      const g = await info();
+      if (g.endOpen || g.active !== id) break;
+      if (!(await swimS()).swimming) { await page.evaluate(() => window.__superglen.placePlayer(0, -25.4)); await step(30); continue; }
+      const t = g.targets[0];
+      if (t) await page.evaluate((t) => window.__zoo.swimWarp(t.x, 0, t.z), t);
+      await step(8);
+    }
+    return stepUntil(() => window.__zoo.gameInfo().endOpen, null, 60, 6);
+  });
+  await page.evaluate(() => window.__superglen.placePlayer(0, -17));
+  await step(30);
+  const final = await page.evaluate(() => window.__zoo.state());
+  check(`zoo-play ${tag}: after the games no party was started by accident`, final.party !== 'running', JSON.stringify(final));
 }
 
 // ---- Stale-version guard (group `version`): fetch of version.json stubbed per scenario ------------------------------------------
@@ -14262,6 +14447,7 @@ async function main() {
     results.push(await runScenario(browser, 'minigame-sim-cheetah-decent', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'cheetah', 'decent'), '?level=cheetah-race&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-sim-cheetah-perfect', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'cheetah', 'perfect'), '?level=cheetah-race&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-sim-cheetah-kid', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'cheetah', 'kid'), '?level=cheetah-race&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'minigame-sim-shark-divespeed', { viewport: { width: 1280, height: 720 } }, (p, c) => sharkDiveSpeedScenario(p, c), '?level=shark-swim&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-sim-shark-hud', { viewport: { width: 844, height: 390 } }, (p, c) => raceHudChurnScenario(p, c, 'shark'), '?level=shark-swim&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-sim-cheetah-hud', { viewport: { width: 844, height: 390 } }, (p, c) => raceHudChurnScenario(p, c, 'cheetah'), '?level=cheetah-race&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-sim-shark-idle', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'shark', 'idle'), '?level=shark-swim&fps=0&reset=1'));
@@ -14273,6 +14459,8 @@ async function main() {
     results.push(await runScenario(browser, 'minigame-sim-orchard-perfect', { viewport: { width: 1280, height: 720 } }, (p, c) => orchardSimScenario(p, c, 'perfect'), '?level=kebun-buah&fps=0&reset=1&auto=1'));
     results.push(await runScenario(browser, 'bab12', { viewport: { width: 1280, height: 720 } }, (p, c) => bab12Scenario(p, c, false), '?level=kebun-binatang&free=1&reset=1&fps=0'));
     results.push(await runScenario(browser, 'bab12-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, initScript: bab12Init }, (p, c) => bab12Scenario(p, c, true), '?fps=0'));
+    results.push(await runScenario(browser, 'zoo-play', { viewport: { width: 1280, height: 720 } }, (p, c) => zooPlayScenario(p, c, false), '?level=kebun-binatang&free=1&reset=1&fps=0'));
+    results.push(await runScenario(browser, 'zoo-play-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, initScript: bab12Init }, (p, c) => zooPlayScenario(p, c, true), '?level=kebun-binatang&free=1&fps=0'));
     results.push(await runScenario(browser, 'kota', { viewport: { width: 1280, height: 720 } }, kotaDesktopScenario, '?level=kota&fps=0'));
     results.push(await runScenario(browser, 'kota-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, kotaTouchScenario, '?level=kota&fps=0'));
     results.push(await runScenario(browser, 'kota-perf', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, kotaPerfScenario, '?level=kota&fps=0'));
