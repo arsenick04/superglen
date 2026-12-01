@@ -1,4 +1,4 @@
-import type { SaveStore } from '../core/Save';
+import { MAX_COINS, type SaveStore } from '../core/Save';
 import type { QuizEngine } from '../quiz/QuizEngine';
 import { CATEGORY_NAMES } from './QuizIcons';
 import { attachScroll, bindTap, type ScrollHandle } from './Scrollable';
@@ -130,6 +130,13 @@ export class ParentsPage {
     actions.append(
       this.button('Album stiker', 'parents-album', () => {
         void quiz.showAlbum();
+      }),
+    );
+    actions.append(
+      this.button('Isi Koin Penuh (tes)', 'plain parents-fillcoins', () => {
+        save.setCoins(MAX_COINS);
+        quiz.coinsChanged();
+        this.render();
       }),
     );
     if (this.confirming) {

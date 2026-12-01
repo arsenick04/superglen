@@ -45,6 +45,7 @@ export const BikeConfig = {
 /** Sparkle bike (Toko Mainan): pink paint and a small glitter burst every so often while riding. */
 const SPARKLE_PINK = 0xff6fb5;
 const SPARKLE_EVERY = 0.22;
+const RAINBOW = [0xff4d4d, 0xffa53a, 0xffe83a, 0x4ddc6a, 0x4da6ff, 0xb06cff];
 
 const SKIN = 0.55; // capsule centre to feet (PlayerConfig.height / 2)
 
@@ -166,12 +167,14 @@ export class BikeSystem {
 
   private disposed = false;
   private glitter = 0;
+  private rainbowI = 0;
 
   /** The worn bike item: its paint ('sparkle' = pink) or null for each bike's own colour; racing bikes are faster. */
-  private worn(): { paint: number | 'sparkle' | null; racing: boolean; sparkle: boolean } {
+  private worn(): { paint: number | 'sparkle' | null; racing: boolean; sparkle: boolean; glitter: number | 'rainbow' } {
     const it = ITEM_BY_ID.get(getInventory().equipped.bike);
     const paint = it?.paint ?? null;
-    return { paint: paint === 'sparkle' ? SPARKLE_PINK : paint, racing: it?.id === 'bike-racing', sparkle: paint === 'sparkle' };
+    const glitter = it?.glitter;
+    return { paint: paint === 'sparkle' ? SPARKLE_PINK : paint, racing: it?.id === 'bike-racing', sparkle: paint === 'sparkle' || glitter !== undefined, glitter: glitter ?? 0xffd6f0 };
   }
 
   /** Paint bike `i` with the worn item and set the ride numbers (called when getting on and when the worn item changes). */
@@ -217,7 +220,9 @@ export class BikeSystem {
       if (this.glitter <= 0) {
         this.glitter = SPARKLE_EVERY;
         const q = this.ctx.player.visualPosition;
-        this.ctx.fx.sparkles.burst(q.x, q.y - 0.3, q.z, 3, 1.1, 0xffd6f0, { gravity: 0.4, life: 0.6, up: 0.5 });
+        const g = this.worn().glitter;
+        const col = g === 'rainbow' ? RAINBOW[(this.rainbowI = (this.rainbowI + 1) % RAINBOW.length)] : g;
+        this.ctx.fx.sparkles.burst(q.x, q.y - 0.3, q.z, 3, 1.1, col, { gravity: 0.4, life: 0.6, up: 0.5 });
       }
     }
     const p = this.ctx.player.visualPosition;
