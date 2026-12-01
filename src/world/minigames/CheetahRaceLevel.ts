@@ -201,6 +201,14 @@ function makeBoostTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** DOM write helpers: touch the DOM only when the value really changed (iOS Safari repaints over the WebGL canvas on every write). */
+function setText(el: HTMLElement, v: string): void {
+  if (el.textContent !== v) el.textContent = v;
+}
+function setCls(el: HTMLElement, name: string, on: boolean): void {
+  if (el.classList.contains(name) !== on) el.classList.toggle(name, on);
+}
+
 function fmtSec(sec: number): string {
   return `${sec.toFixed(2)} dtk`;
 }
@@ -308,6 +316,15 @@ export class CheetahRaceLevel implements Level {
   private powerEl!: HTMLDivElement;
   private toastEl!: HTMLDivElement;
   private toastTimer = 0;
+  private toastCool = 0;
+  private toastKey = '';
+  private hudTimeAcc = 0;
+  private lastTimeTxt = '';
+  private trackW = 0;
+  private lastFill = -1;
+  private lastGlenPx = -9999;
+  private lastCheetahPx = -9999;
+  private progressEl!: HTMLElement;
   private countEl!: HTMLDivElement;
   private hintEl!: HTMLDivElement;
   private finishEl!: HTMLDivElement;
@@ -938,8 +955,8 @@ export class CheetahRaceLevel implements Level {
       <div class="sg-race-top">
         <div class="sg-race-progress" aria-label="Kemajuan balapan">
           <div class="sg-race-track-line"><div class="sg-race-fill"></div></div>
-          <span class="sg-race-marker cheetah" style="left:6%">🐆</span>
-          <span class="sg-race-marker glen" style="left:6%">⭐</span>
+          <span class="sg-race-marker cheetah">🐆</span>
+          <span class="sg-race-marker glen">⭐</span>
           <span class="sg-race-flag">🏁</span>
         </div>
         <span class="sg-race-pill">⏱️ <span class="sg-r-time">0.00 dtk</span></span>
@@ -985,6 +1002,15 @@ export class CheetahRaceLevel implements Level {
     this.bestEl = root.querySelector('.sg-r-best')!;
     this.coinEl = root.querySelector('.sg-r-coin')!;
     this.fillEl = root.querySelector('.sg-race-fill')!;
+    this.progressEl = root.querySelector('.sg-race-progress')!;
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => {
+        this.trackW = this.progressEl.clientWidth;
+        this.lastGlenPx = this.lastCheetahPx = -9999;
+      });
+      ro.observe(this.progressEl);
+      this.ctx.onDispose(() => ro.disconnect());
+    }
     this.glenMarkerEl = root.querySelector('.sg-race-marker.glen')!;
     this.cheetahMarkerEl = root.querySelector('.sg-race-marker.cheetah')!;
     this.gatePromptEl = root.querySelector('.sg-race-gate-prompt')!;
@@ -1147,9 +1173,14 @@ export class CheetahRaceLevel implements Level {
   }
 
   private showToast(msg: string, tone: 'turbo' | 'good' | 'oops' = 'turbo'): void {
-    this.toastEl.textContent = msg;
-    this.toastEl.className = `sg-race-toast show${tone === 'good' ? ' good' : tone === 'oops' ? ' oops' : ''}`;
+    const key = msg + tone;
+    if (key !== this.toastKey || !this.toastEl.classList.contains('show')) {
+      this.toastKey = key;
+      setText(this.toastEl, msg);
+      this.toastEl.className = `sg-race-toast show${tone === 'good' ? ' good' : tone === 'oops' ? ' oops' : ''}`;
+    }
     this.toastTimer = 1.35;
+    this.toastCool = 2.5;
   }
 
   private resetRun(waitForGate: boolean): void {
@@ -1224,9 +1255,13 @@ export class CheetahRaceLevel implements Level {
     this.hintEl.classList.remove('hide');
     this.coinEl.textContent = '0';
     this.timerEl.textContent = '0.00 dtk';
-    this.fillEl.style.width = '0%';
-    this.glenMarkerEl.style.left = '6%';
-    this.cheetahMarkerEl.style.left = '6%';
+    this.lastTimeTxt = '';
+    this.hudTimeAcc = 0;
+    this.toastKey = '';
+    this.toastCool = 0;
+    this.lastFill = -1;
+    this.trackW = this.progressEl.clientWidth;
+    this.placeProgress(0, 0);
 
     this.ctx.player.setExternalPose(this.playerX, 0, this.playerZ, Math.PI, 0, false, 0, 0, true, false, 0);
     this.cheetah.root.position.set(this.cheetahX, 0, this.cheetahZ);
@@ -1327,7 +1362,7 @@ export class CheetahRaceLevel implements Level {
       }
     }
 
-    this.speedEl.classList.toggle('on', this.turboT > 0 || flyingNow);
+    setCls(this.speedEl, 'on', this.turboT > 0 || flyingNow);
 
     let speed = BASE_SPEED;
     if (flyingNow) speed += FLY_SPEED_EXTRA;
@@ -1532,7 +1567,7 @@ export class CheetahRaceLevel implements Level {
     if (nearIdx !== this.activeGateIdx) {
       this.activeGateIdx = nearIdx;
       if (nearIdx >= 0) {
-        this.gateQuestionEl.textContent = this.gates[nearIdx].question;
+        setText(this.gateQuestionEl, this.gates[nearIdx].question);
         this.gatePromptEl.classList.add('show');
         const opts = this.gates[nearIdx].options;
         for (let i = 0; i < 3; i++) this.chipEls[i].textContent = String(opts[i]);
@@ -1547,10 +1582,10 @@ export class CheetahRaceLevel implements Level {
     if (nearIdx >= 0) {
       if (this.chipLane !== this.lane) {
         this.chipLane = this.lane;
-        for (let i = 0; i < 3; i++) this.chipEls[i].classList.toggle('on', i === this.lane);
+        for (let i = 0; i < 3; i++) setCls(this.chipEls[i], 'on', i === this.lane);
       }
-      this.gatePromptEl.classList.toggle('focus', focusNow);
-      this.gateSubEl.textContent = focusNow ? 'FOKUS! PILIH JALUR JAWABAN' : 'GERBANG PINTAR';
+      setCls(this.gatePromptEl, 'focus', focusNow);
+      setText(this.gateSubEl, focusNow ? 'FOKUS! PILIH JALUR JAWABAN' : 'GERBANG PINTAR');
     }
   }
 
@@ -1558,6 +1593,26 @@ export class CheetahRaceLevel implements Level {
   private askGate(g: SmartGate): void {
     const m = /^(\d+)\s*\+\s*(\d+)/.exec(g.question);
     this.gateVoice.ask(m ? mathGateClips(Number(m[1]), Number(m[2])) : { ids: [], fallback: ['quiz_hitung_015'] });
+  }
+
+  /** Bar as scaleX and markers as translate3d (compositor only, no layout); written only when the value changed. */
+  private placeProgress(gp: number, cp: number): void {
+    const fill = Math.round(gp * 400) / 400;
+    if (fill !== this.lastFill) {
+      this.lastFill = fill;
+      this.fillEl.style.transform = `scaleX(${fill})`;
+    }
+    const w = this.trackW;
+    const gx = Math.round(w * (0.06 + gp * 0.84));
+    if (gx !== this.lastGlenPx) {
+      this.lastGlenPx = gx;
+      this.glenMarkerEl.style.transform = `translate3d(${gx}px,-50%,0) translateX(-50%)`;
+    }
+    const cx = Math.round(w * (0.06 + cp * 0.84));
+    if (cx !== this.lastCheetahPx) {
+      this.lastCheetahPx = cx;
+      this.cheetahMarkerEl.style.transform = `translate3d(${cx}px,-50%,0) translateX(-50%)`;
+    }
   }
 
   private rivalRand(): number {
@@ -1570,6 +1625,7 @@ export class CheetahRaceLevel implements Level {
     if (this.cheetahLaneCooldown > 0) this.cheetahLaneCooldown -= dt;
     if (this.rivalStumbleT > 0) this.rivalStumbleT -= dt;
     if (this.rivalNoteCool > 0) this.rivalNoteCool -= dt;
+    if (this.toastCool > 0) this.toastCool -= dt;
 
     let hazardLog = false;
     let hazardRock = false;
@@ -1619,7 +1675,7 @@ export class CheetahRaceLevel implements Level {
         this.rivalBurstTimer = R.burstEvery * (0.7 + 0.6 * this.rivalRand());
         if (lead > -R.burstMaxAhead) {
           this.rivalBurstT = R.burstDur;
-          if (this.toastTimer <= 0) this.showToast('Cheetah ngebut! 💨', 'oops');
+          if (this.toastTimer <= 0 && this.toastCool <= 0) this.showToast('Cheetah ngebut! 💨', 'oops');
         }
       }
     }
@@ -1636,7 +1692,7 @@ export class CheetahRaceLevel implements Level {
     // Overtake notes (with hysteresis) so the child feels the race.
     const side = lead > 4 ? 1 : lead < -4 ? -1 : this.rivalSide;
     if (side !== this.rivalSide) {
-      if (this.rivalSide !== 0 && this.rivalNoteCool <= 0 && this.toastTimer <= 0) {
+      if (this.rivalSide !== 0 && this.rivalNoteCool <= 0 && this.toastTimer <= 0 && this.toastCool <= 0) {
         this.showToast(side === 1 ? 'Kamu menyalip Cheetah! 🏁' : 'Cheetah menyalip! Ayo kejar! 🐆', side === 1 ? 'good' : 'oops');
         this.rivalNoteCool = 5;
       }
@@ -1735,21 +1791,25 @@ export class CheetahRaceLevel implements Level {
 
     if (this.phase === 'running') {
       this.cheetah.updateRun(dt, 11.2 * Math.max(0.85, Math.min(1.4, this.cheetahSpeedNow / CheetahRival.pace)), this.cheetahY);
-      this.timerEl.textContent = fmtSec(this.elapsed);
-      const gp = Math.max(0, Math.min(1, -this.playerZ / TRACK_LEN));
-      const cp = Math.max(0, Math.min(1, -this.cheetahZ / TRACK_LEN));
-      this.fillEl.style.width = `${(gp * 100).toFixed(1)}%`;
-      this.glenMarkerEl.style.left = `${(6 + gp * 84).toFixed(1)}%`;
-      this.cheetahMarkerEl.style.left = `${(6 + cp * 84).toFixed(1)}%`;
+      this.hudTimeAcc += dt;
+      if (this.hudTimeAcc >= 0.1 || this.lastTimeTxt === '') {
+        this.hudTimeAcc = 0;
+        const tt = fmtSec(this.elapsed);
+        if (tt !== this.lastTimeTxt) {
+          this.lastTimeTxt = tt;
+          this.timerEl.textContent = tt;
+        }
+      }
+      this.placeProgress(Math.max(0, Math.min(1, -this.playerZ / TRACK_LEN)), Math.max(0, Math.min(1, -this.cheetahZ / TRACK_LEN)));
 
       if (this.flyT > 0) {
-        this.powerEl.textContent = `🪽 TERBANG ${Math.ceil(this.flyT)} dtk`;
-        this.powerEl.classList.add('show');
+        setText(this.powerEl, `🪽 TERBANG ${Math.ceil(this.flyT)} dtk`);
+        setCls(this.powerEl, 'show', true);
       } else if (this.barongsaiT > 0) {
-        this.powerEl.textContent = '🥁 LOMPAT BARONGSAI!';
-        this.powerEl.classList.add('show');
+        setText(this.powerEl, '🥁 LOMPAT BARONGSAI!');
+        setCls(this.powerEl, 'show', true);
       } else {
-        this.powerEl.classList.remove('show');
+        setCls(this.powerEl, 'show', false);
       }
     } else {
       this.cheetah.updateIdle(dt);

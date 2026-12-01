@@ -153,6 +153,14 @@ function makeCheckeredTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** DOM write helpers: touch the DOM only when the value really changed (iOS Safari repaints over the WebGL canvas on every write). */
+function setText(el: HTMLElement, v: string): void {
+  if (el.textContent !== v) el.textContent = v;
+}
+function setCls(el: HTMLElement, name: string, on: boolean): void {
+  if (el.classList.contains(name) !== on) el.classList.toggle(name, on);
+}
+
 function fmtSec(sec: number): string {
   return `${sec.toFixed(2)} dtk`;
 }
@@ -278,6 +286,16 @@ export class SharkSwimLevel implements Level {
   private powerEl!: HTMLDivElement;
   private toastEl!: HTMLDivElement;
   private toastTimer = 0;
+  private toastCool = 0;
+  private toastKey = '';
+  private hudTimeAcc = 0;
+  private lastTimeTxt = '';
+  private trackW = 0;
+  private lastFill = -1;
+  private lastGlenPx = -9999;
+  private lastSharkPx = -9999;
+  private lastUw = '';
+  private progressEl!: HTMLElement;
   private countEl!: HTMLDivElement;
   private hintEl!: HTMLDivElement;
   private finishEl!: HTMLDivElement;
@@ -830,8 +848,8 @@ export class SharkSwimLevel implements Level {
       <div class="sg-swim-top">
         <div class="sg-swim-progress" aria-label="Kemajuan balap renang">
           <div class="sg-swim-track-line"><div class="sg-swim-fill"></div></div>
-          <span class="sg-swim-marker shark" style="left:6%">🦈</span>
-          <span class="sg-swim-marker glen" style="left:6%">⭐</span>
+          <span class="sg-swim-marker shark" >🦈</span>
+          <span class="sg-swim-marker glen" >⭐</span>
           <span class="sg-swim-flag">🏁</span>
         </div>
         <span class="sg-swim-pill">⏱️ <span class="sg-s-time">0.00 dtk</span></span>
@@ -881,6 +899,15 @@ export class SharkSwimLevel implements Level {
     this.bestEl = root.querySelector('.sg-s-best')!;
     this.coinEl = root.querySelector('.sg-s-coin')!;
     this.fillEl = root.querySelector('.sg-swim-fill')!;
+    this.progressEl = root.querySelector('.sg-swim-progress')!;
+    if (typeof ResizeObserver !== 'undefined') {
+      const ro = new ResizeObserver(() => {
+        this.trackW = this.progressEl.clientWidth;
+        this.lastGlenPx = this.lastSharkPx = -9999;
+      });
+      ro.observe(this.progressEl);
+      this.ctx.onDispose(() => ro.disconnect());
+    }
     this.glenMarkerEl = root.querySelector('.sg-swim-marker.glen')!;
     this.sharkMarkerEl = root.querySelector('.sg-swim-marker.shark')!;
     this.gatePromptEl = root.querySelector('.sg-swim-gate-prompt')!;
@@ -1054,9 +1081,15 @@ export class SharkSwimLevel implements Level {
   }
 
   private showToast(msg: string, tone: 'turbo' | 'good' | 'oops' = 'turbo'): void {
-    this.toastEl.textContent = msg;
-    this.toastEl.className = `sg-swim-toast show${tone === 'good' ? ' good' : tone === 'oops' ? ' oops' : ''}`;
+    // Same toast still on screen: just extend it, never rewrite the DOM (a rewritten class restarts the CSS transition).
+    const key = msg + tone;
+    if (key !== this.toastKey || !this.toastEl.classList.contains('show')) {
+      this.toastKey = key;
+      setText(this.toastEl, msg);
+      this.toastEl.className = `sg-swim-toast show${tone === 'good' ? ' good' : tone === 'oops' ? ' oops' : ''}`;
+    }
     this.toastTimer = 1.35;
+    this.toastCool = 2.5;
   }
 
   private resetRun(waitForGate: boolean): void {
@@ -1134,9 +1167,13 @@ export class SharkSwimLevel implements Level {
     this.hintEl.classList.remove('hide');
     this.coinEl.textContent = '0';
     this.timerEl.textContent = '0.00 dtk';
-    this.fillEl.style.width = '0%';
-    this.glenMarkerEl.style.left = '6%';
-    this.sharkMarkerEl.style.left = '6%';
+    this.lastTimeTxt = '';
+    this.hudTimeAcc = 0;
+    this.toastKey = '';
+    this.toastCool = 0;
+    this.lastFill = -1;
+    this.trackW = this.progressEl.clientWidth;
+    this.placeProgress(0, 0);
 
     this.swimK = 1;
     this.diveK = 0;
@@ -1228,7 +1265,7 @@ export class SharkSwimLevel implements Level {
     if (this.invulnT > 0) this.invulnT = Math.max(0, this.invulnT - dt);
 
     const hasBubble = this.bubbleT > 0;
-    this.speedEl.classList.toggle('on', this.turboT > 0 || hasBubble);
+    setCls(this.speedEl, 'on', this.turboT > 0 || hasBubble);
 
     let speed = BASE_SPEED;
     if (hasBubble) speed += BUBBLE_SPEED_EXTRA;
@@ -1342,7 +1379,11 @@ export class SharkSwimLevel implements Level {
 
   private setUnderwater(target: number, dt: number): void {
     this.uwK += (target - this.uwK) * (1 - Math.exp(-dt * 9));
-    this.uwEl.style.opacity = this.uwK < 0.01 ? '0' : this.uwK.toFixed(2);
+    const v = this.uwK < 0.01 ? '0' : this.uwK.toFixed(2);
+    if (v !== this.lastUw) {
+      this.lastUw = v;
+      this.uwEl.style.opacity = v;
+    }
   }
 
   private checkCoins(): void {
@@ -1469,7 +1510,7 @@ export class SharkSwimLevel implements Level {
     if (nearIdx !== this.activeGateIdx) {
       this.activeGateIdx = nearIdx;
       if (nearIdx >= 0) {
-        this.gateQuestionEl.textContent = this.gates[nearIdx].word;
+        setText(this.gateQuestionEl, this.gates[nearIdx].word);
         this.gatePromptEl.classList.add('show');
         const opts = this.gates[nearIdx].options;
         for (let i = 0; i < 3; i++) this.chipEls[i].textContent = String(opts[i]);
@@ -1484,10 +1525,30 @@ export class SharkSwimLevel implements Level {
     if (nearIdx >= 0) {
       if (this.chipLane !== this.lane) {
         this.chipLane = this.lane;
-        for (let i = 0; i < 3; i++) this.chipEls[i].classList.toggle('on', i === this.lane);
+        for (let i = 0; i < 3; i++) setCls(this.chipEls[i], 'on', i === this.lane);
       }
-      this.gatePromptEl.classList.toggle('focus', focusNow);
-      this.gateSubEl.textContent = focusNow ? 'FOKUS! PILIH ANGKA YANG BENAR' : 'GERBANG PINTAR INGGRIS';
+      setCls(this.gatePromptEl, 'focus', focusNow);
+      setText(this.gateSubEl, focusNow ? 'FOKUS! PILIH ANGKA YANG BENAR' : 'GERBANG PINTAR INGGRIS');
+    }
+  }
+
+  /** Bar as scaleX and markers as translate3d (compositor only, no layout); written only when the value changed. */
+  private placeProgress(gp: number, sp: number): void {
+    const fill = Math.round(gp * 400) / 400;
+    if (fill !== this.lastFill) {
+      this.lastFill = fill;
+      this.fillEl.style.transform = `scaleX(${fill})`;
+    }
+    const w = this.trackW;
+    const gx = Math.round(w * (0.06 + gp * 0.84));
+    if (gx !== this.lastGlenPx) {
+      this.lastGlenPx = gx;
+      this.glenMarkerEl.style.transform = `translate3d(${gx}px,-50%,0) translateX(-50%)`;
+    }
+    const sx = Math.round(w * (0.06 + sp * 0.84));
+    if (sx !== this.lastSharkPx) {
+      this.lastSharkPx = sx;
+      this.sharkMarkerEl.style.transform = `translate3d(${sx}px,-50%,0) translateX(-50%)`;
     }
   }
 
@@ -1501,6 +1562,7 @@ export class SharkSwimLevel implements Level {
     if (this.sharkLaneCooldown > 0) this.sharkLaneCooldown -= dt;
     if (this.rivalStumbleT > 0) this.rivalStumbleT -= dt;
     if (this.rivalNoteCool > 0) this.rivalNoteCool -= dt;
+    if (this.toastCool > 0) this.toastCool -= dt;
     if (this.sharkDiveT > 0) this.sharkDiveT -= dt;
 
     let hazardFloat = false;
@@ -1556,7 +1618,7 @@ export class SharkSwimLevel implements Level {
         this.rivalBurstTimer = R.burstEvery * (0.7 + 0.6 * this.rivalRand());
         if (lead > -R.burstMaxAhead) {
           this.rivalBurstT = R.burstDur;
-          if (this.toastTimer <= 0) this.showToast('Hiu Biru gelembung turbo! 🫧', 'oops');
+          if (this.toastTimer <= 0 && this.toastCool <= 0) this.showToast('Hiu Biru gelembung turbo! 🫧', 'oops');
         }
       }
     }
@@ -1573,7 +1635,7 @@ export class SharkSwimLevel implements Level {
     // Overtake notes (with hysteresis) so the child feels the race.
     const side = lead > 4 ? 1 : lead < -4 ? -1 : this.rivalSide;
     if (side !== this.rivalSide) {
-      if (this.rivalSide !== 0 && this.rivalNoteCool <= 0 && this.toastTimer <= 0) {
+      if (this.rivalSide !== 0 && this.rivalNoteCool <= 0 && this.toastTimer <= 0 && this.toastCool <= 0) {
         this.showToast(side === 1 ? 'Kamu menyalip Hiu Biru! 🏁' : 'Hiu Biru menyalip! Ayo kejar! 🦈', side === 1 ? 'good' : 'oops');
         this.rivalNoteCool = 5;
       }
@@ -1678,24 +1740,29 @@ export class SharkSwimLevel implements Level {
 
     if (this.phase === 'swimming') {
       this.shark.updateSwim(dt, 10.5 * Math.max(0.85, Math.min(1.4, this.sharkSpeedNow / SharkRival.pace)), Math.max(0, this.sharkY));
-      this.timerEl.textContent = fmtSec(this.elapsed);
-      const gp = Math.max(0, Math.min(1, -this.playerZ / TRACK_LEN));
-      const sp = Math.max(0, Math.min(1, -this.sharkZ / TRACK_LEN));
-      this.fillEl.style.width = `${(gp * 100).toFixed(1)}%`;
-      this.glenMarkerEl.style.left = `${(6 + gp * 84).toFixed(1)}%`;
-      this.sharkMarkerEl.style.left = `${(6 + sp * 84).toFixed(1)}%`;
+      // Timer text at ~10 Hz; bar and markers only when their pixel position changed.
+      this.hudTimeAcc += dt;
+      if (this.hudTimeAcc >= 0.1 || this.lastTimeTxt === '') {
+        this.hudTimeAcc = 0;
+        const tt = fmtSec(this.elapsed);
+        if (tt !== this.lastTimeTxt) {
+          this.lastTimeTxt = tt;
+          this.timerEl.textContent = tt;
+        }
+      }
+      this.placeProgress(Math.max(0, Math.min(1, -this.playerZ / TRACK_LEN)), Math.max(0, Math.min(1, -this.sharkZ / TRACK_LEN)));
 
       if (this.bubbleT > 0) {
-        this.powerEl.textContent = `🫧 GELEMBUNG ${Math.ceil(this.bubbleT)} dtk`;
-        this.powerEl.classList.add('show');
+        setText(this.powerEl, `🫧 GELEMBUNG ${Math.ceil(this.bubbleT)} dtk`);
+        setCls(this.powerEl, 'show', true);
       } else if (this.dolphinT > 0) {
-        this.powerEl.textContent = '🐬 LOMPAT LUMBA-LUMBA!';
-        this.powerEl.classList.add('show');
+        setText(this.powerEl, '🐬 LOMPAT LUMBA-LUMBA!');
+        setCls(this.powerEl, 'show', true);
       } else if (this.diveT > 0) {
-        this.powerEl.textContent = '🌊 MENYELAM!';
-        this.powerEl.classList.add('show');
+        setText(this.powerEl, '🌊 MENYELAM!');
+        setCls(this.powerEl, 'show', true);
       } else {
-        this.powerEl.classList.remove('show');
+        setCls(this.powerEl, 'show', false);
       }
     } else {
       this.shark.updateIdle(dt);
