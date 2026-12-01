@@ -12872,6 +12872,176 @@ async function orchardScenario(page, check) {
   check('orchard: HUD shows player vs giraffe counts correctly', hud[0] === String(s.giraffeScore) && hud[1] === String(s.playerScore), JSON.stringify(hud));
 }
 
+/**
+ * Headless difficulty simulation of a lane race (cheetah / shark). A scripted "child" plays the real level (virtual 1/60 s frames):
+ *  idle = never touches anything; decent = answers 80% of the gates right, copes with ~80% of the hazards, takes ~half the pickups;
+ *  perfect = everything. Returns { won, marginSec, finishT, gatesRight, ... }. marginSec > 0: the child was ahead at the finish.
+ */
+async function raceSimRun(page, kind, profile) {
+  return page.evaluate(({ kind, prof }) => {
+    const api = kind === 'cheetah' ? window.__cheetahRace : window.__sharkSwim;
+    const g = window.__superglen;
+    let seed = prof.seed >>> 0;
+    const rnd = () => ((seed = (seed * 1664525 + 1013904223) >>> 0) / 4294967296);
+    const rivalZOf = (s) => (kind === 'cheetah' ? s.cheetahZ : s.sharkZ);
+    const rivalFinOf = (s) => (kind === 'cheetah' ? s.cheetahFinishT : s.sharkFinishT);
+    api.skipCountdown();
+    const gateLane = new Map(); // gate index -> lane the child will steer to
+    const planned = new Map(); // obstacle key -> handled?
+    const pickPlan = new Map();
+    let frames = 0;
+    let s = api.getState();
+    let leadMax = -1e9;
+    let leadMin = 1e9;
+    let overtakes = 0;
+    let trips = 0;
+    let prevStumble = 0;
+    let prevAhead = null;
+    while (s.phase !== 'finished' && frames < 60 * 220) {
+      if (!prof.idle) {
+        const pz = s.playerZ;
+        let lane = s.lane;
+        let want = null;
+        // 1. gates
+        for (let i = 0; i < s.gates.length; i++) {
+          const gt = s.gates[i];
+          const d = pz - gt.z;
+          if (gt.resolved || d < 0 || d > 40) continue;
+          if (!gateLane.has(i)) {
+            const right = rnd() < prof.gateAcc;
+            gateLane.set(i, right ? gt.correctLane : (gt.correctLane + 1 + Math.floor(rnd() * 2)) % 3);
+          }
+          want = gateLane.get(i);
+          break;
+        }
+        // 2. hazards in the way (lane switch = 'rock'/'reef'; jump = 'log'/'float'; dive = 'rope')
+        const hazLane = (l, lo, hi, kinds) => s.obstacles.some((o) => !o.hit && o.lane === l && kinds.includes(o.kind) && pz - o.z > lo && pz - o.z < hi);
+        const solid = kind === 'cheetah' ? ['rock'] : ['reef'];
+        const jumpK = kind === 'cheetah' ? 'log' : 'float';
+        if (want === null || hazLane(want, -1, 9, solid)) {
+          for (const o of s.obstacles) {
+            if (o.hit || !solid.includes(o.kind) || o.lane !== lane) continue;
+            const d = pz - o.z;
+            if (d < 0 || d > 11) continue;
+            const key = `${o.kind}${o.lane}@${o.z}`;
+            if (!planned.has(key)) planned.set(key, rnd() < prof.hazardAcc);
+            if (planned.get(key)) {
+              const cands = lane === 1 ? [0, 2] : [1];
+              const free = cands.find((c) => !hazLane(c, -2, 12, solid));
+              if (free !== undefined) want = free;
+            }
+          }
+        }
+        // 3. pickups when nothing else asks (steer to a pad / bubble / drum / wings within 16 m if the lane is clear)
+        if (want === null) {
+          const list = kind === 'cheetah' ? [...s.pads.filter((q) => !q.used), ...s.items.filter((q) => !q.used)] : s.items.filter((q) => !q.used);
+          for (const q of list) {
+            const d = pz - q.z;
+            if (d < 2 || d > 16) continue;
+            const key = `pick${q.lane}@${q.z}`;
+            if (!pickPlan.has(key)) pickPlan.set(key, rnd() < prof.pickupAcc);
+            if (pickPlan.get(key) && !hazLane(q.lane, -2, d + 2, solid)) {
+              want = q.lane;
+              break;
+            }
+          }
+        }
+        if (want !== null && want !== lane) {
+          api.moveLane(want > lane ? 1 : -1);
+        }
+        // 4. jumps / dives
+        for (const o of s.obstacles) {
+          if (o.hit || o.lane !== s.lane) continue;
+          const d = pz - o.z;
+          if (o.kind === jumpK && d > 3.0 && d < 4.2) {
+            const key = `j${o.lane}@${o.z}`;
+            if (!planned.has(key)) planned.set(key, rnd() < prof.hazardAcc);
+            if (planned.get(key) && s.playerY < 0.1) api.jump();
+          } else if (o.kind === 'rope' && d > 3.0 && d < 4.4) {
+            const key = `d${o.lane}@${o.z}`;
+            if (!planned.has(key)) planned.set(key, rnd() < prof.hazardAcc);
+            if (planned.get(key) && s.diveT < 0.4) api.dive();
+          }
+        }
+      }
+      g.advance(1, false);
+      frames++;
+      s = api.getState();
+      if (s.stumbleT > prevStumble + 0.3) trips++;
+      prevStumble = s.stumbleT;
+      const lead = rivalZOf(s) - s.playerZ; // metres the child is ahead (>0)
+      if (s.phase === 'swimming' || s.phase === 'running') {
+        leadMax = Math.max(leadMax, lead);
+        leadMin = Math.min(leadMin, lead);
+        const ahead = lead > 0;
+        if (prevAhead !== null && ahead !== prevAhead) overtakes++;
+        prevAhead = ahead;
+      }
+    }
+    const rz = rivalZOf(s);
+    const rfin = rivalFinOf(s);
+    // Rival finished first: negative margin = how late the child was. Else: the rival's remaining distance at the child's finish / its pace.
+    const marginSec = rfin > 0 ? -(s.elapsed - rfin) : (s.trackLen + rz) / 9.5;
+    return {
+      won: rfin === 0 || s.elapsed <= rfin,
+      marginSec: Math.round(marginSec * 100) / 100,
+      finishT: s.elapsed,
+      rivalFinishT: rfin,
+      rivalLeftM: Math.round((s.trackLen + rz) * 10) / 10,
+      gatesRight: s.gatesRight,
+      trips,
+      maxLeadM: Math.round(leadMax),
+      minLeadM: Math.round(leadMin),
+      overtakes,
+      frames,
+    };
+  }, { kind, prof: profile });
+}
+
+const RACE_PROFILES = {
+  idle: { idle: true, seed: 1 },
+  decent: { gateAcc: 0.8, hazardAcc: 0.8, pickupAcc: 0.5, seed: 7 },
+  perfect: { gateAcc: 1, hazardAcc: 1, pickupAcc: 1, seed: 3 },
+  // A slower 5-year-old (60% of the gates, 70% of the hazards, few pickups): a close race either way.
+  kid: { gateAcc: 0.6, hazardAcc: 0.7, pickupAcc: 0.3, seed: 11 },
+};
+
+/** Difficulty simulation: a careless child loses clearly, a decent one can win (narrowly), a perfect one wins comfortably. */
+async function raceSimScenario(page, check, kind, which) {
+  const api = kind === 'cheetah' ? '__cheetahRace' : '__sharkSwim';
+  await page.waitForFunction((a) => !!window[a], api, { timeout: 60000 });
+  const r = await raceSimRun(page, kind, RACE_PROFILES[which]);
+  console.log(`   [sim ${kind} ${which}] ${JSON.stringify(r)}`);
+  if (which === 'idle') check(`racesim ${kind}: a careless child loses clearly (rival >= 2 s ahead)`, !r.won && r.marginSec <= -2, JSON.stringify(r));
+  if (which === 'decent') check(`racesim ${kind}: a decent child wins narrowly (0.3..4 s, rival stays close)`, r.won && r.marginSec >= 0.3 && r.marginSec <= 4, JSON.stringify(r));
+  if (which === 'kid') check(`racesim ${kind}: a slower child is in a close race (within 4 s either way)`, Math.abs(r.marginSec) <= 4, JSON.stringify(r));
+  if (which === 'perfect') check(`racesim ${kind}: a perfect child wins comfortably (>= 2.2 s)`, r.won && r.marginSec >= 2.2, JSON.stringify(r));
+}
+
+/** Orchard difficulty simulation (kinematic child model, see the `botMatch` test hook). */
+const ORCHARD_PROFILES = {
+  idle: { idle: true, speed: 0, think: 1, stars: false },
+  decent: { speed: 3.6, think: 1.1, stars: false },
+  perfect: { speed: 6.0, think: 0.3, stars: true },
+  kid: { speed: 3.0, think: 1.5, stars: false },
+};
+async function orchardSimScenario(page, check, which) {
+  await page.waitForFunction(() => !!window.__orchard, null, { timeout: 60000 });
+  // "decent" = three slightly different children (the round is chaotic: fruit regrows on random slots), judged by the mean.
+  const profs = which === 'decent' ? [{ speed: 3.4, think: 1.2, stars: false }, { speed: 3.6, think: 1.1, stars: false }, { speed: 3.9, think: 1.0, stars: false }] : [ORCHARD_PROFILES[which]];
+  const rs = [];
+  for (const p of profs) {
+    await page.evaluate(() => { window.__orchard.startNow(); });
+    rs.push(await page.evaluate((q) => window.__orchard.botMatch(q), p));
+  }
+  console.log(`   [sim orchard ${which}] ${JSON.stringify(rs)}`);
+  const ds = rs.map((r) => r.player - r.giraffe);
+  const mean = [...ds].sort((a, b) => a - b)[Math.floor(ds.length / 2)]; // median
+  if (which === 'idle') check('orchardsim: a careless child (does nothing) loses clearly (>= 10 fruits)', ds[0] <= -10, JSON.stringify(rs));
+  if (which === 'decent') check('orchardsim: a decent child wins narrowly (median +0..+6 fruits, never loses by more than 4)', mean >= 0 && mean <= 6 && Math.min(...ds) >= -4, JSON.stringify({ ds, mean }));
+  if (which === 'perfect') check('orchardsim: a perfect child wins comfortably (>= +20 fruits)', ds[0] >= 20, JSON.stringify(rs));
+}
+
 async function gateVoiceScenario(page, check, kind) {
   const api = kind === 'cheetah' ? '__cheetahRace' : '__sharkSwim';
   await page.waitForFunction((a) => !!window[a], api, { timeout: 60000 });
@@ -13769,6 +13939,17 @@ async function main() {
     results.push(await runScenario(browser, 'minigame-orchard', { viewport: { width: 1280, height: 720 } }, orchardScenario, '?level=kebun-buah&fps=0&reset=1&auto=1'));
     results.push(await runScenario(browser, 'minigame-gatevoice-cheetah', { viewport: { width: 1280, height: 720 } }, (p, c) => gateVoiceScenario(p, c, 'cheetah'), '?level=cheetah-race&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-gatevoice-shark', { viewport: { width: 1280, height: 720 } }, (p, c) => gateVoiceScenario(p, c, 'shark'), '?level=shark-swim&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'minigame-sim-cheetah-idle', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'cheetah', 'idle'), '?level=cheetah-race&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'minigame-sim-cheetah-decent', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'cheetah', 'decent'), '?level=cheetah-race&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'minigame-sim-cheetah-perfect', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'cheetah', 'perfect'), '?level=cheetah-race&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'minigame-sim-cheetah-kid', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'cheetah', 'kid'), '?level=cheetah-race&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'minigame-sim-shark-idle', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'shark', 'idle'), '?level=shark-swim&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'minigame-sim-shark-decent', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'shark', 'decent'), '?level=shark-swim&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'minigame-sim-shark-perfect', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'shark', 'perfect'), '?level=shark-swim&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'minigame-sim-shark-kid', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'shark', 'kid'), '?level=shark-swim&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'minigame-sim-orchard-idle', { viewport: { width: 1280, height: 720 } }, (p, c) => orchardSimScenario(p, c, 'idle'), '?level=kebun-buah&fps=0&reset=1&auto=1'));
+    results.push(await runScenario(browser, 'minigame-sim-orchard-decent', { viewport: { width: 1280, height: 720 } }, (p, c) => orchardSimScenario(p, c, 'decent'), '?level=kebun-buah&fps=0&reset=1&auto=1'));
+    results.push(await runScenario(browser, 'minigame-sim-orchard-perfect', { viewport: { width: 1280, height: 720 } }, (p, c) => orchardSimScenario(p, c, 'perfect'), '?level=kebun-buah&fps=0&reset=1&auto=1'));
     results.push(await runScenario(browser, 'bab12', { viewport: { width: 1280, height: 720 } }, (p, c) => bab12Scenario(p, c, false), '?level=kebun-binatang&free=1&reset=1&fps=0'));
     results.push(await runScenario(browser, 'bab12-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, initScript: bab12Init }, (p, c) => bab12Scenario(p, c, true), '?fps=0'));
     results.push(await runScenario(browser, 'kota', { viewport: { width: 1280, height: 720 } }, kotaDesktopScenario, '?level=kota&fps=0'));

@@ -10,6 +10,7 @@ import { makeMaterials } from '../bab1/Batch';
 import { leaveOrchardHarvest, orchardAutoStart, takeArrival } from '../progress';
 import { GiraffeModel } from './GiraffeModel';
 import { addOverheadBunting, mountSavanaNature, type SavanaProp } from './SavanaAssets';
+import { GiraffeRival, giraffeMood } from '../../config/miniRivals';
 import './giraffe.css';
 
 const ARENA_HALF = 17.5;
@@ -24,14 +25,6 @@ const SLOT_COOLDOWN = 9;
 const REGROW_DELAY = 4.5;
 /** New fruit never appears closer than this to the player (so it cannot be re-grabbed at once). */
 const REGROW_MIN_PLAYER_DIST = 4;
-/** Giraffe tuning (a decent 5-year-old should win): speeds in m/s, reach times in seconds. */
-const G_SPEED = 3.3;
-const G_SPEED_SLOW = 2.5;
-const G_SPEED_FAST = 4.3;
-const G_REACH = 1.75;
-const G_REACH_SLOW = 2.4;
-const G_REACH_FAST = 1.45;
-
 type OrchardPhase = 'explore' | 'waiting' | 'countdown' | 'playing' | 'finished';
 type FruitKind = 'apple' | 'mango' | 'star';
 
@@ -216,6 +209,8 @@ export class OrchardLevel implements Level {
   private gStandZ = 0;
   private regrowTimers: number[] = [];
   private frozenGiraffe = false;
+  /** Test only: a kinematic stand-in for the child (see the `botMatch` hook). */
+  private botPos: THREE.Vector3 | null = null;
   private gState: 'walk' | 'reach' = 'walk';
   private gReachT = 0;
   private gReachDur = 1.4;
@@ -339,6 +334,64 @@ export class OrchardLevel implements Level {
         /** Test: run the gameplay step for this many seconds at once (the headless renderer is too slow to wait in real time). */
         simulate: (sec: number) => {
           for (let t = 0; t < sec; t += 1 / 60) this.fixedUpdate(1 / 60);
+        },
+        /**
+         * Test: plays a whole round with a simple model of a child (flies/walks straight to the nearest fruit at `speed` m/s,
+         * thinks `think` s before each new target). `idle` stands still. Returns the final score.
+         */
+        botMatch: (prof: { speed: number; think: number; stars: boolean; idle?: boolean }) => {
+          const pos = new THREE.Vector3(0, 0.6, 5.5);
+          this.botPos = pos;
+          // Fixed random numbers during the simulated round (regrowing fruit, order kind) so the result is repeatable.
+          const realRandom = Math.random;
+          let rs = 987654321;
+          Math.random = () => {
+            rs = (Math.imul(rs, 1664525) + 1013904223) >>> 0;
+            return rs / 4294967296;
+          };
+          let tgt = -1;
+          let thinkT = prof.think;
+          const dt = 1 / 60;
+          let guard = 0;
+          while (this.phase === 'playing' && !this.finishing && guard++ < 60 * 120) {
+            if (!prof.idle) {
+              if (tgt < 0 || !this.fruits[tgt].active) {
+                tgt = -1;
+                thinkT -= dt;
+                if (thinkT <= 0) {
+                  let best = Infinity;
+                  for (let i = 0; i < this.fruits.length; i++) {
+                    const f = this.fruits[i];
+                    if (!f.active) continue;
+                    let c = Math.hypot(f.x - pos.x, f.y - pos.y, f.z - pos.z);
+                    if (prof.stars && f.kind === 'star') c -= 4;
+                    if (prof.stars && this.orderKind && f.kind === this.orderKind) c -= 2;
+                    if (c < best) {
+                      best = c;
+                      tgt = i;
+                    }
+                  }
+                  thinkT = prof.think;
+                }
+              } else {
+                const f = this.fruits[tgt];
+                const dx = f.x - pos.x;
+                const dy = f.y - pos.y;
+                const dz = f.z - pos.z;
+                const d = Math.hypot(dx, dy, dz);
+                if (d > 1.5) {
+                  const k = Math.min(1, (prof.speed * dt) / d);
+                  pos.x += dx * k;
+                  pos.y += dy * k;
+                  pos.z += dz * k;
+                }
+              }
+            }
+            this.fixedUpdate(dt);
+          }
+          this.botPos = null;
+          Math.random = realRandom;
+          return { player: this.playerScore, giraffe: this.giraffeScore, phase: this.phase };
         },
         freezeGiraffe: (on: boolean) => {
           this.frozenGiraffe = on;
@@ -946,7 +999,8 @@ export class OrchardLevel implements Level {
       let cost = Math.sqrt(gx * gx + gz * gz);
       const px = f.x - this.pPos.x;
       const pz = f.z - this.pPos.z;
-      if (px * px + pz * pz < 36) cost -= 2.5;
+      if (px * px + pz * pz < GiraffeRival.contestRadius * GiraffeRival.contestRadius) cost -= GiraffeRival.contestBonus;
+      if (f.kind === 'star') cost -= GiraffeRival.starBonus;
       if (cost < bestCost) {
         bestCost = cost;
         best = f;
@@ -976,11 +1030,12 @@ export class OrchardLevel implements Level {
         const dx = this.gStandX - this.gX;
         const dz = this.gStandZ - this.gZ;
         const dist = Math.hypot(dx, dz);
-        const speed = lead > 2 ? G_SPEED_SLOW : lead < -3 ? G_SPEED_FAST : G_SPEED;
+        const mood = giraffeMood(lead);
+        const speed = GiraffeRival.speed * mood;
         if (dist < 0.5) {
           this.gState = 'reach';
           this.gReachT = 0;
-          this.gReachDur = lead > 2 ? G_REACH_SLOW : lead < -3 ? G_REACH_FAST : G_REACH;
+          this.gReachDur = GiraffeRival.reach / mood;
           this.gSpeed = 0;
           this.gYaw = Math.atan2(tgt.x - this.gX, tgt.z - this.gZ);
         } else {
@@ -1110,7 +1165,7 @@ export class OrchardLevel implements Level {
 
     this.updateOrder(dt);
 
-    this.pPos.copy(this.ctx.player.position);
+    this.pPos.copy(this.botPos ?? this.ctx.player.position);
     for (let i = 0; i < this.fruits.length; i++) {
       const f = this.fruits[i];
       if (!f.active) {

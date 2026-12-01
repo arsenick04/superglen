@@ -10,6 +10,7 @@ import { leaveSharkSwim, sharkStoryMode } from '../progress';
 import { addOverheadBunting } from './SavanaAssets';
 import { buildCoconutPalm, makeOceanWaterTextures } from './BeachAssets';
 import { SharkModel } from './SharkModel';
+import { HitPenalty, SharkRival, rivalBandSpeed } from '../../config/miniRivals';
 import './shark.css';
 
 const LANES = [-2.5, 0, 2.5] as const;
@@ -17,9 +18,9 @@ const TRACK_LEN = 640;
 const TRACK_HALF_W = 4.6;
 const BASE_SPEED = 9.2;
 const BUBBLE_SPEED_EXTRA = 3.2;
-const SUPER_TURBO_EXTRA = 4.0;
+const SUPER_TURBO_EXTRA = 5.0;
 const GATE_FOCUS_MULT = 0.66;
-const STUMBLE_MULT = 0.64;
+const STUMBLE_MULT = HitPenalty.mult;
 const JUMP_VEL = 10.6;
 const DOLPHIN_JUMP_VEL = 14.8;
 const GRAVITY = 27.0;
@@ -237,6 +238,16 @@ export class SharkSwimLevel implements Level {
   private sharkZ = 0;
   private sharkFinishT = 0;
   private sharkLaneCooldown = 0;
+  /** Rival AI (see config/miniRivals.ts): sprint clocks, dive, trips, per-obstacle plan (0 undecided, 1 handles it, 2 misjudges, 3 tripped). */
+  private rivalBurstT = 0;
+  private rivalBurstTimer = 6;
+  private rivalStumbleT = 0;
+  private sharkDiveT = 0;
+  private rivalPlan = new Uint8Array(0);
+  private rivalSeed = 1;
+  private rivalSide = 0;
+  private rivalNoteCool = 0;
+  private sharkSpeedNow = 9.3;
 
   // Swipe / gamepad state
   private swipeId: number | null = null;
@@ -361,6 +372,10 @@ export class SharkSwimLevel implements Level {
           playerY: Math.round(this.playerY * 100) / 100,
           playerZ: Math.round(this.playerZ * 100) / 100,
           sharkZ: Math.round(this.sharkZ * 100) / 100,
+          sharkFinishT: Math.round(this.sharkFinishT * 100) / 100,
+          stumbleT: Math.round(this.stumbleT * 100) / 100,
+          obstacles: this.obstacles.map((o) => ({ kind: o.kind, lane: o.lane, z: o.z, hit: o.hit })),
+          items: this.items.map((it) => ({ kind: it.kind, lane: it.lane, z: it.z, used: it.used })),
           elapsed: Math.round(this.elapsed * 100) / 100,
           bubbleT: Math.round(this.bubbleT * 100) / 100,
           diveT: Math.round(this.diveT * 100) / 100,
@@ -707,10 +722,18 @@ export class SharkSwimLevel implements Level {
     addRope(1, -614); addCoin(1, -614, -0.35); addCoin(1, -622); addCoin(1, -628);
 
     // 5 Kid-friendly "Gerbang Pintar Inggris" (ONE..TEN) gates!
+    // Test runs (headless difficulty simulations) get a fixed gate layout; real play is random.
+    let courseSeed = 20240607;
+    const courseRand = (window as unknown as { __SG_TEST?: boolean }).__SG_TEST === true
+      ? (): number => {
+          courseSeed = (Math.imul(courseSeed, 1664525) + 1013904223) >>> 0;
+          return courseSeed / 4294967296;
+        }
+      : Math.random;
     const shuffle = <T>(arr: readonly T[]): T[] => {
       const a = [...arr];
       for (let i = a.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor(courseRand() * (i + 1));
         const tmp = a[i];
         a[i] = a[j];
         a[j] = tmp;
@@ -728,10 +751,10 @@ export class SharkSwimLevel implements Level {
     for (let gi = 0; gi < gateZs.length; gi++) {
       const z = gateZs[gi];
       const prompt = gi < 2 ? easyPool[gi] : nextPool[gi - 2];
-      const correctLane = Math.floor(Math.random() * 3);
+      const correctLane = Math.floor(courseRand() * 3);
       const wrong = new Set<number>();
       while (wrong.size < 2) {
-        const delta = (Math.random() < 0.5 ? -1 : 1) * (1 + Math.floor(Math.random() * 2));
+        const delta = (courseRand() < 0.5 ? -1 : 1) * (1 + Math.floor(courseRand() * 2));
         const cand = Math.max(1, Math.min(10, prompt.ans + delta));
         if (cand !== prompt.ans) wrong.add(cand);
       }
@@ -1065,9 +1088,18 @@ export class SharkSwimLevel implements Level {
     this.sharkX = LANES[2];
     this.sharkY = 0;
     this.sharkVy = 0;
-    this.sharkZ = 0;
+    this.sharkZ = -SharkRival.startLead;
     this.sharkFinishT = 0;
     this.sharkLaneCooldown = 0;
+    this.rivalBurstT = 0;
+    this.rivalBurstTimer = SharkRival.burstEvery * 0.45;
+    this.rivalStumbleT = 0;
+    this.sharkDiveT = 0;
+    this.rivalPlan = new Uint8Array(this.obstacles.length);
+    this.rivalSeed = (window as unknown as { __SG_TEST?: boolean }).__SG_TEST === true ? 12345 : (Math.random() * 2147483647) | 1;
+    this.rivalSide = 0;
+    this.rivalNoteCool = 0;
+    this.sharkSpeedNow = SharkRival.pace;
 
     for (const o of this.obstacles) {
       o.hit = false;
@@ -1382,7 +1414,7 @@ export class SharkSwimLevel implements Level {
       if (collided) {
         o.hit = true;
         o.mesh.visible = false;
-        this.stumbleT = 0.55;
+        this.stumbleT = HitPenalty.dur;
         this.invulnT = 1.1;
         this.turboT = 0;
         this.ctx.sfx.thump();
@@ -1443,17 +1475,40 @@ export class SharkSwimLevel implements Level {
     }
   }
 
+  private rivalRand(): number {
+    this.rivalSeed = (Math.imul(this.rivalSeed, 1664525) + 1013904223) >>> 0;
+    return this.rivalSeed / 4294967296;
+  }
+
   private stepShark(dt: number): void {
+    const R = SharkRival;
     if (this.sharkLaneCooldown > 0) this.sharkLaneCooldown -= dt;
+    if (this.rivalStumbleT > 0) this.rivalStumbleT -= dt;
+    if (this.rivalNoteCool > 0) this.rivalNoteCool -= dt;
+    if (this.sharkDiveT > 0) this.sharkDiveT -= dt;
 
     let hazardFloat = false;
     let hazardReef = false;
+    let hazardRope = false;
     for (let i = 0; i < this.obstacles.length; i++) {
       const o = this.obstacles[i];
       const ahead = this.sharkZ - o.z;
-      if (ahead > 0 && ahead < 6.5 && o.lane === this.sharkLane) {
+      if (o.lane !== this.sharkLane || ahead > 6.5 || ahead < -0.6) continue;
+      if (this.rivalPlan[i] === 0) this.rivalPlan[i] = this.rivalRand() < R.stumbleChance ? 2 : 1;
+      if (this.rivalPlan[i] === 2) {
+        // Misjudged it: swims straight in and gets bonked (dizzy stars); the child can catch up.
+        const hit = o.kind === 'float' ? this.sharkY < 0.55 && this.sharkY > -0.45 : o.kind === 'rope' ? this.sharkY > -0.42 && this.sharkY < 2.2 : this.sharkY < 1.95;
+        if (ahead < 0.6 && hit) {
+          this.rivalPlan[i] = 3;
+          this.rivalStumbleT = R.stumbleDur;
+          this.ctx.fx.stars.show(this.shark.root.position, 0.8, 0.6);
+        }
+        continue;
+      }
+      if (this.rivalPlan[i] === 1 && ahead > 0) {
         if (o.kind === 'float') hazardFloat = true;
         else if (o.kind === 'reef') hazardReef = true;
+        else if (ahead < 4.8) hazardRope = true;
       }
     }
     if (hazardReef && this.sharkLaneCooldown <= 0) {
@@ -1466,15 +1521,48 @@ export class SharkSwimLevel implements Level {
           break;
         }
       }
-    } else if (hazardFloat && this.sharkY <= 0.02) {
+    } else if (hazardFloat && this.sharkY <= 0.02 && this.sharkY > -0.1) {
       this.sharkVy = 9.0;
     }
+    // Ropes: the shark dives under them like the child does (same dive time).
+    if (hazardRope && this.sharkDiveT <= 0.2) this.sharkDiveT = DIVE_DUR;
 
-    const diff = this.playerZ - this.sharkZ;
-    let sSpeed = 9.0;
-    if (diff > 9) sSpeed = 7.4;
-    else if (diff < -10) sSpeed = 10.4;
-    if (this.gateFocus) sSpeed *= 0.72;
+    // Speed: rubber band around the child (catches up when behind, eases a little when far ahead) + bubble turbo + gate hesitation.
+    const lead = this.sharkZ - this.playerZ; // metres the child is ahead
+    let sSpeed = rivalBandSpeed(R, lead);
+    if (this.rivalBurstT > 0) {
+      this.rivalBurstT -= dt;
+      sSpeed += R.burstExtra;
+      this.ctx.fx.sparkles.burst(this.sharkX, 0.2, this.sharkZ + 1.0, 1, 0.9, 0x72efdd, { life: 0.4, up: 0.8, gravity: -0.5 });
+    } else {
+      this.rivalBurstTimer -= dt;
+      if (this.rivalBurstTimer <= 0) {
+        this.rivalBurstTimer = R.burstEvery * (0.7 + 0.6 * this.rivalRand());
+        if (lead > -R.burstMaxAhead) {
+          this.rivalBurstT = R.burstDur;
+          if (this.toastTimer <= 0) this.showToast('Hiu Biru gelembung turbo! 🫧', 'oops');
+        }
+      }
+    }
+    for (let i = 0; i < this.gates.length; i++) {
+      const dz = this.sharkZ - this.gates[i].z;
+      if (dz > 0 && dz < R.gateSlowDist) {
+        sSpeed *= R.gateSlowMult;
+        break;
+      }
+    }
+    if (this.rivalStumbleT > 0) sSpeed *= R.stumbleMult;
+    this.sharkSpeedNow = sSpeed;
+
+    // Overtake notes (with hysteresis) so the child feels the race.
+    const side = lead > 4 ? 1 : lead < -4 ? -1 : this.rivalSide;
+    if (side !== this.rivalSide) {
+      if (this.rivalSide !== 0 && this.rivalNoteCool <= 0 && this.toastTimer <= 0) {
+        this.showToast(side === 1 ? 'Kamu menyalip Hiu Biru! 🏁' : 'Hiu Biru menyalip! Ayo kejar! 🦈', side === 1 ? 'good' : 'oops');
+        this.rivalNoteCool = 5;
+      }
+      this.rivalSide = side;
+    }
 
     this.sharkZ -= sSpeed * dt;
     if (this.sharkZ <= -TRACK_LEN && this.sharkFinishT === 0) {
@@ -1482,13 +1570,16 @@ export class SharkSwimLevel implements Level {
     }
 
     this.sharkX += (LANES[this.sharkLane] - this.sharkX) * (1 - Math.exp(-10 * dt));
-    if (this.sharkY > 0 || this.sharkVy > 0) {
+    if (this.sharkY > 0.02 || this.sharkVy > 0) {
       this.sharkY += this.sharkVy * dt;
       this.sharkVy -= GRAVITY * dt;
       if (this.sharkY < 0) {
         this.sharkY = 0;
         this.sharkVy = 0;
       }
+    } else {
+      const ty = this.sharkDiveT > 0 ? DIVE_Y : 0;
+      this.sharkY += (ty - this.sharkY) * (1 - Math.exp(-14 * dt));
     }
     this.shark.root.position.set(this.sharkX, -0.22 + this.sharkY, this.sharkZ);
   }
@@ -1569,7 +1660,7 @@ export class SharkSwimLevel implements Level {
     }
 
     if (this.phase === 'swimming') {
-      this.shark.updateSwim(dt, 10.5, this.sharkY);
+      this.shark.updateSwim(dt, 10.5 * Math.max(0.85, Math.min(1.4, this.sharkSpeedNow / SharkRival.pace)), Math.max(0, this.sharkY));
       this.timerEl.textContent = fmtSec(this.elapsed);
       const gp = Math.max(0, Math.min(1, -this.playerZ / TRACK_LEN));
       const sp = Math.max(0, Math.min(1, -this.sharkZ / TRACK_LEN));
