@@ -16,6 +16,8 @@ import type { Category } from '../../quiz/types';
 import { FRIENDS, ZooFriend, type FriendDef } from './ZooFriends';
 import { makeParkGrassTexture, makeSignAtlas, ZooParts } from './ZooAssets';
 import { ZooHearts, ZooUI } from './ZooUI';
+import { PondSwim } from './PondSwim';
+import { ZooGames } from './ZooGames';
 
 const ARRIVE = { x: 0, y: 0, z: 27.5, yaw: Math.PI } as const;
 const GATE = { x: 0, z: 33.5 } as const;
@@ -75,6 +77,8 @@ export class ZooLevel implements Level {
   private guideBannerEl: HTMLDivElement | null = null;
   private ring: THREE.Mesh | null = null;
   private shark: ZooFriend | null = null;
+  private swim!: PondSwim;
+  private games!: ZooGames;
   private busy = false;
   private time = 0;
   private greet = 0;
@@ -143,6 +147,8 @@ export class ZooLevel implements Level {
     this.buildPark(ctx);
     this.buildPeople(ctx);
     this.buildFriends(ctx);
+    this.swim = new PondSwim(ctx, () => this.busy || this.party === 'running', this.disposables);
+    this.games = new ZooGames(ctx, { friends: this.friends, swim: this.swim, isBusy: () => this.busy || this.party === 'running', disposables: this.disposables });
     this.buildInteractions(ctx);
 
     this.ui = new ZooUI(ctx.ui);
@@ -172,6 +178,7 @@ export class ZooLevel implements Level {
       this.guideBannerEl = null;
       this.ui.dispose();
       this.hearts.dispose();
+      this.games.dispose();
       this.aara.dispose();
       for (const f of this.friends) f.dispose();
       this.friends = [];
@@ -189,7 +196,12 @@ export class ZooLevel implements Level {
 
   private buildPhysicsShell(ctx: LevelContext): void {
     const p = ctx.physics;
-    p.addFixedCuboid({ x: 52, y: 0.5, z: 52 }, { x: 0, y: -0.5, z: 0 });
+    // Ground in four slabs around the pond hole (x +-12.85, z -33.5 .. -19); a safety floor far under the water (the swimmer never reaches it).
+    p.addFixedCuboid({ x: 19.575, y: 0.5, z: 52 }, { x: -32.425, y: -0.5, z: 0 });
+    p.addFixedCuboid({ x: 19.575, y: 0.5, z: 52 }, { x: 32.425, y: -0.5, z: 0 });
+    p.addFixedCuboid({ x: 12.85, y: 0.5, z: 35.5 }, { x: 0, y: -0.5, z: 16.5 });
+    p.addFixedCuboid({ x: 12.85, y: 0.5, z: 9.25 }, { x: 0, y: -0.5, z: -42.75 });
+    p.addFixedCuboid({ x: 12.85, y: 0.5, z: 7.25 }, { x: 0, y: -2.2, z: -26.25 });
     // Tall park walls (the hedges and trees of the edge hide them).
     p.addFixedCuboid({ x: 0.5, y: 6, z: 40 }, { x: -40.5, y: 6, z: 0 });
     p.addFixedCuboid({ x: 0.5, y: 6, z: 40 }, { x: 40.5, y: 6, z: 0 });
@@ -285,8 +297,22 @@ export class ZooLevel implements Level {
   private buildPark(ctx: LevelContext): void {
     const root = ctx.root;
     // Ground: a soft meadow.
-    const grassTex = this.track(makeParkGrassTexture(44, 40));
-    const groundGeo = this.track(new THREE.PlaneGeometry(264, 240));
+    // The meadow is one shape with a rectangular hole where the pond basin is (uv = world metres; 1 tile per 6 m).
+    const grassTex = this.track(makeParkGrassTexture(1 / 6, 1 / 6));
+    const gShape = new THREE.Shape();
+    gShape.moveTo(-132, -120);
+    gShape.lineTo(132, -120);
+    gShape.lineTo(132, 120);
+    gShape.lineTo(-132, 120);
+    gShape.closePath();
+    const hole = new THREE.Path();
+    hole.moveTo(-12.85, 19);
+    hole.lineTo(-12.85, 33.5);
+    hole.lineTo(12.85, 33.5);
+    hole.lineTo(12.85, 19);
+    hole.closePath();
+    gShape.holes.push(hole);
+    const groundGeo = this.track(new THREE.ShapeGeometry(gShape));
     groundGeo.rotateX(-Math.PI / 2);
     const ground = new THREE.Mesh(groundGeo, this.track(new THREE.MeshStandardMaterial({ map: grassTex, roughness: 0.95 })));
     ground.position.y = 0;
@@ -344,11 +370,17 @@ export class ZooLevel implements Level {
     this.waterBump = this.track(wBump);
     const pondGeo = this.track(new THREE.PlaneGeometry(24, 14));
     pondGeo.rotateX(-Math.PI / 2);
-    const pondMat = this.track(new THREE.MeshStandardMaterial({ map: wMap, bumpMap: wBump, bumpScale: 0.05, roughness: 0.16, metalness: 0.1, color: 0xbfeaff }));
+    const pondMat = this.track(new THREE.MeshStandardMaterial({ map: wMap, bumpMap: wBump, bumpScale: 0.05, roughness: 0.16, metalness: 0.1, color: 0xbfeaff, transparent: true, opacity: 0.74, depthWrite: false }));
     const pond = new THREE.Mesh(pondGeo, pondMat);
     pond.position.set(0, 0.06, -26);
     pond.receiveShadow = Quality.shadows;
+    pond.renderOrder = 2;
     root.add(pond);
+    // The basin under the clear water: sandy floor and walls (a box seen from inside; its open top is culled), 1.5 m deep.
+    const basinGeo = this.track(new THREE.BoxGeometry(25.7, 1.5, 14.5));
+    const basin = new THREE.Mesh(basinGeo, this.track(new THREE.MeshStandardMaterial({ color: 0xe6d6a2, roughness: 0.95, side: THREE.BackSide })));
+    basin.position.set(0, -0.75, -26.25);
+    root.add(basin);
     const STONE = 0xc4b79c;
     L.push({ g: new THREE.BoxGeometry(25, 0.3, 0.9), c: STONE, p: [0, 0.14, -33.1] });
     L.push({ g: new THREE.BoxGeometry(0.9, 0.3, 14.9), c: STONE, p: [-12.4, 0.14, -26] });
@@ -526,7 +558,7 @@ export class ZooLevel implements Level {
         radius: def.spot.r,
         icon: 'talk',
         promptHeight: def.id === 'jerapah' ? 3.2 : 2.1,
-        enabled: () => !this.busy && this.party !== 'running',
+        enabled: () => !this.busy && this.party !== 'running' && !this.swim.swimming && !this.games.engaged,
         onInteract: () => this.meetFriend(i),
       });
     });
@@ -538,7 +570,7 @@ export class ZooLevel implements Level {
         radius: 2.4,
         icon: 'press',
         promptHeight: 2.0,
-        enabled: () => !this.busy && this.party !== 'running',
+        enabled: () => !this.busy && this.party !== 'running' && !this.swim.swimming && !this.games.engaged,
         onInteract: () => this.runStation(i),
       });
     });
@@ -672,6 +704,7 @@ export class ZooLevel implements Level {
         ctx.game.setControlsEnabled(true);
         if (ok) {
           friend.cheer(3);
+          friend.eat(2.6);
           this.burstHearts(friend, 8);
           ctx.sfx.coin();
           this.feed |= bit;
@@ -806,8 +839,19 @@ export class ZooLevel implements Level {
       stations: () => STATIONS.map((s) => ({ category: s.category, x: s.x, z: s.z, yaw: s.yaw })),
       state: () => ({ greet: bits(this.greet), feed: bits(this.feed), quiz: bits(this.quiz), party: this.party, busy: this.busy, story: this.storyOn, card: this.ui.cardOpen, correct: this.ui.correctIndex }),
       pick: (i: number) => this.ui.pick(i),
+      swim: () => ({ swimming: this.swim.swimming, climbing: this.swim.climbing, x: this.swim.sx, y: this.swim.sy, z: this.swim.sz, yaw: this.swim.yaw, entered: this.swim.entered, exited: this.swim.exited, k: ctx.game.debugInfo.swim, shark: { x: this.shark?.x ?? 0, z: this.shark?.z ?? 0, swimming: this.shark?.swimming ?? false, escort: this.shark?.escort.on ?? false, attend: this.shark?.attend ?? false } }),
+      forceDive: (v: boolean | null) => { this.swim.forced = v; },
+      swimWarp: (x: number, y: number, z: number) => this.swim.warp(x, y, z),
+      game: (id: 'bola' | 'renang' | 'bulu') => this.games.start(id),
+      gameInfo: () => this.games.info(),
+      gameEnd: (again: boolean) => this.games.pressEnd(again),
+      gameAbort: () => this.games.abort(),
       save: () => ctx.save.data.bab12,
     };
+  }
+
+  fixedUpdate(dt: number): void {
+    this.swim.fixedUpdate(dt);
   }
 
   // ---- Frame ---------------------------------------------------------------------------------------------------------------
@@ -830,7 +874,17 @@ export class ZooLevel implements Level {
     if (shark) {
       const dx = p.x - DOCK_END.x;
       const dz = p.z - DOCK_END.z;
-      shark.attend = this.party !== 'running' && dx * dx + dz * dz < 64;
+      shark.attend = this.party !== 'running' && !this.swim.swimming && dx * dx + dz * dz < 64;
+      shark.escort.on = this.swim.swimming && this.party !== 'running';
+      shark.escort.x = this.swim.sx;
+      shark.escort.z = this.swim.sz;
+      shark.escort.yaw = this.swim.yaw;
+    }
+    // The animals look at the child when it is near.
+    for (let i = 0; i < this.friends.length; i++) {
+      const f = this.friends[i];
+      const near = Math.hypot(f.x - p.x, f.z - p.z) < 9;
+      f.watch(p.x, p.z, near);
     }
     for (let i = 0; i < this.friends.length; i++) this.friends[i].update(dt);
     if (this.ring && shark) {
@@ -843,6 +897,8 @@ export class ZooLevel implements Level {
         this.ring.scale.set(k, 1, k);
       }
     }
+    this.swim.update(dt);
+    this.games.update(dt);
     this.hearts.update(dt);
     this.aara.update(dt);
     this.nino.update(dt);

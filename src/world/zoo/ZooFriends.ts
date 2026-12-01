@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { enemyModels, type EnemyId } from '../kota/EnemyModels';
-import { camoBallGeo } from '../kota/SnakeBoss';
 import { CheetahModel } from '../minigames/CheetahModel';
 import { GiraffeModel } from '../minigames/GiraffeModel';
 import { SharkModel } from '../minigames/SharkModel';
+import { makeNeckSway, makePoseRig, neckOffset, type NeckSway, type PoseConfig, type PoseRig } from './AnimalPose';
 
 export type FriendId = 'curut' | 'ular' | 'rakus' | 'elang' | 'gorila' | 'cheetah' | 'jerapah' | 'hiu';
 
@@ -122,14 +122,26 @@ function turnToward(a: number, b: number, k: number): number {
 interface StaticSpec {
   model: EnemyId;
   height: number;
+  pose?: PoseConfig;
 }
 
+/** Region weights of the static (T-pose / wings-up) meshes, in fractions of the model height (see AnimalPose). */
 const STATIC: Partial<Record<FriendId, StaticSpec>> = {
-  curut: { model: 'curut_cemberut', height: 1.25 },
-  rakus: { model: 'tikus_rakus', height: 1.7 },
-  elang: { model: 'elang_belang', height: 1.6 },
-  gorila: { model: 'gorilla_gembira', height: 2.05 },
+  curut: { model: 'curut_cemberut', height: 1.25, pose: { head: { py: 0.72, pz: 0.04, band: 0.08, maxX: 0.3 } } },
+  rakus: { model: 'tikus_rakus', height: 1.7, pose: { head: { py: 0.8, pz: 0.08, band: 0.08, maxX: 0.2 } } },
+  elang: {
+    model: 'elang_belang',
+    height: 1.6,
+    pose: { arm: { px: 0.1, py: 0.55, x0: 0.16, x1: 0.3, y0: 0.38, y1: 0.5 }, head: { py: 0.6, pz: 0.1, band: 0.1, maxX: 0.15 } },
+  },
+  gorila: {
+    model: 'gorilla_gembira',
+    height: 2.05,
+    pose: { arm: { px: 0.224, py: 0.69, x0: 0.224, x1: 0.396, y0: 0.28, y1: 0.48 }, head: { py: 0.84, pz: 0, band: 0.06, maxX: 0.12 } },
+  },
 };
+
+const SNAKE_H = 2.3;
 
 /**
  * One animal of the zoo: its model (an owner's static GLB, the snake chain, or a rigged Part 2 figure), a gentle idle, a happy
@@ -141,7 +153,17 @@ export class ZooFriend {
   readonly group = new THREE.Group();
   private readonly body = new THREE.Group();
   private mesh: THREE.Mesh | null = null;
-  private head: THREE.Mesh | null = null;
+  private rig: PoseRig | null = null;
+  private neck: NeckSway | null = null;
+  private tongue: THREE.Group | null = null;
+  private snakeAsked = false;
+  private eatLeft = 0;
+  private lookX = 0;
+  private lookZ = 0;
+  private lookOn = false;
+  private headYaw = 0;
+  private dropV = 1;
+  private readonly tv = new THREE.Vector3();
   private cheetah: CheetahModel | null = null;
   private giraffe: GiraffeModel | null = null;
   private shark: SharkModel | null = null;
@@ -163,7 +185,6 @@ export class ZooFriend {
   private toX = 0;
   private toZ = 0;
   private toY = 0;
-  private headBase = 0.3 + 8 * 0.1 + 0.3;
   private partyX = 0;
   private partyZ = 0;
   private partyYaw = 0;
@@ -214,37 +235,7 @@ export class ZooFriend {
     if (this.built) return;
     const id = this.def.id;
     if (id === 'ular') {
-      if (!enemyModels.has('ular_melar_head')) {
-        if (enemyModels.failed.includes('ular_melar_head')) this.buildFallback(0x58b86a, 1.1);
-        return;
-      }
-      const head = enemyModels.geometry('ular_melar_head', 1.05, true);
-      const mat = enemyModels.material('ular_melar_head');
-      if (!head || !mat) return;
-      this.track(head);
-      const ball = this.track(camoBallGeo());
-      const coilMat = this.track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }));
-      const N = 8;
-      const inst = new THREE.InstancedMesh(ball, coilMat, N);
-      const m = new THREE.Matrix4();
-      const q = new THREE.Quaternion();
-      const p = new THREE.Vector3();
-      const s = new THREE.Vector3();
-      for (let i = 0; i < N; i++) {
-        const a = i * 0.95 + 0.4;
-        const r = 0.62 * (1 - i * 0.04);
-        const rad = 0.3 * (1 - i * 0.03);
-        p.set(Math.cos(a) * r, rad + i * 0.1, Math.sin(a) * r);
-        s.setScalar(rad);
-        m.compose(p, q, s);
-        inst.setMatrixAt(i, m);
-      }
-      inst.instanceMatrix.needsUpdate = true;
-      this.body.add(inst);
-      this.head = new THREE.Mesh(head, mat);
-      this.head.position.set(0, 0.3 + N * 0.1 + 0.3, 0.12);
-      this.body.add(this.head);
-      this.built = true;
+      this.buildSnake();
       return;
     }
     const spec = STATIC[id];
@@ -257,9 +248,65 @@ export class ZooFriend {
     const mat = enemyModels.material(spec.model);
     if (!geo || !mat) return;
     this.track(geo);
+    let useMat: THREE.Material = mat;
+    if (spec.pose) {
+      // Own copy of the material: the pose shader must not touch the models the city fights use.
+      const own = this.track(mat.clone());
+      this.rig = makePoseRig(geo, own, spec.height, spec.pose, id);
+      useMat = own;
+      this.initRig();
+    }
+    this.mesh = new THREE.Mesh(geo, useMat);
+    this.mesh.castShadow = false;
+    this.body.add(this.mesh);
+    this.built = true;
+  }
+
+  private initRig(): void {
+    const r = this.rig;
+    if (!r) return;
+    if (this.def.id === 'gorila') r.drop.value = this.dropV = 1.0;
+    if (this.def.id === 'elang') {
+      r.drop.value = 1.35;
+      r.shrink.value = 0.3;
+      r.sweep.value = 0.5;
+    }
+  }
+
+  /** The coiled Ular Melar: the owner's full-body model (matches art/reference/enemies/ular_melar.jpg), neck swaying, tongue flicking. */
+  private buildSnake(): void {
+    if (!enemyModels.has('ular_melar')) {
+      if (!this.snakeAsked) {
+        this.snakeAsked = true;
+        void enemyModels.extra('ular_melar');
+      }
+      if (enemyModels.failed.includes('ular_melar')) this.buildFallback(0x58b86a, 1.1);
+      return;
+    }
+    const geo = enemyModels.geometry('ular_melar', SNAKE_H);
+    const src = enemyModels.material('ular_melar');
+    if (!geo || !src) return;
+    this.track(geo);
+    const mat = this.track(src.clone());
+    this.neck = makeNeckSway(mat, SNAKE_H);
     this.mesh = new THREE.Mesh(geo, mat);
     this.mesh.castShadow = false;
     this.body.add(this.mesh);
+    // Forked tongue at the mouth (a flick every few seconds).
+    const g = new THREE.Group();
+    const tm = this.track(new THREE.MeshBasicMaterial({ color: 0xd9577a }));
+    const stem = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.014, 0.01, 0.12)), tm);
+    stem.position.z = 0.06;
+    const f1 = new THREE.Mesh(this.track(new THREE.BoxGeometry(0.009, 0.008, 0.05)), tm);
+    f1.position.set(-0.012, 0, 0.14);
+    f1.rotation.y = 0.45;
+    const f2 = f1.clone();
+    f2.position.x = 0.012;
+    f2.rotation.y = -0.45;
+    g.add(stem, f1, f2);
+    g.visible = false;
+    this.tongue = g;
+    this.body.add(g);
     this.built = true;
   }
 
@@ -305,16 +352,42 @@ export class ZooFriend {
     this.cheerLeft = Math.max(this.cheerLeft, secs);
   }
 
+  /** Happy chewing / nodding for a few seconds (after a snack). */
+  eat(secs: number): void {
+    this.eatLeft = Math.max(this.eatLeft, secs);
+  }
+
+  /** The animal looks toward the child (world x / z) while `on`; otherwise it looks around by itself. */
+  watch(x: number, z: number, on: boolean): void {
+    this.lookX = x;
+    this.lookZ = z;
+    this.lookOn = on;
+  }
+
   /** World position of the head area (for hearts). */
   headWorld(out: THREE.Vector3): THREE.Vector3 {
-    const h = this.def.id === 'jerapah' ? 3.6 : this.def.id === 'gorila' ? 2.2 : this.def.id === 'ular' ? 1.6 : 1.8;
+    const h = this.def.id === 'jerapah' ? 3.6 : this.def.id === 'gorila' ? 2.2 : this.def.id === 'ular' ? 2.4 : 1.8;
     return out.set(this.px, this.py + h, this.pz);
   }
 
-  /** The shark only: true while the child is at the dock (it swims over and stands up to say hello). */
+  /** Current world position of the animal (x, z) for games and tests. */
+  get x(): number {
+    return this.px;
+  }
+
+  get z(): number {
+    return this.pz;
+  }
+
+  /** The shark only: true while the child is at the dock (it swims over and treads water beside it to say hello). */
   attend = false;
-  /** The shark only: true while it is in prone swim pose. */
+  /** The shark only: true while it is in prone swim pose (always, while it is in the pond). */
   swimming = false;
+  /** The shark only: swim beside the child (world x, z, yaw of the child) while `on`. */
+  escort = { on: false, x: 0, z: 0, yaw: 0 };
+  /** The shark only: swim to this point (the race route) instead of the lap; `speed` m/s. null = free. */
+  goal: { x: number; z: number; speed: number } | null = null;
+  private swimSpeed = 0;
 
   update(dt: number): void {
     this.t += dt;
@@ -324,7 +397,7 @@ export class ZooFriend {
       if (this.recheck <= 0) {
         this.recheck = 0.5;
         this.tryBuild();
-        if (!this.built && this.waited > 8) this.buildFallback(0x9a7b5a, 1.4);
+        if (!this.built && this.waited > (this.def.id === 'ular' ? 14 : 8)) this.buildFallback(0x9a7b5a, 1.4);
       }
     }
     const def = this.def;
@@ -352,11 +425,12 @@ export class ZooFriend {
       this.cheerLeft -= dt;
       hop = Math.max(hop, Math.abs(Math.sin(this.t * 8)) * 0.4);
     }
+    if (this.eatLeft > 0) this.eatLeft -= dt;
     const g = this.group;
     g.position.set(this.px, this.py + hop, this.pz);
     g.rotation.y = this.yaw;
 
-    // Gentle idle per model.
+    // Idle life per model.
     const t = this.t;
     const cheerK = this.cheerLeft > 0 ? 1 : 0;
     if (this.cheetah) {
@@ -364,36 +438,116 @@ export class ZooFriend {
     } else if (this.giraffe) {
       this.giraffe.updateIdle(dt);
     } else if (this.shark) {
-      const swim = this.state === 'home' && this.swimming;
-      if (swim) {
-        this.shark.updateSwim(dt, 4.5);
+      if (this.state === 'home' && this.swimming) {
+        this.shark.updateSwim(dt, 0.8 + this.swimSpeed * 1.1);
         this.shark.root.position.y = Math.sin(t * 2.2) * 0.025;
       } else {
         this.shark.updateIdle(dt);
         this.shark.root.position.y = 0;
       }
+    } else if (this.neck && this.mesh) {
+      this.neck.t.value = t;
+      // The snake looks at the child like the rest: the whole coil turns a little toward them.
+      const want = this.lookOn ? this.bearing(this.lookX, this.lookZ) : 0;
+      this.headYaw += (Math.max(-0.7, Math.min(0.7, want)) * 0.6 - this.headYaw) * Math.min(1, dt * 2.5);
+      this.mesh.rotation.y = this.headYaw;
+      const s = 1 + Math.sin(t * 1.9) * 0.006;
+      this.mesh.scale.set(s, 1, s);
+      this.updateTongue(t);
     } else if (this.mesh) {
-      const sc = 1 + Math.sin(t * 2.1) * 0.012 + cheerK * Math.sin(t * 8) * 0.03;
-      this.mesh.scale.set(1 / sc, sc, 1 / sc);
-      this.mesh.rotation.y = Math.sin(t * 0.8 + def.x) * 0.06;
-      this.mesh.rotation.z = def.id === 'elang' ? Math.sin(t * 1.4) * 0.05 : Math.sin(t * 1.3) * 0.02;
-      this.mesh.position.y = def.id === 'elang' ? 0.12 + Math.sin(t * 2.0) * 0.07 : 0;
-    }
-    if (this.head) {
-      this.head.rotation.y = Math.sin(t * 1.2) * 0.35;
-      this.head.rotation.x = Math.sin(t * 0.9) * 0.08;
-      this.head.position.y = this.headBase + Math.sin(t * 1.7) * 0.06;
+      this.idleStatic(dt, t, cheerK);
     }
   }
 
-  /** Hiu Biru at home: swims lazy laps in the pond, or comes to the dock end when the child is there. Returns the wanted yaw. */
+  /** Bearing of (x, z) relative to where the animal faces (radians, -PI..PI). */
+  private bearing(x: number, z: number): number {
+    let d = Math.atan2(x - this.px, z - this.pz) - this.yaw;
+    d = Math.atan2(Math.sin(d), Math.cos(d));
+    return d;
+  }
+
+  private updateTongue(t: number): void {
+    const tg = this.tongue;
+    const nk = this.neck;
+    if (!tg || !nk) return;
+    // Mouth of the model at (0.01, 0.885, 0.315) of the height; it rides on the neck sway.
+    const cyc = (t * 0.55 + 0.3) % 1;
+    const flick = cyc < 0.22 ? Math.sin((cyc / 0.22) * Math.PI) : 0;
+    tg.visible = flick > 0.05;
+    tg.scale.set(1, 1, 0.3 + 0.9 * flick);
+    neckOffset(nk, SNAKE_H, 0.93, this.tv);
+    const ry = this.mesh?.rotation.y ?? 0;
+    const lx = 0.01 * SNAKE_H + this.tv.x;
+    const lz = 0.315 * SNAKE_H + this.tv.z;
+    tg.position.set(lx * Math.cos(ry) + lz * Math.sin(ry), 0.885 * SNAKE_H + this.tv.y, -lx * Math.sin(ry) + lz * Math.cos(ry));
+    tg.rotation.y = ry;
+  }
+
+  /** Breathing, weight shift, head look, arm swing / wing ruffle, happy wiggle and chewing of the static meshes. Nothing allocates. */
+  private idleStatic(dt: number, t: number, cheerK: number): void {
+    const def = this.def;
+    const m = this.mesh as THREE.Mesh;
+    const eat = this.eatLeft > 0 ? 1 : 0;
+    const sc = 1 + Math.sin(t * 2.1) * 0.014 + cheerK * Math.sin(t * 8) * 0.03 + eat * Math.sin(t * 11) * 0.012;
+    m.scale.set(1 / sc, sc, 1 / sc);
+    // Weight shifting from foot to foot, a happy wiggle when cheered.
+    m.rotation.y = Math.sin(t * 0.8 + def.x) * 0.05 + cheerK * Math.sin(t * 6) * 0.12;
+    m.rotation.z = Math.sin(t * 1.1 + def.z) * 0.035 + cheerK * Math.sin(t * 8) * 0.06;
+    m.rotation.x = eat * 0.07 * (0.5 + 0.5 * Math.sin(t * 9));
+    m.position.y = 0;
+    const r = this.rig;
+    if (!r) return;
+    // Head: follows the child when close, otherwise looks around slowly.
+    const idle = Math.sin(t * 0.7 + def.x) * 0.5 + Math.sin(t * 1.9) * 0.12;
+    const want = this.lookOn ? Math.max(-0.85, Math.min(0.85, this.bearing(this.lookX, this.lookZ) - m.rotation.y)) : idle;
+    this.headYaw += (want - this.headYaw) * Math.min(1, dt * 3);
+    r.headYaw.value = this.headYaw;
+    r.headPitch.value = Math.sin(t * 1.3) * 0.05 + cheerK * 0.1 * Math.sin(t * 8) + eat * (0.18 + 0.22 * Math.sin(t * 10));
+    if (def.id === 'gorila') {
+      // Relaxed arms hanging with a slow alternating swing; both arms up and waving when cheered; hands toward the mouth when eating.
+      const target = cheerK ? -0.55 + Math.sin(t * 9) * 0.35 : eat ? 0.6 : 1.02 + Math.sin(t * 1.1) * 0.04;
+      this.dropV += (target - this.dropV) * Math.min(1, dt * (cheerK ? 10 : 5));
+      r.drop.value = this.dropV;
+      r.swing.value = cheerK || eat ? 0 : Math.sin(t * 1.8) * 0.12;
+    } else if (def.id === 'elang') {
+      // Wings folded back, a small ruffle now and then; spread and flapping when cheered.
+      const ruffle = Math.max(0, Math.sin(t * 0.5)) ** 8;
+      const dropT = cheerK ? -0.25 + Math.sin(t * 13) * 0.5 : 1.35 - ruffle * 0.5 + Math.sin(t * 1.6) * 0.03;
+      const sweepT = cheerK ? 0.1 : 0.5 - ruffle * 0.3;
+      this.dropV += (dropT - this.dropV) * Math.min(1, dt * (cheerK ? 14 : 5));
+      r.drop.value = this.dropV;
+      r.sweep.value += (sweepT - r.sweep.value) * Math.min(1, dt * 5);
+      r.shrink.value += ((cheerK ? 0 : 0.3) - r.shrink.value) * Math.min(1, dt * 6);
+    }
+  }
+
+  /**
+   * Hiu Biru at home: always swimming in the pond (prone freestyle). He swims lazy laps, treads water beside the dock when the child is
+   * there, swims beside the child when the child swims, or follows `goal` (the race). Returns the wanted yaw.
+   */
   private pondUpdate(dt: number): number {
     const def = this.def;
     let tx: number;
     let tz: number;
-    if (this.attend) {
-      tx = def.x;
-      tz = def.z;
+    let speed = 4.2;
+    let face: number | null = null;
+    if (this.goal) {
+      tx = this.goal.x;
+      tz = this.goal.z;
+      speed = this.goal.speed;
+    } else if (this.escort.on) {
+      const e = this.escort;
+      const fx = Math.sin(e.yaw);
+      const fz = Math.cos(e.yaw);
+      tx = e.x + fz * 1.9 - fx * 0.2;
+      tz = e.z - fx * 1.9 - fz * 0.2;
+      const d = Math.hypot(tx - this.px, tz - this.pz);
+      speed = Math.min(5.6, 0.8 + d * 2.4);
+      if (d < 0.6) face = e.yaw;
+    } else if (this.attend) {
+      tx = def.x - 0.7;
+      tz = def.z + 1.6;
+      face = def.yaw;
     } else {
       // Next point of the lap (it only advances while the shark is near it, so it never cuts across the dock).
       const d0 = Math.hypot(this.px - (LAP.cx + Math.cos(this.lapA) * LAP.rx), this.pz - (LAP.cz + Math.sin(this.lapA) * LAP.rz));
@@ -404,15 +558,20 @@ export class ZooFriend {
     const dx = tx - this.px;
     const dz = tz - this.pz;
     const d = Math.hypot(dx, dz);
-    if (d > 0.1) {
-      const sp = Math.min(d, 4.2 * dt);
+    this.swimming = true;
+    if (d > 0.15) {
+      const sp = Math.min(d, speed * dt);
       this.px += (dx / d) * sp;
       this.pz += (dz / d) * sp;
-      this.swimming = true;
-      return Math.atan2(dx, dz);
+      // Stay in the pond and out from under the dock.
+      this.px = Math.max(-11.3, Math.min(11.3, this.px));
+      this.pz = Math.max(-32.3, Math.min(-20.4, this.pz));
+      if (Math.abs(this.px) < 2.2 && this.pz > -25.2) this.px = this.px < 0 ? -2.2 : 2.2;
+      this.swimSpeed += (sp / Math.max(dt, 1e-4) - this.swimSpeed) * Math.min(1, dt * 4);
+      return d > 0.7 || face === null ? Math.atan2(dx, dz) : face;
     }
-    this.swimming = !this.attend;
-    return this.attend ? def.yaw : this.yaw;
+    this.swimSpeed += (0 - this.swimSpeed) * Math.min(1, dt * 4);
+    return face ?? this.yaw;
   }
 
   dispose(): void {
