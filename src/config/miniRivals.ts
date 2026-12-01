@@ -36,25 +36,31 @@ export interface RaceRival {
   startLead: number;
 }
 
-/** Child-side penalty for hitting an obstacle (both lane races): slows to `mult` for `dur` s. Was 0.62 x 0.55 s. */
-export const HitPenalty = { mult: 0.55, dur: 0.8 } as const;
+/** Child-side penalty for hitting an obstacle (both lane races): slows to `mult` for `dur` s. Was 0.55 x 0.8 s; milder now because the races were too hard for a 5-year-old. */
+export const HitPenalty = { mult: 0.7, dur: 0.75 } as const;
+
+/**
+ * Shark race penalty: a bit harsher than the lane race because the shark course has fewer slow-downs (a careless swimmer must still
+ * lose by >= 1 s while a slower child wins by 1..3 s). Diving itself never slows Glen: only a hit does.
+ */
+export const SharkHitPenalty = { mult: 0.42, dur: 0.85 } as const;
 
 /** Cheetah Lincah (savanna lane race, 680 m, child base speed 9.4 m/s). */
 export const CheetahRival: RaceRival = {
-  pace: 9.6,
+  pace: 9.5,
   catchDead: 10,
-  catchGain: 0.1,
-  catchMax: 0.7,
+  catchGain: 0.07,
+  catchMax: 0.45,
   easeDead: 22,
   easeGain: 0.05,
   easeMax: 0.3,
-  burstEvery: 16,
-  burstDur: 1.8,
-  burstExtra: 2.4,
+  burstEvery: 22,
+  burstDur: 1.3,
+  burstExtra: 1.8,
   burstMaxAhead: 14,
   gateSlowDist: 24,
   gateSlowMult: 0.82,
-  stumbleChance: 0.12,
+  stumbleChance: 0.2,
   stumbleDur: 0.9,
   stumbleMult: 0.5,
   startLead: 0,
@@ -62,20 +68,20 @@ export const CheetahRival: RaceRival = {
 
 /** Hiu Biru (swim race, 640 m, child base speed 9.2 m/s). Also dives under ropes. */
 export const SharkRival: RaceRival = {
-  pace: 9.15,
+  pace: 8.75,
   catchDead: 12,
   catchGain: 0.08,
-  catchMax: 0.35,
+  catchMax: 0.3,
   easeDead: 22,
   easeGain: 0.05,
   easeMax: 0.3,
-  burstEvery: 16,
-  burstDur: 1.8,
-  burstExtra: 2.2,
+  burstEvery: 22,
+  burstDur: 1.3,
+  burstExtra: 1.6,
   burstMaxAhead: 14,
   gateSlowDist: 24,
   gateSlowMult: 0.82,
-  stumbleChance: 0.12,
+  stumbleChance: 0.2,
   stumbleDur: 0.9,
   stumbleMult: 0.5,
   startLead: 0,

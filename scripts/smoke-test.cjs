@@ -13012,9 +13012,9 @@ async function raceSimScenario(page, check, kind, which) {
   await page.waitForFunction((a) => !!window[a], api, { timeout: 60000 });
   const r = await raceSimRun(page, kind, RACE_PROFILES[which]);
   console.log(`   [sim ${kind} ${which}] ${JSON.stringify(r)}`);
-  if (which === 'idle') check(`racesim ${kind}: a careless child loses clearly (rival >= 2 s ahead)`, !r.won && r.marginSec <= -2, JSON.stringify(r));
-  if (which === 'decent') check(`racesim ${kind}: a decent child wins narrowly (0.3..4 s, rival stays close)`, r.won && r.marginSec >= 0.3 && r.marginSec <= 4, JSON.stringify(r));
-  if (which === 'kid') check(`racesim ${kind}: a slower child is in a close race (within 4 s either way)`, Math.abs(r.marginSec) <= 4, JSON.stringify(r));
+  if (which === 'idle') check(`racesim ${kind}: a careless child still loses (rival >= ~1 s ahead)`, !r.won && r.marginSec <= -0.95, JSON.stringify(r));
+  if (which === 'decent') check(`racesim ${kind}: a decent child wins (1.5..4.5 s, easier tuning)`, r.won && r.marginSec >= 1.5 && r.marginSec <= 4.5, JSON.stringify(r));
+  if (which === 'kid') check(`racesim ${kind}: a slower child (60% gates, 70% hazards) still wins, by ~1-3 s`, r.won && r.marginSec >= 0.5 && r.marginSec <= 3.5, JSON.stringify(r));
   if (which === 'perfect') check(`racesim ${kind}: a perfect child wins comfortably (>= 2.2 s)`, r.won && r.marginSec >= 2.2, JSON.stringify(r));
 }
 
@@ -13078,6 +13078,31 @@ async function raceHudChurnScenario(page, check, kind) {
   check(`hudchurn ${kind}: no text node is rewritten faster than ~10 Hz`, r.maxText <= 36, JSON.stringify(r));
   check(`hudchurn ${kind}: toasts are not shown more than once per few seconds`, r.toastShown <= 2, JSON.stringify(r));
   check(`hudchurn ${kind}: total HUD mutations stay low (< 90 per second)`, r.total < 270, JSON.stringify(r));
+}
+
+/** Owner feedback: diving (under the rope banners) must keep the full forward speed; only an obstacle hit slows Glen. */
+async function sharkDiveSpeedScenario(page, check) {
+  await page.waitForFunction(() => !!window.__sharkSwim, null, { timeout: 60000 });
+  await page.evaluate(() => { window.__sharkSwim.skipCountdown(); });
+  // Early in the course (no obstacle / gate focus yet): speed before the dive vs. every frame while diveT > 0. A hit (stumbleT > 0) is excluded.
+  const r = await page.evaluate(() => {
+    const api = window.__sharkSwim;
+    const g = window.__superglen;
+    g.advance(20, false);
+    const before = api.getState();
+    api.dive();
+    const dives = [];
+    for (let i = 0; i < 25; i++) {
+      g.advance(1, false);
+      const s = api.getState();
+      if (s.diveT > 0) dives.push({ v: s.speedNow, st: s.stumbleT, f: s.gateFocus });
+    }
+    return { surface: before.speedNow, stumbleBefore: before.stumbleT, base: before.baseSpeed, dives };
+  });
+  console.log(`   [dive speed] ${JSON.stringify(r)}`);
+  const dived = r.dives.filter((d) => d.st === 0 && !d.f);
+  check('shark dive: the dive was active in several frames', r.dives.length >= 3, JSON.stringify(r));
+  check('shark dive: forward speed during the dive equals the surface speed (no slowdown)', dived.length >= 3 && r.stumbleBefore === 0 && dived.every((d) => Math.abs(d.v - r.surface) < 0.01 && d.v >= r.base - 0.01), JSON.stringify(r));
 }
 
 async function gateVoiceScenario(page, check, kind) {
@@ -14262,6 +14287,7 @@ async function main() {
     results.push(await runScenario(browser, 'minigame-sim-cheetah-decent', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'cheetah', 'decent'), '?level=cheetah-race&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-sim-cheetah-perfect', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'cheetah', 'perfect'), '?level=cheetah-race&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-sim-cheetah-kid', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'cheetah', 'kid'), '?level=cheetah-race&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'minigame-sim-shark-divespeed', { viewport: { width: 1280, height: 720 } }, (p, c) => sharkDiveSpeedScenario(p, c), '?level=shark-swim&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-sim-shark-hud', { viewport: { width: 844, height: 390 } }, (p, c) => raceHudChurnScenario(p, c, 'shark'), '?level=shark-swim&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-sim-cheetah-hud', { viewport: { width: 844, height: 390 } }, (p, c) => raceHudChurnScenario(p, c, 'cheetah'), '?level=cheetah-race&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-sim-shark-idle', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'shark', 'idle'), '?level=shark-swim&fps=0&reset=1'));

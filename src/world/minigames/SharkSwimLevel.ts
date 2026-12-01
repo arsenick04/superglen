@@ -10,7 +10,7 @@ import { leaveSharkSwim, sharkStoryMode } from '../progress';
 import { addOverheadBunting } from './SavanaAssets';
 import { buildCoconutPalm, makeOceanWaterTextures } from './BeachAssets';
 import { SharkModel } from './SharkModel';
-import { HitPenalty, SharkRival, rivalBandSpeed } from '../../config/miniRivals';
+import { SharkHitPenalty, SharkRival, rivalBandSpeed } from '../../config/miniRivals';
 import './shark.css';
 
 const LANES = [-2.5, 0, 2.5] as const;
@@ -20,7 +20,7 @@ const BASE_SPEED = 9.2;
 const BUBBLE_SPEED_EXTRA = 3.2;
 const SUPER_TURBO_EXTRA = 5.0;
 const GATE_FOCUS_MULT = 0.66;
-const STUMBLE_MULT = HitPenalty.mult;
+const STUMBLE_MULT = SharkHitPenalty.mult;
 const JUMP_VEL = 10.6;
 const DOLPHIN_JUMP_VEL = 14.8;
 const GRAVITY = 27.0;
@@ -209,6 +209,8 @@ export class SharkSwimLevel implements Level {
   private playerZ = 0;
   private playerTilt = 0;
   private diveT = 0;
+  /** Forward speed (m/s) used in the last swimming step (test hook: diving must not reduce it). */
+  private speedNow = 0;
   /** Swim pose blend (0 = upright for jumps, 1 = flat in the water), nose-down blend, stroke clock (cycles), underwater tint, splash timers. */
   private swimK = 1;
   private diveK = 0;
@@ -400,6 +402,7 @@ export class SharkSwimLevel implements Level {
           elapsed: Math.round(this.elapsed * 100) / 100,
           bubbleT: Math.round(this.bubbleT * 100) / 100,
           diveT: Math.round(this.diveT * 100) / 100,
+          speedNow: Math.round(this.speedNow * 100) / 100,
           bubbleCount: this.bubbleCount,
           dolphinCount: this.dolphinCount,
           diveCount: this.diveCount,
@@ -1199,7 +1202,8 @@ export class SharkSwimLevel implements Level {
 
     const portrait = typeof window !== 'undefined' && window.innerWidth / Math.max(1, window.innerHeight) < 0.85;
     const baseFov = portrait ? 55 : 50;
-    const targetFov = this.bubbleT > 0 || this.turboT > 0 ? baseFov + 5 : baseFov;
+    // Diving keeps the full forward speed, so it also keeps the "fast" feel (a little extra FOV, never a slowdown).
+    const targetFov = this.bubbleT > 0 || this.turboT > 0 ? baseFov + 5 : this.diveT > 0 ? baseFov + 3 : baseFov;
     this.camFov += (targetFov - this.camFov) * (1 - Math.exp(-Math.min(1, dt * 6)));
 
     const backZ = portrait ? 5.7 : 5.0;
@@ -1274,6 +1278,7 @@ export class SharkSwimLevel implements Level {
     if (this.stumbleT > 0 && !hasBubble) speed *= STUMBLE_MULT;
 
     const prevZ = this.playerZ;
+    this.speedNow = speed; // diving never changes it: only obstacle hits (stumble), gate focus and turbo do
     this.playerZ -= speed * dt;
 
     const targetX = LANES[this.lane];
@@ -1337,7 +1342,7 @@ export class SharkSwimLevel implements Level {
     const swimming = this.playerY <= 0.25 && this.dolphinT <= 0;
     this.swimK += ((swimming ? 1 : 0) - this.swimK) * (1 - Math.exp(-dt * 12));
     this.diveK += ((this.diveT > 0 ? 1 : 0) - this.diveK) * (1 - Math.exp(-dt * 7));
-    this.swimClock += dt * (this.phase === 'swimming' ? (this.diveT > 0 ? 0.75 : 1.15) * (this.turboT > 0 || this.bubbleT > 0 ? 1.4 : 1) : 0.4);
+    this.swimClock += dt * (this.phase === 'swimming' ? 1.15 * (this.turboT > 0 || this.bubbleT > 0 ? 1.4 : 1) : 0.4);
     const k = this.swimK;
     const roll = Math.sin(this.swimClock * Math.PI * 2 + 0.6) * 0.2 - this.playerTilt * 0.9;
     this.ctx.player.setExternalPose(this.playerX, this.playerY - SWIM_SINK * k, this.playerZ, yaw, speed, true, this.playerVy, 0, snap, false, aura);
@@ -1462,7 +1467,7 @@ export class SharkSwimLevel implements Level {
       if (collided) {
         o.hit = true;
         o.mesh.visible = false;
-        this.stumbleT = HitPenalty.dur;
+        this.stumbleT = SharkHitPenalty.dur;
         this.invulnT = 1.1;
         this.turboT = 0;
         this.ctx.sfx.thump();

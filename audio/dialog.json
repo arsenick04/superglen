@@ -2184,6 +2184,13 @@
     "delivery": "[proud] Hebat, {nama}! [cheerful] Sekarang ayo kembali ke Kota Botanica lewat gerbang biru di depanmu! Kamu juga bisa latihan renang lagi di Ruang Latihan kapan saja!"
   },
   {
+    "id": "bab11_outro_3",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Sahabat-sahabat kita menunggu di Kebun Binatang Botanica, {nama}! Ayo kembali ke kota dan temui Aara di Alun-Alun!",
+    "delivery": "[excited] Sahabat-sahabat kita menunggu di Kebun Binatang Botanica, {nama}! [cheerful] Ayo kembali ke kota dan temui Aara di Alun-Alun!"
+  },
+  {
     "id": "bab12_kota_1",
     "speaker": "aara",
     "lang": "id",

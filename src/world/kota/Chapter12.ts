@@ -149,7 +149,7 @@ export class Chapter12 {
   private busy = false;
   private time = 0;
 
-  constructor(ctx: LevelContext) {
+  constructor(ctx: LevelContext, hint?: (label: string, color: number) => void) {
     this.ctx = ctx;
     const saved = ctx.save.data.bab12;
     this.step = saved.step === 'clues' ? 'clues' : saved.step === 'zoo' || saved.step === 'play' ? 'zoo' : '';
@@ -224,6 +224,8 @@ export class Chapter12 {
     ctx.ui.appendChild(this.bannerEl);
 
     this.refreshState();
+    // Arriving (or loading a save) with bab11 done and bab12 not started: say where to go next. The objective beam + minimap star are set in refreshState.
+    if (this.step === '') hint?.('Temui Aara di Alun-Alun: Kebun Binatang menunggu!', 0x51cf66);
     ctx.onDispose(() => this.dispose());
   }
 
