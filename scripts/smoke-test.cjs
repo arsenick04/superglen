@@ -13042,6 +13042,44 @@ async function orchardSimScenario(page, check, which) {
   if (which === 'perfect') check('orchardsim: a perfect child wins comfortably (>= +20 fruits)', ds[0] >= 20, JSON.stringify(rs));
 }
 
+/** HUD churn check: DOM mutations on the race HUD must stay low (iPhone Safari flickered when the HUD was rewritten every frame). */
+async function raceHudChurnScenario(page, check, kind) {
+  const api = kind === 'cheetah' ? '__cheetahRace' : '__sharkSwim';
+  const sel = kind === 'cheetah' ? '.sg-race' : '.sg-swim';
+  await page.waitForFunction((a) => !!window[a], api, { timeout: 60000 });
+  await page.evaluate((a) => { window[a].skipCountdown(); }, api);
+  await page.evaluate((q) => {
+    const root = document.querySelector(q);
+    const st = { cls: new Map(), text: new Map(), style: 0, total: 0, toastShown: 0 };
+    const id = (n) => (n.className && typeof n.className === 'string' ? n.className.split(' ')[0] : n.nodeName) || '?';
+    const mo = new MutationObserver((list) => {
+      for (const m of list) {
+        st.total++;
+        if (m.type === 'attributes' && m.attributeName === 'class') {
+          const k = id(m.target) + '#' + (m.target.className.includes('show') ? 'show' : 'x');
+          st.cls.set(m.target, (st.cls.get(m.target) || 0) + 1);
+          if (m.target.className.includes('toast') && m.target.className.includes('show') && !(m.oldValue || '').includes('show')) st.toastShown++;
+          void k;
+        } else if (m.type === 'attributes') st.style++;
+        else { const t = m.target.nodeType === 3 ? m.target.parentNode : m.target; st.text.set(t, (st.text.get(t) || 0) + 1); }
+      }
+    });
+    mo.observe(root, { attributes: true, attributeOldValue: true, childList: true, characterData: true, subtree: true });
+    window.__hudChurn = { st, mo };
+  }, sel);
+  await page.waitForTimeout(3000);
+  const r = await page.evaluate(() => {
+    const { st, mo } = window.__hudChurn;
+    mo.disconnect();
+    return { total: st.total, style: st.style, maxCls: Math.max(0, ...st.cls.values()), maxText: Math.max(0, ...st.text.values()), toastShown: st.toastShown };
+  });
+  console.log(`   [hud churn ${kind}] ${JSON.stringify(r)}`);
+  check(`hudchurn ${kind}: no element has its class list rewritten more than ~4x per second`, r.maxCls <= 12, JSON.stringify(r));
+  check(`hudchurn ${kind}: no text node is rewritten faster than ~10 Hz`, r.maxText <= 36, JSON.stringify(r));
+  check(`hudchurn ${kind}: toasts are not shown more than once per few seconds`, r.toastShown <= 2, JSON.stringify(r));
+  check(`hudchurn ${kind}: total HUD mutations stay low (< 90 per second)`, r.total < 270, JSON.stringify(r));
+}
+
 async function gateVoiceScenario(page, check, kind) {
   const api = kind === 'cheetah' ? '__cheetahRace' : '__sharkSwim';
   await page.waitForFunction((a) => !!window[a], api, { timeout: 60000 });
@@ -14224,6 +14262,8 @@ async function main() {
     results.push(await runScenario(browser, 'minigame-sim-cheetah-decent', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'cheetah', 'decent'), '?level=cheetah-race&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-sim-cheetah-perfect', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'cheetah', 'perfect'), '?level=cheetah-race&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-sim-cheetah-kid', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'cheetah', 'kid'), '?level=cheetah-race&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'minigame-sim-shark-hud', { viewport: { width: 844, height: 390 } }, (p, c) => raceHudChurnScenario(p, c, 'shark'), '?level=shark-swim&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'minigame-sim-cheetah-hud', { viewport: { width: 844, height: 390 } }, (p, c) => raceHudChurnScenario(p, c, 'cheetah'), '?level=cheetah-race&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-sim-shark-idle', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'shark', 'idle'), '?level=shark-swim&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-sim-shark-decent', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'shark', 'decent'), '?level=shark-swim&fps=0&reset=1'));
     results.push(await runScenario(browser, 'minigame-sim-shark-perfect', { viewport: { width: 1280, height: 720 } }, (p, c) => raceSimScenario(p, c, 'shark', 'perfect'), '?level=shark-swim&fps=0&reset=1'));

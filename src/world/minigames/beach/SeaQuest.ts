@@ -4,6 +4,7 @@ import { Quality } from '../../../core/Quality';
 import type { LevelContext } from '../../Level';
 import { box, cone, cyl, merge, sph, type Part } from '../../kota/ColorMesh';
 import { personGeo } from '../../kota/CityPeople';
+import { Clip, Crowd, bottomColorIndex, crowdColor, drawPose, newPose, packLook, skinColorIndex, stepPose } from '../../kota/Crowd';
 import { REEFS } from './SeaFloor';
 import { mulberry, seabedY } from './SeaShared';
 
@@ -23,6 +24,10 @@ const ITEM_R = 1.35;
 const RING_R = 1.15;
 
 /** Pak Joko stands at the beginning of the pier (feet y of the deck = 0.34). */
+/** Same look as the city resident 'joko' (CityPlaces: shirt 0xf0a020, hair 0x222222; body variant 1 of Crowd.VARIANTS). */
+const JOKO_ID_HASH = [...'joko'].reduce((t, c) => (t * 31 + c.charCodeAt(0)) >>> 0, 7);
+const JOKO_VARIANT = 1;
+const JOKO_SCALE = 0.98;
 const JOKO = { x: -2.0, y: 0.34, z: -1.2, yaw: 0.4 };
 
 export type HuntPhase = 'idle' | 'active' | 'ready';
@@ -150,7 +155,12 @@ export class SeaQuest {
   private readonly rings: THREE.InstancedMesh;
   private readonly ringAt: { x: number; y: number; z: number; yaw: number; taken: boolean; pop: number }[] = [];
   private readonly d = new THREE.Object3D();
-  private readonly joko: THREE.Mesh;
+  /** Coded fallback figure: only when the animated resident models did not load. */
+  private readonly joko: THREE.Mesh | null = null;
+  private readonly crowd: Crowd;
+  private readonly jokoPose = newPose(0.3);
+  private jokoYaw = JOKO.yaw;
+  private readonly jokoLook = packLook(skinColorIndex(JOKO_ID_HASH >> 3), crowdColor(0xf0a020), bottomColorIndex(JOKO_ID_HASH >> 5), crowdColor(0x222222));
   private readonly mark: THREE.Mesh;
   private readonly itemGeos: THREE.BufferGeometry[] = [];
   private itemMeshes: THREE.Mesh[] = [];
@@ -210,13 +220,19 @@ export class SeaQuest {
     ctx.root.add(this.rings);
 
     // ---- Pak Joko -----------------------------------------------------------------------------------------------------------
-    const jGeo = track(jokoGeo());
-    const jMat = track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }));
-    this.joko = new THREE.Mesh(jGeo, jMat);
-    this.joko.position.set(JOKO.x, JOKO.y, JOKO.z);
-    this.joko.rotation.y = JOKO.yaw;
-    this.joko.castShadow = Quality.shadows;
-    ctx.root.add(this.joko);
+    // The same animated resident as in Kota Botanica (variant, colours and look derived from the id exactly like CityPeople).
+    this.crowd = new Crowd(ctx.root);
+    ctx.onDispose(() => this.crowd.dispose());
+    if (!this.crowd.ready) {
+      const jGeo = track(jokoGeo());
+      const jMat = track(new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.7 }));
+      const fb = new THREE.Mesh(jGeo, jMat);
+      fb.position.set(JOKO.x, JOKO.y, JOKO.z);
+      fb.rotation.y = JOKO.yaw;
+      fb.castShadow = Quality.shadows;
+      ctx.root.add(fb);
+      this.joko = fb;
+    }
     // A floating gold "!" over his head while there is something to do.
     const exGeo = track(
       merge([
@@ -456,16 +472,25 @@ export class SeaQuest {
     this.updateTransforms(t);
     // Pak Joko: gentle sway, a hop when he cheers; the "!" floats while there is something to do.
     if (this.cheerT > 0) this.cheerT = Math.max(0, this.cheerT - dt);
-    const hop = this.cheerT > 0 ? Math.abs(Math.sin(t * 9)) * 0.28 : 0;
-    this.joko.position.y = JOKO.y + hop;
-    this.joko.rotation.z = Math.sin(t * 1.6) * 0.025;
     // He turns to the child when they come near, otherwise looks out over the bay.
     const pp = this.ctx.player.visualPosition;
     const near2 = (pp.x - JOKO.x) * (pp.x - JOKO.x) + (pp.z - JOKO.z) * (pp.z - JOKO.z) < 36;
     const want = near2 ? Math.atan2(pp.x - JOKO.x, pp.z - JOKO.z) : JOKO.yaw;
-    let dy = want - this.joko.rotation.y;
+    let dy = want - this.jokoYaw;
     dy = Math.atan2(Math.sin(dy), Math.cos(dy));
-    this.joko.rotation.y += dy * (1 - Math.exp(-dt * 6));
+    this.jokoYaw += dy * (1 - Math.exp(-dt * 6));
+    if (this.joko) {
+      const hop = this.cheerT > 0 ? Math.abs(Math.sin(t * 9)) * 0.28 : 0;
+      this.joko.position.y = JOKO.y + hop;
+      this.joko.rotation.z = Math.sin(t * 1.6) * 0.025;
+      this.joko.rotation.y = this.jokoYaw;
+    } else {
+      // Idle breathing; he waves while talking and cheers (waves) when the child brings the things back.
+      stepPose(this.crowd, JOKO_VARIANT, this.jokoPose, this.cheerT > 0 || this.talking ? Clip.wave : Clip.idle, dt);
+      this.crowd.begin();
+      drawPose(this.crowd, JOKO_VARIANT, this.jokoLook, JOKO.x, JOKO.y, JOKO.z, this.jokoYaw, JOKO_SCALE, this.jokoPose);
+      this.crowd.end();
+    }
     this.mark.visible = this.phase !== 'active' && !(near2 && (pp.x - JOKO.x) * (pp.x - JOKO.x) + (pp.z - JOKO.z) * (pp.z - JOKO.z) < 12);
     this.mark.position.y = JOKO.y + 2.15 + Math.sin(t * 3) * 0.08;
     this.mark.rotation.y = t * 1.6;
