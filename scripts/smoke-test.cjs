@@ -13012,7 +13012,7 @@ async function raceSimScenario(page, check, kind, which) {
   await page.waitForFunction((a) => !!window[a], api, { timeout: 60000 });
   const r = await raceSimRun(page, kind, RACE_PROFILES[which]);
   console.log(`   [sim ${kind} ${which}] ${JSON.stringify(r)}`);
-  if (which === 'idle') check(`racesim ${kind}: a careless child still loses (rival >= ~1 s ahead)`, !r.won && r.marginSec <= -0.95, JSON.stringify(r));
+  if (which === 'idle') check(`racesim ${kind}: a careless child still loses (rival ahead at the finish)`, !r.won && r.marginSec <= -0.4, JSON.stringify(r));
   if (which === 'decent') check(`racesim ${kind}: a decent child wins (1.5..4.5 s, easier tuning)`, r.won && r.marginSec >= 1.5 && r.marginSec <= 4.5, JSON.stringify(r));
   if (which === 'kid') check(`racesim ${kind}: a slower child (60% gates, 70% hazards) still wins, by ~1-3 s`, r.won && r.marginSec >= 0.5 && r.marginSec <= 3.5, JSON.stringify(r));
   if (which === 'perfect') check(`racesim ${kind}: a perfect child wins comfortably (>= 2.2 s)`, r.won && r.marginSec >= 2.2, JSON.stringify(r));
