@@ -3060,6 +3060,33 @@
     "category": "lainnya"
   },
   {
+    "id": "bab13_ribbon_1",
+    "speaker": "walikota",
+    "lang": "id",
+    "text": "Selamat datang, warga Kota Botanica! Hari ini kita meresmikan wahana baru di Kebun Binatang!",
+    "tts": "[warm, proud] Selamat datang, warga Kota Botanica! [cheerful] Hari ini kita meresmikan wahana baru di Kebun Binatang!",
+    "source": "audio/dialog.json",
+    "category": "bab13"
+  },
+  {
+    "id": "bab13_ribbon_3",
+    "speaker": "walikota",
+    "lang": "id",
+    "text": "Wahana barunya adalah Atraksi Lumba-Lumba! Mari kita gunting pitanya bersama. Tiga, dua, satu!",
+    "tts": "[proud] Wahana barunya adalah Atraksi Lumba-Lumba! [excited] Mari kita gunting pitanya bersama. Tiga, dua, satu!",
+    "source": "audio/dialog.json",
+    "category": "bab13"
+  },
+  {
+    "id": "bab13_wrap_2",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Atraksi Lumba-Lumba resmi dibuka! Kamu boleh tampil lagi kapan saja dari lingkaran biru di dekat kolam.",
+    "tts": "[proud] Atraksi Lumba-Lumba resmi dibuka! [friendly] Kamu boleh tampil lagi kapan saja dari lingkaran biru di dekat kolam.",
+    "source": "audio/dialog.json",
+    "category": "bab13"
+  },
+  {
     "id": "quiz_hitung_001",
     "speaker": "nino",
     "lang": "id",
@@ -15845,6 +15872,132 @@
     "lang": "id",
     "text": "Kwiik! Bulu-buluku berjatuhan! Tangkap sebanyak mungkin, Superglen!",
     "tts": "[excited] Kwiik! Bulu-buluku berjatuhan! Tangkap sebanyak mungkin, Superglen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_kota_1_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Kabar gembira, Glen! Hari ini Kebun Binatang meresmikan wahana baru. Ayo ke Kebun Binatang!",
+    "tts": "[excited] Kabar gembira, Glen! Hari ini Kebun Binatang meresmikan wahana baru. [cheerful] Ayo ke Kebun Binatang!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_kota_1_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Kabar gembira, Superglen! Hari ini Kebun Binatang meresmikan wahana baru. Ayo ke Kebun Binatang!",
+    "tts": "[excited] Kabar gembira, Superglen! Hari ini Kebun Binatang meresmikan wahana baru. [cheerful] Ayo ke Kebun Binatang!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_zoo_1_g",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Wah, ramai sekali di Kebun Binatang hari ini, Glen! Semua warga kota datang untuk peresmian!",
+    "tts": "[amazed] Wah, ramai sekali di Kebun Binatang hari ini, Glen! [excited] Semua warga kota datang untuk peresmian!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_zoo_1_sg",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Wah, ramai sekali di Kebun Binatang hari ini, Superglen! Semua warga kota datang untuk peresmian!",
+    "tts": "[amazed] Wah, ramai sekali di Kebun Binatang hari ini, Superglen! [excited] Semua warga kota datang untuk peresmian!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_zoo_2_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Ada kolam baru untuk Atraksi Lumba-Lumba! Ayo ke pita merah di dekat kolam besar, Glen!",
+    "tts": "[excited] Ada kolam baru untuk Atraksi Lumba-Lumba! [friendly] Ayo ke pita merah di dekat kolam besar, Glen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_zoo_2_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Ada kolam baru untuk Atraksi Lumba-Lumba! Ayo ke pita merah di dekat kolam besar, Superglen!",
+    "tts": "[excited] Ada kolam baru untuk Atraksi Lumba-Lumba! [friendly] Ayo ke pita merah di dekat kolam besar, Superglen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_ribbon_2_g",
+    "speaker": "walikota",
+    "lang": "id",
+    "text": "Terima kasih, Glen! Kamu sudah berteman dengan Hiu Biru, Gorilla Gembira, dan semua hewan di sini.",
+    "tts": "[warm, grateful] Terima kasih, Glen! Kamu sudah berteman dengan Hiu Biru, Gorilla Gembira, dan semua hewan di sini.",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_ribbon_2_sg",
+    "speaker": "walikota",
+    "lang": "id",
+    "text": "Terima kasih, Superglen! Kamu sudah berteman dengan Hiu Biru, Gorilla Gembira, dan semua hewan di sini.",
+    "tts": "[warm, grateful] Terima kasih, Superglen! Kamu sudah berteman dengan Hiu Biru, Gorilla Gembira, dan semua hewan di sini.",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_ribbon_4_g",
+    "speaker": "lumba",
+    "lang": "id",
+    "text": "Cit cit! Halo, Glen! Aku Lumba-Lumba Lala. Ayo berenang dan melompat bersamaku!",
+    "tts": "[playful, squeaky] Cit cit! Halo, Glen! [happy] Aku Lumba-Lumba Lala. Ayo berenang dan melompat bersamaku!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_ribbon_4_sg",
+    "speaker": "lumba",
+    "lang": "id",
+    "text": "Cit cit! Halo, Superglen! Aku Lumba-Lumba Lala. Ayo berenang dan melompat bersamaku!",
+    "tts": "[playful, squeaky] Cit cit! Halo, Superglen! [happy] Aku Lumba-Lumba Lala. Ayo berenang dan melompat bersamaku!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_ribbon_5_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Hore, wahananya dibuka! Berenanglah lewati cincin, lalu lompat tinggi lewat lingkaran besar, Glen!",
+    "tts": "[excited] Hore, wahananya dibuka! [cheerful] Berenanglah lewati cincin, lalu lompat tinggi lewat lingkaran besar, Glen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_ribbon_5_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Hore, wahananya dibuka! Berenanglah lewati cincin, lalu lompat tinggi lewat lingkaran besar, Superglen!",
+    "tts": "[excited] Hore, wahananya dibuka! [cheerful] Berenanglah lewati cincin, lalu lompat tinggi lewat lingkaran besar, Superglen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_wrap_1_g",
+    "speaker": "lumba",
+    "lang": "id",
+    "text": "Cit cit! Kita hebat sekali, Glen! Semua penonton bersorak untukmu!",
+    "tts": "[playful, squeaky] Cit cit! Kita hebat sekali, Glen! [happy] Semua penonton bersorak untukmu!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_wrap_1_sg",
+    "speaker": "lumba",
+    "lang": "id",
+    "text": "Cit cit! Kita hebat sekali, Superglen! Semua penonton bersorak untukmu!",
+    "tts": "[playful, squeaky] Cit cit! Kita hebat sekali, Superglen! [happy] Semua penonton bersorak untukmu!",
     "source": "audio/name-lines.json",
     "category": "nama"
   }
