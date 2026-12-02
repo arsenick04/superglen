@@ -61,7 +61,7 @@ export interface SlotSummary {
   savedAt: number;
 }
 
-const PLACES: Record<string, string> = { kota: 'Kota', lab: 'Lab', bab2: 'Hangar Lab', ending: 'Kota', 'forest-training': 'Hutan', 'forest-rescue': 'Hutan', 'forest-firefight': 'Hutan', 'battle-gorilla': 'Hutan', savana: 'Padang Savana', 'kebun-buah': 'Kebun Buah', pantai: 'Pantai Botanica', 'shark-swim': 'Pantai Botanica', 'kebun-binatang': 'Kebun Binatang' };
+const PLACES: Record<string, string> = { kota: 'Kota', lab: 'Lab', bab2: 'Hangar Lab', ending: 'Kota', 'forest-training': 'Hutan', 'forest-rescue': 'Hutan', 'forest-firefight': 'Hutan', 'battle-gorilla': 'Hutan', savana: 'Padang Savana', 'kebun-buah': 'Kebun Buah', pantai: 'Pantai Botanica', 'shark-swim': 'Pantai Botanica', 'kebun-binatang': 'Kebun Binatang', 'dolphin-show': 'Kebun Binatang' };
 
 function summarize(slot: number, d: SaveData): SlotSummary {
   let chapter = 1;

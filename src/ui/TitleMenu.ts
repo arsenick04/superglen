@@ -21,7 +21,7 @@ export interface TitleChoice {
   mode: 'new' | 'continue' | 'parents';
 }
 
-const DEBUG_KEYS = ['level', 'chapter', 'lab', 'training', 'ending', 'reset', 'free', 'story', 'battle', 'done', 'quiz', 'fire', 'rescue', 'gorilla', 'firefight', 'letters', 'ch9', 'ch10', 'ch11', 'ch12'];
+const DEBUG_KEYS = ['level', 'chapter', 'lab', 'training', 'ending', 'reset', 'free', 'story', 'battle', 'done', 'quiz', 'fire', 'rescue', 'gorilla', 'firefight', 'letters', 'ch9', 'ch10', 'ch11', 'ch12', 'ch13'];
 const PARENTS_HOLD_MS = 3000;
 
 /**
