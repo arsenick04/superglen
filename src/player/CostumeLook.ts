@@ -37,6 +37,16 @@ const LOOKS: Record<string, LookParams> = {
   'sg-gold': { mode: 1, hue: 0.118, sat: 0.92, val: 1.12 },
   'sg-merahputih': { mode: 2, hue: 0, sat: 1, val: 1 },
   'sg-holo': { mode: 4, hue: 0.53, sat: 1, val: 1.18 },
+  'sg-hitamemas': { mode: 5, hue: 0.12, sat: 1, val: 1 },
+  'sg-perak': { mode: 6, hue: 0.6, sat: 1, val: 1 },
+  'sg-pelangi': { mode: 7, hue: 0, sat: 1, val: 1 },
+  'sg-api': { mode: 8, hue: 0.03, sat: 1, val: 1 },
+  'sg-es': { mode: 9, hue: 0.54, sat: 1, val: 1 },
+  'sg-galaksi': { mode: 10, hue: 0.67, sat: 1, val: 1 },
+  'glen-hitamemas': { mode: 5, hue: 0.12, sat: 1, val: 1 },
+  'glen-polkadot': { mode: 11, hue: 0.0, sat: 0.9, val: 0.95 },
+  'glen-batik': { mode: 12, hue: 0.07, sat: 1, val: 1 },
+  'glen-kaossg': { mode: 13, hue: 0.0, sat: 0.95, val: 0.92 },
   'glen-orange': OFF,
   'glen-blue': { mode: 1, hue: 0.6, sat: 0.95, val: 0.95 },
   'glen-green': { mode: 1, hue: 0.36, sat: 0.9, val: 0.85 },
@@ -94,11 +104,13 @@ function fragment(kind: LookKind): string {
   return /* glsl */ `
 #include <map_fragment>
 vec3 sgHoloGlow = vec3(0.0);
+float sgMetal = 0.0;
+float sgRough = 1.0;
 if (uSgLook.x > 0.5) {
   vec3 sgS = pow(max(diffuseColor.rgb, vec3(0.0)), vec3(0.4545));
   vec3 sgH = sgRgb2Hsv(sgS);
   vec3 hsv = sgH;
-  if (uSgLook.x > 3.5) {
+  if (uSgLook.x > 3.5 && uSgLook.x < 4.5) {
     float holoPhase = 0.5 + 0.5 * sin(vSgPos.y * 3.1 - uSgTime * 2.0);
     float holoH = mix(0.50, 0.88, holoPhase);
     float scan = 0.84 + 0.16 * sin(vSgPos.y * 72.0 - uSgTime * 7.0);
@@ -123,7 +135,62 @@ if (uSgLook.x > 0.5) {
     float h = uSgLook.y;
     float s = hsv.y * uSgLook.z;
     float v = hsv.z * uSgLook.w;
-    if (uSgLook.x > 2.5) {
+    if (uSgLook.x > 4.5) {
+      float m = uSgLook.x;
+      float y = vSgPos.y;
+      float t = uSgTime;
+      float band = smoothstep(0.82, 1.0, sin(y * 9.0 - t * 2.4));
+      float ang = atan(vSgPos.z, vSgPos.x);
+      vec2 cell = vec2(ang * 2.4, y * 13.0);
+      if (m < 5.5) {
+        // Hitam Emas: glossy black cloth, thin gold bands and a travelling gold glint.
+        s = 0.08; v = 0.06 + hsv.z * 0.07; sgMetal = 0.55; sgRough = 0.4;
+        if (fract(y * 4.2) > 0.9) { h = 0.12; s = 0.9; v = 0.95; sgMetal = 0.9; sgRough = 0.3; sgHoloGlow = vec3(0.7, 0.5, 0.1) * 0.35; }
+        sgHoloGlow += vec3(1.0, 0.72, 0.2) * band * 0.3;
+      } else if (m < 6.5) {
+        // Perak: polished silver with a moving white shine.
+        h = 0.6; s = 0.05; v = 0.62 + hsv.z * 0.34; sgMetal = 0.9; sgRough = 0.28;
+        sgHoloGlow = vec3(0.55, 0.62, 0.72) * 0.22 + vec3(0.85, 0.92, 1.0) * band * 0.45;
+      } else if (m < 7.5) {
+        // Pelangi: rainbow bands that slowly drift upward.
+        h = fract(y * 1.7 - t * 0.12); s = 0.88; v = max(hsv.z, 0.78);
+        sgHoloGlow = sgHsv2Rgb(vec3(h, 0.8, 1.0)) * 0.1;
+      } else if (m < 8.5) {
+        // Api: yellow at the feet to deep red at the chest, flickering orange glow.
+        float fl = 0.5 + 0.5 * sin(y * 14.0 - t * 6.5);
+        h = 0.015 + 0.075 * clamp(0.5 - y * 0.9 + fl * 0.25, 0.0, 1.0); s = 0.95; v = min(1.0, hsv.z * 1.1 + 0.15);
+        sgHoloGlow = vec3(1.0, 0.38, 0.06) * (0.18 + fl * 0.3);
+      } else if (m < 9.5) {
+        // Es: icy blue-white with a cold shimmer.
+        h = 0.54; s = 0.22 + 0.2 * band; v = min(1.0, 0.82 + hsv.z * 0.3); sgMetal = 0.35; sgRough = 0.25;
+        sgHoloGlow = vec3(0.45, 0.75, 1.0) * (0.12 + band * 0.32);
+      } else if (m < 10.5) {
+        // Galaksi: deep blue-violet cloth with twinkling stars.
+        h = 0.67 + 0.07 * sin(y * 6.0 + ang); s = 0.9; v = 0.2 + hsv.z * 0.14;
+        vec3 sc = floor(vSgPos * 46.0);
+        float hs = fract(sin(dot(sc, vec3(12.9898, 78.233, 37.719))) * 43758.5453);
+        if (hs > 0.9) sgHoloGlow = vec3(1.0, 0.95, 0.85) * (0.4 + 0.6 * sin(t * 4.0 + hs * 80.0) * 0.5 + 0.3);
+        sgHoloGlow += vec3(0.25, 0.12, 0.5) * 0.12;
+      } else if (m < 11.5) {
+        // Polkadot: base colour with white dots in staggered rows.
+        vec2 q = cell; q.x += floor(q.y) * 0.5;
+        vec2 f = fract(q) - 0.5;
+        if (length(f) < 0.27) { s = 0.04; v = 0.98; }
+      } else if (m < 12.5) {
+        // Batik: brown sogan cloth with a cream diamond lattice.
+        vec2 f = abs(fract(cell) - 0.5);
+        float dd = f.x + f.y;
+        h = 0.075; s = 0.72; v = 0.42 + hsv.z * 0.12;
+        if (dd > 0.36 && dd < 0.46) { s = 0.35; v = 0.92; }
+        else if (dd < 0.1) { h = 0.1; s = 0.75; v = 0.95; }
+      } else {
+        // Kaos Superglen: red shirt with a gold badge on the chest.
+        if (vSgPos.z > 0.0) {
+          float dc = length(vec2(vSgPos.x, (vSgPos.y - 0.04) * 1.1));
+          if (dc < 0.062) { h = 0.12; s = 0.88; v = 1.0; if (dc < 0.04) { h = 0.0; s = 0.95; v = 0.9; } if (dc < 0.02) { h = 0.12; s = 0.7; v = 1.0; } }
+        }
+      }
+    } else if (uSgLook.x > 2.5) {
       if (fract(vSgPos.y * 6.0) > 0.5) { s = 0.06; v = min(1.0, hsv.z * 1.1 + 0.1); }
     } else if (uSgLook.x > 1.5) {
       // Merah Putih Super Saiyan: blazing crimson helmet above + radiant snow-white suit below with pulsing ki sheen.
@@ -175,7 +242,9 @@ export function patchLookMaterial(mat: THREE.MeshStandardMaterial, kind: LookKin
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${GLSL_COMMON}`)
       .replace('#include <map_fragment>', fragment(kind))
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += sgHoloGlow;');
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += sgHoloGlow;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * sgRough, 0.05, 1.0);')
+      .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = max(metalnessFactor, sgMetal);');
   };
   mat.customProgramCacheKey = (): string => `sgLook-${kind}`;
   return handle;

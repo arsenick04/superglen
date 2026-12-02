@@ -38,7 +38,7 @@ import { LevelManager } from '../world/LevelManager';
 import type { LevelGame } from '../world/Level';
 import { LEVELS } from '../world/levels';
 import { flow, migrateSave, practice, setArrival, startPlanFor } from '../world/progress';
-import { SaveStore, setActiveSlot } from './Save';
+import { SaveStore, coinCheatFromUrl, setActiveSlot } from './Save';
 import { skipTitleOnce } from '../ui/TitleMenu';
 import { TouchSource } from '../input/TouchSource';
 import { GamepadSource } from '../input/GamepadSource';
@@ -628,6 +628,12 @@ export class Game {
         }
       },
     });
+    // Tester cheat: ?coins=max (or a number) sets the coin total of the active slot after it has loaded.
+    const cheatCoins = coinCheatFromUrl();
+    if (cheatCoins !== null) {
+      this.save.setCoins(cheatCoins);
+      this.quiz.coinsChanged();
+    }
     this.parents = new ParentsPage(uiRoot, {
       save: this.save,
       quiz: this.quiz,
