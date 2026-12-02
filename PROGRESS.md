@@ -1080,3 +1080,13 @@ Lengan model statis T-pose sekarang diberi bobot bahu halus melalui vertex shade
 - Peta 4: `src/world/zoo/` (`?level=kebun-binatang`): 8 sahabat, kartu kudapan 3 pilihan, 3 Pos Tantangan Pintar, Pesta Sahabat, judul "Superglen Part 2: Selesai!", gerbang pulang ke Kota.
 - Suara bab12 belum dibuat: jalankan `npm run audio` (id sudah ada di `audio/dialog.json` dan `audio/name-lines.json`).
 - Tes: `ONLY='bab12' node scripts/smoke-test.cjs` (desktop mulai di kebun binatang; HP jalan dari kota).
+
+
+## Chapter 13: Peresmian Kebun Binatang + Atraksi Superglen & Lumba-Lumba (2 Desember 2026)
+- Alur (save id `bab13`, mulai setelah `bab12`): di kota `Chapter13.ts` memberi petunjuk HUD, sinar tujuan, dan bintang peta ke gerbang kebun binatang; Nino berbicara sekali (`bab13_kota_1`). Di kebun binatang (`ZooLevel.ts` + `ShowPool.ts`) ada Kolam Atraksi Lumba-Lumba (tangki oval, gantry dengan cincin besar, tribun beratap, plaza karpet merah, podium, pita, balon, bendera). Keramaian: `Audience.ts` memakai `Crowd` (instanced, kulit GPU), sekitar 57 orang (plaza, jalan setapak, tribun, pejalan kaki) dan Pak Wali Kota di podium. Orang jauh atau di belakang kamera tidak digambar.
+- Upacara: tekan di pita (hand) -> 3 kalimat Pak Wali Kota, pita jatuh, konfeti, kerumunan bersorak, Lumba-Lumba Lala menyapa, Nino mengumumkan, lalu masuk ke mini-game.
+- Mini-game `dolphin-show` (`DolphinShowLevel.ts`, angka di `src/config/dolphinShow.ts`, model di `DolphinModel.ts` dibuat dari kode): Superglen dan dua lumba-lumba berenang melingkar di laguna, 26 cincin bawah air, 4 lompatan lewat cincin besar (yang terakhir cincin bintang), sekitar 80 detik. Stik/WASD mengarahkan kiri-kanan dan naik-turun, cincin besar dan ditarik pelan ke cincin berikut; tombol Lompat (Spasi) memberi salto tambahan, tanpa menekan pun lompatan terjadi sendiri. Tidak ada kegagalan: 1 sampai 3 bintang dan koin, tombol "Main lagi" / "Selesai" 96 x 96.
+- Pertama kali selesai: `bab13` tersimpan, koin bonus, dua kalimat penutup. Ulang kapan saja dari lingkaran biru (pad) di dekat kolam.
+- Debug: `?level=kota&ch13=1` (petunjuk kota), `?level=kebun-binatang&ch13=1` (kebun binatang ramai, pita menunggu), `?level=dolphin-show` (langsung ke mini-game). `?coins=max` tetap berlaku.
+- Suara belum dibuat: id `bab13_*` ada di `audio/dialog.json` dan `audio/name-lines.json`; pembicara baru `walikota` dan `lumba` diberi suara sementara di `audio/voices.json` (Pak Joko dan suara warga +4 semiton). Potret `lumba` dan `walikota` memakai wajah gambar (SVG) karena belum ada gambar.
+- Tes: `ONLY='bab13|dolphin' node scripts/smoke-test.cjs` (desktop mulai di kebun binatang / laguna; HP berjalan dari kota).

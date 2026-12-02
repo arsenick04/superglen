@@ -14380,6 +14380,252 @@ async function shop2Scenario(page, check) {
   await page.evaluate(() => localStorage.removeItem('superglen.save.v1'));
 }
 
+// ---- Chapter 13 (Peresmian Kebun Binatang) + Atraksi Superglen & Lumba-Lumba: groups `bab13`, `bab13-touch`, `dolphin`, `dolphin-touch` -------------
+// bab13: after bab12 the city hints at the zoo, the zoo is crowded, the ribbon is cut and the show starts.
+// dolphin: rings are counted, a leap goes through a hoop, the end card (buttons >= 80 px), coins, and play again.
+const BAB13_SAVE = JSON.stringify({ version: 1, where: 'kota', lastMode: 'superglen', skills: { laser: true, shield: true, fly: true }, discovered: { lab: true },
+  chaptersDone: ['bab1', 'bab2', 'bab3', 'bab4', 'bab5', 'bab6', 'bab7', 'bab8', 'forest-firefight', 'ending', 'bab9', 'bab10', 'bab11', 'bab12', 'bab12-outro'], doneAt: {} });
+const bab13Init = `(() => { try { if (!sessionStorage.getItem('__seed13')) { sessionStorage.setItem('__seed13', '1'); localStorage.setItem('superglen.save.v1', ${JSON.stringify(BAB13_SAVE)}); localStorage.setItem('superglen.opening-seen.v1', '1'); } } catch (e) {} })();`;
+
+async function bab13Scenario(page, check, touch) {
+  const tag = touch ? 'touch 844x390' : 'desktop 1280x720';
+  const info = () => page.evaluate(() => ({ lvl: window.__superglen.level, loading: window.__superglen.loading, li: window.__superglen.levelInfo, dlg: window.__superglen.dialog, obj: window.__superglen.objective }));
+  const until = async (cond, ms = 60000, arg = null) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      if (await page.evaluate(cond, arg).catch(() => false)) return true;
+      if (await page.evaluate(() => window.__superglen.dialog.open).catch(() => false)) await page.keyboard.press('Enter');
+      await page.evaluate(() => window.__superglen.advance(12, false)).catch(() => {});
+      await sleep(100);
+    }
+    return false;
+  };
+  const waitLevel = (id) => page.waitForFunction((id) => window.__superglen.level === id && !window.__superglen.loading, id, { timeout: 120000 });
+  const pressUntilLevel = async (id) => {
+    for (let t = 0; t < 8; t++) {
+      if (await page.evaluate((id) => window.__superglen.level === id, id)) break;
+      if (await page.evaluate(() => window.__superglen.dialog.open)) await page.keyboard.press('Enter'); else await page.keyboard.press('e');
+      await sleep(1200);
+    }
+    await waitLevel(id);
+  };
+  await page.waitForFunction(() => !window.__superglen.loading, null, { timeout: 90000 }).catch(() => {});
+  await sleep(1200);
+  if (touch) await page.touchscreen.tap(422, 195); else await page.mouse.click(640, 360);
+  await page.waitForFunction(() => window.__superglen.started, null, { timeout: 30000 });
+  await sleep(1500);
+  let s;
+  if (touch) {
+    // The city: the hint, the beam and the map star point at the zoo gate; Nino says one line (with the name).
+    s = await info();
+    check(`bab13 ${tag}: after bab12 the city runs Chapter 13 (step "zoo", the beam points at the zoo gate (0, -102))`, s.lvl === 'kota' && s.li.ch13Step === 'zoo' && s.obj.active && Math.abs(s.obj.x) < 0.5 && s.obj.z < -100 && s.obj.z > -104, JSON.stringify({ l: s.lvl, st: s.li.ch13Step, o: s.obj }));
+    await page.waitForFunction(() => window.__superglen.dialog.open, null, { timeout: 20000 }).catch(() => {});
+    s = await info();
+    check(`bab13 ${tag}: Nino announces the opening (bab13_kota_1, with the name)`, s.dlg.open && /^bab13_kota_1(_g|_sg)?$/.test(s.dlg.id) && !/\{nama\}/.test(s.dlg.text), JSON.stringify(s.dlg));
+    const hud = await page.evaluate(() => [...document.querySelectorAll('#ui *')].map((e) => e.textContent).join('|'));
+    check(`bab13 ${tag}: the HUD hint says "Peresmian Kebun Binatang hari ini! Ayo ke Kebun Binatang!"`, /Peresmian Kebun Binatang hari ini! Ayo ke Kebun Binatang!/.test(hud));
+    await until(() => !window.__superglen.dialog.open, 20000);
+    const done = await page.evaluate(() => window.__superglen.save.isChapterDone('bab13-kota'));
+    check(`bab13 ${tag}: the city line is remembered (said once)`, done);
+    await uiShot(page, `bab13-city-hint-touch`);
+    await page.evaluate(() => window.__superglen.placePlayer(0, -100.4));
+    await sleep(500);
+    await pressUntilLevel('kebun-binatang');
+    await sleep(1500);
+  }
+
+  // ---- The zoo: crowd, ribbon, ceremony ----
+  s = await info();
+  check(`bab13 ${tag}: the zoo is open and Chapter 13 waits at the ribbon (ceremony "ready")`, s.lvl === 'kebun-binatang' && s.li.zooCeremony === 'ready' && s.li.zooRibbon === false, JSON.stringify({ l: s.lvl, c: s.li.zooCeremony, r: s.li.zooRibbon }));
+  await page.waitForFunction(() => window.__superglen.dialog.open, null, { timeout: 20000 }).catch(() => {});
+  s = await info();
+  check(`bab13 ${tag}: Aara talks about the crowd first (bab13_zoo_1)`, s.dlg.open && /^bab13_zoo_1(_g|_sg)?$/.test(s.dlg.id) && !/\{nama\}/.test(s.dlg.text), JSON.stringify(s.dlg));
+  await until(() => !window.__superglen.dialog.open && window.__zoo.show().busy === false && window.__superglen.save.isChapterDone('bab13-intro'), 60000);
+  await sleep(500);
+  s = await info();
+  const sh = await page.evaluate(() => window.__zoo.show());
+  check(`bab13 ${tag}: the beam points at the ribbon (x ~ 24, z ~ -26.5)`, s.obj.active && Math.abs(s.obj.x - 24) < 0.8 && Math.abs(s.obj.z + 26.5) < 0.8, JSON.stringify(s.obj));
+  check(`bab13 ${tag}: the zoo is busy: >= 50 people placed (spectators, plaza, grandstand, walkers) and >= 35 drawn by the Crowd renderer in view`, sh.crowd >= 50 && sh.crowdShown >= 35, JSON.stringify(sh));
+  // The busiest view (the show plaza with the crowd, the pool and the grandstand): instanced, so a handful of extra draw calls.
+  await page.evaluate(() => window.__superglen.lookFrom([8, 12, -8, 27, 1, -27]));
+  await sleep(touch ? 3500 : 2500);
+  const c0 = await page.evaluate(() => window.__superglen.debugCounts());
+  check(`bab13 ${tag}: the busy zoo stays light at the show plaza (< 150 draw calls, <= TRI_MAX triangles): ${c0.calls} calls, ${c0.triangles} tris`, c0.calls < 150 && c0.triangles <= TRI_MAX, JSON.stringify(c0));
+  await uiShot(page, `bab13-zoo-crowd-${touch ? 'touch' : 'desktop'}`);
+  await page.evaluate(() => window.__superglen.lookFrom(null));
+
+  // Walk to the ribbon and press: the ceremony.
+  await page.evaluate(() => window.__superglen.placePlayer(24, -26.5));
+  await sleep(700);
+  await page.keyboard.press('e');
+  let sawMayor = false;
+  let cut = false;
+  let cheered = false;
+  const ids = [];
+  const t0 = Date.now();
+  while (Date.now() - t0 < 120000) {
+    const st = await page.evaluate(() => ({ d: window.__superglen.dialog, lvl: window.__superglen.level, z: window.__zoo ? window.__zoo.show() : null }));
+    if (st.lvl !== 'kebun-binatang') break;
+    if (st.z && st.z.cut) { cut = true; if (st.z.cheering) cheered = true; }
+    if (st.d.open) {
+      if (ids[ids.length - 1] !== st.d.id) ids.push(st.d.id);
+      if (/^bab13_ribbon_1/.test(st.d.id)) sawMayor = true;
+      await page.keyboard.press('Enter');
+    }
+    await page.evaluate(() => window.__superglen.advance(12, false)).catch(() => {});
+    await sleep(100);
+  }
+  const base = ids.map((i) => i.replace(/_(g|sg)$/, ''));
+  check(`bab13 ${tag}: the ceremony lines play in order (Wali Kota x3, Lala, Nino): ${base.join(',')}`, sawMayor && ['bab13_ribbon_1', 'bab13_ribbon_2', 'bab13_ribbon_3', 'bab13_ribbon_4', 'bab13_ribbon_5'].every((x, i) => base.indexOf(x) === i), base.join(','));
+  check(`bab13 ${tag}: the ribbon was cut and the crowd cheered`, cut && cheered, JSON.stringify({ cut, cheered }));
+  check(`bab13 ${tag}: the ribbon is saved as cut`, await page.evaluate(() => window.__superglen.save.isChapterDone('bab13-ribbon')));
+  await waitLevel('dolphin-show').catch(() => {});
+  s = await info();
+  check(`bab13 ${tag}: after the ceremony the dolphin show (dolphin-show) starts`, s.lvl === 'dolphin-show', s.lvl);
+}
+
+async function dolphinScenario(page, check, touch) {
+  const tag = touch ? 'touch 844x390' : 'desktop 1280x720';
+  const st = () => page.evaluate(() => window.__dolphin.state());
+  const adv = (n, render = false) => page.evaluate(([n, r]) => window.__superglen.advance(n, r), [n, render]);
+  const rectOf2 = (sel) => page.evaluate((sel) => { const e = document.querySelector(sel); if (!e) return null; const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2, w: r.width, h: r.height, vis: getComputedStyle(e).visibility !== 'hidden' && r.width > 0 }; }, sel);
+  const clickAt = async (x, y) => { if (touch) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); };
+  const until = async (cond, ms = 90000) => {
+    const t0 = Date.now();
+    while (Date.now() - t0 < ms) {
+      if (await page.evaluate(cond).catch(() => false)) return true;
+      if (await page.evaluate(() => window.__superglen.dialog.open).catch(() => false)) await page.keyboard.press('Enter');
+      await page.evaluate(() => window.__superglen.advance(12, false)).catch(() => {});
+      await sleep(100);
+    }
+    return false;
+  };
+  const waitLevel = (id) => page.waitForFunction((id) => window.__superglen.level === id && !window.__superglen.loading, id, { timeout: 120000 });
+  await page.waitForFunction(() => !window.__superglen.loading, null, { timeout: 90000 }).catch(() => {});
+  await sleep(1200);
+  if (touch) await page.touchscreen.tap(422, 195); else await page.mouse.click(640, 360);
+  await page.waitForFunction(() => window.__superglen.started, null, { timeout: 30000 });
+  await sleep(800);
+  const coins0 = await page.evaluate(() => window.__superglen.save.data.quiz.coins);
+  let s = await st();
+  check(`dolphin ${tag}: the show starts with a countdown, 26 rings, 4 hoops and a grandstand crowd (>= 60 people placed, >= 25 in view drawn: the rest is culled)`, (s.phase === 'countdown' || s.phase === 'waiting') && s.ringsTotal >= 20 && s.hoopsTotal === 4 && s.crowd >= 60 && s.crowdDrawn >= 25, JSON.stringify(s));
+  const course = await page.evaluate(() => window.__dolphin.course());
+  check(`dolphin ${tag}: four hoops, spaced 3/4 of a lap (90 degrees) apart, the last (star ring) is bigger`, course.hoops.length === 4 && course.hoops[3].r > course.hoops[0].r, JSON.stringify(course.hoops));
+  await page.evaluate(() => window.__superglen.pause(true));
+  await page.evaluate(() => window.__dolphin.skipCountdown());
+  await adv(30);
+  s = await st();
+  check(`dolphin ${tag}: GO -> the show runs and Superglen swims forward on his own`, s.phase === 'show', JSON.stringify(s));
+  const s1 = await st();
+  await adv(30);
+  const s2 = await st();
+  check(`dolphin ${tag}: auto-forward (no input needed): +${(s2.s - s1.s).toFixed(1)} m in 0.5 s`, s2.s - s1.s > 3, `${s1.s} -> ${s2.s}`);
+  const c1 = await page.evaluate(() => window.__superglen.debugCounts());
+  check(`dolphin ${tag}: the show stays light (< 150 draw calls, <= TRI_MAX triangles): ${c1.calls} calls, ${c1.triangles} tris`, c1.calls < 150 && c1.triangles <= TRI_MAX, JSON.stringify(c1));
+  if (touch) await uiShot(page, 'bab13-dolphin-underwater-touch');
+
+  // Steering: left (A / stick left) moves outward (+l), right moves inward (-l).
+  await page.evaluate(() => window.__dolphin.warpTo(30));
+  await adv(6);
+  const fingers = touch ? await makeFingers(page) : null;
+  const baseL = (await st()).l;
+  if (touch) { await fingers.down(1, 150, 300); await fingers.move(1, 90, 300, 4); } else await page.keyboard.down('a');
+  await adv(40);
+  const left = (await st()).l;
+  if (touch) { await fingers.move(1, 210, 300, 4); } else { await page.keyboard.up('a'); await page.keyboard.down('d'); }
+  await adv(80);
+  const right = (await st()).l;
+  if (touch) await fingers.up(1); else await page.keyboard.up('d');
+  check(`dolphin ${tag}: steering ${touch ? 'with the stick' : 'with A / D'}: left goes outward (${left}), right goes inward (${right}), both reach well over 1 m apart`, left > baseL + 0.6 && right < left - 1.2, JSON.stringify({ baseL, left, right }));
+
+  // Rings: left alone, the soft help gets the next ring. Take the ring list and sit just before the first one.
+  await page.evaluate(() => window.__dolphin.warpTo(0));
+  await page.evaluate((s0) => window.__dolphin.warpTo(s0), course.rings[0].s - 14);
+  await adv(160);
+  s = await st();
+  const txt = await page.evaluate(() => document.querySelector('.dsh-rings').textContent);
+  check(`dolphin ${tag}: rings are collected and counted (${s.rings}/${s.ringsTotal}), the HUD shows the same number (${txt})`, s.rings >= 1 && String(s.rings) === txt, JSON.stringify(s));
+
+  // A leap: the ramp starts, the cue shows, Lompat gives a flip, the swimmer is airborne through the hoop.
+  const h0 = course.hoops[0];
+  await page.evaluate((v) => window.__dolphin.warpTo(v), h0.ramp - 3);
+  await adv(40);
+  const cue = await page.evaluate(() => document.querySelector('.dsh-cue').classList.contains('show'));
+  check(`dolphin ${tag}: on the ramp the big "LOMPAT!" cue shows`, cue);
+  if (touch) {
+    const jb = await rectOf2('.tc-button[data-action=jump]');
+    check(`dolphin ${tag}: the Lompat (jump) touch button is at least 80 x 80`, jb && jb.vis && jb.w >= 80 && jb.h >= 80, JSON.stringify(jb));
+    await clickAt(jb.x, jb.y);
+  } else {
+    await page.keyboard.press('Space');
+  }
+  let maxY = -9;
+  let hoopsAtPass = -1;
+  let yAtPass = -9;
+  let airSeen = false;
+  let prevHoops = 0;
+  for (let i = 0; i < 90; i++) {
+    await adv(3);
+    s = await st();
+    if (s.air) { airSeen = true; maxY = Math.max(maxY, s.y); }
+    if (s.hoops > prevHoops) { prevHoops = s.hoops; hoopsAtPass = s.hoops; yAtPass = s.y; }
+    if (!s.air && airSeen) break;
+  }
+  check(`dolphin ${tag}: the leap goes out of the water (apex ${maxY} m) and through the hoop (counted: ${hoopsAtPass}, at ${yAtPass} m high)`, airSeen && maxY > 3 && hoopsAtPass === 1 && yAtPass > 1.1 && yAtPass < 6.8, JSON.stringify({ airSeen, maxY, hoopsAtPass, yAtPass }));
+  check(`dolphin ${tag}: pressing Lompat on the ramp gave a bonus flip (tricks = ${s.tricks})`, s.tricks === 1, JSON.stringify(s));
+  s = await st();
+  check(`dolphin ${tag}: back in the water after the leap (no failure: the show goes on)`, !s.air && s.phase === 'show' && s.leapIdx === 1, JSON.stringify(s));
+  if (touch) {
+    // The picture of the leap (touch run only: the software renderer is slow).
+    await page.evaluate((v) => window.__dolphin.warpTo(v), course.hoops[1].ramp - 3);
+    for (let i = 0; i < 60; i++) { await adv(3); if ((await st()).air) break; }
+    await adv(34, true);
+    await sleep(300);
+    await uiShot(page, 'bab13-dolphin-leap-touch');
+  }
+
+  // Finish: the last hoop (the star ring), the crowd, then the end card. First completion: the wrap-up lines, chapter saved, coins.
+  await page.evaluate((v) => window.__dolphin.warpTo(v), course.hoops[3].ramp - 3);
+  await page.evaluate(() => window.__superglen.pause(false));
+  const reached = await until(() => window.__dolphin.state().phase === 'finish', 90000);
+  check(`dolphin ${tag}: the last (star) hoop ends the show`, reached);
+  const ended = await until(() => window.__dolphin.state().endOpen, 120000);
+  s = await st();
+  check(`dolphin ${tag}: the end card shows 1 to 3 stars (${s.stars}) and the chapter is saved as done`, ended && s.stars >= 1 && s.stars <= 3 && (await page.evaluate(() => window.__superglen.save.isChapterDone('bab13'))), JSON.stringify(s));
+  const stars = await page.evaluate(() => document.querySelectorAll('.dsh-stars span.on').length);
+  check(`dolphin ${tag}: the star row lights ${s.stars} stars`, stars === s.stars, String(stars));
+  const coins1 = await page.evaluate(() => window.__superglen.save.data.quiz.coins);
+  check(`dolphin ${tag}: coins are awarded (+${coins1 - coins0}, includes the first-time bonus)`, s.coins >= 30 && coins1 - coins0 === s.coins, JSON.stringify({ coins0, coins1, s: s.coins }));
+  const btns = await page.evaluate(() => [...document.querySelectorAll('.dsh-btn')].map((b) => { const r = b.getBoundingClientRect(); return { w: Math.round(r.width), h: Math.round(r.height), x: r.left + r.width / 2, y: r.top + r.height / 2, label: b.getAttribute('aria-label') }; }));
+  check(`dolphin ${tag}: the end card has two big buttons, each at least 80 x 80 and on screen (Main lagi, Selesai)`, btns.length === 2 && btns.every((b) => b.w >= 80 && b.h >= 80 && b.x > 0 && b.y > 0 && b.x < (touch ? 844 : 1280) && b.y < (touch ? 390 : 720)), JSON.stringify(btns));
+  if (touch) await uiShot(page, 'bab13-dolphin-end-touch');
+
+  // Replay: "Main lagi" starts a new run (rings back to 0, a new countdown).
+  await clickAt(btns[0].x, btns[0].y);
+  await until(() => window.__dolphin.state().phase === 'countdown' || window.__dolphin.state().phase === 'show', 20000);
+  s = await st();
+  check(`dolphin ${tag}: "Main lagi" starts a fresh run (end card closed, rings 0, s ~ 0)`, !s.endOpen && s.rings === 0 && s.s < 5 && (s.phase === 'countdown' || s.phase === 'show'), JSON.stringify(s));
+  await page.evaluate(() => window.__dolphin.skipCountdown());
+  await until(() => window.__dolphin.state().plays === 2, 30000);
+  await page.evaluate((v) => window.__dolphin.warpTo(v), course.hoops[3].ramp - 3);
+  await until(() => window.__dolphin.state().endOpen, 150000);
+  s = await st();
+  check(`dolphin ${tag}: the second run ends with the card again and no first-time bonus (coins ${s.coins})`, s.endOpen && s.coins < 30 && s.plays === 2, JSON.stringify(s));
+  const btns2 = await page.evaluate(() => [...document.querySelectorAll('.dsh-btn')].map((b) => { const r = b.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }));
+  await clickAt(btns2[1].x, btns2[1].y);
+  await waitLevel('kebun-binatang').catch(() => {});
+  await sleep(1500);
+  const back = await page.evaluate(() => ({ lvl: window.__superglen.level, z: window.__zoo ? window.__zoo.show() : null, p: { x: window.__superglen.player.x, z: window.__superglen.player.z } }));
+  check(`dolphin ${tag}: "Selesai" returns to the zoo at the show pool; the ribbon is cut and the replay pad is there`, back.lvl === 'kebun-binatang' && back.z && back.z.cut && back.z.pad && Math.abs(back.p.x - 22.6) < 2 && Math.abs(back.p.z + 26.5) < 2, JSON.stringify(back));
+  await page.evaluate(() => window.__superglen.placePlayer(24, -26.5));
+  await sleep(600);
+  await page.keyboard.press('e');
+  await waitLevel('dolphin-show').catch(() => {});
+  s = await info2(page);
+  check(`dolphin ${tag}: the pad at the pool replays the show (dolphin-show loads again)`, s === 'dolphin-show', s);
+}
+const info2 = (page) => page.evaluate(() => window.__superglen.level);
+
 async function main() {
   if (!fs.existsSync(path.join(ROOT, 'dist', 'index.html'))) {
     console.error('dist/ not found. Run `npm run build` first.');
@@ -14526,6 +14772,10 @@ async function main() {
     results.push(await runScenario(browser, 'bab12-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, initScript: bab12Init }, (p, c) => bab12Scenario(p, c, true), '?fps=0'));
     results.push(await runScenario(browser, 'zoo-play', { viewport: { width: 1280, height: 720 } }, (p, c) => zooPlayScenario(p, c, false), '?level=kebun-binatang&free=1&reset=1&fps=0'));
     results.push(await runScenario(browser, 'zoo-play-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, initScript: bab12Init }, (p, c) => zooPlayScenario(p, c, true), '?level=kebun-binatang&free=1&fps=0'));
+    results.push(await runScenario(browser, 'bab13', { viewport: { width: 1280, height: 720 }, initScript: bab13Init }, (p, c) => bab13Scenario(p, c, false), '?level=kebun-binatang&ch13=1&free=1&fps=0'));
+    results.push(await runScenario(browser, 'bab13-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, initScript: bab13Init }, (p, c) => bab13Scenario(p, c, true), '?fps=0'));
+    results.push(await runScenario(browser, 'dolphin', { viewport: { width: 1280, height: 720 }, initScript: bab13Init }, (p, c) => dolphinScenario(p, c, false), '?level=dolphin-show&fps=0&free=1'));
+    results.push(await runScenario(browser, 'dolphin-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, initScript: bab13Init }, (p, c) => dolphinScenario(p, c, true), '?level=dolphin-show&fps=0&free=1'));
     results.push(await runScenario(browser, 'kota', { viewport: { width: 1280, height: 720 } }, kotaDesktopScenario, '?level=kota&fps=0'));
     results.push(await runScenario(browser, 'kota-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, kotaTouchScenario, '?level=kota&fps=0'));
     results.push(await runScenario(browser, 'kota-perf', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, kotaPerfScenario, '?level=kota&fps=0'));

@@ -22,6 +22,7 @@ import { OrchardLevel } from './minigames/OrchardLevel';
 import { BeachHubLevel } from './minigames/BeachHubLevel';
 import { SharkSwimLevel } from './minigames/SharkSwimLevel';
 import { ZooLevel } from './zoo/ZooLevel';
+import { DolphinShowLevel } from './minigames/DolphinShowLevel';
 
 /**
  * Level that loads when the URL has no (valid) `?level=<id>` and nothing is saved yet (Chapter 1 starts in the city).
@@ -63,6 +64,8 @@ export const LEVELS: Readonly<Record<string, LevelFactory>> = {
   'shark-swim': () => new SharkSwimLevel(),
   /** Part 2 Map 4: Kebun Binatang / Taman Sahabat Botanica (Chapter 12: greet, feed and party with all friends). */
   'kebun-binatang': () => new ZooLevel(),
+  /** Chapter 13 / Mini-game: Atraksi Superglen & Lumba-Lumba (swim through rings, leap through hoops, replay from the zoo show pool). */
+  'dolphin-show': () => new DolphinShowLevel(),
   /** Inside the old Barongsai building: the rest of Chapter 1, Nino's lab. */
   lab: () => new Bab1Level('lab'),
   bab2: () => new Bab2Level(),

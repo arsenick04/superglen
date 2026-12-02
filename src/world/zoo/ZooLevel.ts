@@ -8,7 +8,7 @@ import { AaraActor } from '../kota/Aara';
 import { merge } from '../kota/ColorMesh';
 import { makeMaterials } from '../bab1/Batch';
 import { NinoActor } from '../bab2/NinoActor';
-import { takeArrival, travel } from '../progress';
+import { startDolphinShow, takeArrival, travel } from '../progress';
 import { addOverheadBunting, mountSavanaNature, type SavanaProp } from '../minigames/SavanaAssets';
 import { buildBeachUmbrella, makeOceanWaterTextures } from '../minigames/BeachAssets';
 import { makeZooBanner } from '../kota/Chapter12';
@@ -18,6 +18,9 @@ import { makeParkGrassTexture, makeSignAtlas, ZooParts } from './ZooAssets';
 import { ZooHearts, ZooUI } from './ZooUI';
 import { PondSwim } from './PondSwim';
 import { ZooGames } from './ZooGames';
+import { Crowd } from '../kota/Crowd';
+import { Audience } from './Audience';
+import { inShowZone, ShowPool, SHOW } from './ShowPool';
 
 const ARRIVE = { x: 0, y: 0, z: 27.5, yaw: Math.PI } as const;
 const GATE = { x: 0, z: 33.5 } as const;
@@ -45,6 +48,9 @@ const STATIONS: readonly Station[] = [
   { category: 'mandarin', x: 8, z: 13, yaw: -Math.PI / 2, slot: 9, roof: 0xe03131, line: { id: 'bab12_pos_mandarin', text: 'Ini Pos Tantangan Mandarin! Ayo belajar bersama, {nama}!' } },
   { category: 'membaca', x: -4.6, z: -11, yaw: 0, slot: 10, roof: 0x1c7ed6, line: { id: 'bab12_pos_membaca', text: 'Ini Pos Tantangan Membaca! Siap membaca, {nama}?' } },
 ];
+
+/** Back from Atraksi Lumba-Lumba: on the plaza in front of the show pad, facing the pool. */
+const SHOW_RETURN = { x: 22.6, y: 0, z: SHOW.spot.z, yaw: Math.PI / 2 } as const;
 
 /** Where each friend stands at the party: an arc in front of the child on the plaza. */
 const PARTY_PLAYER = { x: 0, z: 4.4 };
@@ -86,6 +92,12 @@ export class ZooLevel implements Level {
   private quiz = 0;
   private party: 'idle' | 'running' | 'done' = 'idle';
   private storyOn = true;
+  private showPool!: ShowPool;
+  private crowd!: Crowd;
+  private audience!: Audience;
+  /** Chapter 13 (Peresmian): 'off' = not started / done, 'ready' = the crowd waits for the ribbon, 'running' = the ceremony plays. */
+  private ceremony: 'off' | 'ready' | 'running' = 'off';
+  private crowdOn = false;
   private readonly tmp = new THREE.Vector3();
 
   build(ctx: LevelContext): void {
@@ -110,8 +122,13 @@ export class ZooLevel implements Level {
       this.greet = ALL;
       this.feed = ALL;
     }
-    takeArrival(this.id);
-    this.spawn = { ...ARRIVE };
+    const arrival = takeArrival(this.id);
+    this.spawn = arrival === 'zooAfterShow' ? { ...SHOW_RETURN } : { ...ARRIVE };
+    // Chapter 13 (Peresmian Kebun Binatang): after Chapter 12 (and its outro) the zoo is crowded and the ribbon waits. `?ch13=1` forces it.
+    const ch13Preview = new URLSearchParams(window.location.search).get('ch13') === '1';
+    const bab13Done = ctx.save.isChapterDone('bab13');
+    this.crowdOn = (done && ctx.save.isChapterDone('bab12-outro')) || ch13Preview;
+    this.ceremony = this.crowdOn && !bab13Done ? 'ready' : 'off';
 
     // Bright sunny park: sky, soft fog, one shadow-casting sun that follows the child.
     ctx.scene.background = new THREE.Color(0x8fdcff);
@@ -146,6 +163,7 @@ export class ZooLevel implements Level {
     this.buildPhysicsShell(ctx);
     this.buildPark(ctx);
     this.buildPeople(ctx);
+    this.buildCrowd(ctx);
     this.buildFriends(ctx);
     this.swim = new PondSwim(ctx, () => this.busy || this.party === 'running', this.disposables);
     this.games = new ZooGames(ctx, { friends: this.friends, swim: this.swim, isBusy: () => this.busy || this.party === 'running', disposables: this.disposables });
@@ -155,19 +173,28 @@ export class ZooLevel implements Level {
     this.hearts = new ZooHearts(ctx.root);
     this.refreshProgress();
 
-    if (!done) {
+    if (!done && !ch13Preview) {
       ctx.seq.run(async () => {
         await ctx.seq.waitUntil(() => startGate.started);
         await ctx.seq.wait(0.5);
         if (ctx.save.data.bab12.step !== 'play' && this.greet === 0 && this.feed === 0) await this.intro();
         else this.showQuestHint();
       });
-    } else if (!ctx.save.isChapterDone('bab12-outro')) {
+    } else if (!ctx.save.isChapterDone('bab12-outro') && !ch13Preview) {
       ctx.seq.run(async () => {
         await ctx.seq.waitUntil(() => startGate.started);
         await ctx.seq.wait(0.45);
         await this.outro();
       });
+    } else if (this.ceremony === 'ready') {
+      ctx.objectives.set(new THREE.Vector3(SHOW.spot.x, 1.0, SHOW.spot.z));
+      if (arrival !== 'zooAfterShow' && !ctx.save.isChapterDone('bab13-intro')) {
+        ctx.seq.run(async () => {
+          await ctx.seq.waitUntil(() => startGate.started);
+          await ctx.seq.wait(0.6);
+          await this.showIntro();
+        });
+      }
     }
 
     this.exposeTestHooks(ctx);
@@ -179,6 +206,8 @@ export class ZooLevel implements Level {
       this.ui.dispose();
       this.hearts.dispose();
       this.games.dispose();
+      this.showPool.dispose();
+      this.crowd.dispose();
       this.aara.dispose();
       for (const f of this.friends) f.dispose();
       this.friends = [];
@@ -415,7 +444,7 @@ export class ZooLevel implements Level {
     }
 
     // Plaza fountain-free party spot: flower ring and benches. Lamps and benches along the paths.
-    for (const [x, z, alongX, face] of [[-9.2, 4.5, false, 1], [9.2, 4.5, false, -1], [-9.2, -4.5, false, 1], [9.2, -4.5, false, -1], [16, 28.5, true, 1], [-16, 28.5, true, 1], [16.9, -23.5, false, -1], [28, -25.5, true, 1]] as const) {
+    for (const [x, z, alongX, face] of [[-9.2, 4.5, false, 1], [9.2, 4.5, false, -1], [-9.2, -4.5, false, 1], [9.2, -4.5, false, -1], [16, 28.5, true, 1], [-16, 28.5, true, 1], [16.9, -23.5, false, -1]] as const) {
       parts.bench(x, z, alongX, face);
     }
     for (const [x, z] of [[3.4, 28], [-3.4, 28], [3.4, 11], [-3.4, 11], [3.4, -9], [-3.4, -9], [17, 10], [-17, 10], [17, -6], [-17, -6], [3.4, 24], [-3.4, 24]] as const) parts.lamp(x, z);
@@ -433,6 +462,9 @@ export class ZooLevel implements Level {
 
     // Quiz stations.
     for (const s of STATIONS) parts.kiosk(s.x, s.z, s.yaw, s.roof, s.slot);
+
+    // Kolam Atraksi Lumba-Lumba (north east corner): tank, gantry with the hoop, grandstand, plaza and ribbon.
+    this.showPool = new ShowPool(ctx, parts, this.disposables);
 
     // Hedges framing the plaza and the entrance, and a soft border along the park walls.
     for (const [x0, z0, x1, z1] of [[-12, 8.4, -4.4, 8.4], [4.4, 8.4, 12, 8.4], [4.4, -8.4, 12, -8.4], [-39, 36, -6, 36], [6, 36, 39, 36], [-39, -36.4, -13.5, -36.4], [13.5, -36.4, 39, -36.4], [-39.2, -36, -39.2, 36], [39.2, -36, 39.2, 36]] as const) parts.hedge(x0, z0, x1, z1, 1.1, 1.2);
@@ -479,6 +511,7 @@ export class ZooLevel implements Level {
     const tints = [0xa6e07a, 0x8fd464, 0xb9e88b, 0x7fcf6a];
     let n = 0;
     const tree = (x: number, z: number, s = 1.0): void => {
+      if (inShowZone(x, z)) return;
       props.push({ id: n % 4 === 0 ? 'pine_a' : 'tree_a', x, y: 0, z, yaw: n * 2.3, sx: s * 1.1, sy: s, sz: s * 1.1, tint: tints[n % tints.length] });
       n++;
     };
@@ -490,7 +523,7 @@ export class ZooLevel implements Level {
       tree(-37.6, z, 1.2);
       tree(37.6, z + 1.5, 1.2);
     }
-    for (const [x, z] of [[-21, 26], [21, 27.5], [-30, 8.6], [30, 8.6], [-31, -5], [31, -5], [31, 26], [-31, 27], [26, -29], [33, -31], [20, -33], [-20.4, -34], [-4, 30], [5, 30.6]] as const) tree(x, z, 1.0 + (n % 3) * 0.15);
+    for (const [x, z] of [[-21, 26], [21, 27.5], [-30, 8.6], [30, 8.6], [-31, -5], [31, -5], [31, 26], [-31, 27], [-20.4, -34], [-4, 30], [5, 30.6]] as const) tree(x, z, 1.0 + (n % 3) * 0.15);
     const small: SavanaProp[] = [];
     const flowerTints = [0xffffff, 0xffe0f0, 0xfff3b0];
     for (let i = 0; i < 12; i++) {
@@ -500,12 +533,14 @@ export class ZooLevel implements Level {
       if (Math.abs(x) < 3.2 || (Math.abs(z) < 3.2 && Math.abs(x) > 5)) continue;
       small.push({ id: 'flowerbed', x, y: 0, z, yaw: a, sx: 1.1, sy: 1.1, sz: 1.1, tint: flowerTints[i % 3] });
     }
-    for (let i = 0; i < 8; i++) small.push({ id: 'flowerbed', x: 20 + (i % 4) * 3.6, y: 0, z: -26 - Math.floor(i / 4) * 4, yaw: i, sx: 1.2, sy: 1.2, sz: 1.2, tint: flowerTints[i % 3] });
+    // Flower beds around the show plaza (the tank takes the rest of the corner).
+    for (const [x, z] of [[19.6, -32.8], [19.6, -20.9], [21.5, -33.2], [22.9, -20.9]] as const) small.push({ id: 'flowerbed', x, y: 0, z, yaw: x, sx: 1.1, sy: 1.1, sz: 1.1, tint: flowerTints[(x | 0) % 3] });
     for (let i = 0; i < 46; i++) {
       const side = i % 2 === 0 ? -1 : 1;
       const x = side * (4 + ((i * 7) % 33));
       const z = -34 + ((i * 13) % 68);
       if (Math.abs(x) < 3.2 && z > -20) continue;
+      if (inShowZone(x, z)) continue;
       if (Math.abs(x) > 18.5 && Math.abs(x) < 30.5 && ((z > 12 && z < 24) || (z > -4 && z < 8) || (z > -20 && z < -8))) continue;
       small.push({ id: i % 3 === 0 ? 'bush' : 'grass', x, y: 0, z, yaw: i * 1.4, sx: 1, sy: 1, sz: 1, tint: tints[i % tints.length] });
     }
@@ -519,10 +554,21 @@ export class ZooLevel implements Level {
     this.track(mats.glow);
     this.aara = new AaraActor(mats.lit, ctx.dialog);
     this.aara.setLevel(3);
-    this.aara.place(5, 17, 0.3);
+    // While the ribbon waits, the hosts stand by it (facing the carpet).
+    const atShow = this.ceremony === 'ready';
+    if (atShow) this.aara.place(SHOW.aara.x, SHOW.aara.z, 2.9);
+    else this.aara.place(5, 17, 0.3);
     ctx.root.add(this.aara.group);
-    this.nino = new NinoActor(ctx, -5, 17);
+    this.nino = new NinoActor(ctx, atShow ? SHOW.nino.x : -5, atShow ? SHOW.nino.z : 17);
     ctx.root.add(this.nino.group);
+  }
+
+  /** The zoo is busy once Chapter 12 is done: spectators on the plaza, the paths and the grandstand (GPU-skinned, instanced). */
+  private buildCrowd(ctx: LevelContext): void {
+    this.crowd = new Crowd(ctx.root);
+    this.audience = new Audience(this.crowd, 13);
+    if (this.crowdOn) this.showPool.populate(this.audience, true, true);
+    this.showPool.setRibbonCut(ctx.save.isChapterDone('bab13-ribbon') || ctx.save.isChapterDone('bab13'), false);
   }
 
   private buildFriends(ctx: LevelContext): void {
@@ -574,6 +620,15 @@ export class ZooLevel implements Level {
         onInteract: () => this.runStation(i),
       });
     });
+    // The ribbon of the show pool (Chapter 13), and afterwards the pad that starts the dolphin show again.
+    ctx.interactions.add({
+      position: new THREE.Vector3(SHOW.spot.x, 0.6, SHOW.spot.z),
+      radius: SHOW.spot.r,
+      icon: 'hand',
+      promptHeight: 2.0,
+      enabled: () => !this.busy && this.party !== 'running' && !this.swim.swimming && !this.games.engaged && (this.ceremony === 'ready' || this.showPool.ribbonCut),
+      onInteract: () => this.onShowSpot(),
+    });
     // Exit gate to Kota Botanica.
     const kotaTex = this.track(makeZooBanner('KOTA BOTANICA', 'Kembali ke Kota', '#1e3a5f', '#72efdd'));
     const banner = new THREE.Mesh(this.track(new THREE.BoxGeometry(5.6, 1.6, 0.24)), this.track(new THREE.MeshBasicMaterial({ map: kotaTex })));
@@ -624,6 +679,101 @@ export class ZooLevel implements Level {
     this.refreshProgress();
   }
 
+  /** First arrival of Chapter 13: the crowd, the new pool and where to go. */
+  private async showIntro(): Promise<void> {
+    const ctx = this.ctx;
+    if (this.busy || this.ceremony !== 'ready') return;
+    this.busy = true;
+    this.aara.emote('wave', 2.6);
+    await ctx.dialog.say(
+      { id: 'bab13_zoo_1', speaker: 'aara', text: 'Wah, ramai sekali di Kebun Binatang hari ini, {nama}! Semua warga kota datang untuk peresmian!' },
+      { lockControls: true },
+    );
+    await ctx.dialog.say(
+      { id: 'bab13_zoo_2', speaker: 'nino', text: 'Ada kolam baru untuk Atraksi Lumba-Lumba! Ayo ke pita merah di dekat kolam besar, {nama}!' },
+      { lockControls: true },
+    );
+    ctx.save.markChapterDone('bab13-intro');
+    this.busy = false;
+    this.publish();
+  }
+
+  /** Press at the ribbon: the ceremony (first time) or straight into the dolphin show (pad, replay). */
+  private onShowSpot(): void {
+    if (this.busy || this.party === 'running') return;
+    if (this.showPool.ribbonCut) {
+      this.busy = true;
+      this.ctx.sfx.coin();
+      this.ctx.fx.sparkles.burst(SHOW.spot.x, 1.0, SHOW.spot.z, 20, 2.4, 0x4dabf7, { life: 0.7, up: 2.4, gravity: 2 });
+      void startDolphinShow(this.ctx.game, false);
+      return;
+    }
+    if (this.ceremony === 'ready') void this.runCeremony();
+  }
+
+  /**
+   * Peresmian: Pak Wali Kota speaks (3 short lines), the child cuts the ribbon (it swings down, confetti, the crowd cheers), Lala the
+   * dolphin greets from the pool, Nino announces the show and the mini-game starts.
+   */
+  private async runCeremony(): Promise<void> {
+    const ctx = this.ctx;
+    this.busy = true;
+    this.ceremony = 'running';
+    this.publish();
+    ctx.objectives.clear();
+    ctx.game.setControlsEnabled(false);
+    ctx.player.placeAt(SHOW.spot.x, 0, SHOW.spot.z, Math.PI / 2);
+    ctx.cameraRig.snapBehind(Math.PI / 2);
+    this.audience.cheer(2.5);
+    ctx.sfx.bling();
+    await ctx.dialog.say(
+      { id: 'bab13_ribbon_1', speaker: 'walikota', text: 'Selamat datang, warga Kota Botanica! Hari ini kita meresmikan wahana baru di Kebun Binatang!' },
+      { lockControls: true },
+    );
+    await ctx.dialog.say(
+      { id: 'bab13_ribbon_2', speaker: 'walikota', text: 'Terima kasih, {nama}! Kamu sudah berteman dengan Hiu Biru, Gorilla Gembira, dan semua hewan di sini.' },
+      { lockControls: true },
+    );
+    await ctx.dialog.say(
+      { id: 'bab13_ribbon_3', speaker: 'walikota', text: 'Wahana barunya adalah Atraksi Lumba-Lumba! Mari kita gunting pitanya bersama. Tiga, dua, satu!' },
+      { lockControls: true },
+    );
+    // The ribbon is cut: it swings down, confetti over the plaza, everybody cheers.
+    ctx.game.setControlsEnabled(false);
+    this.showPool.setRibbonCut(true, true);
+    ctx.sfx.fanfare();
+    ctx.player.emote('cheer', 5);
+    this.aara.emote('cheer', 5);
+    this.nino.emote('cheer', 5);
+    this.audience.cheer(9);
+    const burst = (x: number, y: number, z: number): void => ctx.fx.sparkles.burst(x, y, z, 34, 4.5, -1, { life: 1.6, up: 2.2, gravity: 3 });
+    burst(SHOW.ribbon.x, 1.4, (SHOW.ribbon.z0 + SHOW.ribbon.z1) / 2);
+    for (let k = 0; k < 4; k++) {
+      burst(21.5, 3.6, -30 + k * 2.6);
+      burst(SHOW.cx - 2 + k * 1.4, 4, SHOW.cz - 1 + (k % 2) * 2);
+      if (k === 1) ctx.sfx.bling();
+      await ctx.seq.wait(0.7);
+    }
+    // Lala swims up to the plaza side of the pool and says hello.
+    this.showPool.greet(true);
+    await ctx.seq.wait(0.8);
+    await ctx.dialog.say(
+      { id: 'bab13_ribbon_4', speaker: 'lumba', text: 'Cit cit! Halo, {nama}! Aku Lumba-Lumba Lala. Ayo berenang dan melompat bersamaku!' },
+      { lockControls: true },
+    );
+    await ctx.dialog.say(
+      { id: 'bab13_ribbon_5', speaker: 'nino', text: 'Hore, wahananya dibuka! Berenanglah lewati cincin, lalu lompat tinggi lewat lingkaran besar, {nama}!' },
+      { lockControls: true },
+    );
+    this.showPool.greet(false);
+    ctx.save.markChapterDone('bab13-ribbon');
+    this.ceremony = 'off';
+    this.publish();
+    await ctx.seq.wait(0.3);
+    ctx.game.setControlsEnabled(true);
+    void startDolphinShow(ctx.game, true);
+  }
+
   private async intro(): Promise<void> {
     const ctx = this.ctx;
     this.busy = true;
@@ -670,6 +820,8 @@ export class ZooLevel implements Level {
     info.zooBusy = this.busy;
     info.zooCard = this.ui?.cardOpen ?? false;
     info.zooFriends = FRIENDS.length;
+    info.zooCeremony = this.ceremony;
+    info.zooRibbon = this.showPool?.ribbonCut ?? false;
   }
 
   private burstHearts(f: ZooFriend, n = 5): void {
@@ -847,6 +999,9 @@ export class ZooLevel implements Level {
       gameEnd: (again: boolean) => this.games.pressEnd(again),
       gameAbort: () => this.games.abort(),
       save: () => ctx.save.data.bab12,
+      show: () => ({ ceremony: this.ceremony, ...this.showPool.info(), crowd: this.audience.count, crowdDrawn: this.audience.drawn, crowdShown: this.crowd.shown, cheering: this.audience.cheering, busy: this.busy }),
+      /** Same as walking up to the ribbon (or the pad) and pressing the action button. */
+      showSpot: () => this.onShowSpot(),
     };
   }
 
@@ -898,6 +1053,13 @@ export class ZooLevel implements Level {
       }
     }
     this.swim.update(dt);
+    this.showPool.update(dt, p.x, p.z);
+    this.crowd.begin();
+    const cam = this.ctx.cameraRig.camera;
+    cam.getWorldDirection(this.tmp);
+    this.audience.setView(cam.position.x, cam.position.z, this.tmp.x, this.tmp.z, 70);
+    this.audience.update(dt);
+    this.crowd.end();
     this.games.update(dt);
     this.hearts.update(dt);
     this.aara.update(dt);

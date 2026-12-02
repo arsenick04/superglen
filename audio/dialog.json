@@ -2658,5 +2658,75 @@
     "lang": "id",
     "text": "Kwiik! Hebat, kamu pandai menangkap! Ini koin untukmu!",
     "delivery": "[happy] Kwiik! Hebat, kamu pandai menangkap! Ini koin untukmu!"
+  },
+  {
+    "id": "bab13_kota_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Kabar gembira, {nama}! Hari ini Kebun Binatang meresmikan wahana baru. Ayo ke Kebun Binatang!",
+    "delivery": "[excited] Kabar gembira, {nama}! Hari ini Kebun Binatang meresmikan wahana baru. [cheerful] Ayo ke Kebun Binatang!"
+  },
+  {
+    "id": "bab13_zoo_1",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Wah, ramai sekali di Kebun Binatang hari ini, {nama}! Semua warga kota datang untuk peresmian!",
+    "delivery": "[amazed] Wah, ramai sekali di Kebun Binatang hari ini, {nama}! [excited] Semua warga kota datang untuk peresmian!"
+  },
+  {
+    "id": "bab13_zoo_2",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Ada kolam baru untuk Atraksi Lumba-Lumba! Ayo ke pita merah di dekat kolam besar, {nama}!",
+    "delivery": "[excited] Ada kolam baru untuk Atraksi Lumba-Lumba! [friendly] Ayo ke pita merah di dekat kolam besar, {nama}!"
+  },
+  {
+    "id": "bab13_ribbon_1",
+    "speaker": "walikota",
+    "lang": "id",
+    "text": "Selamat datang, warga Kota Botanica! Hari ini kita meresmikan wahana baru di Kebun Binatang!",
+    "delivery": "[warm, proud] Selamat datang, warga Kota Botanica! [cheerful] Hari ini kita meresmikan wahana baru di Kebun Binatang!"
+  },
+  {
+    "id": "bab13_ribbon_2",
+    "speaker": "walikota",
+    "lang": "id",
+    "text": "Terima kasih, {nama}! Kamu sudah berteman dengan Hiu Biru, Gorilla Gembira, dan semua hewan di sini.",
+    "delivery": "[warm, grateful] Terima kasih, {nama}! Kamu sudah berteman dengan Hiu Biru, Gorilla Gembira, dan semua hewan di sini."
+  },
+  {
+    "id": "bab13_ribbon_3",
+    "speaker": "walikota",
+    "lang": "id",
+    "text": "Wahana barunya adalah Atraksi Lumba-Lumba! Mari kita gunting pitanya bersama. Tiga, dua, satu!",
+    "delivery": "[proud] Wahana barunya adalah Atraksi Lumba-Lumba! [excited] Mari kita gunting pitanya bersama. Tiga, dua, satu!"
+  },
+  {
+    "id": "bab13_ribbon_4",
+    "speaker": "lumba",
+    "lang": "id",
+    "text": "Cit cit! Halo, {nama}! Aku Lumba-Lumba Lala. Ayo berenang dan melompat bersamaku!",
+    "delivery": "[playful, squeaky] Cit cit! Halo, {nama}! [happy] Aku Lumba-Lumba Lala. Ayo berenang dan melompat bersamaku!"
+  },
+  {
+    "id": "bab13_ribbon_5",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Hore, wahananya dibuka! Berenanglah lewati cincin, lalu lompat tinggi lewat lingkaran besar, {nama}!",
+    "delivery": "[excited] Hore, wahananya dibuka! [cheerful] Berenanglah lewati cincin, lalu lompat tinggi lewat lingkaran besar, {nama}!"
+  },
+  {
+    "id": "bab13_wrap_1",
+    "speaker": "lumba",
+    "lang": "id",
+    "text": "Cit cit! Kita hebat sekali, {nama}! Semua penonton bersorak untukmu!",
+    "delivery": "[playful, squeaky] Cit cit! Kita hebat sekali, {nama}! [happy] Semua penonton bersorak untukmu!"
+  },
+  {
+    "id": "bab13_wrap_2",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Atraksi Lumba-Lumba resmi dibuka! Kamu boleh tampil lagi kapan saja dari lingkaran biru di dekat kolam.",
+    "delivery": "[proud] Atraksi Lumba-Lumba resmi dibuka! [friendly] Kamu boleh tampil lagi kapan saja dari lingkaran biru di dekat kolam."
   }
 ]
