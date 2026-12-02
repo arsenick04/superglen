@@ -1034,6 +1034,83 @@
     "zoo_bulu_start_g",
     "zoo_bulu_start_sg"
    ]
+  },
+  {
+   "id": "bab13_kota_1",
+   "speaker": "nino",
+   "template": "Kabar gembira, {nama}! Hari ini Kebun Binatang meresmikan wahana baru. Ayo ke Kebun Binatang!",
+   "delivery": "[excited] Kabar gembira, {nama}! Hari ini Kebun Binatang meresmikan wahana baru. [cheerful] Ayo ke Kebun Binatang!",
+   "file": "src/world/kota/Chapter13.ts",
+   "clips": [
+    "bab13_kota_1_g",
+    "bab13_kota_1_sg"
+   ]
+  },
+  {
+   "id": "bab13_zoo_1",
+   "speaker": "aara",
+   "template": "Wah, ramai sekali di Kebun Binatang hari ini, {nama}! Semua warga kota datang untuk peresmian!",
+   "delivery": "[amazed] Wah, ramai sekali di Kebun Binatang hari ini, {nama}! [excited] Semua warga kota datang untuk peresmian!",
+   "file": "src/world/zoo/ZooLevel.ts",
+   "clips": [
+    "bab13_zoo_1_g",
+    "bab13_zoo_1_sg"
+   ]
+  },
+  {
+   "id": "bab13_zoo_2",
+   "speaker": "nino",
+   "template": "Ada kolam baru untuk Atraksi Lumba-Lumba! Ayo ke pita merah di dekat kolam besar, {nama}!",
+   "delivery": "[excited] Ada kolam baru untuk Atraksi Lumba-Lumba! [friendly] Ayo ke pita merah di dekat kolam besar, {nama}!",
+   "file": "src/world/zoo/ZooLevel.ts",
+   "clips": [
+    "bab13_zoo_2_g",
+    "bab13_zoo_2_sg"
+   ]
+  },
+  {
+   "id": "bab13_ribbon_2",
+   "speaker": "walikota",
+   "template": "Terima kasih, {nama}! Kamu sudah berteman dengan Hiu Biru, Gorilla Gembira, dan semua hewan di sini.",
+   "delivery": "[warm, grateful] Terima kasih, {nama}! Kamu sudah berteman dengan Hiu Biru, Gorilla Gembira, dan semua hewan di sini.",
+   "file": "src/world/zoo/ZooLevel.ts",
+   "clips": [
+    "bab13_ribbon_2_g",
+    "bab13_ribbon_2_sg"
+   ]
+  },
+  {
+   "id": "bab13_ribbon_4",
+   "speaker": "lumba",
+   "template": "Cit cit! Halo, {nama}! Aku Lumba-Lumba Lala. Ayo berenang dan melompat bersamaku!",
+   "delivery": "[playful, squeaky] Cit cit! Halo, {nama}! [happy] Aku Lumba-Lumba Lala. Ayo berenang dan melompat bersamaku!",
+   "file": "src/world/zoo/ZooLevel.ts",
+   "clips": [
+    "bab13_ribbon_4_g",
+    "bab13_ribbon_4_sg"
+   ]
+  },
+  {
+   "id": "bab13_ribbon_5",
+   "speaker": "nino",
+   "template": "Hore, wahananya dibuka! Berenanglah lewati cincin, lalu lompat tinggi lewat lingkaran besar, {nama}!",
+   "delivery": "[excited] Hore, wahananya dibuka! [cheerful] Berenanglah lewati cincin, lalu lompat tinggi lewat lingkaran besar, {nama}!",
+   "file": "src/world/zoo/ZooLevel.ts",
+   "clips": [
+    "bab13_ribbon_5_g",
+    "bab13_ribbon_5_sg"
+   ]
+  },
+  {
+   "id": "bab13_wrap_1",
+   "speaker": "lumba",
+   "template": "Cit cit! Kita hebat sekali, {nama}! Semua penonton bersorak untukmu!",
+   "delivery": "[playful, squeaky] Cit cit! Kita hebat sekali, {nama}! [happy] Semua penonton bersorak untukmu!",
+   "file": "src/world/minigames/DolphinShowLevel.ts",
+   "clips": [
+    "bab13_wrap_1_g",
+    "bab13_wrap_1_sg"
+   ]
   }
  ],
  "skipped": [

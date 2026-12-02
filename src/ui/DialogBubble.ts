@@ -36,6 +36,8 @@ export const SPEAKERS: Readonly<Record<string, SpeakerInfo>> = {
   cheetah: { name: 'Cheetah Lincah', portrait: 'cheetah_lincah' },
   jerapah: { name: 'Jerapah Serakah', portrait: 'jerapah_serakah' },
   hiu: { name: 'Hiu Biru', portrait: 'hiu_biru' },
+  lumba: { name: 'Lumba-Lumba Lala' },
+  walikota: { name: 'Pak Wali Kota' },
   lina: { name: 'Bu Lina' },
   penjual: { name: 'Penjual' },
   dokter: { name: 'Dokter' },
@@ -57,6 +59,9 @@ const FACES: Readonly<Record<string, FaceStyle>> = {
   penjual: { bg: '#f2b632', ring: '#ffffff', skin: '#e8b48a', extra: '<path d="M8 22 Q32 -4 56 22 Z" fill="#fff"/><rect x="8" y="20" width="48" height="6" rx="3" fill="#e8453c"/>' },
   dokter: { bg: '#2ec4b6', ring: '#ffffff', skin: '#f2c29b', extra: `<path d="${HAIR_TOP}" fill="#2b2b3a"/><rect x="26" y="7" width="12" height="9" rx="2" fill="#fff"/><path d="M32 8 V15 M28.5 11.5 H35.5" stroke="#e8453c" stroke-width="2.4"/>` },
   warga: { bg: '#7bc96f', ring: '#ffffff', skin: '#e8b48a', extra: `<path d="${HAIR_TOP}" fill="#3b2a20"/>` },
+  // Lumba-Lumba Lala has no portrait art yet: a smiling dolphin face drawn here (grey-blue head, light belly, beak).
+  lumba: { bg: '#4dabf7', ring: '#ffffff', skin: '#9dc3e6', extra: '<ellipse cx="32" cy="45" rx="14" ry="8" fill="#eaf4fb"/><path d="M22 14 Q32 -2 42 14 Q32 10 22 14 Z" fill="#6f9bc4"/>' },
+  walikota: { bg: '#e8590c', ring: '#ffffff', skin: '#e8b48a', extra: `<path d="${HAIR_TOP}" fill="#2b2b3a"/><rect x="14" y="52" width="36" height="9" rx="3" fill="#f2b632"/><path d="M26 52 L32 60 L38 52 Z" fill="#fff"/>` },
   res_sari: { bg: '#ff8fb1', ring: '#ffffff', skin: '#f2c29b', extra: `<path d="${HAIR_TOP}" fill="#7a3b2a"/><circle cx="32" cy="6" r="6" fill="#7a3b2a"/>` },
   res_joko: { bg: '#4dabf7', ring: '#ffffff', skin: '#c98f66', extra: `<path d="${HAIR_TOP}" fill="#1f1a18"/>` },
   res_dimas: { bg: '#ffa94d', ring: '#ffffff', skin: '#e8b48a', extra: `<path d="${HAIR_TOP}" fill="#3b2a20"/><path d="M12 22 Q32 2 52 22 Z" fill="#4dabf7"/><rect x="10" y="20" width="44" height="5" rx="2.5" fill="#2f83c4"/>` },

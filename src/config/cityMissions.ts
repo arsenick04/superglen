@@ -6,7 +6,7 @@
  * `gateFor`: the chapter whose story hook waits for this mission ("bantu warga dulu"). One required mission per gap, at most;
  *            missions without `gateFor` are optional extras.
  */
-export type CityChapterId = 'bab2' | 'bab3' | 'bab4' | 'bab5' | 'bab6' | 'bab7' | 'bab8' | 'bab9' | 'bab10' | 'bab11' | 'bab12';
+export type CityChapterId = 'bab2' | 'bab3' | 'bab4' | 'bab5' | 'bab6' | 'bab7' | 'bab8' | 'bab9' | 'bab10' | 'bab11' | 'bab12' | 'bab13';
 
 /** Chapters whose hook waits for a mission. */
 export type GatedChapter = 'bab3' | 'bab4' | 'bab5' | 'bab6' | 'bab7' | 'bab8' | 'bab9' | 'bab10';

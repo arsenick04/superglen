@@ -236,5 +236,25 @@
     "pitchSemitones": 1,
     "labels": "id, standard accent, young male, casual",
     "note": "2026-12-01: sementara untuk Elang Belang di kebun binatang (suara Dimas, nada +1); bisa diganti pemilik"
+  },
+  "walikota": {
+    "voice_id": "GcHP6UfXX0zaHYu0b0ut",
+    "name": "Mazlan - Warm, Neutral and Clear",
+    "model": "eleven_v4",
+    "stability": 0.3,
+    "similarity_boost": 0.8,
+    "pitchSemitones": 0,
+    "labels": "id, standard accent, old male, calm",
+    "note": "Bab 13 2026-12-02: sementara memakai suara Pak Joko untuk Pak Wali Kota (belum ada suara khusus); ganti kalau pemilik memilih suara lain"
+  },
+  "lumba": {
+    "voice_id": "JaUVfDrFcfwGIsv8X2kN",
+    "name": "Defasyalala - Warm, Expressive and Clear",
+    "model": "eleven_v4",
+    "stability": 0.3,
+    "similarity_boost": 0.8,
+    "pitchSemitones": 4,
+    "labels": "id, standard accent, young female, excited",
+    "note": "Bab 13 2026-12-02: sementara memakai suara warga dengan nada +4 semiton untuk Lumba-Lumba Lala yang ceria dan mencicit; ganti kalau pemilik memilih suara lain"
   }
 }
