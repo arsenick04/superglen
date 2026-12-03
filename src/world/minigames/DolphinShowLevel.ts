@@ -926,6 +926,8 @@ export class DolphinShowLevel implements Level {
     if (first) {
       await ctx.dialog.say({ id: 'bab13_wrap_1', speaker: 'lumba', text: 'Cit cit! Kita hebat sekali, {nama}! Semua penonton bersorak untukmu!' }, { lockControls: true });
       await ctx.dialog.say({ id: 'bab13_wrap_2', speaker: 'aara', text: 'Atraksi Lumba-Lumba resmi dibuka! Kamu boleh tampil lagi kapan saja dari lingkaran biru di dekat kolam.' }, { lockControls: true });
+      await ctx.dialog.say({ id: 'bab13_epilog_1', speaker: 'nino', text: 'Dari Lab rahasia sampai Kebun Binatang, petualangan kita luar biasa sekali, {nama}!' }, { lockControls: true });
+      await ctx.dialog.say({ id: 'bab13_epilog_2', speaker: 'aara', text: 'Kota Botanica selalu aman dan ceria karena ada kamu, {nama}. Ayo main dan belajar lagi kapan saja!' }, { lockControls: true });
     }
     this.endTitleEl.textContent = this.stars >= 3 ? 'Luar biasa!' : this.stars === 2 ? 'Hebat!' : 'Bagus sekali!';
     const spans = this.endStarsEl.children;

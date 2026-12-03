@@ -2728,5 +2728,82 @@
     "lang": "id",
     "text": "Atraksi Lumba-Lumba resmi dibuka! Kamu boleh tampil lagi kapan saja dari lingkaran biru di dekat kolam.",
     "delivery": "[proud] Atraksi Lumba-Lumba resmi dibuka! [friendly] Kamu boleh tampil lagi kapan saja dari lingkaran biru di dekat kolam."
+  },
+  {
+    "id": "shop_hello",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Selamat datang di Toko Mainan! Mau lihat-lihat?",
+    "delivery": "[cheerful, welcoming] Selamat datang di Toko Mainan! Mau lihat-lihat?"
+  },
+  {
+    "id": "shop_wardrobe",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Ini lemarimu. Pilih yang mau dipakai!",
+    "delivery": "[friendly] Ini lemarimu. Pilih yang mau dipakai!"
+  },
+  {
+    "id": "shop_ask",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Wah, bagus sekali! Mau beli yang ini?",
+    "delivery": "[happy] Wah, bagus sekali! Mau beli yang ini?"
+  },
+  {
+    "id": "shop_bought",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Terima kasih! Sekarang ini milikmu.",
+    "delivery": "[excited, warm] Terima kasih! Sekarang ini milikmu."
+  },
+  {
+    "id": "shop_short",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Koinmu belum cukup. Kumpulkan dulu, yuk!",
+    "delivery": "[gentle, encouraging] Koinmu belum cukup. Kumpulkan dulu, yuk!"
+  },
+  {
+    "id": "shop_equipped",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Keren! Kamu makin gaya memakainya.",
+    "delivery": "[cheerful] Keren! Kamu makin gaya memakainya."
+  },
+  {
+    "id": "shop_bye",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Sampai jumpa lagi, ya!",
+    "delivery": "[warm, cheerful] Sampai jumpa lagi, ya!"
+  },
+  {
+    "id": "shop_empty",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Belum ada barang di sini. Belanja dulu, yuk!",
+    "delivery": "[friendly] Belum ada barang di sini. Belanja dulu, yuk!"
+  },
+  {
+    "id": "bab13_ribbon_cameo",
+    "speaker": "gorila",
+    "lang": "id",
+    "text": "Hu ha ha! Betul sekali! Aku, Hiu Biru, dan semua teman di sini senang sekali bermain bersamamu, {nama}!",
+    "delivery": "[joyful, booming] Hu ha ha! Betul sekali! [warm] Aku, Hiu Biru, dan semua teman di sini senang sekali bermain bersamamu, {nama}!"
+  },
+  {
+    "id": "bab13_epilog_1",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Dari Lab rahasia sampai Kebun Binatang, petualangan kita luar biasa sekali, {nama}!",
+    "delivery": "[proud, warm] Dari Lab rahasia sampai Kebun Binatang, petualangan kita luar biasa sekali, {nama}!"
+  },
+  {
+    "id": "bab13_epilog_2",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Kota Botanica selalu aman dan ceria karena ada kamu, {nama}. Ayo main dan belajar lagi kapan saja!",
+    "delivery": "[happy, warm] Kota Botanica selalu aman dan ceria karena ada kamu, {nama}. [cheerful] Ayo main dan belajar lagi kapan saja!"
   }
 ]

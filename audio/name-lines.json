@@ -1111,6 +1111,39 @@
     "bab13_wrap_1_g",
     "bab13_wrap_1_sg"
    ]
+  },
+  {
+   "id": "bab13_ribbon_cameo",
+   "speaker": "gorila",
+   "template": "Hu ha ha! Betul sekali! Aku, Hiu Biru, dan semua teman di sini senang sekali bermain bersamamu, {nama}!",
+   "delivery": "[joyful, booming] Hu ha ha! Betul sekali! [warm] Aku, Hiu Biru, dan semua teman di sini senang sekali bermain bersamamu, {nama}!",
+   "file": "src/world/zoo/ZooLevel.ts",
+   "clips": [
+    "bab13_ribbon_cameo_g",
+    "bab13_ribbon_cameo_sg"
+   ]
+  },
+  {
+   "id": "bab13_epilog_1",
+   "speaker": "nino",
+   "template": "Dari Lab rahasia sampai Kebun Binatang, petualangan kita luar biasa sekali, {nama}!",
+   "delivery": "[proud, warm] Dari Lab rahasia sampai Kebun Binatang, petualangan kita luar biasa sekali, {nama}!",
+   "file": "src/world/minigames/DolphinShowLevel.ts",
+   "clips": [
+    "bab13_epilog_1_g",
+    "bab13_epilog_1_sg"
+   ]
+  },
+  {
+   "id": "bab13_epilog_2",
+   "speaker": "aara",
+   "template": "Kota Botanica selalu aman dan ceria karena ada kamu, {nama}. Ayo main dan belajar lagi kapan saja!",
+   "delivery": "[happy, warm] Kota Botanica selalu aman dan ceria karena ada kamu, {nama}. [cheerful] Ayo main dan belajar lagi kapan saja!",
+   "file": "src/world/minigames/DolphinShowLevel.ts",
+   "clips": [
+    "bab13_epilog_2_g",
+    "bab13_epilog_2_sg"
+   ]
   }
  ],
  "skipped": [

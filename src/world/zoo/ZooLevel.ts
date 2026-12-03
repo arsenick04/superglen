@@ -735,6 +735,10 @@ export class ZooLevel implements Level {
       { lockControls: true },
     );
     await ctx.dialog.say(
+      { id: 'bab13_ribbon_cameo', speaker: 'gorila', text: 'Hu ha ha! Betul sekali! Aku, Hiu Biru, dan semua teman di sini senang sekali bermain bersamamu, {nama}!' },
+      { lockControls: true },
+    );
+    await ctx.dialog.say(
       { id: 'bab13_ribbon_3', speaker: 'walikota', text: 'Wahana barunya adalah Atraksi Lumba-Lumba! Mari kita gunting pitanya bersama. Tiga, dua, satu!' },
       { lockControls: true },
     );
