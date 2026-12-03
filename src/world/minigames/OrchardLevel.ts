@@ -1112,9 +1112,15 @@ export class OrchardLevel implements Level {
     this.backBtnEl.textContent = firstStoryClear ? 'Kembali ke Kota' : 'Kembali';
     // First story clear: only one big button, so a 5-year-old continues the story instead of replaying by accident.
     this.againBtnEl.style.display = firstStoryClear ? 'none' : '';
-    // First story win: the owner's victory film first, then the result card.
-    if (firstStoryClear) void this.ctx.game.playCinematic('giraffe-after').then(() => this.finishEl.classList.add('show'));
-    else this.finishEl.classList.add('show');
+    // First story win: the owner's victory film first, then the result card (re-lock controls since CinematicPlayer unlocks on end).
+    if (firstStoryClear) {
+      void this.ctx.game.playCinematic('giraffe-after').then(() => {
+        this.ctx.game.setControlsEnabled(false);
+        this.finishEl.classList.add('show');
+      });
+    } else {
+      this.finishEl.classList.add('show');
+    }
   }
 
   fixedUpdate(dt: number): void {

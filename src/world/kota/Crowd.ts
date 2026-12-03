@@ -437,7 +437,8 @@ export class Crowd {
 
   /** Texture row of clip `clip` at cycle fraction `ct` (0..1) for a body variant. */
   row(variant: number, clip: number, ct: number): number {
-    const gb = crowdModels.gender[VARIANTS[variant].gender];
+    const gb = crowdModels.gender[VARIANTS[variant]?.gender];
+    if (!gb) return 0;
     const n = gb.frames[clip];
     const f = Math.floor(ct * n);
     return gb.row0[clip] + (f >= n ? n - 1 : f < 0 ? 0 : f);
@@ -445,14 +446,17 @@ export class Crowd {
 
   /** Cycles per second that put the feet on the ground at ground speed `v` (m/s) for a person drawn at `scale`. */
   cps(variant: number, clip: number, v: number, scale: number): number {
-    const gb = crowdModels.gender[VARIANTS[variant].gender];
+    const gb = crowdModels.gender[VARIANTS[variant]?.gender];
+    if (!gb) return 1;
     const sp = clip === Clip.run ? gb.runSpeed : gb.walkSpeed;
     return v / (sp * scale * gb.dur[clip]);
   }
 
   /** Cycles per second of a clip played at its natural speed. */
   natural(variant: number, clip: number): number {
-    return 1 / crowdModels.gender[VARIANTS[variant].gender].dur[clip];
+    const gb = crowdModels.gender[VARIANTS[variant]?.gender];
+    if (!gb) return 1;
+    return 1 / gb.dur[clip];
   }
 
   begin(): void {
