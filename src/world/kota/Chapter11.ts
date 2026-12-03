@@ -22,27 +22,41 @@ function makeGateBannerTexture(title: string, sub: string): THREE.CanvasTexture 
   c.height = 176;
   const g = c.getContext('2d');
   if (g) {
-    g.fillStyle = '#0c4a6e';
+    const bg = g.createLinearGradient(0, 6, 0, 170);
+    bg.addColorStop(0, '#0284c7');
+    bg.addColorStop(0.58, '#0891b2');
+    bg.addColorStop(1, '#0c4a6e');
+    g.fillStyle = bg;
     g.strokeStyle = '#72efdd';
     g.lineWidth = 10;
     g.beginPath();
-    g.roundRect(6, 6, 500, 164, 24);
+    g.roundRect(6, 6, 500, 164, 28);
     g.fill();
+    g.stroke();
+
+    // Decorative ocean wave ribbon across the bottom
+    g.strokeStyle = 'rgba(255,255,255,0.35)';
+    g.lineWidth = 6;
+    g.beginPath();
+    for (let x = 24; x <= 488; x += 48) {
+      g.moveTo(x, 148);
+      g.quadraticCurveTo(x + 24, 134, x + 48, 148);
+    }
     g.stroke();
 
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
-    g.font = '900 40px system-ui, "Arial Rounded MT Bold", sans-serif';
+    g.font = '900 40px "Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif';
     g.lineWidth = 8;
     g.strokeStyle = 'rgba(0,0,0,0.45)';
     g.fillStyle = '#ffe066';
-    g.strokeText(title, 256, 70);
-    g.fillText(title, 256, 70);
+    g.strokeText(title, 256, 68);
+    g.fillText(title, 256, 68);
 
-    g.font = '800 26px system-ui, "Arial Rounded MT Bold", sans-serif';
-    g.fillStyle = '#ffffff';
-    g.fillText(sub, 256, 130);
+    g.font = '800 26px "Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif';
+    g.fillStyle = '#e0f2fe';
+    g.fillText(sub, 256, 126);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -51,7 +65,7 @@ function makeGateBannerTexture(title: string, sub: string): THREE.CanvasTexture 
 }
 
 /**
- * South Road ocean gateway in Kota Botanica (`(0, 104)`) leading to Map 3: Pantai Botanica (`pantai`).
+ * South Road ocean gateway in Kota Botanica (`(0, 104)`) — Coastal bamboo/driftwood arch with surfboards & starfish crest!
  */
 export class BeachCityGate {
   private readonly disposables: { dispose(): void }[] = [];
@@ -63,23 +77,62 @@ export class BeachCityGate {
     const g = new THREE.Group();
     g.position.set(BEACH_GATE_POS.x, 0, BEACH_GATE_POS.z);
 
-    const pillarGeo = this.track(new THREE.CylinderGeometry(0.26, 0.3, 4.6, 12));
-    const tealMat = this.track(new THREE.MeshStandardMaterial({ color: 0x0891b2, roughness: 0.42 }));
-    const goldMat = this.track(new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.3, metalness: 0.4 }));
-    const capGeo = this.track(new THREE.SphereGeometry(0.38, 12, 10));
+    const pillarGeo = this.track(new THREE.CylinderGeometry(0.24, 0.3, 4.9, 12));
+    const ropeGeo = this.track(new THREE.TorusGeometry(0.3, 0.055, 8, 16));
+    ropeGeo.rotateX(Math.PI / 2);
+    const boardGeo = this.track(new THREE.CapsuleGeometry(0.28, 1.55, 6, 12));
+    boardGeo.scale(1.0, 1.0, 0.22);
+
+    const driftwoodMat = this.track(new THREE.MeshStandardMaterial({ color: 0xd9b382, roughness: 0.78 }));
+    const ropeMat = this.track(new THREE.MeshStandardMaterial({ color: 0xf4d35e, roughness: 0.65 }));
+    const aquaMat = this.track(new THREE.MeshStandardMaterial({ color: 0x06b6d4, roughness: 0.35 }));
+    const coralMat = this.track(new THREE.MeshStandardMaterial({ color: 0xff6b6b, roughness: 0.4 }));
+    const sunBoardMat = this.track(new THREE.MeshStandardMaterial({ color: 0xffd43b, roughness: 0.32 }));
 
     for (const sx of [-1, 1]) {
-      const p = new THREE.Mesh(pillarGeo, tealMat);
-      p.position.set(sx * 3.8, 2.3, 0);
+      const px = sx * 3.8;
+      const p = new THREE.Mesh(pillarGeo, driftwoodMat);
+      p.position.set(px, 2.45, 0);
       p.castShadow = Quality.shadows;
-      const cap = new THREE.Mesh(capGeo, goldMat);
-      cap.position.set(sx * 3.8, 4.72, 0);
-      g.add(p, cap);
+      g.add(p);
+
+      for (const ry of [1.1, 2.6, 4.2]) {
+        const rope = new THREE.Mesh(ropeGeo, ropeMat);
+        rope.position.set(px, ry, 0);
+        g.add(rope);
+      }
+
+      // Leaning colorful surfboards flanking both posts!
+      const board = new THREE.Mesh(boardGeo, sx < 0 ? coralMat : sunBoardMat);
+      board.position.set(px + sx * 0.62, 1.1, -0.18);
+      board.rotation.z = sx * 0.18;
+      board.rotation.y = sx * -0.35;
+      g.add(board);
+
+      // Decorative turquoise buoy sphere atop each post
+      const buoy = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.36, 12, 10)), aquaMat);
+      buoy.position.set(px, 5.05, 0);
+      g.add(buoy);
+    }
+
+    // Tropical thatched canopy roof strip + coral starfish crest crowning the top!
+    const roofGeo = this.track(new THREE.BoxGeometry(8.2, 0.28, 0.95));
+    const roof = new THREE.Mesh(roofGeo, this.track(new THREE.MeshStandardMaterial({ color: 0xe9c46a, roughness: 0.88 })));
+    roof.position.set(0, 5.08, 0);
+    g.add(roof);
+
+    const starArmGeo = this.track(new THREE.ConeGeometry(0.16, 0.56, 6));
+    for (let i = 0; i < 5; i++) {
+      const a = (i / 5) * Math.PI * 2;
+      const arm = new THREE.Mesh(starArmGeo, coralMat);
+      arm.position.set(Math.sin(a) * 0.26, 5.55 + Math.cos(a) * 0.26, -0.15);
+      arm.rotation.z = -a;
+      g.add(arm);
     }
 
     const tex = this.track(makeGateBannerTexture('PANTAI BOTANICA', '↓ Masuk ke Pantai'));
     const banner = new THREE.Mesh(
-      this.track(new THREE.BoxGeometry(6.8, 1.7, 0.26)),
+      this.track(new THREE.BoxGeometry(6.8, 1.72, 0.26)),
       this.track(new THREE.MeshBasicMaterial({ map: tex })),
     );
     banner.position.set(0, 4.05, 0);

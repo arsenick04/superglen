@@ -20,30 +20,46 @@ const FRUIT_CLUES: readonly { x: number; z: number; hint: string }[] = [
 function makeOrchardGateSign(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
-  c.height = 160;
+  c.height = 176;
   const g = c.getContext('2d');
   if (g) {
-    g.fillStyle = '#143b24';
-    g.strokeStyle = '#ffd166';
+    const bg = g.createLinearGradient(0, 6, 0, 170);
+    bg.addColorStop(0, '#1b5e20');
+    bg.addColorStop(0.55, '#2e7d32');
+    bg.addColorStop(1, '#144318');
+    g.fillStyle = bg;
+    g.strokeStyle = '#a3e635';
     g.lineWidth = 10;
     g.beginPath();
-    g.roundRect(6, 6, 500, 148, 24);
+    g.roundRect(6, 6, 500, 164, 24);
     g.fill();
     g.stroke();
+
+    // Painted apple & orange badges flanking the title
+    for (const [fx, col] of [[50, '#ef4444'], [462, '#fb923c']] as const) {
+      g.fillStyle = col;
+      g.beginPath();
+      g.arc(fx, 92, 24, 0, Math.PI * 2);
+      g.fill();
+      g.fillStyle = '#4ade80';
+      g.beginPath();
+      g.ellipse(fx + 10, 64, 12, 6, -0.5, 0, Math.PI * 2);
+      g.fill();
+    }
 
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
-    g.font = '900 40px system-ui, "Arial Rounded MT Bold", sans-serif';
+    g.font = '900 38px "Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif';
     g.lineWidth = 8;
     g.strokeStyle = '#082012';
-    g.fillStyle = '#ffe066';
-    g.strokeText('KEBUN BUAH BUKIT', 256, 64);
-    g.fillText('KEBUN BUAH BUKIT', 256, 64);
+    g.fillStyle = '#fef08a';
+    g.strokeText('KEBUN BUAH BUKIT', 256, 68);
+    g.fillText('KEBUN BUAH BUKIT', 256, 68);
 
-    g.font = '800 28px system-ui, "Arial Rounded MT Bold", sans-serif';
-    g.fillStyle = '#bbf7d0';
-    g.fillText('← Masuk ke Kebun Buah', 256, 120);
+    g.font = '800 26px "Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif';
+    g.fillStyle = '#dcfce7';
+    g.fillText('← Masuk ke Kebun Buah', 256, 128);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -52,8 +68,7 @@ function makeOrchardGateSign(): THREE.CanvasTexture {
 }
 
 /**
- * Permanent West Road Kebun Buah Bukit Gateway in Kota Botanica.
- * Visible once Chapter 9 is complete (during Chapter 10 and permanently after Chapter 10).
+ * Permanent West Road Kebun Buah Bukit Gateway — Wooden orchard pergola draped with leafy vines & giant colorful fruits!
  */
 export class OrchardCityGate {
   private readonly ring: THREE.Mesh;
@@ -72,25 +87,63 @@ export class OrchardCityGate {
       return x;
     };
 
-    const pillarGeo = track(new THREE.CylinderGeometry(0.28, 0.34, 5.8, 12));
-    const pillarMat = track(new THREE.MeshStandardMaterial({ color: 0x16a34a, roughness: 0.48 }));
-    const goldMat = track(new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.3, metalness: 0.35 }));
-    const capGeo = track(new THREE.SphereGeometry(0.42, 12, 10));
+    const postGeo = track(new THREE.BoxGeometry(0.56, 5.9, 0.56));
+    const planterGeo = track(new THREE.BoxGeometry(1.15, 0.85, 1.15));
+    const pergolaBeamGeo = track(new THREE.BoxGeometry(10.6, 0.34, 0.58));
+    const leafGeo = track(new THREE.SphereGeometry(0.56, 10, 8));
+    const fruitGeo = track(new THREE.SphereGeometry(0.32, 12, 10));
+
+    const woodMat = track(new THREE.MeshStandardMaterial({ color: 0x7c4a21, roughness: 0.72 }));
+    const whiteMat = track(new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.55 }));
+    const leafMat = track(new THREE.MeshStandardMaterial({ color: 0x2f9e44, roughness: 0.68 }));
+    const appleMat = track(new THREE.MeshStandardMaterial({ color: 0xe03131, roughness: 0.25 }));
+    const mangoMat = track(new THREE.MeshStandardMaterial({ color: 0xfab005, roughness: 0.28 }));
+    const orangeMat = track(new THREE.MeshStandardMaterial({ color: 0xfd7e14, roughness: 0.3 }));
+    const fruitMats = [appleMat, mangoMat, orangeMat];
 
     for (const sx of [-1, 1]) {
-      const p = new THREE.Mesh(pillarGeo, pillarMat);
-      p.position.set(sx * 4.6, 2.9, 0);
-      const cap = new THREE.Mesh(capGeo, goldMat);
-      cap.position.set(sx * 4.6, 5.95, 0);
-      g.add(p, cap);
+      const px = sx * 4.6;
+      const planter = new THREE.Mesh(planterGeo, whiteMat);
+      planter.position.set(px, 0.42, 0);
+      const post = new THREE.Mesh(postGeo, woodMat);
+      post.position.set(px, 3.0, 0);
+      g.add(planter, post);
+
+      // Lush leafy canopy clusters crowning each pergola post
+      for (const [ox, oy, oz, sc] of [[-0.28, 6.1, 0.12, 1.15], [0.28, 6.25, -0.1, 1.0], [0, 6.45, 0.15, 0.9]] as const) {
+        const lf = new THREE.Mesh(leafGeo, leafMat);
+        lf.scale.setScalar(sc);
+        lf.position.set(px + ox, oy, oz);
+        g.add(lf);
+      }
+
+      // Giant apples/oranges nestled on the leafy post tops
+      const topFruit = new THREE.Mesh(fruitGeo, sx < 0 ? appleMat : orangeMat);
+      topFruit.position.set(px - sx * 0.32, 6.05, 0.46);
+      g.add(topFruit);
+    }
+
+    // Pergola rafters across the top + hanging colorful fruits & vine clusters
+    const topBeam = new THREE.Mesh(pergolaBeamGeo, woodMat);
+    topBeam.position.set(0, 6.15, 0);
+    g.add(topBeam);
+    for (let i = 0; i < 7; i++) {
+      const fx = -3.3 + i * 1.1;
+      const lf = new THREE.Mesh(leafGeo, leafMat);
+      lf.scale.set(0.95, 0.55, 0.72);
+      lf.position.set(fx, 6.45, 0);
+      const fr = new THREE.Mesh(fruitGeo, fruitMats[i % fruitMats.length]);
+      fr.scale.setScalar(i % 2 === 0 ? 0.92 : 0.78);
+      fr.position.set(fx, 6.28, 0.36);
+      g.add(lf, fr);
     }
 
     const signTex = track(makeOrchardGateSign());
     const sign = new THREE.Mesh(
-      track(new THREE.BoxGeometry(8.6, 1.85, 0.3)),
+      track(new THREE.BoxGeometry(8.6, 1.9, 0.28)),
       track(new THREE.MeshBasicMaterial({ map: signTex })),
     );
-    sign.position.set(0, 5.1, 0);
+    sign.position.set(0, 5.05, 0);
     g.add(sign);
 
     const ringGeo = track(new THREE.RingGeometry(1.5, 1.85, 32));

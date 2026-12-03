@@ -52,6 +52,9 @@ export class PondSwim {
   private clock = 0;
   private bobT = 0;
   private armIdx = 0;
+  private bubbleT = 0;
+  private deepT = 0;
+  private pulseUp = false;
   private warm = 0;
   private snap = false;
   private diveHeld = false;
@@ -137,11 +140,19 @@ export class PondSwim {
     this.btn.classList.remove('held');
   };
 
+  private setPulseUp(on: boolean): void {
+    if (on === this.pulseUp) return;
+    this.pulseUp = on;
+    this.ctx.game.pulseButton('jump', on);
+  }
+
   private dispose(): void {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
     document.body.classList.remove('sg-diving');
+    this.deepT = 0;
+    this.setPulseUp(false);
     this.restoreJumpIcon();
     if (this.swimming) {
       this.swimming = false;
@@ -228,6 +239,8 @@ export class PondSwim {
 
   private release(): void {
     const ctx = this.ctx;
+    this.deepT = 0;
+    this.setPulseUp(false);
     this.restoreJumpIcon();
     ctx.game.setSkills({ laser: true, shield: true, fly: true });
     ctx.game.setTransformAllowed(true);
@@ -270,6 +283,8 @@ export class PondSwim {
     c.yaw0 = this.yaw;
     c.yaw1 = yaw1;
     this.climbing = true;
+    this.deepT = 0;
+    this.setPulseUp(false);
     this.vx = this.vy = this.vz = 0;
     this.ctx.sfx.land(0.25);
     this.splash(this.sx, this.sz, 0.8);
@@ -403,6 +418,14 @@ export class PondSwim {
         }
       }
     }
+    this.bubbleT -= dt;
+    if (under && this.bubbleT <= 0) {
+      this.bubbleT = 0.28 + Math.random() * 0.22;
+      fx.burst(this.sx + Math.sin(this.yaw) * 0.45, POND.surface + this.sy + 0.35, this.sz + Math.cos(this.yaw) * 0.45, 2, 0.38, 0xc5f6fa, { life: 0.9, up: 1.4, gravity: -1.8 });
+    }
+    if (this.sy < -0.35) this.deepT += dt;
+    else this.deepT = 0;
+    this.setPulseUp(this.deepT > 6);
     if (under !== this.lastUnder) {
       this.lastUnder = under;
       fx.burst(this.sx, POND.surface + 0.1, this.sz, under ? 14 : 18, under ? 2 : 2.6, 0xe8fdff, { life: 0.55, up: under ? 1.8 : 2.4, gravity: 5 });

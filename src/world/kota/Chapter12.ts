@@ -71,21 +71,61 @@ export class ZooCityGate {
     const g = new THREE.Group();
     g.position.set(ZOO_GATE_POS.x, 0, ZOO_GATE_POS.z);
 
-    const pillarGeo = this.track(new THREE.CylinderGeometry(0.26, 0.3, 4.6, 12));
-    const greenMat = this.track(new THREE.MeshStandardMaterial({ color: 0x2f9e44, roughness: 0.45 }));
-    const goldMat = this.track(new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.3, metalness: 0.4 }));
-    const capGeo = this.track(new THREE.SphereGeometry(0.38, 12, 10));
+    const pillarGeo = this.track(new THREE.CylinderGeometry(0.28, 0.34, 4.9, 12));
+    const plinthGeo = this.track(new THREE.BoxGeometry(1.05, 1.0, 1.05));
+    const greenMat = this.track(new THREE.MeshStandardMaterial({ color: 0x2f9e44, roughness: 0.55 }));
+    const woodMat = this.track(new THREE.MeshStandardMaterial({ color: 0x6b4423, roughness: 0.72 }));
+    const stoneMat = this.track(new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.82 }));
+    const goldMat = this.track(new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.28, metalness: 0.42 }));
+    const leafGeo = this.track(new THREE.SphereGeometry(0.42, 10, 8));
+
     for (const sx of [-1, 1]) {
-      const p = new THREE.Mesh(pillarGeo, greenMat);
-      p.position.set(sx * 3.8, 2.3, 0);
+      const px = sx * 3.8;
+      const plinth = new THREE.Mesh(plinthGeo, stoneMat);
+      plinth.position.set(px, 0.5, 0);
+      const p = new THREE.Mesh(pillarGeo, woodMat);
+      p.position.set(px, 2.55, 0);
       p.castShadow = Quality.shadows;
-      const cap = new THREE.Mesh(capGeo, goldMat);
-      cap.position.set(sx * 3.8, 4.72, 0);
-      g.add(p, cap);
+      const leafCap = new THREE.Mesh(leafGeo, greenMat);
+      leafCap.scale.set(1.2, 0.9, 1.1);
+      leafCap.position.set(px, 5.15, 0);
+      g.add(plinth, p, leafCap);
     }
+
+    // Timber gable beam + festive colorful zoo bunting pennants under the sign!
+    const beamGeo = this.track(new THREE.BoxGeometry(8.2, 0.3, 0.44));
+    const topBeam = new THREE.Mesh(beamGeo, woodMat);
+    topBeam.position.set(0, 5.05, 0);
+    g.add(topBeam);
+
+    const pennantGeo = this.track(new THREE.ConeGeometry(0.24, 0.46, 3));
+    pennantGeo.rotateX(Math.PI);
+    const pennantColors = [0xff6b6b, 0xffd43b, 0x51cf66, 0x4dabf7, 0xff922b, 0xcc5de8];
+    for (let i = 0; i < 9; i++) {
+      const mat = this.track(new THREE.MeshStandardMaterial({ color: pennantColors[i % pennantColors.length], roughness: 0.45 }));
+      const flag = new THREE.Mesh(pennantGeo, mat);
+      const t = i / 8;
+      const sag = Math.sin(t * Math.PI) * 0.28;
+      flag.position.set(-3.1 + t * 6.2, 3.05 - sag, 0.16);
+      g.add(flag);
+    }
+
+    // Sculpted giant golden Animal Paw-Print emblem crowning the zoo arch!
+    const pawPad = new THREE.Mesh(this.track(new THREE.SphereGeometry(0.42, 12, 10)), goldMat);
+    pawPad.scale.set(1.15, 0.9, 0.45);
+    pawPad.position.set(0, 5.55, 0.08);
+    g.add(pawPad);
+    const toeGeo = this.track(new THREE.SphereGeometry(0.18, 10, 8));
+    for (const [tx, ty] of [[-0.48, 5.95], [-0.18, 6.18], [0.18, 6.18], [0.48, 5.95]] as const) {
+      const toe = new THREE.Mesh(toeGeo, goldMat);
+      toe.scale.set(1.0, 1.0, 0.5);
+      toe.position.set(tx, ty, 0.08);
+      g.add(toe);
+    }
+
     // The banner faces +z (the child walks up the road from the south).
     const tex = this.track(makeZooBanner('KEBUN BINATANG BOTANICA', '↑ Masuk ke Taman Sahabat', '#14532d', '#b2f2bb'));
-    const banner = new THREE.Mesh(this.track(new THREE.BoxGeometry(6.8, 1.7, 0.26)), this.track(new THREE.MeshBasicMaterial({ map: tex })));
+    const banner = new THREE.Mesh(this.track(new THREE.BoxGeometry(6.8, 1.72, 0.26)), this.track(new THREE.MeshBasicMaterial({ map: tex })));
     banner.position.set(0, 4.05, 0);
     g.add(banner);
 
