@@ -72,6 +72,8 @@ export type Arrival =
   | 'sharkArch'
   /** Training room: beside the Balap Renang Hiu Biru station. */
   | 'trainingShark'
+  /** Training room: beside the Atraksi Lumba-Lumba station. */
+  | 'trainingDolphin'
   /** City: beside the North Road gate leading to Kebun Binatang Botanica. */
   | 'zooGate'
   /** Kebun Binatang Botanica: entering from Kota Botanica. */
@@ -188,16 +190,25 @@ export function leaveSharkSwim(game: LevelGame): Promise<void> {
 }
 
 /** Where exiting Atraksi Superglen & Lumba-Lumba returns (always the zoo, at the show pool). */
+/** Where exiting the Dolphin Show returns (Kebun Binatang or Ruang Latihan). */
+let dolphinReturn: { level: 'kebun-binatang' | 'training-room'; arrival: Arrival } = { level: 'kebun-binatang', arrival: 'zooAfterShow' };
 export let dolphinStoryMode = false;
 
-export function startDolphinShow(game: LevelGame, story = false): Promise<void> {
+export function startDolphinShow(
+  game: LevelGame,
+  story = false,
+  from: 'kebun-binatang' | 'training-room' = 'kebun-binatang',
+): Promise<void> {
   dolphinStoryMode = story;
+  dolphinReturn = from === 'training-room'
+    ? { level: 'training-room', arrival: 'trainingDolphin' }
+    : { level: 'kebun-binatang', arrival: 'zooAfterShow' };
   return game.loadLevel('dolphin-show');
 }
 
 export function leaveDolphinShow(game: LevelGame): Promise<void> {
   dolphinStoryMode = false;
-  return travel(game, 'kebun-binatang', 'zooAfterShow');
+  return travel(game, dolphinReturn.level, dolphinReturn.arrival);
 }
 
 /** Remember where the next build of `level` should put the player. */

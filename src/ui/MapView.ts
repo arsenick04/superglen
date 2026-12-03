@@ -84,17 +84,18 @@ function drawEdgeArrow(g: CanvasRenderingContext2D, cx: number, cy: number, rim:
   g.restore();
 }
 
-/** Legend rows of the big map: [picture, words]. */
-const LEGEND: readonly (readonly [string, string])[] = [
-  ['\u{1F53A}', 'Kamu'],
-  ['\u2B50', 'Tujuan'],
-  ['\u{1F3EB}', 'Sekolah'],
-  ['\u{1F6D2}', 'Pasar'],
-  ['\u{1F3E5}', 'Rumah Sakit'],
-  ['\u{1F3E6}', 'Bank'],
-  ['\u{1F3E0}', 'Rumah Glen'],
-  ['\u{1F6B2}', 'Sepeda'],
-  ['\u{1F381}', 'Toko Mainan'],
+/** Crisp vector legend items matching the custom pins drawn on CityMap. */
+const LEGEND: readonly (readonly [string, string, string])[] = [
+  ['#e8453c', '<polygon points="12,3 20,20 12,15 4,20" fill="#e8453c"/>', 'Kamu'],
+  ['#ffb800', '<polygon points="12,2 14.9,8.4 22,9.2 16.6,13.9 18.2,21 12,17.3 5.8,21 7.4,13.9 2,9.2 9.1,8.4" fill="#ffb800"/>', 'Tujuan'],
+  ['#ff922b', '<circle cx="12" cy="12" r="9.5" fill="#ff922b"/><rect x="10.7" y="6.2" width="2.6" height="6.8" rx="1" fill="#fff"/><circle cx="12" cy="16.2" r="1.6" fill="#fff"/>', 'Misi Warga'],
+  ['#e8453c', '<polygon points="4,12 12,4.5 20,12" fill="#e8453c"/><rect x="6" y="12" width="12" height="7.5" fill="#ffe3b3"/><rect x="10.2" y="14.2" width="3.6" height="5.3" fill="#8b4513"/>', 'Rumah Glen'],
+  ['#339af0', '<polygon points="4,11 12,5 20,11" fill="#339af0"/><rect x="5.5" y="11" width="13" height="8.5" fill="#ffe8a3"/><circle cx="12" cy="8.8" r="1.6" fill="#fff"/>', 'Sekolah'],
+  ['#f03e3e', '<rect x="5" y="11.5" width="14" height="8" fill="#ffd43b"/><rect x="4" y="6" width="4" height="5.5" fill="#f03e3e"/><rect x="8" y="6" width="4" height="5.5" fill="#fff"/><rect x="12" y="6" width="4" height="5.5" fill="#f03e3e"/><rect x="16" y="6" width="4" height="5.5" fill="#fff"/>', 'Pasar'],
+  ['#e03131', '<rect x="9.5" y="4.5" width="5" height="15" rx="1" fill="#e03131"/><rect x="4.5" y="9.5" width="15" height="5" rx="1" fill="#e03131"/>', 'Rumah Sakit'],
+  ['#2b59c3', '<polygon points="4,9.5 12,4 20,9.5" fill="#2b59c3"/><rect x="6" y="10.5" width="2.4" height="6.5" fill="#2b59c3"/><rect x="10.8" y="10.5" width="2.4" height="6.5" fill="#2b59c3"/><rect x="15.6" y="10.5" width="2.4" height="6.5" fill="#2b59c3"/><rect x="4.5" y="17.5" width="15" height="2.2" fill="#2b59c3"/>', 'Bank'],
+  ['#8e4fd8', '<rect x="5.5" y="10.5" width="13" height="8.5" rx="1" fill="#ff5a5f"/><rect x="4.5" y="7.2" width="15" height="3.5" rx="1" fill="#ff7b7f"/><rect x="10.7" y="7.2" width="2.6" height="11.8" fill="#ffd43b"/>', 'Toko Mainan'],
+  ['#2f9e44', '<ellipse cx="12" cy="14.5" rx="4.2" ry="3.4" fill="#2f9e44"/><circle cx="7.5" cy="10" r="1.9" fill="#2f9e44"/><circle cx="10.5" cy="7.6" r="1.9" fill="#2f9e44"/><circle cx="13.5" cy="7.6" r="1.9" fill="#2f9e44"/><circle cx="16.5" cy="10" r="1.9" fill="#2f9e44"/>', 'Gerbang Wisata'],
 ];
 
 /** Round north-up local map centred on Glen (cached city layer, throttled markers) and a separate illustrated full map. */
@@ -162,11 +163,11 @@ export class MapView {
     const title = make('div', 'fullmap-title');
     title.textContent = 'Peta Kota Botanica';
     side.appendChild(title);
-    for (const [pic, words] of LEGEND) {
+    for (const [accent, svg, words] of LEGEND) {
       const row = make('div', 'fullmap-row');
       const i = make('span', 'fullmap-pic');
-      i.textContent = pic;
-      if (pic === '\u{1F53A}') i.classList.add('me');
+      i.style.borderColor = accent;
+      i.innerHTML = `<svg viewBox="0 0 24 24" aria-hidden="true">${svg}</svg>`;
       const w = make('span', 'fullmap-words');
       w.textContent = words;
       row.append(i, w);

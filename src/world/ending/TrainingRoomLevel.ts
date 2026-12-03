@@ -7,8 +7,9 @@ import { column, lathe, ring, tube, rbox } from '../bab1/Round';
 import { NinoActor } from '../bab2/NinoActor';
 import { enemyModels, type EnemyId } from '../kota/EnemyModels';
 import { camoBallGeo } from '../kota/SnakeBoss';
-import { flow, startCheetahRace, startOrchardHarvest, startSharkSwim, startPractice, takeArrival, travel, practice, type PracticeKind } from '../progress';
+import { flow, startCheetahRace, startDolphinShow, startOrchardHarvest, startSharkSwim, startPractice, takeArrival, travel, practice, type PracticeKind } from '../progress';
 import { CheetahModel } from '../minigames/CheetahModel';
+import { DolphinModel } from '../minigames/DolphinModel';
 import { GiraffeModel } from '../minigames/GiraffeModel';
 import { SharkModel } from '../minigames/SharkModel';
 import { Holo, makeHologramMaterial } from './Hologram';
@@ -143,6 +144,7 @@ export class TrainingRoomLevel implements Level {
   private cheetahMini: CheetahModel | null = null;
   private giraffeMini: GiraffeModel | null = null;
   private sharkMini: SharkModel | null = null;
+  private dolphinMini: DolphinModel | null = null;
   private time = 0;
   private recheck = 0;
   private launching = false;
@@ -386,6 +388,43 @@ export class TrainingRoomLevel implements Level {
       });
     }
 
+    // Side mini-game station 4: Atraksi Lumba-Lumba — unlocked ONLY after Chapter 13 story is finished!
+    if (ctx.save.isChapterDone('bab13')) {
+      const dx = -9.4, dz = 9.2;
+      const dPad = new THREE.Mesh(padGeo, padMat);
+      dPad.position.set(dx + 1.8, 0.07, dz);
+      const dRing = new THREE.Mesh(ringGeo, ringMat);
+      dRing.position.set(dx + 1.8, 0.02, dz);
+      const dSign = nameSign('Atraksi Lumba-Lumba', '#4dabf7');
+      dSign.position.set(dx, 2.55, dz);
+      dSign.scale.set(2.3, 1.15, 1);
+      this.dolphinMini = new DolphinModel(1.75);
+      this.dolphinMini.root.position.set(dx, 1.15, dz);
+      this.dolphinMini.root.rotation.y = Math.PI / 2;
+      ctx.root.add(dPad, dRing, dSign, this.dolphinMini.root);
+      this.pads.push(dPad);
+      ctx.onDispose(() => {
+        this.dolphinMini?.dispose();
+        this.dolphinMini = null;
+        dSign.material.map?.dispose();
+        dSign.material.dispose();
+      });
+      ctx.interactions.add({
+        position: new THREE.Vector3(dx + 1.8, 0.4, dz),
+        radius: 1.8,
+        icon: 'press',
+        promptHeight: 1.3,
+        enabled: () => !this.launching,
+        onInteract: () => {
+          if (this.launching) return;
+          this.launching = true;
+          ctx.sfx.coin();
+          ctx.fx.sparkles.burst(dx + 1.8, 0.4, dz, 26, 2.6, 0x4dabf7, { life: 0.8, up: 2, gravity: 2 });
+          void startDolphinShow(ctx.game, false, 'training-room');
+        },
+      });
+    }
+
     // Back from a practice fight: stand in front of that opponent's button.
     if (arrival === 'trainingBack' && practice.kind) {
       const s = this.slots.find((x) => x.kind === practice.kind);
@@ -398,6 +437,9 @@ export class TrainingRoomLevel implements Level {
       this.spawn.z = 4.6;
     } else if (arrival === 'trainingShark') {
       this.spawn.x = 6.0;
+      this.spawn.z = 9.2;
+    } else if (arrival === 'trainingDolphin') {
+      this.spawn.x = -6.0;
       this.spawn.z = 9.2;
     }
     // Nino's tutorial: the first time only (not after a practice fight, not on later visits).
@@ -477,6 +519,10 @@ export class TrainingRoomLevel implements Level {
     this.cheetahMini?.updateIdle(dt);
     this.giraffeMini?.updateIdle(dt);
     this.sharkMini?.updateIdle(dt);
+    if (this.dolphinMini) {
+      this.dolphinMini.update(dt, 1.5, 0.22, Math.sin(this.time * 1.4) * 0.14);
+      this.dolphinMini.root.position.y = 1.15 + Math.sin(this.time * 2.1) * 0.1;
+    }
     this.nino.update(dt);
   }
 
