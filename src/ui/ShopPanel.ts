@@ -19,6 +19,9 @@ export interface ShopDeps {
   sfx: { coin: () => void; bling: () => void; pop: () => void };
   /** True once Glen has unlocked the Superglen costume (hides Superglen tab in Lemari before Chapter 1 finishes). */
   hasSuperglen?: () => boolean;
+  /** Optional voice-over hooks for shopkeeper lines (`shop_*`). */
+  playVoice?: (id: string) => void;
+  stopVoice?: () => void;
 }
 
 const make = <K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', html?: string): HTMLElementTagNameMap[K] => {
@@ -228,7 +231,12 @@ export class ShopPanel {
     this.asking = null;
     this.root.hidden = true;
     this.confirmEl.hidden = true;
-    if (this.mode === 'shop') this.deps.sfx.pop();
+    if (this.mode === 'shop') {
+      this.deps.sfx.pop();
+      this.deps.playVoice?.(ShopLines.bye.id);
+    } else {
+      this.deps.stopVoice?.();
+    }
     this.deps.onOpenChange(false);
   }
 
@@ -248,6 +256,7 @@ export class ShopPanel {
     this.line.textContent = fill(ShopLines[key].text, vars);
     this.line.classList.toggle('short', tone === 'short');
     this.line.dataset.line = this.lineKey;
+    this.deps.playVoice?.(this.lineKey);
   }
 
   private setTab(t: ShopTab): void {

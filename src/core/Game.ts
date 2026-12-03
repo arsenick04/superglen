@@ -683,6 +683,8 @@ export class Game {
       coinsChanged: () => this.quiz.coinsChanged(),
       sfx: { coin: () => this.sfx.coin(), bling: () => this.sfx.bling(), pop: () => this.sfx.pop() },
       hasSuperglen: () => this.save.isChapterDone('bab1') || this.player.mode === 'superglen',
+      playVoice: (id) => { void this.audio.playVoice(id); },
+      stopVoice: () => this.audio.stopVoice(),
     });
     this.settings = new SettingsMenu({
       ui: uiRoot,

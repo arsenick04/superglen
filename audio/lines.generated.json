@@ -3087,6 +3087,78 @@
     "category": "bab13"
   },
   {
+    "id": "shop_hello",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Selamat datang di Toko Mainan! Mau lihat-lihat?",
+    "tts": "[cheerful, welcoming] Selamat datang di Toko Mainan! Mau lihat-lihat?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "shop_wardrobe",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Ini lemarimu. Pilih yang mau dipakai!",
+    "tts": "[friendly] Ini lemarimu. Pilih yang mau dipakai!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "shop_ask",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Wah, bagus sekali! Mau beli yang ini?",
+    "tts": "[happy] Wah, bagus sekali! Mau beli yang ini?",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "shop_bought",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Terima kasih! Sekarang ini milikmu.",
+    "tts": "[excited, warm] Terima kasih! Sekarang ini milikmu.",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "shop_short",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Koinmu belum cukup. Kumpulkan dulu, yuk!",
+    "tts": "[gentle, encouraging] Koinmu belum cukup. Kumpulkan dulu, yuk!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "shop_equipped",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Keren! Kamu makin gaya memakainya.",
+    "tts": "[cheerful] Keren! Kamu makin gaya memakainya.",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "shop_bye",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Sampai jumpa lagi, ya!",
+    "tts": "[warm, cheerful] Sampai jumpa lagi, ya!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "shop_empty",
+    "speaker": "penjual",
+    "lang": "id",
+    "text": "Belum ada barang di sini. Belanja dulu, yuk!",
+    "tts": "[friendly] Belum ada barang di sini. Belanja dulu, yuk!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
     "id": "quiz_hitung_001",
     "speaker": "nino",
     "lang": "id",
@@ -15998,6 +16070,60 @@
     "lang": "id",
     "text": "Cit cit! Kita hebat sekali, Superglen! Semua penonton bersorak untukmu!",
     "tts": "[playful, squeaky] Cit cit! Kita hebat sekali, Superglen! [happy] Semua penonton bersorak untukmu!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_ribbon_cameo_g",
+    "speaker": "gorila",
+    "lang": "id",
+    "text": "Hu ha ha! Betul sekali! Aku, Hiu Biru, dan semua teman di sini senang sekali bermain bersamamu, Glen!",
+    "tts": "[joyful, booming] Hu ha ha! Betul sekali! [warm] Aku, Hiu Biru, dan semua teman di sini senang sekali bermain bersamamu, Glen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_ribbon_cameo_sg",
+    "speaker": "gorila",
+    "lang": "id",
+    "text": "Hu ha ha! Betul sekali! Aku, Hiu Biru, dan semua teman di sini senang sekali bermain bersamamu, Superglen!",
+    "tts": "[joyful, booming] Hu ha ha! Betul sekali! [warm] Aku, Hiu Biru, dan semua teman di sini senang sekali bermain bersamamu, Superglen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_epilog_1_g",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Dari Lab rahasia sampai Kebun Binatang, petualangan kita luar biasa sekali, Glen!",
+    "tts": "[proud, warm] Dari Lab rahasia sampai Kebun Binatang, petualangan kita luar biasa sekali, Glen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_epilog_1_sg",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Dari Lab rahasia sampai Kebun Binatang, petualangan kita luar biasa sekali, Superglen!",
+    "tts": "[proud, warm] Dari Lab rahasia sampai Kebun Binatang, petualangan kita luar biasa sekali, Superglen!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_epilog_2_g",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Kota Botanica selalu aman dan ceria karena ada kamu, Glen. Ayo main dan belajar lagi kapan saja!",
+    "tts": "[happy, warm] Kota Botanica selalu aman dan ceria karena ada kamu, Glen. [cheerful] Ayo main dan belajar lagi kapan saja!",
+    "source": "audio/name-lines.json",
+    "category": "nama"
+  },
+  {
+    "id": "bab13_epilog_2_sg",
+    "speaker": "aara",
+    "lang": "id",
+    "text": "Kota Botanica selalu aman dan ceria karena ada kamu, Superglen. Ayo main dan belajar lagi kapan saja!",
+    "tts": "[happy, warm] Kota Botanica selalu aman dan ceria karena ada kamu, Superglen. [cheerful] Ayo main dan belajar lagi kapan saja!",
     "source": "audio/name-lines.json",
     "category": "nama"
   }
