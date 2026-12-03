@@ -2,23 +2,71 @@ import type { MapSource } from '../MapSource';
 import { CITY, CITY_LAYOUT, DISTRICTS, type DistrictId } from './CityData';
 
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
+const MAP_FONT = '"Arial Rounded MT Bold", "Nunito", "Quicksand", ui-rounded, system-ui, -apple-system, sans-serif';
 
-/** Landmark kinds that get an icon (the old Barongsai building is separate: only after it was found). */
-type Glyph = 'tower' | 'school' | 'bank' | 'hospital' | 'gudang' | 'home' | 'secret' | 'pasar' | 'zoo';
-/** One big emoji per landmark: a child recognises a picture long before a symbol. */
-const EMOJI: Record<Glyph, string> = { tower: '\u{1F5FC}', school: '\u{1F3EB}', bank: '\u{1F3E6}', hospital: '\u{1F3E5}', gudang: '\u{1F4E6}', home: '\u{1F3E0}', secret: '\u{1F3EF}', pasar: '\u{1F6D2}', zoo: '\u{1F992}' };
-/** Landmarks the child needs on the small map; towers and the warehouse only show on the big one. */
-const MINI_GLYPHS: ReadonlySet<Glyph> = new Set<Glyph>(['school', 'bank', 'hospital', 'home', 'secret', 'pasar', 'zoo']);
-/** Landmarks that get a name label on the big map. */
-const LABELLED: ReadonlySet<Glyph> = new Set<Glyph>(['school', 'bank', 'hospital', 'home', 'secret', 'pasar', 'gudang']);
-/** Where each district name goes on the big map (world x, z). */
-const NAME_AT: Record<DistrictId, readonly [number, number]> = { perumahan: [-100, 126], sekolah: [-80, -136], alun: [0, -38], pasar: [108, 22], bank: [0, 140], bukit: [100, -138] };
+/** Landmark kinds that get a crisp vector icon on the map. */
+type Glyph =
+  | 'tower'
+  | 'school'
+  | 'bank'
+  | 'hospital'
+  | 'gudang'
+  | 'home'
+  | 'secret'
+  | 'pasar'
+  | 'zoo'
+  | 'savana'
+  | 'orchard'
+  | 'beach';
+
+/** Landmarks the child needs on the small minimap; towers & warehouse stay off the minimap. */
+const MINI_GLYPHS: ReadonlySet<Glyph> = new Set<Glyph>([
+  'school',
+  'bank',
+  'hospital',
+  'home',
+  'secret',
+  'pasar',
+  'zoo',
+  'savana',
+  'orchard',
+  'beach',
+]);
+
+/** Landmarks that get a clean pill label on the big map. */
+const LABELLED: ReadonlySet<Glyph> = new Set<Glyph>([
+  'school',
+  'bank',
+  'hospital',
+  'home',
+  'secret',
+  'pasar',
+  'gudang',
+]);
+
+/** Subtle district watermark anchors in open corners/quadrants so they never fight landmark pins. */
+const NAME_AT: Record<DistrictId, readonly [number, number]> = {
+  perumahan: [-106, 128],
+  sekolah: [-102, -134],
+  alun: [0, -32],
+  pasar: [108, 36],
+  bank: [0, 134],
+  bukit: [104, -134],
+};
+
 interface Mark {
   x: number;
   z: number;
   glyph: Glyph;
   color: number;
   name: string;
+}
+
+interface Box {
+  x0: number;
+  y0: number;
+  x1: number;
+  y1: number;
 }
 
 function buildMarks(): Mark[] {
@@ -28,18 +76,31 @@ function buildMarks(): Mark[] {
   const out: Mark[] = [];
   for (const b of L.buildings) {
     if (b.kind === 'oldBarongsai') continue;
-    const glyph: Glyph | null = b.kind === 'tower' ? 'tower' : b.kind === 'school' ? 'school' : b.kind === 'bank' ? 'bank' : b.kind === 'hospital' ? 'hospital' : b.kind === 'gudang' ? 'gudang' : b.kind === 'pasar' ? 'pasar' : null;
+    const glyph: Glyph | null =
+      b.kind === 'tower'
+        ? 'tower'
+        : b.kind === 'school'
+          ? 'school'
+          : b.kind === 'bank'
+            ? 'bank'
+            : b.kind === 'hospital'
+              ? 'hospital'
+              : b.kind === 'gudang'
+                ? 'gudang'
+                : b.kind === 'pasar'
+                  ? 'pasar'
+                  : null;
     if (!glyph) continue;
     out.push({ x: b.x, z: b.z, glyph, color: color(b.district), name: poiName.get(b.id) ?? '' });
   }
   const home = L.pois.find((p) => p.id === 'rumahGlen');
-  if (home) out.push({ x: home.x, z: home.z, glyph: 'home', color: 0xff6b6b, name: home.name });
+  if (home) out.push({ x: home.x, z: home.z, glyph: 'home', color: 0xe8453c, name: home.name });
   return out;
 }
 
 /**
- * Kota Botanica as a map: ground, district colours, plazas, ponds, roads and the landmarks. The hidden old Barongsai building
- * only appears once the child has found it (`found()`); `invalidate()` makes the views redraw.
+ * Kota Botanica illustrated map: clean pastel districts, crisp vector landmark pins,
+ * decluttered rounded pill labels (collision-avoided), and Part 2 adventure gateways.
  */
 export class CityMap implements MapSource {
   readonly half = CITY.half;
@@ -51,17 +112,25 @@ export class CityMap implements MapSource {
   })();
 
   /** D3: residents with a mission to give (both maps) and parked bikes (full map only). Null: nothing of that yet. */
-  d3: { residents(): { x: number; z: number }[]; bikes(): { x: number; z: number }[]; care?(): { x: number; z: number; kind: 'stall' | 'rs' }[]; shop?(): { x: number; z: number } } | null = null;
+  d3: {
+    residents(): { x: number; z: number }[];
+    bikes(): { x: number; z: number }[];
+    care?(): { x: number; z: number; kind: 'stall' | 'rs' }[];
+    shop?(): { x: number; z: number };
+  } | null = null;
 
   /** Objective star (set by the level); undefined = follow the objective beam. */
   goal: (() => { x: number; z: number } | null) | undefined = undefined;
 
-  /** Kebun Binatang Botanica gateway icon (set once Chapter 12 has opened; null = not shown yet). */
+  /** Part 2 adventure gateway markers (set when each gate is open). */
   zoo: { x: number; z: number } | null = null;
+  savana: { x: number; z: number } | null = null;
+  orchard: { x: number; z: number } | null = null;
+  beach: { x: number; z: number } | null = null;
 
   constructor(private readonly found: () => boolean) {}
 
-  /** The hidden building was just found: the views redraw the static layer. */
+  /** The hidden building or gates changed: redraw the static layer. */
   invalidate(): void {
     this.version++;
   }
@@ -77,12 +146,12 @@ export class CityMap implements MapSource {
     const Z = (z: number): number => (z + CITY.half) * k;
     g.clearRect(0, 0, px, px);
 
-    // Soft ground (parchment on the big map, pale meadow on the small one), then each district in its own pastel.
-    g.fillStyle = big ? '#fbf1d3' : '#eaf3d2';
+    // 1. Soft clean parchment / meadow ground + airy pastel districts.
+    g.fillStyle = big ? '#fdf6e2' : '#edf5d8';
     g.fillRect(0, 0, px, px);
     for (const d of DISTRICTS) {
       g.fillStyle = hex(d.color);
-      g.globalAlpha = big ? 0.34 : 0.4;
+      g.globalAlpha = big ? 0.24 : 0.34;
       for (const [ci, cj] of d.cells) {
         const x0 = ci === -1 ? -CITY.half : ci * 100 - 50;
         const x1 = ci === 1 ? CITY.half : ci * 100 + 50;
@@ -92,10 +161,11 @@ export class CityMap implements MapSource {
       }
     }
     g.globalAlpha = 1;
-    // Dashed district borders.
-    g.strokeStyle = 'rgba(255,255,255,0.8)';
-    g.lineWidth = Math.max(1.5, px / 200);
-    g.setLineDash([px / 60, px / 90]);
+
+    // Subtle district dividers.
+    g.strokeStyle = 'rgba(255,255,255,0.72)';
+    g.lineWidth = Math.max(1.5, px / 220);
+    g.setLineDash([px / 55, px / 80]);
     for (const v of [-50, 50]) {
       g.beginPath();
       g.moveTo(X(v), 0);
@@ -106,188 +176,469 @@ export class CityMap implements MapSource {
     }
     g.setLineDash([]);
 
-    // Hills (the old building sits on one), plazas, fields, sand and ponds.
+    // 2. Hills, plazas, fields, sand and ponds.
     for (const h of L.hills) {
       g.beginPath();
       g.arc(X(h.x), Z(h.z), h.rBottom * k, 0, Math.PI * 2);
-      g.fillStyle = 'rgba(120,190,100,0.55)';
+      g.fillStyle = 'rgba(126,196,104,0.48)';
       g.fill();
       g.beginPath();
       g.arc(X(h.x), Z(h.z), h.rTop * k, 0, Math.PI * 2);
-      g.fillStyle = 'rgba(95,170,85,0.6)';
+      g.fillStyle = 'rgba(98,176,86,0.52)';
       g.fill();
     }
     for (const r of L.ground) {
       if (r.kind !== 'plaza' && r.kind !== 'field' && r.kind !== 'sand') continue;
-      g.fillStyle = r.kind === 'plaza' ? '#fff0c8' : r.kind === 'sand' ? '#f6e0a8' : '#b9e88f';
+      g.fillStyle = r.kind === 'plaza' ? '#fff3d1' : r.kind === 'sand' ? '#f7e4b2' : '#c2eba0';
       g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * k, (r.z1 - r.z0) * k);
     }
-    g.fillStyle = '#7fcdf5';
+    g.fillStyle = '#73ccf5';
     for (const p of L.ponds) {
       g.beginPath();
       g.arc(X(p.x), Z(p.z), Math.max(1.5, p.r * k), 0, Math.PI * 2);
       g.fill();
     }
 
-    // Roads as light ribbons with a soft edge (two passes: edge, then the ribbon).
-    const edge = Math.max(1.5, px / 160);
-    g.fillStyle = 'rgba(150,130,100,0.55)';
-    for (const r of L.roads) g.fillRect(X(r.x0) - edge, Z(r.z0) - edge, Math.max(1, (r.x1 - r.x0) * k) + edge * 2, Math.max(1, (r.z1 - r.z0) * k) + edge * 2);
+    // 3. Clean roads (soft warm border + bright ribbon).
+    const edge = Math.max(1.4, px / 180);
+    g.fillStyle = 'rgba(155,134,105,0.42)';
     for (const r of L.roads) {
-      g.fillStyle = r.main ? '#fffdf5' : '#f4eedd';
+      g.fillRect(X(r.x0) - edge, Z(r.z0) - edge, Math.max(1, (r.x1 - r.x0) * k) + edge * 2, Math.max(1, (r.z1 - r.z0) * k) + edge * 2);
+    }
+    for (const r of L.roads) {
+      g.fillStyle = r.main ? '#ffffff' : '#f7f2e4';
       g.fillRect(X(r.x0), Z(r.z0), Math.max(1, (r.x1 - r.x0) * k), Math.max(1, (r.z1 - r.z0) * k));
     }
 
-    // Landmark icons (and names on the big map).
-    const R = viewportPx * (big ? 0.036 : 0.105);
-    const sec = this.shownSecret();
-    if (big) for (const b of this.d3?.bikes() ?? []) this.bikeGlyph(g, X(b.x), Z(b.z), R * 0.6);
-    for (const m of this.marks) if (big || MINI_GLYPHS.has(m.glyph)) this.glyph(g, X(m.x), Z(m.z), big && m.glyph === 'tower' ? R * 0.75 : R, m.glyph, m.color);
-    if (sec) this.glyph(g, X(sec.x), Z(sec.z), R * 1.1, 'secret', 0xffc928);
-    if (this.zoo) this.glyph(g, X(this.zoo.x), Z(this.zoo.z), R * 1.05, 'zoo', 0x51cf66);
-
-    if (this.d3) {
-      for (const q of this.d3.residents()) this.questGlyph(g, X(q.x), Z(q.z), R * (big ? 0.6 : 0.5));
-      for (const c of this.d3.care?.() ?? []) this.careGlyph(g, X(c.x), Z(c.z), R * (big ? 0.7 : 0.55), c.kind);
-      const shop = this.d3.shop?.();
-      if (shop) this.shopGlyph(g, X(shop.x), Z(shop.z), R * (big ? 0.75 : 0.6));
-      if (shop && big) {
-        g.textAlign = 'center';
-        g.textBaseline = 'middle';
-        const fs = Math.round(px * 0.026);
-        g.font = `800 ${fs}px system-ui, sans-serif`;
-        g.lineJoin = 'round';
-        g.lineWidth = fs * 0.3;
-        g.strokeStyle = 'rgba(255,255,255,0.95)';
-        g.fillStyle = '#3b2f22';
-        g.strokeText('Toko Mainan', X(shop.x), Z(shop.z) + R * 1.1);
-        g.fillText('Toko Mainan', X(shop.x), Z(shop.z) + R * 1.1);
-      }
-    }
-
+    // 4. Subtle uppercase district watermarks BEHIND pins on the big map (zero visual clutter!).
     if (big) {
+      g.save();
       g.textAlign = 'center';
       g.textBaseline = 'middle';
-      const small = Math.round(px * 0.03);
-      g.font = `800 ${small}px system-ui, sans-serif`;
-      g.lineJoin = 'round';
-      g.lineWidth = small * 0.3;
-      g.strokeStyle = 'rgba(255,255,255,0.95)';
-      g.fillStyle = '#3b2f22';
-      const label = (t: string, x: number, y: number): void => {
-        g.strokeText(t, x, y);
-        g.fillText(t, x, y);
-      };
-      for (const m of this.marks) if (m.name && LABELLED.has(m.glyph)) label(m.glyph === 'school' ? 'Sekolah Glen' : m.name, X(m.x), Z(m.z) + R * 1.65);
-      if (sec) label('Gedung Tua', X(sec.x), Z(sec.z) + R * 1.8);
-      if (this.zoo) label('Kebun Binatang', X(this.zoo.x), Z(this.zoo.z) + R * 1.75);
-      // District names at fixed spots away from the landmarks; long ones shrink to fit.
-      g.fillStyle = '#6b4a2a';
-      g.lineJoin = 'round';
+      g.fillStyle = 'rgba(92, 66, 38, 0.34)';
       for (const d of DISTRICTS) {
         const at = NAME_AT[d.id];
-        const text = d.id === 'bank' ? 'Bank & RS' : d.name;
-        let size = Math.round(px * 0.042);
-        g.font = `900 ${size}px system-ui, sans-serif`;
-        const maxW = px * 0.27;
+        const text = (d.id === 'bank' ? 'BANK & RS' : d.name).toUpperCase();
+        let size = Math.round(px * 0.028);
+        g.font = `900 ${size}px ${MAP_FONT}`;
+        const maxW = px * 0.25;
         const w = g.measureText(text).width;
         if (w > maxW) {
           size = Math.floor((size * maxW) / w);
-          g.font = `900 ${size}px system-ui, sans-serif`;
+          g.font = `900 ${size}px ${MAP_FONT}`;
         }
-        g.lineWidth = size * 0.28;
-        label(text, X(at[0]), Z(at[1]));
+        g.fillText(text, X(at[0]), Z(at[1]));
+      }
+      g.restore();
+    }
+
+    // 5. Crisp vector pins (skip tower clutter on full map so landmarks breathe!).
+    const R = viewportPx * (big ? 0.031 : 0.098);
+    const sec = this.shownSecret();
+
+    // Subtle parked bikes on big map (compact teal pins, drawn underneath landmarks).
+    if (big) {
+      for (const b of this.d3?.bikes() ?? []) this.bikeGlyph(g, X(b.x), Z(b.z), R * 0.56);
+    }
+
+    // Track pin bounding boxes on big map so labels never cover icons or each other.
+    const boxes: Box[] = [];
+    const reservePin = (cx: number, cy: number, r: number): void => {
+      if (!big) return;
+      boxes.push({ x0: cx - r * 1.05, y0: cy - r * 1.05, x1: cx + r * 1.05, y1: cy + r * 1.05 });
+    };
+
+    for (const m of this.marks) {
+      if (m.glyph === 'tower') continue; // omit repetitive towers to keep full map airy & clean
+      if (!big && !MINI_GLYPHS.has(m.glyph)) continue;
+      const mx = X(m.x);
+      const mz = Z(m.z);
+      this.glyph(g, mx, mz, R, m.glyph, m.color);
+      reservePin(mx, mz, R);
+    }
+    if (sec) {
+      const sx = X(sec.x);
+      const sz = Z(sec.z);
+      this.glyph(g, sx, sz, R * 1.08, 'secret', 0xf59e0b);
+      reservePin(sx, sz, R * 1.08);
+    }
+    // 4 Part 2 Adventure Gateways
+    if (this.zoo) {
+      const zx = X(this.zoo.x);
+      const zz = Z(this.zoo.z);
+      this.glyph(g, zx, zz, R * 1.05, 'zoo', 0x2f9e44);
+      reservePin(zx, zz, R * 1.05);
+    }
+    if (this.savana) {
+      const gx = X(this.savana.x);
+      const gz = Z(this.savana.z);
+      this.glyph(g, gx, gz, R * 1.05, 'savana', 0xe8590c);
+      reservePin(gx, gz, R * 1.05);
+    }
+    if (this.orchard) {
+      const gx = X(this.orchard.x);
+      const gz = Z(this.orchard.z);
+      this.glyph(g, gx, gz, R * 1.05, 'orchard', 0x74b816);
+      reservePin(gx, gz, R * 1.05);
+    }
+    if (this.beach) {
+      const gx = X(this.beach.x);
+      const gz = Z(this.beach.z);
+      this.glyph(g, gx, gz, R * 1.05, 'beach', 0x0c8599);
+      reservePin(gx, gz, R * 1.05);
+    }
+
+    let shopSpot: { x: number; z: number } | undefined;
+    if (this.d3) {
+      // On full map, keep healing stalls compact (only RS gets the big hospital pin) to avoid crowding!
+      for (const c of this.d3.care?.() ?? []) {
+        if (big && c.kind === 'rs') continue; // Hospital pin already marks RS cleanly on big map
+        this.careGlyph(g, X(c.x), Z(c.z), R * (big ? 0.52 : 0.55), c.kind);
+      }
+      shopSpot = this.d3.shop?.();
+      if (shopSpot) {
+        const sx = X(shopSpot.x);
+        const sz = Z(shopSpot.z);
+        this.shopGlyph(g, sx, sz, R * (big ? 0.92 : 0.65));
+        reservePin(sx, sz, R * 0.92);
+      }
+      // Mission givers drawn on top so active "!" badges are never hidden.
+      for (const q of this.d3.residents()) {
+        const qx = X(q.x);
+        const qz = Z(q.z);
+        this.questGlyph(g, qx, qz, R * (big ? 0.68 : 0.56));
+        reservePin(qx, qz, R * 0.68);
+      }
+    }
+
+    // 6. Decluttered rounded pill labels on the big map (collision-checked & clamped inside canvas!).
+    if (big) {
+      const fs = Math.max(10, Math.round(px * 0.0235));
+      const padX = Math.round(fs * 0.55);
+      const pillH = Math.round(fs * 1.52);
+      const margin = Math.round(px * 0.02);
+      g.font = `800 ${fs}px ${MAP_FONT}`;
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+
+      const hits = (b: Box): boolean => {
+        for (const o of boxes) {
+          if (b.x0 < o.x1 && b.x1 > o.x0 && b.y0 < o.y1 && b.y1 > o.y0) return true;
+        }
+        return false;
+      };
+
+      const placePill = (text: string, anchorX: number, anchorY: number, accent: string, pinR: number): void => {
+        const tw = g.measureText(text).width;
+        const pw = Math.ceil(tw + padX * 2);
+        const halfW = pw / 2;
+        const halfH = pillH / 2;
+        const gap = pinR + halfH + Math.max(4, px * 0.008);
+
+        // Try below, above, right, left, then slight nudges — pick the first collision-free slot!
+        const candidates: [number, number][] = [
+          [anchorX, anchorY + gap],
+          [anchorX, anchorY - gap],
+          [anchorX + pinR + halfW + 5, anchorY],
+          [anchorX - pinR - halfW - 5, anchorY],
+          [anchorX, anchorY + gap + pillH * 0.85],
+          [anchorX, anchorY - gap - pillH * 0.85],
+        ];
+        let bestX = Math.max(margin + halfW, Math.min(px - margin - halfW, anchorX));
+        let bestY = Math.max(margin + halfH, Math.min(px - margin - halfH, anchorY + gap));
+        for (const [cx0, cy0] of candidates) {
+          const cx = Math.max(margin + halfW, Math.min(px - margin - halfW, cx0));
+          const cy = Math.max(margin + halfH, Math.min(px - margin - halfH, cy0));
+          const box: Box = { x0: cx - halfW - 2, y0: cy - halfH - 2, x1: cx + halfW + 2, y1: cy + halfH + 2 };
+          if (!hits(box)) {
+            bestX = cx;
+            bestY = cy;
+            break;
+          }
+        }
+        boxes.push({ x0: bestX - halfW - 2, y0: bestY - halfH - 2, x1: bestX + halfW + 2, y1: bestY + halfH + 2 });
+
+        // Draw crisp rounded pill with subtle drop shadow & colored accent rim.
+        const rx = bestX - halfW;
+        const ry = bestY - halfH;
+        const rad = halfH;
+        g.save();
+        g.shadowColor = 'rgba(30, 20, 10, 0.22)';
+        g.shadowBlur = Math.max(3, px * 0.006);
+        g.shadowOffsetY = Math.max(1.5, px * 0.003);
+        g.beginPath();
+        g.roundRect(rx, ry, pw, pillH, rad);
+        g.fillStyle = 'rgba(255, 254, 248, 0.96)';
+        g.fill();
+        g.restore();
+
+        g.beginPath();
+        g.roundRect(rx, ry, pw, pillH, rad);
+        g.lineWidth = Math.max(1.5, px * 0.0028);
+        g.strokeStyle = accent;
+        g.stroke();
+
+        g.fillStyle = '#243047';
+        g.fillText(text, bestX, bestY + 0.5);
+      };
+
+      // Priority order: Part 2 gateways & key story landmarks first so they get ideal spots!
+      if (this.zoo) placePill('Kebun Binatang', X(this.zoo.x), Z(this.zoo.z), '#2f9e44', R * 1.05);
+      if (this.savana) placePill('Padang Savana', X(this.savana.x), Z(this.savana.z), '#e8590c', R * 1.05);
+      if (this.orchard) placePill('Kebun Buah', X(this.orchard.x), Z(this.orchard.z), '#74b816', R * 1.05);
+      if (this.beach) placePill('Pantai Botanica', X(this.beach.x), Z(this.beach.z), '#0c8599', R * 1.05);
+      if (sec) placePill('Lab Nino', X(sec.x), Z(sec.z), '#e69500', R * 1.08);
+      if (shopSpot) placePill('Toko Mainan', X(shopSpot.x), Z(shopSpot.z), '#8e4fd8', R * 0.92);
+
+      for (const m of this.marks) {
+        if (!m.name || !LABELLED.has(m.glyph)) continue;
+        const shortName =
+          m.glyph === 'school'
+            ? 'Sekolah'
+            : m.glyph === 'hospital'
+              ? 'Rumah Sakit'
+              : m.glyph === 'home'
+                ? 'Rumah Glen'
+                : m.name;
+        placePill(shortName, X(m.x), Z(m.z), hex(m.color), R);
       }
     }
   }
 
-  /** A resident with a mission: an orange disc with a white "!" (no words needed). */
+  /** Helper: circular white pin with soft drop shadow & colored border. */
+  private pinDisc(g: CanvasRenderingContext2D, x: number, y: number, r: number, stroke: string, fill = '#ffffff'): void {
+    g.save();
+    g.shadowColor = 'rgba(20, 24, 38, 0.25)';
+    g.shadowBlur = Math.max(3, r * 0.35);
+    g.shadowOffsetY = Math.max(1.5, r * 0.14);
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.fillStyle = fill;
+    g.fill();
+    g.restore();
+
+    g.beginPath();
+    g.arc(x, y, r, 0, Math.PI * 2);
+    g.lineWidth = Math.max(1.8, r * 0.22);
+    g.strokeStyle = stroke;
+    g.stroke();
+  }
+
+  /** A resident with a mission: bright orange pin with a bold white "!". */
   private questGlyph(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
+    this.pinDisc(g, x, y, r, '#ffffff', '#ff922b');
+    g.fillStyle = '#ffffff';
+    g.fillRect(x - r * 0.14, y - r * 0.56, r * 0.28, r * 0.64);
     g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fillStyle = '#ff9f1c';
-    g.fill();
-    g.lineWidth = Math.max(1.5, r * 0.3);
-    g.strokeStyle = '#fff';
-    g.stroke();
-    g.fillStyle = '#fff';
-    g.fillRect(x - r * 0.13, y - r * 0.6, r * 0.26, r * 0.7);
-    g.beginPath();
-    g.arc(x, y + r * 0.5, r * 0.17, 0, Math.PI * 2);
+    g.arc(x, y + r * 0.44, r * 0.17, 0, Math.PI * 2);
     g.fill();
   }
 
-  /** Toko Mainan: a white disc with a purple ring and a red-and-yellow gift box. */
+  /** Toko Mainan: white pin with purple ring and red-gold gift box. */
   private shopGlyph(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fillStyle = '#fff';
-    g.fill();
-    g.lineWidth = Math.max(1.5, r * 0.3);
-    g.strokeStyle = '#8e4fd8';
-    g.stroke();
+    this.pinDisc(g, x, y, r, '#8e4fd8');
     g.fillStyle = '#ff5a5f';
-    g.fillRect(x - r * 0.5, y - r * 0.15, r, r * 0.65);
+    g.fillRect(x - r * 0.46, y - r * 0.12, r * 0.92, r * 0.58);
     g.fillStyle = '#ff7b7f';
-    g.fillRect(x - r * 0.58, y - r * 0.4, r * 1.16, r * 0.3);
-    g.fillStyle = '#ffc94d';
-    g.fillRect(x - r * 0.09, y - r * 0.4, r * 0.18, r * 0.9);
+    g.fillRect(x - r * 0.54, y - r * 0.36, r * 1.08, r * 0.28);
+    g.fillStyle = '#ffd43b';
+    g.fillRect(x - r * 0.1, y - r * 0.36, r * 0.2, r * 0.82);
   }
 
-  /** Healing places: a white disc with a red heart (food stall: orange ring; Rumah Sakit: red ring and a small cross). */
+  /** Healing places: compact heart pin. */
   private careGlyph(g: CanvasRenderingContext2D, x: number, y: number, r: number, kind: 'stall' | 'rs'): void {
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fillStyle = '#fff';
-    g.fill();
-    g.lineWidth = Math.max(1.5, r * 0.3);
-    g.strokeStyle = kind === 'stall' ? '#ff9f1c' : '#e53935';
-    g.stroke();
+    this.pinDisc(g, x, y, r, kind === 'stall' ? '#ff9f1c' : '#e53935');
     g.fillStyle = '#ff4d6d';
     g.beginPath();
-    g.moveTo(x, y + r * 0.55);
-    g.bezierCurveTo(x - r * 0.9, y - r * 0.05, x - r * 0.5, y - r * 0.7, x, y - r * 0.2);
-    g.bezierCurveTo(x + r * 0.5, y - r * 0.7, x + r * 0.9, y - r * 0.05, x, y + r * 0.55);
+    g.moveTo(x, y + r * 0.52);
+    g.bezierCurveTo(x - r * 0.86, y - r * 0.05, x - r * 0.48, y - r * 0.66, x, y - r * 0.18);
+    g.bezierCurveTo(x + r * 0.48, y - r * 0.66, x + r * 0.86, y - r * 0.05, x, y + r * 0.52);
     g.fill();
   }
 
-  /** A parked bike: a white disc with a teal ring and a tiny two-wheeler. */
+  /** Parked bike: compact teal dot with tiny bicycle silhouette. */
   private bikeGlyph(g: CanvasRenderingContext2D, x: number, y: number, r: number): void {
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fillStyle = '#fff';
-    g.fill();
-    g.lineWidth = Math.max(1.5, r * 0.28);
-    g.strokeStyle = '#2ec4b6';
-    g.stroke();
-    g.strokeStyle = '#3a3a48';
-    g.lineWidth = Math.max(1, r * 0.16);
-    const w = r * 0.42;
+    this.pinDisc(g, x, y, r, '#20c997');
+    g.strokeStyle = '#2b3a55';
+    g.lineWidth = Math.max(1.1, r * 0.18);
+    const w = r * 0.4;
     for (const dx of [-w, w]) {
       g.beginPath();
-      g.arc(x + dx, y + r * 0.22, r * 0.26, 0, Math.PI * 2);
+      g.arc(x + dx, y + r * 0.22, r * 0.24, 0, Math.PI * 2);
       g.stroke();
     }
     g.beginPath();
     g.moveTo(x - w, y + r * 0.22);
-    g.lineTo(x - r * 0.05, y - r * 0.25);
+    g.lineTo(x - r * 0.04, y - r * 0.24);
     g.lineTo(x + w, y + r * 0.22);
     g.stroke();
   }
 
-  /** One landmark icon: a white disc with a coloured ring and a big emoji. (x, y) is the centre, r the radius. */
+  /** Crisp custom vector landmark icon inside a circular badge (consistent on all devices). */
   private glyph(g: CanvasRenderingContext2D, x: number, y: number, r: number, kind: Glyph, color: number): void {
-    g.beginPath();
-    g.arc(x, y, r, 0, Math.PI * 2);
-    g.fillStyle = '#fff';
-    g.fill();
-    g.lineWidth = Math.max(2, r * 0.22);
-    g.strokeStyle = hex(color);
-    g.stroke();
-    g.font = `${Math.round(r * 1.35)}px "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji",sans-serif`;
-    g.textAlign = 'center';
-    g.textBaseline = 'middle';
-    g.fillStyle = '#000';
-    g.fillText(EMOJI[kind], x, y + r * 0.06);
+    this.pinDisc(g, x, y, r, hex(color));
+    g.save();
+    g.translate(x, y);
+    switch (kind) {
+      case 'home': {
+        // Cozy red-roofed house
+        g.fillStyle = '#ffe3b3';
+        g.fillRect(-r * 0.42, -r * 0.05, r * 0.84, r * 0.55);
+        g.fillStyle = '#e8453c';
+        g.beginPath();
+        g.moveTo(-r * 0.56, 0);
+        g.lineTo(0, -r * 0.56);
+        g.lineTo(r * 0.56, 0);
+        g.closePath();
+        g.fill();
+        g.fillStyle = '#8b4513';
+        g.fillRect(-r * 0.14, r * 0.14, r * 0.28, r * 0.36);
+        break;
+      }
+      case 'school': {
+        // Blue-roofed school building with clock
+        g.fillStyle = '#ffe8a3';
+        g.fillRect(-r * 0.48, -r * 0.08, r * 0.96, r * 0.56);
+        g.fillStyle = '#339af0';
+        g.beginPath();
+        g.moveTo(-r * 0.56, -r * 0.06);
+        g.lineTo(0, -r * 0.52);
+        g.lineTo(r * 0.56, -r * 0.06);
+        g.closePath();
+        g.fill();
+        g.fillStyle = '#ffffff';
+        g.beginPath();
+        g.arc(0, -r * 0.22, r * 0.13, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#1c7ed6';
+        g.fillRect(-r * 0.14, r * 0.16, r * 0.28, r * 0.32);
+        break;
+      }
+      case 'hospital': {
+        // Crisp bold red medical cross
+        g.fillStyle = '#e03131';
+        g.fillRect(-r * 0.18, -r * 0.5, r * 0.36, r * 1.0);
+        g.fillRect(-r * 0.5, -r * 0.18, r * 1.0, r * 0.36);
+        break;
+      }
+      case 'bank': {
+        // Classical bank temple with 3 pillars
+        g.fillStyle = '#2b59c3';
+        g.beginPath();
+        g.moveTo(-r * 0.54, -r * 0.16);
+        g.lineTo(0, -r * 0.56);
+        g.lineTo(r * 0.54, -r * 0.16);
+        g.closePath();
+        g.fill();
+        g.fillRect(-r * 0.52, r * 0.36, r * 1.04, r * 0.15);
+        for (const cx of [-0.34, 0, 0.34]) {
+          g.fillRect(cx * r - r * 0.09, -r * 0.12, r * 0.18, r * 0.46);
+        }
+        break;
+      }
+      case 'pasar': {
+        // Striped market awning + stall
+        g.fillStyle = '#ffd43b';
+        g.fillRect(-r * 0.46, 0, r * 0.92, r * 0.48);
+        for (let i = 0; i < 4; i++) {
+          g.fillStyle = i % 2 === 0 ? '#f03e3e' : '#ffffff';
+          g.fillRect(-r * 0.52 + i * r * 0.26, -r * 0.42, r * 0.26, r * 0.42);
+        }
+        g.fillStyle = '#5c940d';
+        g.fillRect(-r * 0.34, r * 0.14, r * 0.68, r * 0.22);
+        break;
+      }
+      case 'gudang': {
+        // Wooden cargo crate
+        g.fillStyle = '#c07a3b';
+        g.fillRect(-r * 0.44, -r * 0.4, r * 0.88, r * 0.82);
+        g.strokeStyle = '#7c4a1d';
+        g.lineWidth = Math.max(1.5, r * 0.12);
+        g.strokeRect(-r * 0.44, -r * 0.4, r * 0.88, r * 0.82);
+        g.beginPath();
+        g.moveTo(-r * 0.44, -r * 0.4);
+        g.lineTo(r * 0.44, r * 0.42);
+        g.stroke();
+        break;
+      }
+      case 'secret': {
+        // Golden Lab Nino / Barongsai star crest
+        g.fillStyle = '#f59e0b';
+        g.beginPath();
+        for (let i = 0; i < 10; i++) {
+          const a = (i * Math.PI) / 5 - Math.PI / 2;
+          const rad = i % 2 === 0 ? r * 0.58 : r * 0.28;
+          if (i === 0) g.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+          else g.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        }
+        g.closePath();
+        g.fill();
+        g.fillStyle = '#e03131';
+        g.beginPath();
+        g.arc(0, 0, r * 0.18, 0, Math.PI * 2);
+        g.fill();
+        break;
+      }
+      case 'zoo': {
+        // Friendly green animal paw print
+        g.fillStyle = '#2f9e44';
+        g.beginPath();
+        g.ellipse(0, r * 0.18, r * 0.3, r * 0.24, 0, 0, Math.PI * 2);
+        g.fill();
+        for (const [tx, ty] of [[-0.36, -0.14], [-0.13, -0.34], [0.13, -0.34], [0.36, -0.14]]) {
+          g.beginPath();
+          g.arc(tx * r, ty * r, r * 0.13, 0, Math.PI * 2);
+          g.fill();
+        }
+        break;
+      }
+      case 'savana': {
+        // Golden savanna sun & acacia silhouette
+        g.fillStyle = '#f59e0b';
+        g.beginPath();
+        g.arc(0, -r * 0.12, r * 0.32, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#5c3c10';
+        g.fillRect(-r * 0.06, r * 0.05, r * 0.12, r * 0.42);
+        g.fillStyle = '#74b816';
+        g.beginPath();
+        g.ellipse(0, 0, r * 0.46, r * 0.15, 0, 0, Math.PI * 2);
+        g.fill();
+        break;
+      }
+      case 'orchard': {
+        // Bright red apple + green leaf
+        g.fillStyle = '#e03131';
+        g.beginPath();
+        g.arc(0, r * 0.12, r * 0.38, 0, Math.PI * 2);
+        g.fill();
+        g.fillStyle = '#40c057';
+        g.beginPath();
+        g.ellipse(r * 0.18, -r * 0.32, r * 0.2, r * 0.11, -0.5, 0, Math.PI * 2);
+        g.fill();
+        break;
+      }
+      case 'beach': {
+        // Turquoise ocean waves + warm sun
+        g.fillStyle = '#ffd43b';
+        g.beginPath();
+        g.arc(r * 0.2, -r * 0.26, r * 0.2, 0, Math.PI * 2);
+        g.fill();
+        g.strokeStyle = '#0c8599';
+        g.lineWidth = Math.max(2, r * 0.16);
+        g.lineCap = 'round';
+        for (const wy of [0.06, 0.32]) {
+          g.beginPath();
+          g.moveTo(-r * 0.44, wy * r);
+          g.quadraticCurveTo(-r * 0.22, (wy - 0.16) * r, 0, wy * r);
+          g.quadraticCurveTo(r * 0.22, (wy + 0.16) * r, r * 0.44, wy * r);
+          g.stroke();
+        }
+        break;
+      }
+      default:
+        break;
+    }
+    g.restore();
   }
 }

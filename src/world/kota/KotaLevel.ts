@@ -84,6 +84,7 @@ export class KotaLevel implements Level {
   private readonly doorTarget = new THREE.Vector3();
   /** A chapter hook waiting for the child to help a resident first (config/cityMissions.ts). */
   private gate: { chapter: GatedChapter; mission: string; start: () => void } | null = null;
+  private gateBannerEl: HTMLDivElement | null = null;
   /** Debug free roam / chapter previews: no mission is locked and no gate waits. */
   private gateOpen = false;
   /** Mini map and full map data (the old building shows only after it was found). */
@@ -380,14 +381,20 @@ export class KotaLevel implements Level {
     // East Road gateway to Padang Savana opens once Part 1 is complete (or ?ch9=1 / ?free=1).
     if (sandbox || part1Done || ch9Preview) {
       this.savanaGate = new SavanaCityGate(ctx, () => sandbox || bab9Done || (this.ch9?.gateReady ?? false));
+      this.cityMap.savana = { x: 102, z: 0 };
+      this.cityMap.invalidate();
     }
     // West Road gateway to Kebun Buah Bukit opens once Chapter 9 is complete (or ?ch10=1 / ?free=1).
     if (sandbox || bab9Done || ch10Preview) {
       this.orchardGate = new OrchardCityGate(ctx, () => sandbox || bab10Done || (this.ch10?.gateReady ?? false));
+      this.cityMap.orchard = { x: -102, z: 0 };
+      this.cityMap.invalidate();
     }
     // South Road gateway to Pantai Botanica opens once Chapter 10 is complete (or ?ch11=1 / ?free=1).
     if (sandbox || bab10Done || ch11Preview) {
       this.beachGate = new BeachCityGate(ctx, () => sandbox || bab11Done || (this.ch11?.gateReady ?? false));
+      this.cityMap.beach = { x: 0, z: 102 };
+      this.cityMap.invalidate();
     }
     // North Road gateway to Kebun Binatang Botanica opens once Chapter 11 is complete (or ?ch12=1 / ?ch13=1 / ?free=1); it stays open after Chapter 12.
     if (sandbox || bab11Done || ch12Preview || ch13Preview) {
@@ -771,11 +778,33 @@ export class KotaLevel implements Level {
     this.ctx.game.debugInfo.cityGate = `${chapter}:${mission}`;
     this.pointGate();
     const spot = this.d3.people.giverSpot(mission);
-    this.hud.show(`Bantu ${spot ? spot.name : 'warga'} dulu`, 0xffc928, true);
+    const label = `Bantu ${spot ? spot.name : 'warga'} dulu`;
+    this.hud.show(label, 0xffc928, true);
+    this.showGateBanner(`\u2B50 ${label} di tanda bintang kuning!`);
     this.ctx.seq.run(async () => {
       await this.ctx.seq.waitUntil(() => startGate.started);
       if (this.gate) await this.ctx.dialog.say({ id: CITY_GATE_LINES.bantu.id, speaker: 'nino', text: CITY_GATE_LINES.bantu.text });
     });
+  }
+
+  private showGateBanner(text: string): void {
+    if (!this.gateBannerEl) {
+      const el = document.createElement('div');
+      el.style.cssText =
+        'position:fixed;top:max(14px,env(safe-area-inset-top,14px));left:50%;transform:translateX(-50%);' +
+        'z-index:11;pointer-events:none;padding:8px 18px;border-radius:999px;' +
+        'background:linear-gradient(135deg,rgba(146,64,14,0.94),rgba(217,119,6,0.94));' +
+        'border:2.5px solid #ffe066;box-shadow:0 4px 16px rgba(0,0,0,0.28);' +
+        'color:#fff;font:800 clamp(13px,2.1vw,16px)/1.25 "Arial Rounded MT Bold",ui-rounded,system-ui,sans-serif;' +
+        'text-align:center;max-width:min(88vw,460px);white-space:nowrap;';
+      this.ctx.ui.appendChild(el);
+      this.gateBannerEl = el;
+      this.ctx.onDispose(() => {
+        this.gateBannerEl?.remove();
+        this.gateBannerEl = null;
+      });
+    }
+    this.gateBannerEl.textContent = text;
   }
 
   /** Beam and map star to the resident who needs help (unless a mission is running: its own beam shows). */
@@ -793,6 +822,8 @@ export class KotaLevel implements Level {
     if (!g || !this.d3) return;
     if (this.d3.people.isDone(g.mission)) {
       this.gate = null;
+      this.gateBannerEl?.remove();
+      this.gateBannerEl = null;
       this.ctx.game.debugInfo.cityGate = '';
       this.setGoal(null);
       this.ctx.seq.run(async () => {

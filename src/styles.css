@@ -1593,7 +1593,7 @@ html.touch-ui:has(.dlg:not([hidden]):not(.compact)) .minimap {
   display: block;
 }
 .fullmap-side-wrap {
-  width: 150px;
+  width: 172px;
   flex: none;
   display: flex;
   min-height: 0;
@@ -1606,36 +1606,46 @@ html.touch-ui:has(.dlg:not([hidden]):not(.compact)) .minimap {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
-  gap: 3px;
-  padding: 2px 4px 24px 0;
+  gap: 6px;
+  padding: 4px 6px 24px 2px;
   box-sizing: border-box;
-  font-family: system-ui, sans-serif;
-  color: #4a3320;
+  font-family: "Arial Rounded MT Bold", "Nunito", "Quicksand", ui-rounded, system-ui, sans-serif;
+  color: #2b3445;
 }
 .fullmap-title {
   font-weight: 900;
   font-size: 16px;
-  line-height: 1.15;
+  line-height: 1.2;
   margin-bottom: 4px;
+  padding-bottom: 6px;
+  border-bottom: 2px dashed rgba(169, 121, 63, 0.35);
   text-align: center;
   color: #7a4a1c;
 }
 .fullmap-row {
   display: flex;
   align-items: center;
-  gap: 8px;
+  gap: 9px;
   font-weight: 800;
-  font-size: 15px;
+  font-size: 13.5px;
+  line-height: 1.2;
 }
 .fullmap-pic {
-  width: 30px;
-  text-align: center;
-  font-size: 21px;
-  line-height: 1.1;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  background: #ffffff;
+  border: 2.5px solid #a9793f;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.14);
 }
-.fullmap-pic.me {
-  color: #e8453c;
-  font-size: 18px;
+.fullmap-pic svg {
+  width: 19px;
+  height: 19px;
+  display: block;
 }
 .fullmap.narrow .fullmap-side-wrap {
   display: none;
