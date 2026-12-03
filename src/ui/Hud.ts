@@ -24,11 +24,15 @@ export class Hud {
   private lastTierShown = '';
   private readonly fpsEl: HTMLDivElement | null;
   private readonly card: HTMLDivElement;
+  private readonly bar: HTMLDivElement;
+  private readonly barPc: HTMLDivElement;
+  private readonly barPad: HTMLDivElement;
   private readonly canLock: boolean;
   private readonly list: HTMLUListElement | HTMLDivElement;
   private lastFpsShown = -1;
   private story = false;
   private transformHelp = false;
+  private skillsState = { laser: false, shield: false, fly: false, flightToggle: true };
   private skillLines: string[] = [];
   private dismissed = false;
   /** The parents' page (set by the game). Opened by the logo long-press and the small gear on the PC help card. */
@@ -59,7 +63,6 @@ export class Hud {
     const card = el('div', 'hud-card');
     card.appendChild(el('div', 'hud-start', 'Klik untuk lanjut'));
     this.list = el('ul', 'hud-controls');
-    this.setStoryHelp(false);
     card.appendChild(this.list);
     // Discreet gear for the parents' page (PC: the card is only visible while the mouse is free).
     const gear = el('button', 'hud-gear');
@@ -73,6 +76,16 @@ export class Hud {
     card.appendChild(gear);
     root.appendChild(card);
     this.card = card;
+
+    // Compact live control strip visible during play on PC and Controller (hidden on touch/TV).
+    this.bar = el('div', 'hud-bar');
+    this.bar.style.display = 'none';
+    this.barPc = el('div', 'hud-bar-row hud-bar-pc');
+    this.barPad = el('div', 'hud-bar-row hud-bar-pad');
+    this.bar.append(this.barPc, this.barPad);
+    root.appendChild(this.bar);
+    this.setStoryHelp(false);
+
     this.buildStartScreen();
 
     if (this.canLock) {
@@ -119,18 +132,51 @@ export class Hud {
     if (sk.fly && flightToggle) lines.push('F: mode terbang (tekan lagi untuk turun)');
     if (sk.laser) lines.push('J atau klik kiri: laser');
     if (sk.shield) lines.push('K atau klik kanan: perisai');
-    if (lines.join() === this.skillLines.join()) return;
+    if (
+      lines.join() === this.skillLines.join() &&
+      sk.laser === this.skillsState.laser &&
+      sk.shield === this.skillsState.shield &&
+      sk.fly === this.skillsState.fly &&
+      flightToggle === this.skillsState.flightToggle
+    ) {
+      return;
+    }
+    this.skillsState = { laser: sk.laser, shield: sk.shield, fly: sk.fly, flightToggle };
     this.skillLines = lines;
     this.renderHelp();
   }
 
   private renderHelp(): void {
     const lines = this.story
-      ? ['W A S D atau panah: jalan', 'Mouse: putar kamera', 'Spasi: lompat', 'E: bicara / ambil']
+      ? ['W A S D atau panah: jalan', 'Mouse: putar kamera', 'Spasi: lompat', 'E: tekan / bicara / ambil']
       : ['W A S D atau panah: jalan', 'Spasi: lompat', 'E: berubah jadi Superglen', 'Mouse: putar kamera'];
     if (this.story && this.transformHelp) lines.push('Q: berubah');
-    lines.push(...this.skillLines, 'Esc: lepas kursor');
+    lines.push(...this.skillLines, 'M: peta', 'Esc: lepas kursor');
     this.list.replaceChildren(...lines.map((t) => el('li', '', t)));
+
+    // Live compact control strip for PC & Controller while playing.
+    const pcItems: [string, string][] = [
+      ['WASD', 'Jalan'],
+      ['Spasi', 'Lompat'],
+      ['E', 'Aksi'],
+    ];
+    if (this.story && this.transformHelp) pcItems.push(['Q', 'Berubah']);
+    if (this.skillsState.fly && this.skillsState.flightToggle) pcItems.push(['F', 'Terbang']);
+    if (this.skillsState.laser) pcItems.push(['J', 'Laser']);
+    if (this.skillsState.shield) pcItems.push(['K', 'Perisai']);
+    if (this.story) pcItems.push(['M', 'Peta']);
+    this.barPc.innerHTML = pcItems.map(([k, lbl]) => `<span class="hb-item"><kbd>${k}</kbd>${lbl}</span>`).join('');
+
+    const padItems: [string, string][] = [
+      ['<kbd>L</kbd>', 'Jalan'],
+      [`<span class="hb-g">${padGlyph('cross')}</span>`, 'Lompat'],
+      [`<span class="hb-g">${padGlyph('square')}</span>`, 'Aksi'],
+    ];
+    if (this.story && this.transformHelp) padItems.push([`<span class="hb-g">${padGlyph('triangle')}</span>`, 'Berubah']);
+    if (this.skillsState.fly && this.skillsState.flightToggle) padItems.push(['<kbd>R1</kbd>', 'Terbang']);
+    if (this.skillsState.laser) padItems.push(['<kbd>R2</kbd>', 'Laser']);
+    if (this.skillsState.shield) padItems.push(['<kbd>L2</kbd>', 'Perisai']);
+    this.barPad.innerHTML = padItems.map(([k, lbl]) => `<span class="hb-item">${k}${lbl}</span>`).join('');
   }
 
   /** Call whenever the game's fps value is refreshed; the DOM is only written when it changed. */
@@ -264,8 +310,10 @@ export class Hud {
 
   private syncCard(): void {
     const locked = this.canLock && document.pointerLockElement === this.canvas;
-    this.card.style.display =
-      touchMode.active || locked || this.dismissed || !startGate.started ? 'none' : '';
+    const cardHidden = touchMode.active || locked || this.dismissed || !startGate.started;
+    this.card.style.display = cardHidden ? 'none' : '';
+    // Show compact live control strip while playing on PC or Controller (never on touch or before start).
+    this.bar.style.display = !touchMode.active && startGate.started ? '' : 'none';
   }
 }
 

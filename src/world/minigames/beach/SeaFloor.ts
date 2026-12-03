@@ -47,12 +47,12 @@ function limb(r0: number, r1: number, len: number, base: THREE.Vector3, dir: THR
   const q = new THREE.Quaternion().setFromUnitVectors(UP, dir.clone().normalize());
   const m = new THREE.Matrix4().compose(base, q, new THREE.Vector3(1, 1, 1));
   const out: THREE.BufferGeometry[] = [];
-  const c = strip(new THREE.CylinderGeometry(r1, r0, len, 6, 1));
+  const c = strip(new THREE.CylinderGeometry(r1, r0, len, 5, 1));
   c.translate(0, len / 2, 0);
   c.applyMatrix4(m);
   out.push(c);
   if (tip) {
-    const s = strip(new THREE.SphereGeometry(r1 * 1.15, 6, 4));
+    const s = strip(new THREE.SphereGeometry(r1 * 1.15, 5, 3));
     s.translate(0, len, 0);
     s.applyMatrix4(m);
     out.push(s);
@@ -63,7 +63,7 @@ function limb(r0: number, r1: number, len: number, base: THREE.Vector3, dir: THR
 function geoStaghorn(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   parts.push(...limb(0.13, 0.09, 0.4, new THREE.Vector3(0, -0.05, 0), new THREE.Vector3(0, 1, 0), false));
-  for (let i = 0; i < 5; i++) {
+  for (let i = 0; i < 4; i++) {
     const a = i * 2.4 + 0.4;
     const tilt = 0.5 + 0.22 * (i % 3);
     const dir = new THREE.Vector3(Math.sin(tilt) * Math.cos(a), Math.cos(tilt), Math.sin(tilt) * Math.sin(a));
@@ -82,7 +82,7 @@ function geoStaghorn(): THREE.BufferGeometry {
 }
 
 function geoBrain(): THREE.BufferGeometry {
-  const g = strip(new THREE.SphereGeometry(0.46, 16, 10));
+  const g = strip(new THREE.SphereGeometry(0.46, 10, 7));
   const p = g.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
@@ -98,15 +98,13 @@ function geoBrain(): THREE.BufferGeometry {
 function geoTube(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
   const spec: [number, number, number, number][] = [
-    [0, 0, 0.42, 0.12],
-    [0.2, 0.08, 0.62, 0.1],
-    [-0.16, 0.14, 0.5, 0.11],
+    [0, 0, 0.44, 0.12],
+    [0.2, 0.08, 0.64, 0.1],
+    [-0.16, 0.14, 0.52, 0.11],
     [0.05, -0.2, 0.74, 0.1],
-    [-0.1, -0.1, 0.34, 0.09],
-    [0.26, -0.14, 0.4, 0.09],
   ];
   for (const [x, z, h, r] of spec) {
-    const c = strip(new THREE.CapsuleGeometry(r, h, 3, 8));
+    const c = strip(new THREE.CapsuleGeometry(r, h, 2, 6));
     c.translate(x, h / 2 + r * 0.6, z);
     parts.push(c);
   }
@@ -117,10 +115,10 @@ function geoTube(): THREE.BufferGeometry {
 
 function geoFan(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const stem = strip(new THREE.CylinderGeometry(0.05, 0.09, 0.4, 6));
+  const stem = strip(new THREE.CylinderGeometry(0.05, 0.09, 0.4, 5));
   stem.translate(0, 0.15, 0);
   parts.push(stem);
-  const fan = strip(new THREE.SphereGeometry(0.6, 20, 10));
+  const fan = strip(new THREE.SphereGeometry(0.6, 12, 7));
   const p = fan.attributes.position as THREE.BufferAttribute;
   for (let i = 0; i < p.count; i++) {
     const x = p.getX(i);
@@ -140,11 +138,11 @@ function geoFan(): THREE.BufferGeometry {
 
 function geoTable(): THREE.BufferGeometry {
   const parts: THREE.BufferGeometry[] = [];
-  const stem = strip(new THREE.CylinderGeometry(0.1, 0.17, 0.5, 8));
+  const stem = strip(new THREE.CylinderGeometry(0.1, 0.17, 0.5, 6));
   stem.translate(0, 0.2, 0);
-  const top = strip(new THREE.CylinderGeometry(0.72, 0.5, 0.13, 18));
+  const top = strip(new THREE.CylinderGeometry(0.72, 0.5, 0.13, 12));
   top.translate(0, 0.52, 0);
-  const rim = strip(new THREE.TorusGeometry(0.66, 0.05, 6, 20));
+  const rim = strip(new THREE.TorusGeometry(0.66, 0.05, 5, 14));
   rim.rotateX(Math.PI / 2);
   rim.translate(0, 0.58, 0);
   parts.push(stem, top, rim);

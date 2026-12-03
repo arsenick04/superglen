@@ -14,13 +14,21 @@ const ICONS: Readonly<Record<PromptKind, string>> = {
     '<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="52" rx="22" ry="7" fill="#e8453c"/><ellipse cx="32" cy="48" rx="18" ry="5" fill="#ff8a80"/><rect x="26" y="6" width="12" height="30" rx="6" fill="#ffe0b5" stroke="#c9822b" stroke-width="3"/><path d="M32 46 L24 36 H40 Z" fill="#e8453c"/></svg>',
 };
 
+const ACTION_LABEL: Readonly<Record<PromptKind, string>> = {
+  talk: 'Bicara',
+  hand: 'Ambil',
+  press: 'Tekan',
+};
+
 /**
- * One reusable world-anchored prompt (big bouncing icon; on PC also a small "E" key cap).
- * Positioned in screen pixels by Interactions every frame it is visible. No text.
+ * One reusable world-anchored prompt (big bouncing icon; on PC "E Tekan/Bicara/Ambil", on controller Square glyph + label).
+ * Positioned in screen pixels by Interactions every frame it is visible.
  */
 export class PromptIcon {
   readonly element: HTMLDivElement;
   private readonly iconEl: HTMLDivElement;
+  private readonly keyLabelEl: HTMLSpanElement;
+  private readonly padLabelEl: HTMLSpanElement;
   private kind: PromptKind | '' = '';
   private shown = false;
   private lastX = -1e9;
@@ -36,11 +44,20 @@ export class PromptIcon {
     this.iconEl.className = 'prompt-icon';
     const key = document.createElement('div');
     key.className = 'prompt-key';
-    key.textContent = 'E';
+    const keyCap = document.createElement('kbd');
+    keyCap.textContent = 'E';
+    this.keyLabelEl = document.createElement('span');
+    this.keyLabelEl.textContent = 'Tekan';
+    key.append(keyCap, this.keyLabelEl);
     // Controller: the Square glyph replaces the key cap (CSS switches on html.pad-ui).
     const pad = document.createElement('div');
     pad.className = 'prompt-pad';
-    pad.innerHTML = padGlyph('square');
+    const padIcon = document.createElement('span');
+    padIcon.className = 'prompt-pad-ico';
+    padIcon.innerHTML = padGlyph('square');
+    this.padLabelEl = document.createElement('span');
+    this.padLabelEl.textContent = 'Tekan';
+    pad.append(padIcon, this.padLabelEl);
     bob.append(this.iconEl, key, pad);
     this.element.appendChild(bob);
     root.appendChild(this.element);
@@ -58,6 +75,9 @@ export class PromptIcon {
     if (kind === this.kind) return;
     this.kind = kind;
     this.iconEl.innerHTML = ICONS[kind];
+    const label = ACTION_LABEL[kind];
+    this.keyLabelEl.textContent = label;
+    this.padLabelEl.textContent = label;
     this.element.dataset.icon = kind;
   }
 

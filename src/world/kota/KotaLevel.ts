@@ -81,6 +81,7 @@ export class KotaLevel implements Level {
   private storyLight = false;
   /** Show the beam on the door once the player is this far from it (between Chapter 1 and 2). */
   private doorBeam = false;
+  private readonly doorTarget = new THREE.Vector3();
   /** A chapter hook waiting for the child to help a resident first (config/cityMissions.ts). */
   private gate: { chapter: GatedChapter; mission: string; start: () => void } | null = null;
   /** Debug free roam / chapter previews: no mission is locked and no gate waits. */
@@ -388,9 +389,9 @@ export class KotaLevel implements Level {
     if (sandbox || bab10Done || ch11Preview) {
       this.beachGate = new BeachCityGate(ctx, () => sandbox || bab11Done || (this.ch11?.gateReady ?? false));
     }
-    // North Road gateway to Kebun Binatang Botanica opens once Chapter 11 is complete (or ?ch12=1 / ?free=1); it stays open after Chapter 12.
+    // North Road gateway to Kebun Binatang Botanica opens once Chapter 11 is complete (or ?ch12=1 / ?ch13=1 / ?free=1); it stays open after Chapter 12.
     if (sandbox || bab11Done || ch12Preview || ch13Preview) {
-      this.zooGate = new ZooCityGate(ctx, () => sandbox || bab12Done || (this.ch12?.gateReady ?? false));
+      this.zooGate = new ZooCityGate(ctx, () => sandbox || bab12Done || ch13Preview || (this.ch12?.gateReady ?? false));
       this.cityMap.zoo = { x: ZOO_GATE_POS.x, z: ZOO_GATE_POS.z + 2 };
       this.cityMap.invalidate();
     }
@@ -904,7 +905,7 @@ export class KotaLevel implements Level {
     if (this.doorBeam) {
       const d = CITY_LAYOUT.lab.door;
       const far = Math.hypot(p.x - d.x, p.z - d.z) > 12;
-      if (far && !this.ctx.objectives.active) this.ctx.objectives.set(new THREE.Vector3(d.x, d.y, d.z + 0.9));
+      if (far && !this.ctx.objectives.active) this.ctx.objectives.set(this.doorTarget.set(d.x, d.y, d.z + 0.9));
       else if (!far && this.ctx.objectives.active && Math.hypot(p.x - d.x, p.z - d.z) < 8) this.ctx.objectives.clear();
     }
     // Safety net: nothing near the player may be missing its colliders (teleports, respawns, very fast moves).
