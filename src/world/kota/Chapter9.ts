@@ -20,30 +20,48 @@ const CLUE_SPOTS: readonly { x: number; z: number; hint: string }[] = [
 function makeGateSign(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
-  c.height = 160;
+  c.height = 176;
   const g = c.getContext('2d');
   if (g) {
-    g.fillStyle = '#142942';
-    g.strokeStyle = '#ffd166';
+    // Warm African savanna sunset gradient
+    const bg = g.createLinearGradient(0, 6, 0, 170);
+    bg.addColorStop(0, '#9a3412');
+    bg.addColorStop(0.55, '#d97706');
+    bg.addColorStop(1, '#78350f');
+    g.fillStyle = bg;
+    g.strokeStyle = '#ffe066';
     g.lineWidth = 10;
     g.beginPath();
-    g.roundRect(6, 6, 500, 148, 24);
+    g.roundRect(6, 6, 500, 164, 24);
     g.fill();
     g.stroke();
+
+    // Decorative sunset sun & twin acacia silhouettes on left/right edges
+    g.fillStyle = 'rgba(255, 224, 102, 0.25)';
+    g.beginPath();
+    g.arc(256, 150, 92, Math.PI, 0);
+    g.fill();
+    for (const sx of [56, 456]) {
+      g.fillStyle = '#451a03';
+      g.fillRect(sx - 4, 88, 8, 58);
+      g.beginPath();
+      g.ellipse(sx, 86, 28, 10, 0, 0, Math.PI * 2);
+      g.fill();
+    }
 
     g.textAlign = 'center';
     g.textBaseline = 'middle';
     g.lineJoin = 'round';
-    g.font = '900 44px system-ui, "Arial Rounded MT Bold", sans-serif';
+    g.font = '900 44px "Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif';
     g.lineWidth = 8;
-    g.strokeStyle = '#071320';
-    g.fillStyle = '#ffe066';
-    g.strokeText('PADANG SAVANA', 256, 64);
-    g.fillText('PADANG SAVANA', 256, 64);
+    g.strokeStyle = '#3b1506';
+    g.fillStyle = '#fff3bf';
+    g.strokeText('PADANG SAVANA', 256, 68);
+    g.fillText('PADANG SAVANA', 256, 68);
 
-    g.font = '800 28px system-ui, "Arial Rounded MT Bold", sans-serif';
-    g.fillStyle = '#ffffff';
-    g.fillText('Masuk ke Kawasan Savana →', 256, 120);
+    g.font = '800 26px "Arial Rounded MT Bold", ui-rounded, system-ui, sans-serif';
+    g.fillStyle = '#ffe066';
+    g.fillText('Masuk ke Kawasan Savana →', 256, 128);
   }
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
@@ -52,8 +70,7 @@ function makeGateSign(): THREE.CanvasTexture {
 }
 
 /**
- * Permanent East Road Savana Gateway in Kota Botanica.
- * Visible once Part 1 is complete (during Chapter 9 and permanently after Chapter 9).
+ * Permanent East Road Savana Gateway in Kota Botanica — Safari timber & sandstone arch with golden sun crest.
  */
 export class SavanaCityGate {
   private readonly ring: THREE.Mesh;
@@ -72,23 +89,66 @@ export class SavanaCityGate {
       return x;
     };
 
-    // Tall straddling highway pillars (clear of traffic lanes at z = +-4.8).
-    const pillarGeo = track(new THREE.CylinderGeometry(0.28, 0.34, 5.8, 12));
-    const pillarMat = track(new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.5 }));
-    const goldMat = track(new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.3, metalness: 0.35 }));
-    const capGeo = track(new THREE.SphereGeometry(0.42, 12, 10));
+    // Safari timber logs + sandstone plinths + decorative tribal rope rings + savanna foliage tufts.
+    const pillarGeo = track(new THREE.CylinderGeometry(0.3, 0.38, 6.0, 12));
+    const plinthGeo = track(new THREE.BoxGeometry(1.1, 0.9, 1.1));
+    const ropeGeo = track(new THREE.TorusGeometry(0.36, 0.065, 8, 16));
+    ropeGeo.rotateX(Math.PI / 2);
+    const bushGeo = track(new THREE.DodecahedronGeometry(0.55, 0));
+
+    const timberMat = track(new THREE.MeshStandardMaterial({ color: 0x8d5524, roughness: 0.78 }));
+    const stoneMat = track(new THREE.MeshStandardMaterial({ color: 0xd9a066, roughness: 0.82 }));
+    const ropeMat = track(new THREE.MeshStandardMaterial({ color: 0xf4d35e, roughness: 0.65 }));
+    const goldMat = track(new THREE.MeshStandardMaterial({ color: 0xffc300, roughness: 0.28, metalness: 0.4 }));
+    const bushMat = track(new THREE.MeshStandardMaterial({ color: 0xaab838, roughness: 0.85 }));
 
     for (const sx of [-1, 1]) {
-      const p = new THREE.Mesh(pillarGeo, pillarMat);
-      p.position.set(sx * 4.6, 2.9, 0);
-      const cap = new THREE.Mesh(capGeo, goldMat);
-      cap.position.set(sx * 4.6, 5.95, 0);
-      g.add(p, cap);
+      const px = sx * 4.6;
+      const plinth = new THREE.Mesh(plinthGeo, stoneMat);
+      plinth.position.set(px, 0.45, 0);
+      const p = new THREE.Mesh(pillarGeo, timberMat);
+      p.position.set(px, 3.0, 0);
+      g.add(plinth, p);
+
+      for (const ry of [1.4, 3.4, 5.4]) {
+        const rope = new THREE.Mesh(ropeGeo, ropeMat);
+        rope.position.set(px, ry, 0);
+        g.add(rope);
+      }
+
+      // Savanna golden-olive grass tufts flanking each stone plinth
+      const bush = new THREE.Mesh(bushGeo, bushMat);
+      bush.scale.set(1.2, 0.72, 1.1);
+      bush.position.set(px + sx * 0.72, 0.35, 0.25);
+      g.add(bush);
+    }
+
+    // Twin rustic horizontal safari timber beams framing the signboard
+    const beamGeo = track(new THREE.CylinderGeometry(0.18, 0.18, 10.4, 10));
+    beamGeo.rotateZ(Math.PI / 2);
+    for (const by of [4.15, 6.08]) {
+      const beam = new THREE.Mesh(beamGeo, timberMat);
+      beam.position.set(0, by, 0);
+      g.add(beam);
+    }
+
+    // Radiant golden Savanna Sun crest crowning the top!
+    const sunDisc = new THREE.Mesh(track(new THREE.CylinderGeometry(0.72, 0.72, 0.16, 18)), goldMat);
+    sunDisc.rotation.x = Math.PI / 2;
+    sunDisc.position.set(0, 6.65, 0);
+    g.add(sunDisc);
+    const rayGeo = track(new THREE.ConeGeometry(0.14, 0.48, 6));
+    for (let i = 0; i < 9; i++) {
+      const a = -Math.PI * 0.45 + (i / 8) * Math.PI * 0.9;
+      const ray = new THREE.Mesh(rayGeo, goldMat);
+      ray.position.set(Math.sin(a) * 0.95, 6.65 + Math.cos(a) * 0.95, 0);
+      ray.rotation.z = -a;
+      g.add(ray);
     }
 
     const signTex = track(makeGateSign());
     const sign = new THREE.Mesh(
-      track(new THREE.BoxGeometry(8.6, 1.85, 0.3)),
+      track(new THREE.BoxGeometry(8.6, 1.9, 0.28)),
       track(new THREE.MeshBasicMaterial({ map: signTex })),
     );
     sign.position.set(0, 5.1, 0);

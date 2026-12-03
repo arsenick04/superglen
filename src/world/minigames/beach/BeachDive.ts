@@ -112,6 +112,8 @@ export class BeachDive {
   private bobT = 0;
   private armIdx = 0;
   private bubbleT = 0;
+  private deepT = 0;
+  private pulseUp = false;
   private snap = false;
   private warm = 0;
   private climb = { t: 0, x0: 0, z0: 0, f0: 0, x1: 0, z1: 0, yaw0: 0, yaw1: 0 };
@@ -316,11 +318,19 @@ export class BeachDive {
     this.btn.classList.remove('held');
   };
 
+  private setPulseUp(on: boolean): void {
+    if (on === this.pulseUp) return;
+    this.pulseUp = on;
+    this.ctx.game.pulseButton('jump', on);
+  }
+
   private dispose(): void {
     window.removeEventListener('keydown', this.onKeyDown);
     window.removeEventListener('keyup', this.onKeyUp);
     window.removeEventListener('blur', this.onBlur);
     document.body.classList.remove('sg-diving');
+    this.deepT = 0;
+    this.setPulseUp(false);
     this.restoreJumpIcon();
     if (this.swimming) {
       this.swimming = false;
@@ -430,6 +440,8 @@ export class BeachDive {
     const ctx = this.ctx;
     this.swimming = false;
     this.swimK = 0;
+    this.deepT = 0;
+    this.setPulseUp(false);
     ctx.player.clearExternalPose();
     ctx.game.setSkills({ laser: true, shield: true, fly: true });
     ctx.game.setTransformAllowed(true);
@@ -470,6 +482,8 @@ export class BeachDive {
     this.yaw = p.facing;
     this.swimK = 0;
     this.diveK = 0;
+    this.deepT = 0;
+    this.setPulseUp(false);
     this.snap = false; // no jump: the swimmer continues exactly where the falling / walking player was
     if (how === 'fall') {
       // The fall's momentum carries on into the water (a splash, then the water slows the body down).
@@ -495,6 +509,8 @@ export class BeachDive {
     const ctx = this.ctx;
     this.swimming = false;
     this.swimK = 0;
+    this.deepT = 0;
+    this.setPulseUp(false);
     ctx.player.clearExternalPose();
     ctx.player.placeAt(x, y, z, yaw);
     this.restoreJumpIcon();
@@ -532,6 +548,8 @@ export class BeachDive {
     c.yaw0 = this.yaw;
     c.yaw1 = yaw1;
     this.mode = 'climb';
+    this.deepT = 0;
+    this.setPulseUp(false);
     this.vx = this.vy = this.vz = 0;
     this.ctx.sfx.land(0.25);
     this.splash(this.sx, this.sz, 0.8);
@@ -705,6 +723,9 @@ export class BeachDive {
       this.bubbleT = 0.25 + Math.random() * 0.2;
       fx.burst(this.sx + Math.sin(this.yaw) * 0.5, this.sy + 0.4, this.sz + Math.cos(this.yaw) * 0.5, 2, 0.4, 0xbdf3ff, { life: 1.3, up: 0.9, gravity: -2.2 });
     }
+    if (this.mode === 'swim' && this.sy < -1.4) this.deepT += dt;
+    else this.deepT = 0;
+    this.setPulseUp(this.deepT > 6);
     // Crossing the surface: one splash.
     if (this.mode === 'swim' && under !== this.lastUnder) {
       this.lastUnder = under;
