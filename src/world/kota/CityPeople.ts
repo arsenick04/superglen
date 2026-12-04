@@ -228,6 +228,18 @@ interface Active {
 
 const STAR_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 L40 23 L60 24.5 L45 38 L49.5 58 L32 47.5 L14.5 58 L19 38 L4 24.5 L24 23 Z" fill="#ffd23f" stroke="#fff" stroke-width="3" stroke-linejoin="round"/></svg>';
 
+/** Clear, kid-friendly location clues for each resident mini-mission. */
+const MISSION_CLUES: Readonly<Record<string, { icon: string; find: string; ret?: string }>> = {
+  kucing: { icon: '🐱', find: 'Cari kucing di Taman Sekolah (utara)', ret: 'Bawa kucing pulang ke Bu Sari (Taman Perumahan)' },
+  apel: { icon: '🍎', find: 'Ambil apel di kios Pasar', ret: 'Bawa apel ke Pak Joko (Taman Pasar)' },
+  balon: { icon: '🎈', find: 'Ambil balon di atap rumah dekat Sekolah' },
+  lonceng: { icon: '🔔', find: 'Panjat ke atas Menara Lonceng' },
+  balap: { icon: '🚲', find: 'Naik sepeda ke Air Mancur Alun-Alun' },
+  surat: { icon: '✉️', find: 'Antar surat ke Dokter Ani (Rumah Sakit)' },
+  bola: { icon: '⚽', find: 'Cari bola di dekat Menara Koin', ret: 'Bawa bola ke Dokter Ani (Rumah Sakit)' },
+  bunga: { icon: '🌸', find: 'Petik bunga di Lapangan Sekolah', ret: 'Bawa bunga ke Kak Bima (Alun-Alun)' },
+};
+
 /**
  * Friendly residents (8, with a gentle idle sway) and their tiny missions. One mission at a time; every
  * mission is optional and never blocks the story. Flow: talk -> a short line -> the beam and the map star show the first thing
@@ -250,6 +262,11 @@ export class CityPeople {
   private readonly yn: YesNo;
   private readonly toast: HTMLDivElement;
   private readonly toastNum: HTMLElement;
+  private readonly clueEl: HTMLDivElement;
+  private clueTimer = 0;
+  private lastClueText = '';
+  private readonly goalOut = { x: 0, z: 0 };
+  private goalPos: { x: number; z: number } | null = null;
   private active: Active | null = null;
   private busy = false;
   private t = 0;
@@ -280,7 +297,14 @@ export class CityPeople {
     this.toast.innerHTML = `${STAR_SVG}<b>+<span>0</span></b>`;
     this.toastNum = this.toast.querySelector('span') as HTMLElement;
     ctx.ui.appendChild(this.toast);
-    ctx.onDispose(() => this.toast.remove());
+    this.clueEl = document.createElement('div');
+    this.clueEl.className = 'mission-clue';
+    this.clueEl.hidden = true;
+    ctx.ui.appendChild(this.clueEl);
+    ctx.onDispose(() => {
+      this.toast.remove();
+      this.clueEl.remove();
+    });
 
     this.markers = new THREE.InstancedMesh(this.markerGeo, this.markerMat, Math.max(1, residents.length));
     this.markers.frustumCulled = false;
@@ -324,6 +348,11 @@ export class CityPeople {
 
   get activeId(): string {
     return this.active ? this.active.m.id : '';
+  }
+
+  /** World position of the current active mini-mission target (for the city map star), or null. */
+  activeGoal(): { x: number; z: number } | null {
+    return this.goalPos;
   }
 
   /** Residents with a mission to give right now (for the map). */
@@ -449,6 +478,9 @@ export class CityPeople {
     this.clearItems();
     this.ctx.objectives.clear();
     this.active = null;
+    this.goalPos = null;
+    this.clueEl.hidden = true;
+    this.lastClueText = '';
     this.dropped++;
     this.refreshMarkers();
   }
@@ -457,7 +489,7 @@ export class CityPeople {
     return (this.people.find((p) => p.data.id === m.giver) as Person).data;
   }
 
-  /** Beam and map star to the next thing to do. */
+  /** Beam, map star, and HUD clue pill pointing to the next thing to do. */
   private pointToNext(): void {
     const a = this.active;
     if (!a) return;
@@ -491,7 +523,34 @@ export class CityPeople {
         }
       });
     }
+    this.goalOut.x = tx;
+    this.goalOut.z = tz;
+    this.goalPos = this.goalOut;
     objectives.set(this.tmp.set(tx, ty, tz));
+    this.updateClue(true);
+    this.refreshMarkers();
+  }
+
+  private updateClue(force: boolean): void {
+    const a = this.active;
+    const g = this.goalPos;
+    if (!a || !g) {
+      this.clueEl.hidden = true;
+      return;
+    }
+    const clue = MISSION_CLUES[a.m.id];
+    const icon = clue ? clue.icon : '⭐';
+    let body = clue ? (a.ready && clue.ret ? clue.ret : clue.find) : a.m.remind;
+    if (!a.ready && a.m.items.length > 1) body = `${body} (${a.got}/${a.m.items.length})`;
+    const p = this.ctx.player.position;
+    const dist = Math.round(Math.hypot(g.x - p.x, g.z - p.z));
+    const tail = dist < 18 ? '• Sudah dekat! ✨' : `• ${dist} m`;
+    const text = `${icon} ${body} ${tail}`;
+    if (force || text !== this.lastClueText) {
+      this.lastClueText = text;
+      this.clueEl.textContent = text;
+      this.clueEl.hidden = false;
+    }
   }
 
   /** The player took item k (walked into it). */
@@ -521,6 +580,9 @@ export class CityPeople {
     this.clearItems();
     this.ctx.objectives.clear();
     this.active = null;
+    this.goalPos = null;
+    this.clueEl.hidden = true;
+    this.lastClueText = '';
     this.done.add(m.id);
     this.finished++;
     this.ctx.save.finishCityMission(m.id, m.reward);
@@ -628,6 +690,11 @@ export class CityPeople {
         const it = a.m.items[k];
         mesh.position.y = it.y + Math.sin(this.t * 2.4 + k) * 0.08;
         if (a.m.icon !== 'balloon' && a.m.icon !== 'bell') mesh.rotation.y = this.t * 1.5;
+      }
+      this.clueTimer -= dt;
+      if (this.clueTimer <= 0) {
+        this.clueTimer = 0.25;
+        this.updateClue(false);
       }
     }
   }
