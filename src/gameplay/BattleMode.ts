@@ -194,8 +194,9 @@ export class BattleMode {
     this.banner = el('div', 'battle-banner', ui);
     this.portrait = el('div', 'bb-portrait', this.banner);
     this.nameEl = el('div', 'bb-name', this.banner);
-    this.bar = el('div', 'bb-bar', this.banner);
+    this.bar = el('div', 'bb-bar', ui);
     this.banner.hidden = true;
+    this.bar.hidden = true;
     for (let i = 0; i < 4; i++) {
       const s = el('div', 'battle-shout', ui);
       s.hidden = true;
@@ -301,6 +302,7 @@ export class BattleMode {
     else this.bfx.clearShadows();
     document.documentElement.classList.remove('battle');
     this.banner.hidden = true;
+    this.bar.hidden = true;
     this.banner.classList.remove('intro');
     this.introLeft = 0;
     this.removeSkip();

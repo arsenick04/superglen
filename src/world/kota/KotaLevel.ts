@@ -790,13 +790,7 @@ export class KotaLevel implements Level {
   private showGateBanner(text: string): void {
     if (!this.gateBannerEl) {
       const el = document.createElement('div');
-      el.style.cssText =
-        'position:fixed;top:max(14px,env(safe-area-inset-top,14px));left:50%;transform:translateX(-50%);' +
-        'z-index:11;pointer-events:none;padding:8px 18px;border-radius:999px;' +
-        'background:linear-gradient(135deg,rgba(146,64,14,0.94),rgba(217,119,6,0.94));' +
-        'border:2.5px solid #ffe066;box-shadow:0 4px 16px rgba(0,0,0,0.28);' +
-        'color:#fff;font:800 clamp(13px,2.1vw,16px)/1.25 "Arial Rounded MT Bold",ui-rounded,system-ui,sans-serif;' +
-        'text-align:center;max-width:min(88vw,460px);white-space:nowrap;';
+      el.className = 'kota-gate-banner';
       this.ctx.ui.appendChild(el);
       this.gateBannerEl = el;
       this.ctx.onDispose(() => {

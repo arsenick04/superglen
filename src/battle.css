@@ -177,15 +177,21 @@ html.battle.battle .hearts {
 .bb-bar {
   position: absolute;
   left: 50%;
-  top: calc(100% + 6px);
+  top: calc(env(safe-area-inset-top) + 76px);
   transform: translateX(-50%);
   display: flex;
   gap: 4px;
   padding: 2px 10px;
   border-radius: 999px;
-  background: rgba(70, 24, 40, 0.62);
+  background: rgba(70, 24, 40, 0.68);
   border: 2px solid rgba(255, 210, 63, 0.85);
-  box-shadow: 0 3px 0 rgba(60, 14, 30, 0.35);
+  box-shadow: 0 3px 0 rgba(60, 14, 30, 0.35), 0 0 10px rgba(255, 130, 80, 0.35);
+  pointer-events: none;
+  z-index: 6;
+  transition: opacity 0.25s ease;
+}
+.battle-banner.intro ~ .bb-bar {
+  opacity: 0;
 }
 .bb-bar[hidden] {
   display: none;
@@ -313,6 +319,10 @@ html.touch-ui .bb-portrait {
 }
 html.touch-ui .bb-name {
   font-size: 17px;
+}
+html.touch-ui .bb-bar {
+  top: calc(env(safe-area-inset-top) + 60px);
+  padding: 2px 8px;
 }
 html.touch-ui .bb-star {
   width: 26px;
