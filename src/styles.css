@@ -2182,7 +2182,8 @@ html.touch-ui:has(.dlg:not([hidden]):not(.compact)) .hud-fps {
   pointer-events: none;
 }
 
-.kota-gate-banner {
+.kota-gate-banner,
+.mission-clue {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 56px);
   left: 50%;
@@ -2197,15 +2198,24 @@ html.touch-ui:has(.dlg:not([hidden]):not(.compact)) .hud-fps {
   color: #fff;
   font: 800 clamp(12px, 1.9vw, 15px) / 1.25 'Arial Rounded MT Bold', ui-rounded, system-ui, sans-serif;
   text-align: center;
-  max-width: min(76vw, 440px);
+  max-width: min(76vw, 460px);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   transition: opacity 0.2s ease, visibility 0.2s ease;
 }
-html.touch-ui .kota-gate-banner {
+.mission-clue {
+  background: linear-gradient(135deg, rgba(15, 118, 110, 0.94), rgba(14, 165, 233, 0.94));
+  border-color: #fde047;
+}
+.mission-clue[hidden],
+.kota-gate-banner[hidden] {
+  display: none;
+}
+html.touch-ui .kota-gate-banner,
+html.touch-ui .mission-clue {
   top: calc(env(safe-area-inset-top) + 10px);
-  max-width: min(56vw, 340px);
+  max-width: min(56vw, 350px);
   padding: 5px 12px;
   font-size: 13px;
 }
@@ -2213,7 +2223,12 @@ html:has(.dlg:not([hidden])) .kota-gate-banner,
 html.battle .kota-gate-banner,
 html:has(.quiz-card:not([hidden])) .kota-gate-banner,
 html:has(.map-full:not([hidden])) .kota-gate-banner,
-html:has(.shop-panel:not([hidden])) .kota-gate-banner {
+html:has(.shop-panel:not([hidden])) .kota-gate-banner,
+html:has(.dlg:not([hidden])) .mission-clue,
+html.battle .mission-clue,
+html:has(.quiz-card:not([hidden])) .mission-clue,
+html:has(.map-full:not([hidden])) .mission-clue,
+html:has(.shop-panel:not([hidden])) .mission-clue {
   opacity: 0;
   visibility: hidden;
 }

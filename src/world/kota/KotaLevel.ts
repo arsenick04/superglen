@@ -812,9 +812,10 @@ export class KotaLevel implements Level {
 
   /** The residents' missions changed (started, dropped, done): release the waiting chapter hook or re-point the beam. */
   private onMissionChange(): void {
+    if (!this.d3) return;
+    const activeGoal = this.d3.people.activeGoal();
     const g = this.gate;
-    if (!g || !this.d3) return;
-    if (this.d3.people.isDone(g.mission)) {
+    if (g && this.d3.people.isDone(g.mission)) {
       this.gate = null;
       this.gateBannerEl?.remove();
       this.gateBannerEl = null;
@@ -824,7 +825,17 @@ export class KotaLevel implements Level {
         await this.ctx.dialog.say({ id: CITY_GATE_LINES.lanjut.id, speaker: 'nino', text: CITY_GATE_LINES.lanjut.text });
         g.start();
       });
-    } else this.pointGate();
+      return;
+    }
+    if (activeGoal) {
+      if (this.gateBannerEl) this.gateBannerEl.hidden = true;
+      this.setGoal(activeGoal);
+    } else if (g) {
+      if (this.gateBannerEl) this.gateBannerEl.hidden = false;
+      this.pointGate();
+    } else {
+      this.setGoal(null);
+    }
   }
 
   /** D5: Chapter 4 follows Chapter 3 (also when it was finished in an earlier session). */
