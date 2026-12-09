@@ -102,12 +102,24 @@ export class EagleBoss {
       for (const g of this.markerGeos) g.dispose();
       for (const m of this.markerMats) m.dispose();
     });
-    const geo = new THREE.ConeGeometry(0.4, 1.35, 7);
-    const auraGeo = new THREE.ConeGeometry(0.67, 1.65, 7);
+    // Sculpted crystalline feather blade (sleek flattened diamond vane pointing along +Y) + luminous outer aura.
+    const geo = new THREE.OctahedronGeometry(0.42, 0);
+    geo.scale(0.85, 2.0, 0.24);
+    const auraGeo = new THREE.OctahedronGeometry(0.64, 0);
+    auraGeo.scale(1.05, 2.3, 0.42);
+    const coreGeo = new THREE.OctahedronGeometry(0.22, 0);
+    coreGeo.scale(0.6, 1.75, 0.2);
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+    this.markerGeos.push(geo, auraGeo, coreGeo);
+    this.markerMats.push(coreMat);
     for (let i = 0; i < c.featherPool; i++) {
-      const mesh = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: 0x58dfff, toneMapped: false }));
-      const aura = new THREE.Mesh(auraGeo, new THREE.MeshBasicMaterial({ color: 0x4dabf7, transparent: true, opacity: 0.3, depthWrite: false, toneMapped: false }));
-      mesh.add(aura);
+      const fMat = new THREE.MeshBasicMaterial({ color: 0x58dfff, toneMapped: false });
+      const aMat = new THREE.MeshBasicMaterial({ color: 0x4dabf7, transparent: true, opacity: 0.42, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+      this.markerMats.push(fMat, aMat);
+      const mesh = new THREE.Mesh(geo, fMat);
+      const aura = new THREE.Mesh(auraGeo, aMat);
+      const core = new THREE.Mesh(coreGeo, coreMat);
+      mesh.add(aura, core);
       mesh.visible = false;
       ctx.root.add(mesh);
       this.feathers.push({ mesh, wing: 'ice', pos: new THREE.Vector3(), velocity: new THREE.Vector3(), age: 0, active: false });

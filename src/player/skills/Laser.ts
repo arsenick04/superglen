@@ -34,10 +34,28 @@ interface Beam {
   group: THREE.Group;
   glow: THREE.Mesh;
   core: THREE.Mesh;
+  helix: THREE.Mesh;
+  muzzle: THREE.Mesh;
   glowMat: THREE.MeshBasicMaterial;
   coreMat: THREE.MeshBasicMaterial;
+  helixMat: THREE.MeshBasicMaterial;
+  muzzleMat: THREE.MeshBasicMaterial;
+  len: number;
   age: number;
   active: boolean;
+}
+
+/** One unit-length spiral energy helix around +Z (0..1) for Superglen's Barongsai laser. */
+function makeHelixGeometry(): THREE.BufferGeometry {
+  const pts: THREE.Vector3[] = [];
+  const steps = 28;
+  for (let i = 0; i <= steps; i++) {
+    const t = i / steps;
+    const a = t * Math.PI * 6;
+    const r = 0.22 * (1 - 0.25 * t);
+    pts.push(new THREE.Vector3(Math.cos(a) * r, Math.sin(a) * r, t));
+  }
+  return new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 28, 0.042, 5, false);
 }
 
 function markerTexture(): THREE.CanvasTexture {
@@ -110,20 +128,27 @@ export class Laser {
     const cyl = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true);
     cyl.rotateX(Math.PI / 2);
     cyl.translate(0, 0, 0.5); // axis along +Z, starts at the origin
+    const helixGeo = makeHelixGeometry();
+    const muzzleGeo = new THREE.SphereGeometry(0.26, 12, 8);
     for (let i = 0; i < LaserConfig.beamPool; i++) {
       const glowMat = new THREE.MeshBasicMaterial({ color: 0xff3d2e, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
-      const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff6c8, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+      const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff8d6, transparent: true, opacity: 1, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, side: THREE.DoubleSide });
+      const helixMat = new THREE.MeshBasicMaterial({ color: 0xffd23f, transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
+      const muzzleMat = new THREE.MeshBasicMaterial({ color: 0xffe885, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false, fog: false });
       const glow = new THREE.Mesh(cyl, glowMat);
       const core = new THREE.Mesh(cyl, coreMat);
-      glow.frustumCulled = false;
-      core.frustumCulled = false;
+      const helix = new THREE.Mesh(helixGeo, helixMat);
+      const muzzle = new THREE.Mesh(muzzleGeo, muzzleMat);
+      glow.frustumCulled = core.frustumCulled = helix.frustumCulled = muzzle.frustumCulled = false;
       glow.renderOrder = 8;
       core.renderOrder = 9;
+      helix.renderOrder = 9;
+      muzzle.renderOrder = 10;
       const group = new THREE.Group();
-      group.add(glow, core);
+      group.add(glow, core, helix, muzzle);
       group.visible = false;
       scene.add(group);
-      this.beams.push({ group, glow, core, glowMat, coreMat, age: 0, active: false });
+      this.beams.push({ group, glow, core, helix, muzzle, glowMat, coreMat, helixMat, muzzleMat, len: 1, age: 0, active: false });
     }
     this.markerMat = new THREE.SpriteMaterial({ map: markerTexture(), transparent: true, depthTest: false, depthWrite: false, fog: false });
     this.marker = new THREE.Sprite(this.markerMat);
@@ -279,12 +304,18 @@ export class Laser {
     b.group.position.set(x0, y0, z0);
     this.dir.set(x1 - x0, y1 - y0, z1 - z0);
     const len = Math.max(0.05, this.dir.length());
+    b.len = len;
     b.group.lookAt(x1, y1, z1);
     b.group.scale.set(1, 1, len);
-    b.glow.scale.set(0.2, 0.2, 1);
-    b.core.scale.set(0.07, 0.07, 1);
-    b.glowMat.opacity = 0.85;
+    b.glow.scale.set(0.22, 0.22, 1);
+    b.core.scale.set(0.075, 0.075, 1);
+    b.helix.rotation.z = Math.random() * Math.PI * 2;
+    b.helix.scale.set(1, 1, 1);
+    b.muzzle.scale.set(1.15, 1.15, 1.15 / len);
+    b.glowMat.opacity = 0.88;
     b.coreMat.opacity = 1;
+    b.helixMat.opacity = 0.92;
+    b.muzzleMat.opacity = 0.96;
   }
 
   /** Per rendered frame: beams fade, aim marker follows its target. */
@@ -299,10 +330,17 @@ export class Laser {
         continue;
       }
       const w = 1 - t * 0.6;
-      b.glow.scale.set(0.2 * w, 0.2 * w, 1);
-      b.core.scale.set(0.07 * w, 0.07 * w, 1);
-      b.glowMat.opacity = 0.85 * (1 - t);
+      b.glow.scale.set(0.22 * w, 0.22 * w, 1);
+      b.core.scale.set(0.075 * w, 0.075 * w, 1);
+      b.helix.rotation.z += dt * 28;
+      const hw = 0.75 + 0.55 * (1 - t);
+      b.helix.scale.set(hw, hw, 1);
+      const ms = (1.25 - t * 0.85) * (1 + 0.12 * Math.sin(b.age * 45));
+      b.muzzle.scale.set(ms, ms, ms / b.len);
+      b.glowMat.opacity = 0.88 * (1 - t);
       b.coreMat.opacity = 1 - t * t;
+      b.helixMat.opacity = 0.92 * (1 - t);
+      b.muzzleMat.opacity = 0.96 * (1 - t) * (1 - t);
     }
 
     // Aim marker: only while a press would fire.

@@ -58,6 +58,34 @@ export const ProjectileConfig = {
 const PLAYER_HALF_CYL = 0.23; // (height - 2 radius) / 2 of the player capsule
 const PLAYER_RADIUS = 0.32;
 
+const ORB_VERT = /* glsl */ `
+varying vec3 vNorm;
+varying vec3 vView;
+varying vec3 vPos;
+void main() {
+  vPos = position;
+  vNorm = normalize(normalMatrix * normal);
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vView = normalize(-mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const ORB_FRAG = /* glsl */ `
+uniform vec3 uColor;
+uniform vec3 uCore;
+uniform float uTime;
+varying vec3 vNorm;
+varying vec3 vView;
+varying vec3 vPos;
+void main() {
+  float ndv = clamp(dot(normalize(vNorm), normalize(vView)), 0.0, 1.0);
+  float rim = pow(1.0 - ndv, 2.1);
+  float swirl = 0.5 + 0.5 * sin(vPos.x * 7.0 + uTime * 8.0) * cos(vPos.y * 7.0 - uTime * 6.5) * sin(vPos.z * 7.0 + uTime * 5.0);
+  vec3 col = mix(uColor, uCore, pow(ndv, 1.55) * (0.72 + 0.28 * swirl));
+  col += uColor * rim * 0.85 + vec3(1.0, 0.96, 0.85) * pow(rim, 3.0) * 0.55;
+  gl_FragColor = vec4(col, 1.0);
+}`;
+
 /** One pooled projectile. Callbacks receive it: its fields are valid only during the call. */
 export class Projectile {
   active = false;
@@ -84,25 +112,51 @@ export class Projectile {
   hasGround = false;
   groundSkip = 0;
   spin = 0;
+  trailAcc = 0;
+  colorHex = 0xff6b6b;
   readonly group = new THREE.Group();
   readonly shadow: THREE.Mesh;
-  readonly mat: THREE.MeshLambertMaterial;
+  readonly coreMat: THREE.ShaderMaterial;
+  readonly haloMat: THREE.MeshBasicMaterial;
+  readonly ringMat: THREE.MeshBasicMaterial;
+  readonly tailMat: THREE.MeshBasicMaterial;
+  readonly ringA: THREE.Mesh;
+  readonly ringB: THREE.Mesh;
+  readonly tail: THREE.Mesh;
+  /** Kept for compatibility with any caller reading `p.mat.color`. */
+  readonly mat: { color: THREE.Color };
 
-  constructor(shadow: THREE.Mesh, mat: THREE.MeshLambertMaterial) {
+  constructor(
+    shadow: THREE.Mesh,
+    coreMat: THREE.ShaderMaterial,
+    haloMat: THREE.MeshBasicMaterial,
+    ringMat: THREE.MeshBasicMaterial,
+    tailMat: THREE.MeshBasicMaterial,
+    ringA: THREE.Mesh,
+    ringB: THREE.Mesh,
+    tail: THREE.Mesh,
+  ) {
     this.shadow = shadow;
-    this.mat = mat;
+    this.coreMat = coreMat;
+    this.haloMat = haloMat;
+    this.ringMat = ringMat;
+    this.tailMat = tailMat;
+    this.ringA = ringA;
+    this.ringB = ringB;
+    this.tail = tail;
+    this.mat = { color: coreMat.uniforms.uColor.value as THREE.Color };
   }
 }
 
 /**
- * Pooled soft projectiles (rubber balls). Moved kinematically in the fixed step: swept sphere tests against the
+ * Pooled stylized monster energy orbs. Moved kinematically in the fixed step: swept sphere tests against the
  * shield dome and the player capsule, plus a level raycast. No Rapier bodies, no allocation per shot.
  *
  *   ctx.projectiles.spawn({ from: thrower, to: player.position, speed: 7, gravity: 6, color: 0xff6b6b,
  *                           onBlocked: () => thrower.getDizzy(), onHitPlayer: () => ... });
  *
- * Rules: a ball that meets the raised shield's front arc (±75°, a bit above) is reflected back to its source;
- * a ball that touches the player only shows stars and a tiny hop. Nothing ever damages or pushes the player.
+ * Rules: an orb that meets the raised shield is reflected back to its source (turning blazing cyan-gold);
+ * an orb that touches the player triggers stars and a tiny hop.
  */
 export class Projectiles {
   readonly pool: Projectile[] = [];
@@ -112,6 +166,9 @@ export class Projectiles {
   private readonly ray = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: 0, z: 1 });
   private readonly downRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 0, y: -1, z: 0 });
   private readonly info = { x: 0, y: 0, z: 0 };
+  private readonly dirV = new THREE.Vector3();
+  private readonly upV = new THREE.Vector3(0, 1, 0);
+  private readonly orbTime = { value: 0 };
   private warming = false;
 
   constructor(
@@ -120,9 +177,12 @@ export class Projectiles {
     private readonly player: Player,
     private readonly fx: { sparkles: Sparkles; flashes: BillboardRings; stars: DizzyStars },
   ) {
-    const ballGeo = new THREE.SphereGeometry(1, 18, 12);
-    const bandGeo = new THREE.TorusGeometry(1.0, 0.13, 6, 28);
-    const bandMat = new THREE.MeshBasicMaterial({ color: 0xffffff, fog: false });
+    const coreGeo = new THREE.IcosahedronGeometry(0.76, 2);
+    const haloGeo = new THREE.SphereGeometry(1.16, 16, 12);
+    const ringGeo = new THREE.TorusGeometry(1.08, 0.075, 6, 28);
+    // Comet flame tail pointing along -Y in local space (oriented opposite velocity every frame).
+    const tailGeo = new THREE.ConeGeometry(0.68, 2.35, 10, 1, true);
+    tailGeo.translate(0, -1.18, 0);
     const shadowGeo = new THREE.CircleGeometry(1, 16);
     shadowGeo.rotateX(-Math.PI / 2);
     const shadowMat = new THREE.MeshBasicMaterial({
@@ -135,18 +195,59 @@ export class Projectiles {
       polygonOffsetUnits: -2,
     });
     for (let i = 0; i < ProjectileConfig.pool; i++) {
-      const mat = new THREE.MeshLambertMaterial({ color: 0xff6b6b, emissive: 0xff6b6b, emissiveIntensity: 0.35 });
+      const coreMat = new THREE.ShaderMaterial({
+        vertexShader: ORB_VERT,
+        fragmentShader: ORB_FRAG,
+        uniforms: {
+          uColor: { value: new THREE.Color(0xff5a36) },
+          uCore: { value: new THREE.Color(0xfff7d6) },
+          uTime: this.orbTime,
+        },
+        fog: false,
+      });
+      const haloMat = new THREE.MeshBasicMaterial({
+        color: 0xff7a36,
+        transparent: true,
+        opacity: 0.34,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      const ringMat = new THREE.MeshBasicMaterial({
+        color: 0xffe484,
+        transparent: true,
+        opacity: 0.82,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        fog: false,
+      });
+      const tailMat = new THREE.MeshBasicMaterial({
+        color: 0xff8a3d,
+        transparent: true,
+        opacity: 0.48,
+        blending: THREE.AdditiveBlending,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+        fog: false,
+      });
       const shadow = new THREE.Mesh(shadowGeo, shadowMat);
       shadow.renderOrder = 1;
       shadow.frustumCulled = false;
       shadow.visible = false;
-      const p = new Projectile(shadow, mat);
-      const ball = new THREE.Mesh(ballGeo, mat);
-      const band = new THREE.Mesh(bandGeo, bandMat);
-      band.rotation.x = Math.PI / 2;
-      const band2 = new THREE.Mesh(bandGeo, bandMat);
-      band2.scale.setScalar(0.995);
-      p.group.add(ball, band, band2);
+
+      const core = new THREE.Mesh(coreGeo, coreMat);
+      const halo = new THREE.Mesh(haloGeo, haloMat);
+      halo.renderOrder = 5;
+      const ringA = new THREE.Mesh(ringGeo, ringMat);
+      ringA.renderOrder = 6;
+      const ringB = new THREE.Mesh(ringGeo, ringMat);
+      ringB.scale.setScalar(0.92);
+      ringB.renderOrder = 6;
+      const tail = new THREE.Mesh(tailGeo, tailMat);
+      tail.renderOrder = 4;
+
+      const p = new Projectile(shadow, coreMat, haloMat, ringMat, tailMat, ringA, ringB, tail);
+      p.group.add(core, halo, ringA, ringB, tail);
       p.group.visible = false;
       scene.add(p.group, shadow);
       this.pool.push(p);
@@ -158,6 +259,23 @@ export class Projectiles {
     let n = 0;
     for (let i = 0; i < this.pool.length; i++) if (this.pool[i].active) n++;
     return n;
+  }
+
+  private applyPalette(p: Projectile, hex: number, reflected: boolean): void {
+    p.colorHex = hex;
+    if (reflected) {
+      (p.coreMat.uniforms.uColor.value as THREE.Color).setHex(0x22d3ee);
+      (p.coreMat.uniforms.uCore.value as THREE.Color).setHex(0xffffff);
+      p.haloMat.color.setHex(0x67e8f9);
+      p.ringMat.color.setHex(0xffe066);
+      p.tailMat.color.setHex(0x38bdf8);
+    } else {
+      (p.coreMat.uniforms.uColor.value as THREE.Color).setHex(hex);
+      (p.coreMat.uniforms.uCore.value as THREE.Color).setHex(0xfff6d2);
+      p.haloMat.color.setHex(hex);
+      p.ringMat.color.setHex(0xffdf7a);
+      p.tailMat.color.setHex(hex);
+    }
   }
 
   spawn(spec: ProjectileSpec): Projectile {
@@ -186,6 +304,7 @@ export class Projectiles {
     p.life = spec.life ?? ProjectileConfig.defaultLife;
     p.collideLevel = spec.collideLevel ?? true;
     p.age = 0;
+    p.trailAcc = 0;
     p.pos.set(spec.from.x, spec.from.y, spec.from.z);
     p.home.set(spec.from.x, spec.from.y, spec.from.z);
     p.liveHome = spec.returnTo ?? null;
@@ -210,8 +329,7 @@ export class Projectiles {
     } else {
       p.vel.set(0, 0, 1).multiplyScalar(p.speed);
     }
-    p.mat.color.setHex(spec.color ?? 0xff6b6b);
-    p.mat.emissive.setHex(spec.color ?? 0xff6b6b);
+    this.applyPalette(p, spec.color ?? 0xff5a36, false);
     p.group.position.copy(p.pos);
     p.group.scale.setScalar(p.radius);
     p.group.visible = true;
@@ -264,23 +382,54 @@ export class Projectiles {
     }
   }
 
-  /** Per frame: meshes, spin, boing squash and the ground blob. */
+  /** Per frame: energy rings, comet flame tail, pulse squash, sparkle trail, and ground blob. */
   update(dt: number): void {
+    this.orbTime.value = (this.orbTime.value + dt) % 1000;
     for (let i = 0; i < this.pool.length; i++) {
       const p = this.pool[i];
       if (!p.active) continue;
       p.group.position.copy(p.pos);
-      p.spin += dt * 6;
-      p.group.rotation.set(p.spin, p.spin * 0.7, 0);
+      p.spin += dt * (p.reflected ? 14 : 9);
+      p.ringA.rotation.set(p.spin, p.spin * 0.65, 0.5);
+      p.ringB.rotation.set(-p.spin * 0.85, 0.8, p.spin * 1.15);
+
+      const spd = p.vel.length();
+      if (spd > 0.1) {
+        this.dirV.copy(p.vel).divideScalar(spd);
+        p.tail.quaternion.setFromUnitVectors(this.upV, this.dirV);
+        const tailStretch = Math.min(1.85, 0.9 + spd * 0.08);
+        p.tail.scale.set(1, tailStretch, 1);
+      }
+
       let sx = 1;
       let sy = 1;
       if (p.squash < ProjectileConfig.squashTime) {
         p.squash += dt;
-        const k = Math.exp(-7 * p.squash) * Math.cos(p.squash * 26) * 0.4;
+        const k = Math.exp(-7 * p.squash) * Math.cos(p.squash * 26) * 0.35;
         sx = 1 + k;
         sy = 1 - k;
       }
-      p.group.scale.set(p.radius * sx, p.radius * sy, p.radius * sx);
+      const pulse = 1 + 0.06 * Math.sin(this.orbTime.value * 16 + i);
+      p.group.scale.set(p.radius * sx * pulse, p.radius * sy * pulse, p.radius * sx * pulse);
+
+      // Live energy sparkle trail (0 extra draw calls).
+      p.trailAcc += dt;
+      if (p.trailAcc >= 0.045) {
+        p.trailAcc = 0;
+        const tCol = p.reflected ? 0x5ef2ff : p.colorHex;
+        this.fx.sparkles.spawn(
+          p.pos.x + (Math.random() - 0.5) * 0.14,
+          p.pos.y + (Math.random() - 0.5) * 0.14,
+          p.pos.z + (Math.random() - 0.5) * 0.14,
+          -p.vel.x * 0.12 + (Math.random() - 0.5) * 0.5,
+          0.35 + (Math.random() - 0.5) * 0.4,
+          -p.vel.z * 0.12 + (Math.random() - 0.5) * 0.5,
+          tCol,
+          0.34,
+          0.4,
+        );
+      }
+
       if (p.hasGround) {
         const h = Math.max(0, p.pos.y - p.groundY);
         p.shadow.position.set(p.pos.x, p.groundY + 0.03, p.pos.z);
@@ -399,6 +548,7 @@ export class Projectiles {
     p.gravity = 0;
     p.hostile = false;
     p.reflected = true;
+    this.applyPalette(p, p.colorHex, true);
     p.age = 0;
     p.life = 4;
     p.squash = 0; // boing
@@ -407,8 +557,8 @@ export class Projectiles {
     this.info.x = p.pos.x;
     this.info.y = p.pos.y;
     this.info.z = p.pos.z;
-    this.fx.flashes.spawn(p.pos.x, p.pos.y, p.pos.z, 0.95, 0.35, 0xffd23f);
-    this.fx.sparkles.burst(p.pos.x, p.pos.y, p.pos.z, 10, 3.5, 0xffd23f, { up: 0.2, life: 0.6, gravity: 1.5 });
+    this.fx.flashes.spawn(p.pos.x, p.pos.y, p.pos.z, 1.05, 0.35, 0x67e8f9);
+    this.fx.sparkles.burst(p.pos.x, p.pos.y, p.pos.z, 10, 3.6, 0xffd23f, { up: 0.2, life: 0.6, gravity: 1.5 });
     hub.emit('shieldBlock', this.info);
     p.onBlocked?.(p);
   }
@@ -428,14 +578,14 @@ export class Projectiles {
   }
 
   private returned(p: Projectile): void {
-    this.fx.flashes.spawn(p.pos.x, p.pos.y, p.pos.z, 0.8, 0.4, 0xffffff);
-    this.fx.sparkles.burst(p.pos.x, p.pos.y, p.pos.z, 10, 3, 0xffd23f, { up: 0.5, life: 0.7, gravity: 2 });
+    this.fx.flashes.spawn(p.pos.x, p.pos.y, p.pos.z, 0.9, 0.4, 0x67e8f9);
+    this.fx.sparkles.burst(p.pos.x, p.pos.y, p.pos.z, 12, 3.2, 0xffd23f, { up: 0.5, life: 0.7, gravity: 2 });
     p.onReturned?.(p);
     this.retire(p, false);
   }
 
   private pop(p: Projectile, notify: boolean): void {
-    this.fx.sparkles.burst(p.pos.x, p.pos.y, p.pos.z, 6, 2, p.mat.color.getHex(), { up: 0.4, life: 0.5, gravity: 3 });
+    this.fx.sparkles.burst(p.pos.x, p.pos.y, p.pos.z, 6, 2, p.reflected ? 0x38bdf8 : p.colorHex, { up: 0.4, life: 0.5, gravity: 3 });
     if (notify) p.onExpire?.(p);
     this.retire(p, false);
   }

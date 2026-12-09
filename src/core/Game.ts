@@ -1388,8 +1388,17 @@ export class Game {
     this.applyLayout();
     if (changed) {
       const f = this.player.getFeetPosition(this.feet);
-      this.rings.spawn(f.x, f.y, f.z, 1.6, 0.35, 0xfff2a8, 1);
-      this.sfx.transform(mode === 'superglen');
+      const toSg = mode === 'superglen';
+      this.rings.spawn(f.x, f.y, f.z, toSg ? 2.4 : 1.6, toSg ? 0.45 : 0.35, 0xffd23f, 1);
+      if (toSg) {
+        this.rings.spawn(f.x, f.y + 0.05, f.z, 1.5, 0.32, 0xff4a26, 0.95);
+        this.flashes.spawn(f.x, f.y + 0.72, f.z, 2.2, 0.42, 0xfff2a8, 0.95);
+        this.sparkles.burst(f.x, f.y + 0.55, f.z, 22, 3.8, 0xffd23f, { up: 2.2, life: 0.75, gravity: 1.8 });
+        this.sparkles.burst(f.x, f.y + 0.45, f.z, 12, 3.2, 0xff4a26, { up: 1.8, life: 0.65, gravity: 2.2 });
+      } else {
+        this.sparkles.burst(f.x, f.y + 0.55, f.z, 10, 2.4, 0xfff2a8, { up: 1.4, life: 0.5, gravity: 2.5 });
+      }
+      this.sfx.transform(toSg);
       this.rumble(0.25, 0.55, 140);
     }
   }
