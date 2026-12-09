@@ -19,15 +19,16 @@ export const RIVER_PTS: readonly (readonly [number, number])[] = [
   [76, -185],  // Hulu pegunungan Utara-Timur
   [75, -142],  // Hutan pinus Bukit utara
   [74, -112],  // Timur rumah kebun bukit, barat Bukit Lab (102, -102)
-  [65, -78],   // Hutan Bukit Barongsai (barat jalur lama x = 78)
-  [64, -50],   // Jembatan 1: Jalan Utara (z = -50)
-  [50, -34],   // Jembatan 2: Jalan Timur (x = 50)
-  [35.5, -16], // Taman Timur Alun-Alun
-  [35.5, 0],   // Jembatan 3: Jembatan Lengkung Alun-Alun
-  [35.5, 20],  // Dermaga Berenang Alun-Alun
-  [34.5, 36],  // Belokan selatan Alun-Alun (bersih dari ruko x <= 24)
-  [16, 50],    // Jembatan 4: Jalan Selatan Metropolitan (z = +50)
-  [0.5, 68],   // Kanal Metropolitan (tepat antara Bank x<=-13 & RS x>=+13)
+  [74, -76],   // Hutan Bukit Barongsai (barat jalur lama x = 78)
+  [74, -50],   // Flyover 1: Jalan Utara (z = -50, 24 m timur persimpangan (50, -50)!)
+  [68, -36],   // Lengkung timur yang menjauhi persimpangan (50, -50) agar persimpangan 100% kering
+  [50, -24],   // Flyover 2: Jalan Timur (x = 50, tepat di tengah Flyover Taman Timur!)
+  [32.5, -12], // Taman Timur Alun-Alun (bersih dari trotoar jalan x=42)
+  [32.5, 0],   // Jembatan 3: Jembatan Lengkung Alun-Alun
+  [32.5, 20],  // Dermaga Berenang Alun-Alun
+  [27, 36],    // Belokan selatan Alun-Alun menuju Flyover Metropolitan (jauh dari trotoar x=42 & z=42)
+  [17, 50],    // Flyover 4: Jalan Selatan Metropolitan (z = +50, tepat di tengah Flyover Metropolitan!)
+  [2, 68],     // Kanal Metropolitan (tepat antara Bank x<=-13 & RS x>=+13)
   [-2, 93],    // Jembatan 5: Jalan Lokal Metropolitan (z = +93)
   [-5.5, 120], // Antara Menara Koin & ruko Metropolitan
   [-15, 150],  // Muara melebar menuju pantai selatan
@@ -178,10 +179,10 @@ export const RIVER_BRIDGES: readonly RiverBridge[] = [
     name: 'Flyover Bukit',
     style: 'bukit',
     flyover: true,
-    x: 73,
+    x: 74,
     z: -50,
     axis: 'x',
-    span: 28,
+    span: 30,
     width: 16.4,
     crownY: 3.7,
   },
@@ -201,10 +202,10 @@ export const RIVER_BRIDGES: readonly RiverBridge[] = [
     id: 'bridge-alun',
     name: 'Jembatan Alun-Alun',
     style: 'alun',
-    x: 34.5,
+    x: 32.5,
     z: 0,
     axis: 'x',
-    span: 19,
+    span: 18,
     width: 7.4,
     crownY: 2.2,
   },
@@ -250,7 +251,7 @@ export const RIVER_DOCKS: readonly RiverDock[] = [
   {
     id: 'dock-alun',
     name: 'Dermaga Alun-Alun',
-    x: 29.8,
+    x: 26.8,
     z: 11,
     side: -1,
     width: 5.4,

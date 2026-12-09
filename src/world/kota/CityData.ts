@@ -881,7 +881,7 @@ function fillBlock(g: Gen, district: DistrictId, bx: Rect, p: BlockPlan): void {
 }
 
 function bigName(k: BuildingKind): string {
-  return k === 'school' ? 'Sekolah Glen dan Aara' : k === 'bank' ? 'Bank' : k === 'hospital' ? 'Rumah Sakit' : k === 'gudang' ? 'Gudang Pasar' : k === 'pasar' ? 'Pasar Botanica' : 'Gedung';
+  return k === 'school' ? 'Little Avery School' : k === 'bank' ? 'Bank' : k === 'hospital' ? 'Rumah Sakit' : k === 'gudang' ? 'Gudang Pasar' : k === 'pasar' ? 'Pasar Botanica' : 'Gedung';
 }
 
 /** Centre cell: the alun-alun with the clock tower, ponds, gardens and two rows of shops. */

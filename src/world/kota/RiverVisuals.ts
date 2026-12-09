@@ -263,22 +263,25 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
   }
 
   // 2) Tall sculpted concrete viaduct piers planted deep into riverbanks & bed (leaving wide boat/swimming channel in center!).
-  const pierOffsets = isFly ? [-b.span * 0.34, -b.span * 0.18, b.span * 0.18, b.span * 0.34] : [-b.span * 0.3, b.span * 0.3];
+  // Use the lowest deck underside across the pier's footprint so horizontal pier tops NEVER poke through sloping ramps!
+  const pierOffsets = isFly ? [-b.span * 0.32, -b.span * 0.17, b.span * 0.17, b.span * 0.32] : [-b.span * 0.28, b.span * 0.28];
   for (const px of pierOffsets) {
-    const py = deckAt(px);
-    const pierH = py + 2.6;
+    const pyTop = Math.min(deckAt(px - 0.9), deckAt(px + 0.9)) - deckThick - 0.08;
+    const pierBottom = -2.8;
+    const pierH = Math.max(0.6, pyTop - pierBottom);
+    const pierMidY = pierBottom + pierH * 0.5;
     if (isFly) {
       // Modern twin cylindrical concrete flyover columns + flared pier cap cross-beam!
       for (const sd of [-1, 1]) {
-        addCyl(parts, px, py - pierH / 2 - 0.3, sd * (b.width * 0.28), 0.72, pierH, pierCol);
-        addBox(parts, px, py - 0.9, sd * (b.width * 0.28), 1.65, 0.52, 1.65, trimCol);
+        addCyl(parts, px, pierMidY, sd * (b.width * 0.28), 0.72, pierH, pierCol);
+        addBox(parts, px, pyTop - 0.24, sd * (b.width * 0.28), 1.65, 0.48, 1.65, trimCol);
       }
-      addBox(parts, px, py - 0.92, 0, 1.3, 0.72, b.width - 1.2, pierCol);
+      addBox(parts, px, pyTop - 0.34, 0, 1.25, 0.66, b.width - 1.2, pierCol);
     } else {
       for (const sd of [-1, 1]) {
-        addBox(parts, px, py - pierH / 2 - 0.1, sd * (b.width * 0.36), 1.35, pierH, 1.35, pierCol);
+        addBox(parts, px, pierMidY, sd * (b.width * 0.34), 1.25, pierH, 1.25, pierCol);
       }
-      addBox(parts, px, py - 0.72, 0, 1.1, 0.55, b.width - 0.4, pierCol);
+      addBox(parts, px, pyTop - 0.28, 0, 1.05, 0.52, b.width - 0.6, pierCol);
     }
   }
 
