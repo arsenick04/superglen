@@ -4,6 +4,7 @@ import { ShadowFollower } from '../../core/ShadowSnap';
 import { startGate } from '../../core/StartGate';
 import type { Level, LevelContext } from '../Level';
 import { applySky } from '../kota/Sky';
+import { WorldAtmosphere } from '../../fx/WorldAtmosphere';
 import { natureAsset } from '../kota/CityNature';
 import { AaraActor } from '../kota/Aara';
 import { makeMaterials } from '../bab1/Batch';
@@ -179,6 +180,7 @@ export class OrchardLevel implements Level {
   private readonly sunOffset = new THREE.Vector3(22, 32, 18);
   private giraffe!: GiraffeModel;
   private aara!: AaraActor;
+  private atmo!: WorldAtmosphere;
   private talkRing!: THREE.Mesh;
   private readonly trees: TreeSpot[] = [];
   private readonly fruits: FruitNode[] = [];
@@ -660,6 +662,7 @@ export class OrchardLevel implements Level {
 
     const mats = makeMaterials();
     this.aara = new AaraActor(mats.lit, ctx.dialog);
+    this.atmo = new WorldAtmosphere(ctx, 'orchard');
     this.aara.setLevel(3);
     this.aara.place(-2.1, -1.6, 0.35);
     root.add(this.aara.group);
@@ -1245,6 +1248,7 @@ export class OrchardLevel implements Level {
     else this.giraffe.updateIdle(dt);
 
     this.aara.update(dt);
+    this.atmo.update(dt, p.x, p.y, p.z);
     if (this.talkRing.visible) {
       const pulse = 1 + 0.06 * Math.sin(this.totalTime * 3.2);
       this.talkRing.scale.set(pulse, 1, pulse);

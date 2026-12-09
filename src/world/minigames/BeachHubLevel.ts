@@ -4,6 +4,7 @@ import { ShadowFollower } from '../../core/ShadowSnap';
 import { startGate } from '../../core/StartGate';
 import type { Level, LevelContext } from '../Level';
 import { applySky } from '../kota/Sky';
+import { WorldAtmosphere } from '../../fx/WorldAtmosphere';
 import { AaraActor } from '../kota/Aara';
 import { makeMaterials } from '../bab1/Batch';
 import { startSharkSwim, takeArrival, travel } from '../progress';
@@ -66,6 +67,7 @@ export class BeachHubLevel implements Level {
   private readonly sunOffset = new THREE.Vector3(24, 34, 18);
   private shark!: SharkModel;
   private aara!: AaraActor;
+  private atmo!: WorldAtmosphere;
   private talkRing!: THREE.Mesh;
   private waterMap: THREE.CanvasTexture | null = null;
   private waterBump: THREE.CanvasTexture | null = null;
@@ -348,6 +350,7 @@ export class BeachHubLevel implements Level {
     // Aara on the wooden pier + Sculpted PBR Hiu Biru swimming joyfully right beside the pier!
     const mats = makeMaterials();
     this.aara = new AaraActor(mats.lit, ctx.dialog);
+    this.atmo = new WorldAtmosphere(ctx, 'beach');
     this.aara.setLevel(3);
     this.aara.place(-1.7, -8.0, 0.45);
     this.aara.group.position.y = 0.34;
@@ -490,6 +493,7 @@ export class BeachHubLevel implements Level {
     this.shark.updateIdle(dt);
 
     this.aara.update(dt);
+    this.atmo.update(dt, p.x, p.y, p.z);
     const pulse = 1 + 0.07 * Math.sin(this.time * 3.4);
     this.talkRing.scale.set(pulse, 1, pulse);
     this.dive?.update(dt);

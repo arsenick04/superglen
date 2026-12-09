@@ -4,6 +4,7 @@ import { CityNature } from './CityNature';
 import { applySky } from './Sky';
 import { nightBackground, sunsetBackground, StarField } from './NightSky';
 import { NIGHT, SUNSET } from '../../config/sky';
+import { WorldAtmosphere } from '../../fx/WorldAtmosphere';
 import type { Level, LevelContext } from '../Level';
 import { makeMaterials } from '../bab1/Batch';
 import { makeCityMaterial } from './CityMaterial';
@@ -133,6 +134,7 @@ export class KotaLevel implements Level {
   private stars: StarField | null = null;
   private dressing!: CityDressing;
   private trees!: CityNature;
+  private atmo!: WorldAtmosphere;
   private follower: ShadowFollower | null = null;
   private readonly sunOffset = new THREE.Vector3(30, 45, 18);
   private glimmer!: THREE.Mesh;
@@ -248,6 +250,7 @@ export class KotaLevel implements Level {
       this.sun.color.setHex(0xfff0d4);
       (scene.fog as THREE.Fog).color.setHex(0xccebff);
     });
+    this.atmo = new WorldAtmosphere(ctx, 'kota', { fountains: CITY_LAYOUT.ponds });
     const tod = new URLSearchParams(window.location.search).get('tod'); // debug: ?tod=night|sunset
     if (tod === 'night') this.setNight();
     else if (tod === 'sunset') this.setSunset();
@@ -560,6 +563,7 @@ export class KotaLevel implements Level {
       this.lampPool = new THREE.PointLight(NIGHT.lampColor, NIGHT.lampIntensity, NIGHT.lampDistance, 1.6);
       this.ctx.root.add(this.lampPool);
     }
+    this.atmo.setMood('night');
   }
 
   /** Shadow map size and distance of the current quality tier (also runs when the tier changes: the old map is released). */
@@ -617,6 +621,7 @@ export class KotaLevel implements Level {
     // ShadowFollower rebuilds the light position each frame from this offset: low warm light from the west.
     this.sunOffset.set(...SUNSET.sunOffset);
     this.fitShadowBias();
+    this.atmo.setMood('sunset');
   }
 
   /** Story pauses that require Glen to walk home before the next morning. */
@@ -956,6 +961,7 @@ export class KotaLevel implements Level {
     this.streamer.update(p.x, p.z); T = PF('streamer', T);
     this.dressing.update(p.x, p.z); T = PF('dressing', T);
     this.trees.update(p.x, p.z); T = PF('trees', T);
+    this.atmo.update(dt, p.x, p.y, p.z);
     if (this.follower) this.follower.follow(p);
     else {
       this.sun.position.copy(p).add(this.sunOffset);
