@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
+import { addCharacterRim } from '../../player/CostumeLook';
 
 /**
  * The owner's static (unrigged) enemy models: public/models/enemies/<id>.glb (made by `npm run models`, Meshopt + source textures).
@@ -140,8 +141,15 @@ class EnemyModels {
           geo.computeBoundingBox();
           const size = (geo.boundingBox as THREE.Box3).getSize(new THREE.Vector3());
           const src = m.material as THREE.MeshStandardMaterial;
-          const mat = new THREE.MeshStandardMaterial({ map: src.map, normalMap: src.normalMap, roughness: 0.85, metalness: 0 });
+          const mat = new THREE.MeshStandardMaterial({
+            map: src.map,
+            normalMap: src.normalMap,
+            roughness: 0.6,
+            metalness: 0.04,
+            envMapIntensity: 0.95,
+          });
           if (mat.map) mat.map.anisotropy = 4;
+          addCharacterRim(mat, 0xfff0d4, 0.28);
           this.entries.set(id, { geo, mat, size });
         } catch (err) {
           this.failed.push(id);

@@ -242,10 +242,44 @@ export function patchLookMaterial(mat: THREE.MeshStandardMaterial, kind: LookKin
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${GLSL_COMMON}`)
       .replace('#include <map_fragment>', fragment(kind))
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\ntotalEmissiveRadiance += sgHoloGlow;')
+      .replace(
+        '#include <emissivemap_fragment>',
+        `#include <emissivemap_fragment>
+        {
+          float sgRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.8);
+          float sgUp = mix(0.45, 1.0, smoothstep(-0.2, 0.65, normal.y));
+          totalEmissiveRadiance += sgHoloGlow + vec3(1.0, 0.94, 0.80) * (sgRim * sgUp * 0.34);
+        }`,
+      )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * sgRough, 0.05, 1.0);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = max(metalnessFactor, sgMetal);');
   };
-  mat.customProgramCacheKey = (): string => `sgLook-${kind}`;
+  mat.customProgramCacheKey = (): string => `sgLook-${kind}-v2`;
   return handle;
+}
+
+/**
+ * Adds a lightweight stylized Fresnel rim light to any cloned MeshStandardMaterial (Nino, Aara, enemies).
+ * Chains any existing onBeforeCompile and adds zero draw calls or lights.
+ */
+export function addCharacterRim(mat: THREE.MeshStandardMaterial, color = 0xfff2d6, strength = 0.32): void {
+  const c = new THREE.Color(color);
+  const rimCol = `${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}`;
+  const rimStr = strength.toFixed(3);
+  const prev = mat.onBeforeCompile;
+  const prevKey = mat.customProgramCacheKey.bind(mat);
+  mat.onBeforeCompile = (shader, renderer) => {
+    prev.call(mat, shader, renderer);
+    shader.fragmentShader = shader.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      {
+        float sgRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.8);
+        float sgUp = mix(0.45, 1.0, smoothstep(-0.2, 0.65, normal.y));
+        totalEmissiveRadiance += vec3(${rimCol}) * (sgRim * sgUp * ${rimStr});
+      }`,
+    );
+  };
+  mat.customProgramCacheKey = () => `${prevKey()}|charRim-${color.toString(16)}-${rimStr}`;
+  mat.needsUpdate = true;
 }

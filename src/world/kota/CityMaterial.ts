@@ -60,9 +60,10 @@ const NT = ATLAS_TILES.length;
 export function makeCityMaterial(offset?: readonly [number, number]): THREE.MeshStandardMaterial {
   loadAtlas();
   // 'TV ringan': Lambert (no PBR) with the same atlas injection (the shader chunks used below exist in both materials).
-  const m = (Quality.cheapMaterials
+  const cheap = Quality.cheapMaterials;
+  const m = (cheap
     ? new THREE.MeshLambertMaterial({ vertexColors: true })
-    : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.85, metalness: 0, envMapIntensity: 0.65 })) as THREE.MeshStandardMaterial;
+    : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0, envMapIntensity: 0.98 })) as THREE.MeshStandardMaterial;
   if (offset) {
     m.polygonOffset = true;
     m.polygonOffsetFactor = offset[0];
@@ -103,14 +104,40 @@ varying vec2 vAo;`,
   vec3 tx = textureLod(uAtlas, cr.xy + uvt * cr.zw, clamp(lod, 0.0, ${LOD_MAX.toFixed(1)})).rgb;
   tx = mix(tx, uAvg[ti], wr * smoothstep(2.0, 4.2, lod));
   diffuseColor.rgb *= tx;
-  // Contact shadow: walls, trunks and poles darken softly in the last metre
-  // above the street. Upward faces retain a little more sky light, which
-  // separates roofs/foliage from vertical facades without another render pass.
-  diffuseColor.rgb *= mix(0.93, 1.015, smoothstep(0.35, 0.8, vAo.y));
-  diffuseColor.rgb *= mix(1.0, mix(0.79, 1.0, smoothstep(0.0, 1.45, vAo.x)), 1.0 - smoothstep(0.4, 0.7, vAo.y));
+  // Warm sunlit upward bounce vs crisp cool-tinted contact shadow near the street.
+  vec3 skyLift = mix(vec3(0.93, 0.94, 0.97), vec3(1.03, 1.02, 0.99), smoothstep(0.35, 0.8, vAo.y));
+  vec3 groundAo = mix(vec3(0.75, 0.78, 0.85), vec3(1.0), smoothstep(0.0, 1.55, vAo.x));
+  diffuseColor.rgb *= skyLift * mix(vec3(1.0), groundAo, 1.0 - smoothstep(0.4, 0.7, vAo.y));
 }`,
       );
+    if (!cheap) {
+      // Smart per-surface PBR: windows reflect the sky, zinc roofs catch metallic glints, roads & signs get subtle sheen.
+      shader.fragmentShader = shader.fragmentShader
+        .replace(
+          '#include <roughnessmap_fragment>',
+          `#include <roughnessmap_fragment>
+{
+  int pbrTi = int(vTile + 0.5);
+  if (pbrTi >= 15 && pbrTi <= 18) roughnessFactor = 0.16;      // windows: glossy sky-reflecting glass
+  else if (pbrTi == 3) roughnessFactor = 0.36;                 // roofZinc: crisp metallic roof
+  else if (pbrTi == 2 || pbrTi >= 21) roughnessFactor = 0.46;  // roofTerra & shop signs: satin glaze
+  else if (pbrTi == 19 || pbrTi == 20) roughnessFactor = 0.44; // doors: varnished wood / paint
+  else if (pbrTi == 5) roughnessFactor = 0.66;                 // asphalt: subtle sunlit road sheen
+  else if (pbrTi == 7) roughnessFactor = 0.90;                 // grass: soft velvety matte
+}`,
+        )
+        .replace(
+          '#include <metalnessmap_fragment>',
+          `#include <metalnessmap_fragment>
+{
+  int metTi = int(vTile + 0.5);
+  if (metTi >= 15 && metTi <= 18) metalnessFactor = 0.28;      // window glass reflection boost
+  else if (metTi == 3) metalnessFactor = 0.38;                 // zinc roofs
+  else if (metTi >= 21) metalnessFactor = 0.08;                // painted metal shop signs
+}`,
+        );
+    }
   };
-  m.customProgramCacheKey = () => (Quality.cheapMaterials ? 'city-atlas-v3-depth-lambert' : 'city-atlas-v3-depth');
+  m.customProgramCacheKey = () => (cheap ? 'city-atlas-v4-lambert' : 'city-atlas-v4-pbr');
   return m;
 }
