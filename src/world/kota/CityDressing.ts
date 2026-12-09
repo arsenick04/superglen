@@ -267,12 +267,19 @@ export function dressOf(b: CityBuilding): Dress | null {
   }
 }
 
-/** Shader: vertex colour x per-instance accent / wall tint, by the model's mask attribute. */
+/** Shader: vertex colour x per-instance accent / wall tint, by the model's mask attribute, plus roof sheen & ground contact AO. */
 function material(): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0, envMapIntensity: 1 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.76, metalness: 0, envMapIntensity: 1.1 });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader
-      .replace('#include <common>', '#include <common>\nattribute float aMask;\nvec3 sgHsl(float h, float sat, float l) { vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return l + sat * (k - 0.5) * (1.0 - abs(2.0 * l - 1.0)); }')
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute float aMask;\nvarying float vDressMask;\nvarying vec2 vDressAo;\nvec3 sgHsl(float h, float sat, float l) { vec3 k = clamp(abs(mod(h * 6.0 + vec3(0.0, 4.0, 2.0), 6.0) - 3.0) - 1.0, 0.0, 1.0); return l + sat * (k - 0.5) * (1.0 - abs(2.0 * l - 1.0)); }',
+      )
+      .replace(
+        '#include <begin_vertex>',
+        '#include <begin_vertex>\nvDressMask = aMask;\nvDressAo = vec2(position.y, abs(normal.y));',
+      )
       .replace(
         '#include <color_vertex>',
         `vColor = vec4(1.0);
@@ -293,13 +300,27 @@ vColor.rgb *= color;
 }
 #endif`,
       );
+    s.fragmentShader = s.fragmentShader
+      .replace('#include <common>', '#include <common>\nvarying float vDressMask;\nvarying vec2 vDressAo;')
+      .replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+diffuseColor.rgb = mix(vec3(0.13, 0.17, 0.23), diffuseColor.rgb, smoothstep(0.02, 0.38, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));
+{
+  vec3 dSky = mix(vec3(0.95, 0.96, 0.99), vec3(1.04, 1.02, 0.98), smoothstep(0.35, 0.85, vDressAo.y));
+  vec3 dGround = mix(vec3(0.80, 0.83, 0.90), vec3(1.0), smoothstep(0.0, 1.25, vDressAo.x));
+  diffuseColor.rgb *= dSky * mix(vec3(1.0), dGround, 1.0 - smoothstep(0.4, 0.75, vDressAo.y));
+}`,
+      )
+      .replace(
+        '#include <roughnessmap_fragment>',
+        `#include <roughnessmap_fragment>
+// Roofs and coloured accents catch crisp sunlit highlights; window/glass-dark surfaces get glossy sheen.
+if (vDressMask > 0.75) roughnessFactor = 0.44;
+else if (max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) < 0.28 && diffuseColor.b > diffuseColor.r) roughnessFactor = 0.22;`,
+      );
   };
-  // Lift the commercial kit's near-black lower floors into a softer blue slate, before lighting.
-  m.onBeforeCompile = ((compile) => (s, r) => {
-    compile(s, r);
-    s.fragmentShader = s.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\ndiffuseColor.rgb = mix(vec3(0.13, 0.17, 0.23), diffuseColor.rgb, smoothstep(0.02, 0.38, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));');
-  })(m.onBeforeCompile);
-  m.customProgramCacheKey = () => 'sg-city-dress-v3';
+  m.customProgramCacheKey = () => 'sg-city-dress-v4';
   return m;
 }
 

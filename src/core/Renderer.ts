@@ -15,7 +15,7 @@ import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
  * add up every pass of a frame (renderer.info is reset per frame, not per pass).
  */
 /** Colour grade of the city (see render()): exposure of the neutral tone mapping. */
-export const CityLook = { exposure: 0.97 };
+export const CityLook = { exposure: 1.02 };
 
 const POST_URL_ON = new URLSearchParams(window.location.search).get('post') !== '0';
 
@@ -26,10 +26,10 @@ export const PostConfig = {
   },
   aoScale: 0.5,
   aoRadius: 0.8,
-  aoBlend: 0.32,
-  bloomStrength: 0.055,
-  bloomRadius: 0.45,
-  bloomThreshold: 1.6,
+  aoBlend: 0.28,
+  bloomStrength: 0.13,
+  bloomRadius: 0.48,
+  bloomThreshold: 1.2,
 };
 
 /**

@@ -35,31 +35,96 @@ export function preloadSky(timeoutMs = 12000): Promise<void> {
   return loading;
 }
 
-/** A small procedural equirectangular background: saturated daytime blue, with calm white cloud clusters. */
+/** A vibrant Nintendo-style procedural equirectangular sky: azure zenith, luminous horizon, warm sun halo, and shaded cumulus clouds. */
 function blueBackground(): THREE.Texture {
   if (back) return back;
-  const w = 512, h = 256;
+  const w = 1024, h = 512;
   const data = new Uint8Array(w * h * 4);
-  const clouds = [[0.12, 0.70], [0.39, 0.78], [0.67, 0.72], [0.87, 0.82]];
+  // Directional sun direction normalized (matches KotaLevel sunOffset ~ (0.57, 0.73, 0.36)).
+  const sLen = Math.hypot(0.57, 0.73, 0.36);
+  const sx = 0.57 / sLen, sy = 0.73 / sLen, sz = 0.36 / sLen;
+  const clouds: [number, number, number][] = [
+    [0.08, 0.67, 1.05],
+    [0.24, 0.74, 0.85],
+    [0.41, 0.69, 1.15],
+    [0.58, 0.76, 0.9],
+    [0.74, 0.68, 1.1],
+    [0.90, 0.73, 0.92],
+  ];
+  const puffs: [number, number, number][] = [
+    [-0.032, -0.004, 0.024],
+    [-0.014, 0.008, 0.029],
+    [0.008, 0.014, 0.034],
+    [0.029, 0.005, 0.026],
+    [0.044, -0.004, 0.020],
+  ];
   for (let y = 0; y < h; y++) {
     const v = (y + 0.5) / h;
-    const elevation = Math.max(0, Math.sin((v - 0.5) * Math.PI));
-    const t = Math.pow(elevation, 0.55);
+    // Equirectangular: v=1 top (+Y), v=0.5 horizon, v=0 nadir (-Y).
+    const phi = (v - 0.5) * Math.PI;
+    const cosPhi = Math.cos(phi);
+    const dy = Math.sin(phi);
+    const elevation = Math.max(0, dy);
+    const t = Math.pow(elevation, 0.52);
+    const horizonGlow = Math.pow(1 - elevation, 3.2);
     for (let x = 0; x < w; x++) {
       const u = (x + 0.5) / w;
+      const theta = (u - 0.5) * Math.PI * 2;
+      const dx = cosPhi * Math.cos(theta);
+      const dz = cosPhi * Math.sin(theta);
+      const sunDot = Math.max(0, dx * sx + dy * sy + dz * sz);
+      // Warm atmospheric sun scatter + crisp glowing solar disc.
+      const sunHalo = Math.pow(sunDot, 10) * 0.34 + Math.pow(sunDot, 90) * 0.55;
+      const sunDisc = THREE.MathUtils.smoothstep(sunDot, 0.9965, 0.9992);
+
+      // Base sky: luminous pastel horizon melting into vivid azure zenith.
+      let r = THREE.MathUtils.lerp(0.75, 0.14, t) + horizonGlow * 0.10;
+      let g = THREE.MathUtils.lerp(0.92, 0.52, t) + horizonGlow * 0.05;
+      let b = THREE.MathUtils.lerp(1.00, 0.96, t);
+
+      // Blend warm sunlit glow around the sun.
+      r = Math.min(1, r + sunHalo * 0.95 + sunDisc * 0.6);
+      g = Math.min(1, g + sunHalo * 0.72 + sunDisc * 0.55);
+      b = Math.min(1, b + sunHalo * 0.30 + sunDisc * 0.35);
+
+      // Painterly shaded cumulus clouds (sunlit warm-white tops + soft periwinkle undersides).
       let cloud = 0;
-      for (const [cu, cv] of clouds) {
-        const du = Math.min(Math.abs(u - cu), 1 - Math.abs(u - cu));
-        for (const [dx, dy, radius] of [[-0.025, 0, 0.025], [0, 0.012, 0.033], [0.035, -0.002, 0.028]]) {
-          const q = ((du + dx) / radius) ** 2 + ((v - cv - dy) / (radius * 0.55)) ** 2;
-          cloud = Math.max(cloud, 1 - THREE.MathUtils.smoothstep(q, 0.65, 1.5));
+      let shade = 0.5;
+      if (v > 0.53 && v < 0.92) {
+        for (const [cu, cv, sc] of clouds) {
+          let du = u - cu;
+          if (du > 0.5) du -= 1;
+          else if (du < -0.5) du += 1;
+          if (Math.abs(du) > 0.12 * sc) continue;
+          for (const [px, py, rad] of puffs) {
+            const rx = rad * sc;
+            const ry = rad * sc * 0.52;
+            const qx = (du - px * sc) / rx;
+            const qy = (v - cv - py * sc) / ry;
+            const q = qx * qx + qy * qy;
+            const cVal = 1 - THREE.MathUtils.smoothstep(q, 0.52, 1.38);
+            if (cVal > cloud) {
+              cloud = cVal;
+              // Top of each puff catches warm sunlight; bottom gets soft sky shadow.
+              shade = THREE.MathUtils.clamp(0.55 + qy * 0.45, 0.1, 1.0);
+            }
+          }
         }
       }
-      const c = cloud * 0.9;
+      if (cloud > 0.001) {
+        const cAlpha = cloud * 0.93;
+        const cr = THREE.MathUtils.lerp(0.81, 1.00, shade);
+        const cg = THREE.MathUtils.lerp(0.89, 0.99, shade);
+        const cb = THREE.MathUtils.lerp(0.98, 0.96, shade);
+        r = THREE.MathUtils.lerp(r, cr, cAlpha);
+        g = THREE.MathUtils.lerp(g, cg, cAlpha);
+        b = THREE.MathUtils.lerp(b, cb, cAlpha);
+      }
+
       const o = (y * w + x) * 4;
-      data[o] = Math.round(255 * THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.68, 0.20, t), 1, c));
-      data[o + 1] = Math.round(255 * THREE.MathUtils.lerp(THREE.MathUtils.lerp(0.87, 0.57, t), 1, c));
-      data[o + 2] = Math.round(255 * THREE.MathUtils.lerp(THREE.MathUtils.lerp(1, 0.95, t), 1, c));
+      data[o] = Math.round(255 * Math.min(1, Math.max(0, r)));
+      data[o + 1] = Math.round(255 * Math.min(1, Math.max(0, g)));
+      data[o + 2] = Math.round(255 * Math.min(1, Math.max(0, b)));
       data[o + 3] = 255;
     }
   }
@@ -94,6 +159,6 @@ export function applySky(scene: THREE.Scene, onApplied: () => void): void {
   }
   if (!env) return;
   scene.environment = env;
-  scene.environmentIntensity = 0.36;
+  scene.environmentIntensity = 0.52;
   onApplied();
 }

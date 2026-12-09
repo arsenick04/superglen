@@ -234,19 +234,19 @@ export class KotaLevel implements Level {
     // Physical fog distances keep the same colour on touch and desktop; draw distance can still follow the preset.
     // Start the atmospheric perspective before the skyline: distant blocks
     // recede while the player and nearby NPCs remain crisp.
-    scene.fog = new THREE.Fog(0xc6e6fa, 115 * Quality.fogScale, 285 * Quality.fogScale);
-    const hemi = new THREE.HemisphereLight(0xdcefff, 0xdcd8b8, 1.15);
+    scene.fog = new THREE.Fog(0xccebff, 105 * Quality.fogScale, 275 * Quality.fogScale);
+    const hemi = new THREE.HemisphereLight(0xd9efff, 0xe2d6ae, 1.18);
     this.hemi = hemi;
     root.add(hemi);
-    this.sun = new THREE.DirectionalLight(0xffe0b0, 2.5); // warm morning sun
+    this.sun = new THREE.DirectionalLight(0xffe5ba, 2.55); // warm sunlit key light
     // L18: HDRI sky + image-based light (Sky.ts). The hemisphere fill steps back (the sky light does its job), the sun warms up,
     // the fog takes the horizon colour of the picture.
     applySky(scene, () => {
-      hemi.intensity = 1.0;
-      hemi.groundColor.setHex(0xdcd8b8); // warm bounce light from the ground
-      this.sun.intensity = 2.2;
-      this.sun.color.setHex(0xffedd0);
-      (scene.fog as THREE.Fog).color.setHex(0xc6e6fa);
+      hemi.intensity = 1.06;
+      hemi.groundColor.setHex(0xe3d7b0); // warm bounce light from the ground
+      this.sun.intensity = 2.35;
+      this.sun.color.setHex(0xfff0d4);
+      (scene.fog as THREE.Fog).color.setHex(0xccebff);
     });
     const tod = new URLSearchParams(window.location.search).get('tod'); // debug: ?tod=night|sunset
     if (tod === 'night') this.setNight();

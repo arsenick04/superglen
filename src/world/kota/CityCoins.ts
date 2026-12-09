@@ -86,9 +86,16 @@ export class CityCoins {
       }
     }
     this.vis = new Int32Array(cap);
-    this.geo = new THREE.CylinderGeometry(COIN_R, COIN_R, 0.08, 8);
+    this.geo = new THREE.CylinderGeometry(COIN_R, COIN_R, 0.08, 14);
     this.geo.rotateX(Math.PI / 2);
-    this.mat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xffa300, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.3 });
+    this.mat = new THREE.MeshStandardMaterial({
+      color: 0xffe066,
+      emissive: 0xffa000,
+      emissiveIntensity: 0.72,
+      roughness: 0.22,
+      metalness: 0.65,
+      envMapIntensity: 1.4,
+    });
     this.mesh = new THREE.InstancedMesh(this.geo, this.mat, cap);
     this.mesh.frustumCulled = false;
     this.mesh.castShadow = false;

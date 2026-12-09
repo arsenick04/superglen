@@ -5,7 +5,7 @@ import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js
 import { Figure, figureMaterial, type FigureKind, type FigureState } from './Figure';
 import { Quality } from '../core/Quality';
 import { RideLayer, type RideRig } from './RideLayer';
-import { patchLookMaterial, type LookHandle } from './CostumeLook';
+import { addCharacterRim, patchLookMaterial, type LookHandle } from './CostumeLook';
 import { CostumeAura } from './CostumeAura';
 
 /**
@@ -518,8 +518,10 @@ export class CharacterRig {
     this.material = (m.material as THREE.MeshStandardMaterial).clone();
     this.material.emissive.setHex(tint);
     this.material.emissiveIntensity = tint ? 1 : 0;
+    this.material.envMapIntensity = 1.05;
     m.material = this.material;
     this.look = kind === 'glen' || kind === 'superglen' ? patchLookMaterial(this.material, kind) : null;
+    if (!this.look) addCharacterRim(this.material, 0xfff2d6, 0.34);
     this.aura = kind === 'superglen' ? new CostumeAura() : null;
     this.mesh = m;
     this.root.add(scene);
