@@ -305,6 +305,8 @@ export class WorldAtmosphere {
       };
       ctx.root.add(pts);
       this.motePoints = pts;
+      // Keep Kota daylight crisp and clean (no distracting white flying dots); show subtle fireflies at night only!
+      if (preset === 'kota') pts.visible = false;
       this.motePos = pos;
       this.moteSeed = seed;
     }
@@ -318,6 +320,9 @@ export class WorldAtmosphere {
 
   /** Dim clouds and tint them gently for sunset or night scenes (e.g. KotaLevel setNight/setSunset). */
   setMood(mood: 'day' | 'sunset' | 'night'): void {
+    if (this.motePoints && this.spec === PRESETS.kota) {
+      this.motePoints.visible = mood === 'night';
+    }
     if (!this.cloudMat || !this.cloudMesh) return;
     if (mood === 'night') {
       this.cloudMat.color.setHex(0x3a4a7a);

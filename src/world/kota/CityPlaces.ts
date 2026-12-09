@@ -2,7 +2,7 @@ import { Parkour } from '../../config/parkour';
 import type { Coin as ReachCoin } from '../kits/ParkourData';
 import type { CityBuilding, CityLayout, DistrictId } from './CityData';
 import { inSawahZone, inWorshipSite } from './CityLandmarks';
-import { inRiverChannel } from './CityRiver';
+import { inRiverChannel, inUnderpass, onRiverBridge } from './CityRiver';
 import { groundY } from './CityTerrain';
 
 /**
@@ -148,7 +148,7 @@ export function makeFree(L: CityLayout): (x: number, z: number, m: number) => bo
     for (const b of L.benches) if (Math.abs(x - b.x) < (b.alongX ? 1.2 : 0.6) + m * 0.5 && Math.abs(z - b.z) < (b.alongX ? 0.6 : 1.2) + m * 0.5) return false;
     for (const b of L.banners) if (Math.hypot(x - b.x, z - b.z) < 0.8 + m * 0.3) return false;
     for (const p of L.ponds) if (Math.hypot(x - p.x, z - p.z) < p.r + 1.2) return false;
-    if (inRiverChannel(x, z, 2.2) || inWorshipSite(x, z, 1.6) || inSawahZone(x, z, 1.5)) return false;
+    if (inRiverChannel(x, z, 2.2) || onRiverBridge(x, z, 1.2) || inUnderpass(x, z, 2.0) || inWorshipSite(x, z, 1.6) || inSawahZone(x, z, 1.5)) return false;
     for (const h of hills) if (Math.hypot(x - h.x, z - h.z) < h.rBottom + 1.5) return false;
     for (const b of L.buildings) if (Math.abs(x - b.x) < b.w / 2 + m && Math.abs(z - b.z) < b.d / 2 + m) return false;
     return true;

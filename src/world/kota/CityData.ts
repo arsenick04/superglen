@@ -3,7 +3,7 @@ import { PlayerConfig } from '../../player/PlayerConfig';
 import { topOf, type Building, type BuildingClass, type Foothold, type LevelReachData } from '../kits/ParkourData';
 import { generatePlaces, type CityPlaces } from './CityPlaces';
 import { inSawahZone, inWorshipSite, SAWAH_ZONES, WORSHIP_SITES } from './CityLandmarks';
-import { inRiverChannel, onRiverBridge } from './CityRiver';
+import { inRiverChannel, inUnderpass, onRiverBridge } from './CityRiver';
 import { groundY, islandCoastDist, mountainRimWeight, roadGroundY, TERRAIN_SIZE } from './CityTerrain';
 
 /**
@@ -1115,7 +1115,7 @@ export function generateCity(seed: number = CITY.seed): CityLayout {
   const onRoad = (x: number, z: number): boolean => g.L.roads.some((r) => x > r.x0 + 1.2 && x < r.x1 - 1.2 && z > r.z0 + 1.2 && z < r.z1 - 1.2 && (r.x1 - r.x0 > r.z1 - r.z0 ? Math.abs(z - (r.z0 + r.z1) / 2) < (r.main ? CITY.main.road : CITY.local.road) + 0.2 : Math.abs(x - (r.x0 + r.x1) / 2) < (r.main ? CITY.main.road : CITY.local.road) + 0.2));
   const inPond = (x: number, z: number): boolean => g.L.ponds.some((p) => Math.abs(x - p.x) < p.r + 1.5 && Math.abs(z - p.z) < p.r + 1.5);
   const inRiverOrBridge = (x: number, z: number): boolean =>
-    inRiverChannel(x, z, 2.0) || onRiverBridge(x, z, 1.4) || inWorshipSite(x, z, 1.4) || inSawahZone(x, z, 1.2);
+    inRiverChannel(x, z, 2.0) || onRiverBridge(x, z, 1.4) || inUnderpass(x, z, 2.0) || inWorshipSite(x, z, 1.4) || inSawahZone(x, z, 1.2);
   const onHillSlope = (x: number, z: number): boolean => g.L.hills.some((h) => Math.hypot(x - h.x, z - h.z) < h.rBottom + 1);
   // The opening of the old hill path stays free (Chapter 1 walks through it; a street tree stood right in it).
   const onOldPath = (x: number, z: number): boolean => Math.abs(x - OLD_PATH_X) < 3 && z > -62 && z < -42;
