@@ -58,10 +58,10 @@ const STONE = 0xe8d9b5;
  * FLAT_BIAS_UNITS per level (each level is its own mesh/material, see ChunkStreamer), so ground tints, plazas, sidewalks, asphalt and
  * markings never z-fight at any distance, without lifting them off the collider.
  */
-const FLAT_STEP = 0.008;
-const FLAT_Y0 = 0.036;
+const FLAT_STEP = 0.015;
+const FLAT_Y0 = 0.042;
 /** Depth bias per flat level (polygonOffset units; the real layering, the small height steps only keep planes apart). */
-export const FLAT_BIAS_UNITS = 4;
+export const FLAT_BIAS_UNITS = 5;
 /** Height of the dirt path quads above the collider surface (just over the z-fight tolerance of the ground layers, under the 2 cm target). */
 const PATH_LIFT = 0.016;
 const FLAT_CLASS: Record<GroundKind, number> = { grass: 1, field: 2, flowers: 3, sand: 4, dirt: 5, plaza: 6, paving: 7, water: 8 };
@@ -1302,7 +1302,8 @@ function drawGround(B: Builder, L: CityLayout): void {
     const w = g.x1 - g.x0;
     const d = g.z1 - g.z0;
     if (w <= 0 || d <= 0) continue;
-    addFlat(FLAT_CLASS[g.kind], (g.x0 + g.x1) / 2, (g.z0 + g.z1) / 2, w, d, g.color ?? GROUND_COLOR[g.kind], GROUND_TILE[g.kind], 4.5);
+    const st = g.kind === 'plaza' || g.kind === 'paving' ? 2.0 : 4.0;
+    addFlat(FLAT_CLASS[g.kind], (g.x0 + g.x1) / 2, (g.z0 + g.z1) / 2, w, d, g.color ?? GROUND_COLOR[g.kind], GROUND_TILE[g.kind], st);
   }
   // Zebra crossings sit just outside every intersection.
   const crossingKeys = new Set<string>();
@@ -1323,13 +1324,33 @@ function drawGround(B: Builder, L: CityLayout): void {
         const key = `${ax}:${x.toFixed(2)}:${z.toFixed(2)}`;
         if (crossingKeys.has(key)) continue;
         crossingKeys.add(key);
-        for (let a = -half + 0.55; a < half - 0.2; a += 1.05) addFlat(FLAT_MARK, x + (ax ? 0 : a), z + (ax ? a : 0), ax ? 2.2 : 0.58, ax ? 0.58 : 2.2, 0xfff9df, 0, 2.5);
+        for (let a = -half + 0.55; a < half - 0.2; a += 1.05) addFlat(FLAT_MARK, x + (ax ? 0 : a), z + (ax ? a : 0), ax ? 2.2 : 0.58, ax ? 0.58 : 2.2, 0xfff9df, 0, 1.0);
       }
     }
   }
   const nearMainEdge = (v: number): boolean =>
     Math.abs(Math.abs(v) - (50 - CITY.main.half)) < 1.2 || Math.abs(Math.abs(v) - (50 + CITY.main.half)) < 1.2;
-  const joinExt = CITY.main.half - CITY.main.road + 0.6;
+  // Exact distance from main avenue outer sidewalk edge to main avenue asphalt edge (0 overlap into main asphalt!).
+  const joinExt = CITY.main.half - CITY.main.road;
+
+  /** Subtract overlapping intervals `[cut0, cut1]` from `[a0, a1]` so sidewalks never cover perpendicular road lanes! */
+  const subtractSpans = (a0: number, a1: number, cuts: [number, number][]): [number, number][] => {
+    let segs: [number, number][] = [[a0, a1]];
+    for (const [c0, c1] of cuts) {
+      const next: [number, number][] = [];
+      for (const [s0, s1] of segs) {
+        if (c1 <= s0 || c0 >= s1) {
+          next.push([s0, s1]);
+        } else {
+          if (c0 > s0 + 0.15) next.push([s0, c0]);
+          if (c1 < s1 - 0.15) next.push([c1, s1]);
+        }
+      }
+      segs = next;
+    }
+    return segs;
+  };
+
   for (const r of L.roads) {
     const cx = (r.x0 + r.x1) / 2;
     const cz = (r.z0 + r.z1) / 2;
@@ -1342,12 +1363,37 @@ function drawGround(B: Builder, L: CityLayout): void {
     const walkCol = isPasarStreet ? 0xd9c29c : isBandungStreet ? 0xe5d6bc : SIDEWALK;
     const roadCol = isPasarStreet ? 0xc2a67a : isSekolahStreet ? 0x8793a1 : isBandungStreet ? 0x767d87 : 0x676f7d;
     const roadTile = isPasarStreet ? T.paving : 0;
-    // Fine 2.0 m subdivision prevents convex terrain triangles from ever poking through sidewalks or asphalt!
-    addFlat(FLAT_WALK, cx, cz, w, d, walkCol, T.paving, 2.0);
     const half = r.main ? CITY.main.road : CITY.local.road;
+    const fullHalf = r.main ? CITY.main.half : CITY.local.half;
+    const sw = fullHalf - half;
     const alongX = w > d;
+
+    // Emit sidewalks ONLY along the 2 outer margins (never underneath asphalt!) & cut cleanly at every crossing road!
+    for (const sd of [-1, 1]) {
+      const bandMid = (alongX ? cz : cx) + sd * (half + sw / 2);
+      const bandLo = bandMid - sw / 2;
+      const bandHi = bandMid + sw / 2;
+      const cuts: [number, number][] = [];
+      for (const o of L.roads) {
+        if (o === r) continue;
+        const oAlongX = o.x1 - o.x0 > o.z1 - o.z0;
+        if (oAlongX === alongX) continue;
+        const oRoadHalf = o.main ? CITY.main.road : CITY.local.road;
+        const oMinAlong = alongX ? o.z0 - joinExt - 0.5 : o.x0 - joinExt - 0.5;
+        const oMaxAlong = alongX ? o.z1 + joinExt + 0.5 : o.x1 + joinExt + 0.5;
+        if (bandHi < oMinAlong || bandLo > oMaxAlong) continue;
+        const oc = alongX ? (o.x0 + o.x1) / 2 : (o.z0 + o.z1) / 2;
+        cuts.push([oc - oRoadHalf - 0.05, oc + oRoadHalf + 0.05]);
+      }
+      const segs = subtractSpans(alongX ? r.x0 : r.z0, alongX ? r.x1 : r.z1, cuts);
+      for (const [s0, s1] of segs) {
+        if (alongX) addFlat(FLAT_WALK, (s0 + s1) / 2, bandMid, s1 - s0, sw, walkCol, T.paving, 2.0);
+        else addFlat(FLAT_WALK, bandMid, (s0 + s1) / 2, sw, s1 - s0, walkCol, T.paving, 2.0);
+      }
+    }
+
+    // Emit road lanes: local streets extend flush to the main avenue road edge without overlapping main asphalt!
     if (alongX) {
-      // Extend local road surface across the main avenue's sidewalk strip so T-junctions connect smoothly!
       const rx0 = !r.main && nearMainEdge(r.x0) ? r.x0 - joinExt : r.x0;
       const rx1 = !r.main && nearMainEdge(r.x1) ? r.x1 + joinExt : r.x1;
       addFlat(FLAT_ROAD, (rx0 + rx1) / 2, cz, rx1 - rx0, half * 2, roadCol, roadTile, 2.0);
@@ -1357,7 +1403,7 @@ function drawGround(B: Builder, L: CityLayout): void {
       addFlat(FLAT_ROAD, cx, (rz0 + rz1) / 2, half * 2, rz1 - rz0, roadCol, roadTile, 2.0);
     }
   }
-  // Centre-line dashes: highway & avenue markings only (skip traditional gravel Pasar alleys & quiet Sekolah campus lanes!).
+  // Centre-line dashes: highway & avenue markings only (skip gravel Pasar alleys, quiet Sekolah lanes, intersections & zebra crossings!).
   for (const r of L.roads) {
     const alongX = r.x1 - r.x0 > r.z1 - r.z0;
     const len = alongX ? r.x1 - r.x0 : r.z1 - r.z0;
@@ -1372,10 +1418,18 @@ function drawGround(B: Builder, L: CityLayout): void {
         if (o === r) continue;
         const oAlongX = o.x1 - o.x0 > o.z1 - o.z0;
         if (oAlongX === alongX) continue;
-        if (x > o.x0 - 1 && x < o.x1 + 1 && z > o.z0 - 1 && z < o.z1 + 1) skip = true;
+        // Stop dashes cleanly BEFORE the zebra crossing (road half + 5.2 m margin) so dashes never collide with crosswalk stripes!
+        const oRoadHalf = o.main ? CITY.main.road : CITY.local.road;
+        const ox = (o.x0 + o.x1) / 2;
+        const oz = (o.z0 + o.z1) / 2;
+        if (alongX) {
+          if (Math.abs(x - ox) < oRoadHalf + 4.8 && z >= o.z0 - 3 && z <= o.z1 + 3) skip = true;
+        } else {
+          if (Math.abs(z - oz) < oRoadHalf + 4.8 && x >= o.x0 - 3 && x <= o.x1 + 3) skip = true;
+        }
       }
       if (skip) continue;
-      addFlat(FLAT_MARK, x, z, alongX ? 2.1 : 0.24, alongX ? 0.24 : 2.1, MARK, 0, 2.0);
+      addFlat(FLAT_MARK, x, z, alongX ? 2.1 : 0.24, alongX ? 0.24 : 2.1, MARK, 0, 1.5);
     }
   }
   layerFlat(B, flat);

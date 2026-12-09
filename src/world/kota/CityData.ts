@@ -896,8 +896,8 @@ function alunAlun(g: Gen): void {
   // Shops facing the plaza (north and south edges).
   g.row('ruko', 'alun', -27, 27, z0 + 7.2 + CITY.setback * 2 + 0.4, 0);
   g.row('ruko', 'alun', -27, 27, z1 - 7.2 - CITY.setback * 2 - 0.4, 1);
-  // Ponds east and west, benches round the plaza, and POIs for the 4 Houses of Worship & East Sawah.
-  g.L.ponds.push({ x: -26, z: 0, r: 4 }, { x: 26, z: 0, r: 4 });
+  // Ponds on open Alun-Alun lawns (west lawn & north lawn — keeping eastern walkway to Jembatan Alun-Alun wide open!).
+  g.L.ponds.push({ x: -24, z: 0, r: 3.6 }, { x: 0, z: -18, r: 3.4 });
   for (const [qx, qz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
     g.bench(qx * 14, qz * 18, true);
   }
@@ -961,7 +961,7 @@ function bukit(g: Gen): void {
     for (const s of [-1, 1]) g.L.fences.push({ x0: ax + nx * s * 2, z0: az + nz * s * 2, x1: bx2 + nx * s * 2, z1: bz2 + nz * s * 2, base0: ya, base1: yb, broken: (k + (s > 0 ? 1 : 0)) % 2 === 0 });
   }
   // Farm houses near the edges (houses: easy roofs; west house shifted slightly west to clear Sungai Botanica's bank).
-  g.house('bukit', 60, -118, 2);
+  g.house('bukit', 62.5, -118, 2);
   g.house('bukit', 122, -66, 1);
   g.L.ground.push({ x0: 54, z0: -128, x1: 68, z1: -108, kind: 'field', color: 0xb5d96a });
   g.L.pois.push({ id: 'labHint', name: 'Gedung Barongsai Tua', x: ob.x, z: ob.z, radius: 14 });

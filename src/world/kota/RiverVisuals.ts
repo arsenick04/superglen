@@ -219,8 +219,8 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
   const accentCol = b.style === 'bukit' ? 0x5c8a5e : b.style === 'alun' ? 0xf2b632 : b.style === 'metro' ? 0x2ec4b6 : 0x7c8d84;
   const railCol = isFly ? 0xffffff : b.style === 'alun' ? 0xf2b632 : b.style === 'metro' ? 0xffffff : 0xf4ede0;
 
-  // 1) Smoothly curved elevated flyover / bridge deck (11 segments) + matching angled Rapier colliders!
-  const segs = isFly ? 12 : 9;
+  // 1) Smoothly curved elevated flyover / bridge deck (high segment count -> < 1 mm chord error!) + exact Rapier colliders!
+  const segs = isFly ? 24 : 18;
   const segLen = b.span / segs;
   const deckThick = isFly ? 0.68 : 0.52;
   const qTmp = new THREE.Quaternion();
@@ -232,28 +232,32 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
     const lxm = (lx0 + lx1) / 2;
     const y0 = deckAt(lx0);
     const y1 = deckAt(lx1);
-    const ym = (y0 + y1) / 2;
+    const yMid = deckAt(lxm);
     const slope = Math.atan2(y1 - y0, segLen);
-    const hyp = Math.hypot(segLen, y1 - y0) + 0.1;
+    const hyp = Math.hypot(segLen, y1 - y0) + 0.08;
+    // ColorMesh uses 'XYZ' Euler order: alongX pitches around Z; alongZ (yaw=pi/2) pitches around X!
+    const rx = alongX ? 0 : slope;
+    const rz = alongX ? slope : 0;
 
-    // Visual deck underside & sleek highway girder fascia (top sits 3 cm below DrapedLayer asphalt -> zero z-fighting!).
-    addBox(parts, lxm, ym - deckThick / 2 - 0.03, 0, hyp, deckThick, b.width + 0.45, deckCol, 0, slope);
+    // Visual deck underside girder: top sits strictly below draped road surface (-0.09 m) so concrete never pokes through asphalt!
+    addBox(parts, lxm, yMid - deckThick / 2 - 0.09, 0, hyp, deckThick, b.width + 0.36, deckCol, rx, rz);
     for (const sd of [-1, 1]) {
-      addBox(parts, lxm, ym - 0.18, sd * (b.width / 2 + 0.2), hyp, isFly ? 0.62 : 0.44, 0.34, trimCol, 0, slope);
+      // Side girder fascia strictly outside road width and below deck surface.
+      addBox(parts, lxm, yMid - 0.34, sd * (b.width / 2 + 0.24), hyp, isFly ? 0.58 : 0.42, 0.3, trimCol, rx, rz);
       if (isFly) {
-        // Low concrete highway parapet curb along flyover edges (still low enough for Superglen/Glen to hop over!).
-        addBox(parts, lxm, ym + 0.36, sd * (b.width / 2 - 0.16), hyp, 0.52, 0.28, trimCol, 0, slope);
+        // Low concrete highway parapet curb strictly along outer flyover edge.
+        addBox(parts, lxm, yMid + 0.32, sd * (b.width / 2 + 0.06), hyp, 0.52, 0.26, trimCol, rx, rz);
       }
     }
 
-    // Physical Rapier deck collider matching exact ramp & crown elevation `ym`!
+    // Physical Rapier deck collider: top surface flush with visual draped deck (yMid + 0.068) so Glen's shoes never sink!
     const wx = b.x + lxm * cosY;
     const wz = b.z - lxm * sinY;
-    eTmp.set(0, yaw, slope, 'YXZ');
+    eTmp.set(rx, yaw, rz, 'XYZ');
     qTmp.setFromEuler(eTmp);
     physics.addFixedCuboid(
       { x: hyp / 2, y: deckThick / 2, z: b.width / 2 },
-      { x: wx, y: ym - deckThick / 2, z: wz },
+      { x: wx, y: yMid + 0.068 - (deckThick / 2) * Math.cos(slope), z: wz },
       { x: qTmp.x, y: qTmp.y, z: qTmp.z, w: qTmp.w },
     );
   }
@@ -309,8 +313,10 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
         const ym = (y0 + y1) / 2;
         const sl = Math.atan2(y1 - y0, lxNext - lx);
         const rl = Math.hypot(lxNext - lx, y1 - y0);
-        addBox(parts, lxm, ym + (isFly ? 0.86 : 0.78), sd * railZ, rl, 0.11, 0.14, railCol, 0, sl);
-        if (!isFly) addBox(parts, lxm, ym + 0.42, sd * railZ, rl, 0.08, 0.1, railCol, 0, sl);
+        const rRx = alongX ? 0 : sl;
+        const rRz = alongX ? sl : 0;
+        addBox(parts, lxm, ym + (isFly ? 0.86 : 0.78), sd * railZ, rl, 0.11, 0.14, railCol, rRx, rRz);
+        if (!isFly) addBox(parts, lxm, ym + 0.42, sd * railZ, rl, 0.08, 0.1, railCol, rRx, rRz);
       }
     }
     // Signature overhead parabolic steel arch on Metropolitan Flyover & Bank Bridge!
@@ -329,7 +335,7 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
         const ym = (y0 + y1) / 2;
         const sl = Math.atan2(y1 - y0, x1 - x0);
         const len = Math.hypot(x1 - x0, y1 - y0) + 0.08;
-        addBox(parts, xm, ym, sd * (railZ + 0.08), len, 0.36, 0.36, 0xffffff, 0, sl);
+        addBox(parts, xm, ym, sd * (railZ + 0.08), len, 0.36, 0.36, 0xffffff, alongX ? 0 : sl, alongX ? sl : 0);
         if (i > 0) {
           const dY = deckAt(x0);
           const cabH = y0 - dY;
