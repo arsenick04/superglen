@@ -1,0 +1,253 @@
+import * as THREE from 'three';
+import type { LevelContext } from '../Level';
+import { CITY_LAYOUT } from './CityData';
+import { SAWAH_ZONES } from './CityLandmarks';
+import { riverCenterX, riverHalfWidth } from './CityRiver';
+import { groundY, terrainHeight } from './CityTerrain';
+
+interface Buf {
+  pos: number[];
+  nrm: number[];
+  col: number[];
+  idx: number[];
+}
+
+const tmpC = new THREE.Color();
+const tmpV = new THREE.Vector3();
+const tmpN = new THREE.Vector3();
+const tmpM = new THREE.Matrix4();
+const tmpNM = new THREE.Matrix3();
+const tmpQ = new THREE.Quaternion();
+const tmpS = new THREE.Vector3();
+const tmpP = new THREE.Vector3();
+const tmpE = new THREE.Euler();
+
+function pushGeo(
+  buf: Buf,
+  geo: THREE.BufferGeometry,
+  colorHex: number,
+  px: number, py: number, pz: number,
+  sx = 1, sy = 1, sz = 1,
+  rx = 0, ry = 0, rz = 0,
+): void {
+  tmpC.setHex(colorHex);
+  tmpP.set(px, py, pz);
+  tmpE.set(rx, ry, rz);
+  tmpQ.setFromEuler(tmpE);
+  tmpS.set(sx, sy, sz);
+  tmpM.compose(tmpP, tmpQ, tmpS);
+  tmpNM.getNormalMatrix(tmpM);
+
+  const gPos = geo.attributes.position as THREE.BufferAttribute;
+  const gNrm = geo.attributes.normal as THREE.BufferAttribute;
+  const base = buf.pos.length / 3;
+  for (let i = 0; i < gPos.count; i++) {
+    tmpV.fromBufferAttribute(gPos, i).applyMatrix4(tmpM);
+    buf.pos.push(tmpV.x, tmpV.y, tmpV.z);
+    tmpN.fromBufferAttribute(gNrm, i).applyMatrix3(tmpNM).normalize();
+    buf.nrm.push(tmpN.x, tmpN.y, tmpN.z);
+    buf.col.push(tmpC.r, tmpC.g, tmpC.b);
+  }
+  const gi = geo.index;
+  if (gi) {
+    for (let i = 0; i < gi.count; i++) buf.idx.push(base + gi.getX(i));
+  } else {
+    for (let i = 0; i < gPos.count; i++) buf.idx.push(base + i);
+  }
+}
+
+function makeBufMesh(buf: Buf, mat: THREE.Material, name: string, castShadow: boolean): THREE.Mesh {
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(buf.nrm, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
+  geo.setIndex(buf.idx);
+  geo.computeBoundingSphere();
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = name;
+  mesh.castShadow = castShadow;
+  mesh.receiveShadow = true;
+  return mesh;
+}
+
+export function mountRegionalScenery(ctx: LevelContext): void {
+  const lit: Buf = { pos: [], nrm: [], col: [], idx: [] };
+  const glass: Buf = { pos: [], nrm: [], col: [], idx: [] };
+
+  const box1 = new THREE.BoxGeometry(1, 1, 1);
+  const cyl1 = new THREE.CylinderGeometry(0.5, 0.5, 1, 8);
+  const cone4 = new THREE.ConeGeometry(0.71, 1, 4);
+  cone4.rotateY(Math.PI / 4);
+  const cone8 = new THREE.ConeGeometry(0.5, 1, 8);
+
+  // =========================================================================================================================
+  // 1. DESA & SAWAH TERASERING (East Pulau Botanica: lush terraced rice paddies, wooden Saung, bamboo groves, scarecrow!)
+  // =========================================================================================================================
+  const PADDY_GREENS = [0x78c841, 0x89d648, 0x67b838, 0x92db52];
+  const BUND_BROWN = 0x9b8259;
+  const BAMBOO_GREEN = 0x5c9e3e;
+  const BAMBOO_LEAF = 0x4ca338;
+  const THATCH = 0xc98845;
+  const WOOD = 0x8f5b34;
+
+  for (const sz of SAWAH_ZONES) {
+    const tiers = 4;
+    const tierW = (sz.x1 - sz.x0) / tiers;
+    const lenZ = sz.z1 - sz.z0;
+    const midZ = (sz.z0 + sz.z1) * 0.5;
+
+    for (let t = 0; t < tiers; t++) {
+      const tx = sz.x0 + (t + 0.5) * tierW;
+      const baseY = terrainHeight(tx, midZ);
+      // Gentle authentic terraced steps rising slightly inward toward the village!
+      const stepY = baseY + (tiers - 1 - t) * 0.16;
+      const paddyCol = PADDY_GREENS[t % PADDY_GREENS.length];
+
+      // Earthen terrace retaining bund (pematang sawah)
+      pushGeo(lit, box1, BUND_BROWN, tx, stepY - 0.18, midZ, tierW + 0.16, 0.52, lenZ + 0.3);
+      // Shimmering wet rice-paddy water mirror surface
+      pushGeo(glass, box1, 0x6ec9d6, tx, stepY + 0.085, midZ, tierW - 0.55, 0.04, lenZ - 0.65);
+
+      // Transverse cross-bund dividers splitting each terrace into authentic Indonesian petak sawah!
+      for (const dz of [-lenZ * 0.25, lenZ * 0.25]) {
+        pushGeo(lit, box1, BUND_BROWN, tx, stepY + 0.11, midZ + dz, tierW, 0.12, 0.42);
+      }
+
+      // Lush rows of slender emerald-lime rice paddy tufts (organic clustered stalks, never blocky cubes!).
+      for (let rz = sz.z0 + 1.3; rz <= sz.z1 - 1.3; rz += 1.85) {
+        if (Math.abs(rz - sz.saungZ) < 2.6 && Math.abs(tx - sz.saungX) < 2.6) continue;
+        for (let rx = tx - tierW * 0.34; rx <= tx + tierW * 0.34; rx += 1.05) {
+          const jitter = Math.sin(rx * 2.7 + rz * 1.9) * 0.16;
+          const h = 0.48 + (Math.cos(rx + rz) * 0.5 + 0.5) * 0.22;
+          const bx = rx + jitter;
+          const by = stepY + 0.08 + h * 0.46;
+          pushGeo(lit, cone8, paddyCol, bx, by, rz, 0.32, h, 0.32, 0.16, rx * 1.3, -0.12);
+          pushGeo(lit, cone8, 0x9ce05a, bx + 0.12, by - 0.04, rz + 0.08, 0.24, h * 0.85, 0.24, -0.18, rz * 1.1, 0.14);
+        }
+      }
+    }
+
+    // Traditional Indonesian wooden Saung (Gazebo Sawah) overlooking the rice terraces!
+    const sy = terrainHeight(sz.saungX, sz.saungZ) + 0.48;
+    // Wooden stilt deck (walkable!)
+    pushGeo(lit, box1, WOOD, sz.saungX, sy + 0.45, sz.saungZ, 3.2, 0.18, 3.2);
+    // Corner bamboo stilts & roof posts
+    for (const [ox, oz] of [[-1.35, -1.35], [1.35, -1.35], [-1.35, 1.35], [1.35, 1.35]]) {
+      pushGeo(lit, cyl1, BAMBOO_GREEN, sz.saungX + ox, sy + 1.35, sz.saungZ + oz, 0.14, 2.8, 0.14);
+    }
+    // Cozy bamboo railing on 3 sides (open toward west village side)
+    pushGeo(lit, box1, BAMBOO_GREEN, sz.saungX + 1.35, sy + 0.92, sz.saungZ, 0.09, 0.1, 2.7);
+    pushGeo(lit, box1, BAMBOO_GREEN, sz.saungX, sy + 0.92, sz.saungZ - 1.35, 2.7, 0.1, 0.09);
+    pushGeo(lit, box1, BAMBOO_GREEN, sz.saungX, sy + 0.92, sz.saungZ + 1.35, 2.7, 0.1, 0.09);
+    // Warm pitched thatched/terracotta Javanese joglo-saung roof
+    pushGeo(lit, cone4, THATCH, sz.saungX, sy + 3.45, sz.saungZ, 4.4, 1.55, 4.4);
+    // Walkable Rapier collider for the Saung deck so Glen can jump onto it!
+    ctx.physics.addFixedCuboid({ x: 1.6, y: 0.3, z: 1.6 }, { x: sz.saungX, y: sy + 0.25, z: sz.saungZ });
+
+    // Cheerful Orang-orangan Sawah (Indonesian Scarecrow with caping hat!) in the middle of the paddy!
+    const scX = sz.x0 + 9.8;
+    const scZ = midZ + (sz.z0 < 0 ? 5.5 : -5.5);
+    const scY = terrainHeight(scX, scZ) + 0.35;
+    pushGeo(lit, cyl1, WOOD, scX, scY + 0.95, scZ, 0.09, 1.9, 0.09);
+    pushGeo(lit, cyl1, WOOD, scX, scY + 1.35, scZ, 0.07, 1.4, 0.07, 0, 0, Math.PI / 2);
+    pushGeo(lit, box1, 0xe85d3f, scX, scY + 1.28, scZ, 0.52, 0.65, 0.34); // bright cheerful shirt
+    pushGeo(lit, cyl1, 0xf2d09b, scX, scY + 1.78, scZ, 0.34, 0.34, 0.34); // straw head
+    pushGeo(lit, cone8, 0xe5c16c, scX, scY + 2.08, scZ, 0.88, 0.36, 0.88); // woven bamboo caping hat!
+
+    // Tall graceful Bamboo Groves (Rumpun Bambu) framing the north & south ends of the Sawah!
+    for (const bz of [sz.z0 - 1.5, sz.z1 + 1.5]) {
+      for (let k = 0; k < 7; k++) {
+        const ang = (k / 7) * Math.PI * 2;
+        const bx = sz.x0 + 3.2 + Math.cos(ang) * 1.4;
+        const bzz = bz + Math.sin(ang) * 1.4;
+        const by = groundY(bx, bzz);
+        const bh = 6.2 + (k % 3) * 1.4;
+        const tiltX = Math.cos(ang) * 0.09;
+        const tiltZ = Math.sin(ang) * 0.09;
+        pushGeo(lit, cyl1, BAMBOO_GREEN, bx, by + bh * 0.5, bzz, 0.14, bh, 0.14, tiltX, 0, tiltZ);
+        pushGeo(lit, cone8, BAMBOO_LEAF, bx + tiltZ * 2, by + bh + 0.3, bzz + tiltX * 2, 1.35, 1.6, 1.35);
+      }
+    }
+  }
+
+  // =========================================================================================================================
+  // 2. METROPOLITAN SKYLINE & WATERFRONT PROMENADE (South Kota: Bank & Rumah Sakit district)
+  // =========================================================================================================================
+  const METRO_WHITE = 0xf4f8fc;
+  const METRO_STEEL = 0xc5d4e2;
+  const METRO_GLASS = 0x56b4e9;
+  const METRO_ACCENT = 0x1e9e92;
+
+  // Crown the Bank, Rumah Sakit & Metropolitan rukos with sleek modern glass upper stories & architectural spires!
+  // (Placed purely visually inside the rooftop footprint of Bank/RS/Metropolitan rukos, well above walkable roof colliders
+  //  or as modern side-towers on open setback corners so parkour reachability stays 100% untouched!)
+  const bankBld = CITY_LAYOUT.buildings.find((b) => b.kind === 'bank');
+  if (bankBld) {
+    // Sleek modern glass corporate spire & illuminated skyline crown behind Bank Botanica
+    const bx = bankBld.x;
+    const bz = bankBld.z + 10.5;
+    const by = groundY(bx, bz);
+    pushGeo(lit, box1, METRO_WHITE, bx, by + 7.5, bz, 9.6, 15.0, 6.2);
+    pushGeo(glass, box1, METRO_GLASS, bx, by + 7.8, bz, 9.8, 12.6, 5.4);
+    for (let fl = 2.5; fl <= 13.5; fl += 2.6) {
+      pushGeo(lit, box1, METRO_WHITE, bx, by + fl, bz, 10.0, 0.32, 6.4);
+    }
+    pushGeo(lit, box1, METRO_ACCENT, bx, by + 15.35, bz, 8.2, 0.75, 5.0);
+    pushGeo(lit, cyl1, METRO_STEEL, bx, by + 17.6, bz, 0.16, 4.2, 0.16);
+    ctx.physics.addFixedCuboid({ x: 4.8, y: 7.5, z: 3.1 }, { x: bx, y: by + 7.5, z: bz });
+  }
+
+  const hospBld = CITY_LAYOUT.buildings.find((b) => b.kind === 'hospital');
+  if (hospBld) {
+    // Modern sky-glass Medical Center Wing behind Rumah Sakit with crisp rooftop helipad ring!
+    const hx = hospBld.x;
+    const hz = hospBld.z + 10.5;
+    const hy = groundY(hx, hz);
+    pushGeo(lit, box1, METRO_WHITE, hx, hy + 6.5, hz, 9.4, 13.0, 6.0);
+    pushGeo(glass, box1, 0x73c9f5, hx, hy + 6.8, hz, 9.6, 10.8, 5.2);
+    for (let fl = 2.4; fl <= 12.0; fl += 2.6) {
+      pushGeo(lit, box1, METRO_WHITE, hx, hy + fl, hz, 9.8, 0.3, 6.2);
+    }
+    // Red medical cross emblem on the high glass wing
+    pushGeo(lit, box1, 0xe8453c, hx, hy + 11.4, hz - 3.16, 1.8, 0.45, 0.16);
+    pushGeo(lit, box1, 0xe8453c, hx, hy + 11.4, hz - 3.16, 0.45, 1.8, 0.16);
+    ctx.physics.addFixedCuboid({ x: 4.7, y: 6.5, z: 3.0 }, { x: hx, y: hy + 6.5, z: hz });
+  }
+
+  // Sleek modern glass waterfront promenade bollards along Sungai Botanica's Metropolitan Canal (z = 60..124)!
+  for (let z = 62; z <= 122; z += 6) {
+    if (Math.abs(z - 93) < 9 || Math.abs(z - 75) < 5) continue; // leave Bridge 5 & Dermaga Metropolitan open
+    const cx = riverCenterX(z);
+    const hw = riverHalfWidth(z);
+    for (const sd of [-1, 1]) {
+      const px = cx + sd * (hw + 2.2);
+      const py = groundY(px, z);
+      pushGeo(lit, cyl1, METRO_STEEL, px, py + 0.55, z, 0.16, 1.1, 0.16);
+      pushGeo(glass, box1, 0xa8e6ff, px, py + 1.15, z, 0.22, 0.22, 0.22);
+    }
+  }
+
+  box1.dispose();
+  cyl1.dispose();
+  cone4.dispose();
+  cone8.dispose();
+
+  const litMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.72, metalness: 0.08 });
+  const glassMat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.16,
+    metalness: 0.32,
+    envMapIntensity: 1.25,
+  });
+
+  const litMesh = makeBufMesh(lit, litMat, 'regional-scenery-lit', true);
+  const glassMesh = makeBufMesh(glass, glassMat, 'regional-scenery-glass', false);
+  ctx.root.add(litMesh, glassMesh);
+
+  ctx.onDispose(() => {
+    litMesh.geometry.dispose();
+    litMat.dispose();
+    glassMesh.geometry.dispose();
+    glassMat.dispose();
+  });
+}

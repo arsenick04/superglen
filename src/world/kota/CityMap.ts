@@ -1,5 +1,6 @@
 import type { MapSource } from '../MapSource';
 import { CITY, CITY_LAYOUT, DISTRICTS, type DistrictId } from './CityData';
+import { SAWAH_ZONES, WORSHIP_SITES } from './CityLandmarks';
 import { RIVER_BRIDGES, riverCenterX, riverHalfWidth } from './CityRiver';
 
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
@@ -249,6 +250,46 @@ export class CityMap implements MapSource {
       g.lineWidth = Math.max(1, px / 280);
       g.fillRect(-lenPx / 2, -widPx / 2, lenPx, widPx);
       g.strokeRect(-lenPx / 2, -widPx / 2, lenPx, widPx);
+      g.restore();
+    }
+
+    // 3c. East Desa terraced rice paddies (Sawah Terasering) & 4 Alun-Alun Houses of Worship badges.
+    for (const sz of SAWAH_ZONES) {
+      const sx0 = X(sz.x0);
+      const sz0 = Z(sz.z0);
+      const sw = (sz.x1 - sz.x0) * k;
+      const sh = (sz.z1 - sz.z0) * k;
+      g.fillStyle = '#9be066';
+      g.fillRect(sx0, sz0, sw, sh);
+      g.strokeStyle = '#6db344';
+      g.lineWidth = Math.max(1, px / 300);
+      for (let t = 1; t < 4; t++) {
+        const lx = sx0 + (sw * t) / 4;
+        g.beginPath();
+        g.moveTo(lx, sz0);
+        g.lineTo(lx, sz0 + sh);
+        g.stroke();
+      }
+      g.strokeRect(sx0, sz0, sw, sh);
+    }
+    for (const ws of WORSHIP_SITES) {
+      const wx = X(ws.x);
+      const wz = Z(ws.z);
+      const rad = Math.max(3.5, viewportPx * (big ? 0.017 : 0.045));
+      g.save();
+      g.beginPath();
+      g.arc(wx, wz, rad, 0, Math.PI * 2);
+      g.fillStyle = hex(ws.color);
+      g.fill();
+      g.lineWidth = Math.max(1.2, rad * 0.22);
+      g.strokeStyle = '#ffffff';
+      g.stroke();
+      g.fillStyle = '#ffffff';
+      g.textAlign = 'center';
+      g.textBaseline = 'middle';
+      g.font = `900 ${Math.max(6, Math.round(rad * 1.1))}px ${MAP_FONT}`;
+      const sym = ws.id === 'masjid' ? 'M' : ws.id === 'gereja' ? 'G' : ws.id === 'wihara' ? 'W' : 'P';
+      g.fillText(sym, wx, wz + 0.5);
       g.restore();
     }
 

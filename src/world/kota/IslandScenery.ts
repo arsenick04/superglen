@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ATLAS_TILES, T } from './CityAtlas';
+import { inSawahZone } from './CityLandmarks';
 import { riverSample } from './CityRiver';
 import {
   SEA_LEVEL,
@@ -841,6 +842,7 @@ export function buildCoastalPalms(
       if (cd < -26 || cd > 2.5) continue;
       if (mountainRimWeight(x, z) > 0.24) continue;
       if (riverSample(x, z).dist < riverSample(x, z).halfW + 3.5) continue;
+      if (inSawahZone(x, z, 2.5)) continue;
       if (onRoad(x, z) || onBld(x, z)) continue;
       const y0 = terrainHeight(x, z);
       if (y0 < -0.15) continue;
@@ -908,4 +910,111 @@ export function buildCoastalPalms(
   mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   return mesh;
+}
+
+// ---- 6. Radiant 3D Sky Sun + Golden Sunbeam Corona (1 additive billboard draw call!) ----------------------------------------
+
+const SUN_VERT = /* glsl */ `
+varying vec2 vUv;
+void main() {
+  vUv = uv;
+  gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+}
+`;
+
+const SUN_FRAG = /* glsl */ `
+uniform float uTime;
+uniform vec3 uCoreColor;
+uniform vec3 uGlowColor;
+uniform float uRayStrength;
+varying vec2 vUv;
+
+void main() {
+  vec2 p = vUv * 2.0 - 1.0;
+  float r = length(p);
+  if (r > 1.0) discard;
+
+  // Bright crisp solar disc in the center.
+  float disc = 1.0 - smoothstep(0.11, 0.165, r);
+  // Warm golden atmospheric bloom & corona.
+  float halo = exp(-r * 3.3) * 0.72 + exp(-r * 6.5) * 0.45;
+
+  // Gentle slowly rotating golden sunbeams (sinar matahari!).
+  float ang = atan(p.y, p.x);
+  float rays1 = 0.5 + 0.5 * sin(ang * 10.0 + uTime * 0.18);
+  float rays2 = 0.5 + 0.5 * sin(ang * 6.0 - uTime * 0.12);
+  float rayMask = smoothstep(0.12, 0.25, r) * (1.0 - smoothstep(0.32, 0.98, r));
+  float rays = pow(rays1 * 0.65 + rays2 * 0.35, 2.2) * rayMask * uRayStrength;
+
+  vec3 col = uGlowColor * (halo + rays) + uCoreColor * disc;
+  float alpha = clamp(disc + halo * 0.85 + rays * 0.75, 0.0, 1.0);
+  gl_FragColor = vec4(col, alpha);
+}
+`;
+
+export interface SkySunHandle {
+  mesh: THREE.Mesh;
+  update(dt: number, anchor: THREE.Vector3, sunOffset: THREE.Vector3, camera: THREE.Camera): void;
+  setMood(mode: 'day' | 'sunset' | 'night'): void;
+  dispose(): void;
+}
+
+export function buildSkySun(): SkySunHandle {
+  const geo = new THREE.PlaneGeometry(148, 148);
+  const mat = new THREE.ShaderMaterial({
+    vertexShader: SUN_VERT,
+    fragmentShader: SUN_FRAG,
+    transparent: true,
+    depthWrite: false,
+    fog: false,
+    blending: THREE.AdditiveBlending,
+    uniforms: {
+      uTime: { value: 0 },
+      uCoreColor: { value: new THREE.Color(0xfffbe0) },
+      uGlowColor: { value: new THREE.Color(0xffd466) },
+      uRayStrength: { value: 0.48 },
+    },
+  });
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'island-sky-sun';
+  mesh.frustumCulled = false;
+  mesh.renderOrder = -1;
+  const dir = new THREE.Vector3();
+
+  return {
+    mesh,
+    update(dt: number, anchor: THREE.Vector3, sunOffset: THREE.Vector3, camera: THREE.Camera) {
+      mat.uniforms.uTime.value += dt;
+      // Place radiant sun high in the sky along the directional light vector so rays match the world shadows!
+      dir.copy(sunOffset).normalize();
+      mesh.position.set(
+        anchor.x + dir.x * 340,
+        Math.max(48, anchor.y + dir.y * 340),
+        anchor.z + dir.z * 340,
+      );
+      mesh.quaternion.copy(camera.quaternion);
+    },
+    setMood(mode: 'day' | 'sunset' | 'night') {
+      if (mode === 'night') {
+        mat.uniforms.uCoreColor.value.setHex(0xedf4ff);
+        mat.uniforms.uGlowColor.value.setHex(0x8bb6f0);
+        mat.uniforms.uRayStrength.value = 0.14;
+        mesh.scale.setScalar(0.62);
+      } else if (mode === 'sunset') {
+        mat.uniforms.uCoreColor.value.setHex(0xfff1c4);
+        mat.uniforms.uGlowColor.value.setHex(0xff8c3a);
+        mat.uniforms.uRayStrength.value = 0.62;
+        mesh.scale.setScalar(1.22);
+      } else {
+        mat.uniforms.uCoreColor.value.setHex(0xfffbe0);
+        mat.uniforms.uGlowColor.value.setHex(0xffd466);
+        mat.uniforms.uRayStrength.value = 0.48;
+        mesh.scale.setScalar(1.0);
+      }
+    },
+    dispose() {
+      geo.dispose();
+      mat.dispose();
+    },
+  };
 }

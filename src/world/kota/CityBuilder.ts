@@ -10,6 +10,7 @@ import { cityModels } from './CityModels';
 import { GREEN_PLAN, hasCityTree, natureReady, natureSize, type NatureId } from './CityNature';
 import { CHUNKS, CITY, FACE_VEC, chunkIndex, districtById, hillSurfaceY, treePlatforms, isEdgeHill, type CityBuilding, type CityLayout, type CityPiece, type GroundKind, type Solid } from './CityData';
 import { DrapedLayer } from './IslandScenery';
+import { inSawahZone, inWorshipSite } from './CityLandmarks';
 import { inRiverChannel, onRiverBridge, RIVER_DOCKS, riverCenterX, riverHalfWidth } from './CityRiver';
 import { groundY, islandCoastDist, mountainRimWeight, roadGroundY, terrainHeight } from './CityTerrain';
 
@@ -1067,7 +1068,9 @@ function scatterGreen(B: Builder, L: CityLayout): void {
     L.benches.some((t) => Math.abs(x - t.x) < 1.6 && Math.abs(z - t.z) < 1.6) ||
     L.ponds.some((p) => Math.abs(x - p.x) < p.r + 1.2 && Math.abs(z - p.z) < p.r + 1.2) ||
     inRiverChannel(x, z, 1.6) ||
-    onRiverBridge(x, z, 1.2);
+    onRiverBridge(x, z, 1.2) ||
+    inWorshipSite(x, z, 1.4) ||
+    inSawahZone(x, z, 1.2);
   const onRoad = (x: number, z: number, m = 0.6): boolean =>
     L.roads.some((r) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m);
   const onHill = (x: number, z: number): boolean =>
