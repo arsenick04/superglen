@@ -5,6 +5,7 @@ import { makeMaterials } from '../bab1/Batch';
 import { Kit } from '../bab1/Kit';
 import { JumpTutorial } from '../bab1/JumpTutorial';
 import { CITY_LAYOUT, hillY, isEdgeHill } from './CityData';
+import { groundY } from './CityTerrain';
 
 const C1 = CITY_LAYOUT.chapter1;
 /** Arrive at a waypoint within this distance (m); any later waypoint counts too (the child may take a shortcut). */
@@ -13,9 +14,9 @@ const REACH = 6;
 const TRAIL_N = 9;
 const TRAIL_STEP = 2.6;
 
-/** Ground height of the city at (x, z): 0, or the slope / plateau of a hill (the old building's hill). */
+/** Ground height of the city at (x, z): terrain heightfield, or the slope / plateau of a hill (the old building's hill). */
 export function cityGroundY(x: number, z: number): number {
-  let y = 0;
+  let y = groundY(x, z);
   for (const h of CITY_LAYOUT.hills) if (!isEdgeHill(h)) y = Math.max(y, hillY(h, Math.hypot(x - h.x, z - h.z)));
   return y;
 }
@@ -58,7 +59,7 @@ export class Chapter1Walk {
     // The jump-lesson bar: visuals here, collider from CityData (streamed with its chunk).
     const kit = new Kit(ctx.physics, makeMaterials(), true);
     const b = C1.bar;
-    this.jump = new JumpTutorial(ctx, kit, ctx.fx.sparkles, { x: b.x, z: b.z, half: b.w / 2, h: b.h, plankDx: 1.6, collider: false, y: 0 });
+    this.jump = new JumpTutorial(ctx, kit, ctx.fx.sparkles, { x: b.x, z: b.z, half: b.w / 2, h: b.h, plankDx: 1.6, collider: false, y: groundY(b.x, b.z) });
     kit.build(ctx.root);
 
     const geo = new THREE.OctahedronGeometry(0.16, 0);

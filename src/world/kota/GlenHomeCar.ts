@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { LevelContext } from '../Level';
 import { CITY_LAYOUT, FACE_VEC } from './CityData';
+import { groundY } from './CityTerrain';
 
 /**
  * Purely ornamental parked Mint-Green Wuling Air EV outside Glen's house in Kota Botanica.
@@ -237,7 +238,7 @@ export function mountGlenHomeCar(ctx: LevelContext): void {
   // Parked neatly on the concrete driveway pad right beside Glen's house, nose facing the street (+fx, +fz).
   const cx = b.x + fx * (halfFwd + 0.30) - ux * (halfSide + 1.05);
   const cz = b.z + fz * (halfFwd + 0.30) - uz * (halfSide + 1.05);
-  const cy = b.base;
+  const cy = groundY(cx, cz);
   const yaw = Math.atan2(fx, fz);
 
   const car = buildAirEv();

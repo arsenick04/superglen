@@ -4,6 +4,7 @@ import type { BikeSystem } from './Bike';
 import type { CityMission, CityResident, ItemIcon, MissionItem } from './CityPlaces';
 import { box, cone, cyl, merge, sph, type Part } from './ColorMesh';
 import { Clip, type Crowd, type PoseState, bottomColorIndex, crowdColor, drawPose, newPose, packLook, skinColorIndex, stepPose } from './Crowd';
+import { groundY } from './CityTerrain';
 
 const SKIN = 0xf1c9a0;
 const FEET = 0.55;
@@ -312,23 +313,24 @@ export class CityPeople {
     this.markers.count = 1;
     ctx.root.add(this.markers);
     residents.forEach((r, i) => {
+      const gy = groundY(r.x, r.z);
       let mesh: THREE.Mesh | null = null;
       if (!crowd.ready) {
         const g = personGeo(r.color, r.hair);
         this.geos.push(g);
         mesh = new THREE.Mesh(g, this.lit);
-        mesh.position.set(r.x, 0, r.z);
+        mesh.position.set(r.x, gy, r.z);
         mesh.rotation.y = r.yaw;
         mesh.castShadow = false;
         ctx.root.add(mesh);
       }
-      ctx.physics.addFixedCylinder(0.75, 0.4, { x: r.x, y: 0.75, z: r.z });
+      ctx.physics.addFixedCylinder(0.75, 0.4, { x: r.x, y: gy + 0.75, z: r.z });
       const h = [...r.id].reduce((t, c) => (t * 31 + c.charCodeAt(0)) >>> 0, 7);
       const variant = BODY[r.id] ?? h % 8;
       const look = packLook(skinColorIndex(h >> 3), crowdColor(r.color), bottomColorIndex(h >> 5), crowdColor(r.hair));
       this.people.push({ data: r, mesh, phase: i * 1.7, yaw: r.yaw, variant, look, pose: newPose((i * 0.37) % 1), scale: r.id === 'guru' ? 1.04 : 0.98 });
       ctx.interactions.add({
-        position: new THREE.Vector3(r.x, 0.8, r.z),
+        position: new THREE.Vector3(r.x, gy + 0.8, r.z),
         radius: PeopleConfig.talkRadius,
         icon: 'talk',
         promptHeight: 1.9,
@@ -654,9 +656,10 @@ export class CityPeople {
       const show = d2 < PeopleConfig.showRadius * PeopleConfig.showRadius;
       if (p.mesh) p.mesh.visible = show;
       if (!show) continue;
+      const gy = groundY(p.data.x, p.data.z);
       if (p.mesh) {
         const s = Math.sin(this.t * 2.2 + p.phase);
-        p.mesh.position.y = Math.abs(s) * 0.035;
+        p.mesh.position.y = gy + Math.abs(s) * 0.035;
         p.mesh.rotation.z = Math.sin(this.t * 1.3 + p.phase) * 0.04;
         p.mesh.scale.y = 1 + s * 0.012;
       }
@@ -672,11 +675,11 @@ export class CityPeople {
         // Wave at Glen when he comes close (and while talking), stand with the idle breathing otherwise.
         const near = d2 < (PeopleConfig.talkRadius + 4) * (PeopleConfig.talkRadius + 4);
         stepPose(this.crowd, p.variant, p.pose, near ? Clip.wave : Clip.idle, dt);
-        drawPose(this.crowd, p.variant, p.look, p.data.x, 0, p.data.z, p.yaw, p.scale, p.pose);
+        drawPose(this.crowd, p.variant, p.look, p.data.x, gy, p.data.z, p.yaw, p.scale, p.pose);
       }
       if (this.isAvailable(p.data.mission)) {
         this.mq.setFromAxisAngle(this.my, this.t * 2);
-        this.mm.compose(this.mp.set(p.data.x, 2.15 + Math.sin(this.t * 3 + p.phase) * 0.1, p.data.z), this.mq, this.ms);
+        this.mm.compose(this.mp.set(p.data.x, gy + 2.15 + Math.sin(this.t * 3 + p.phase) * 0.1, p.data.z), this.mq, this.ms);
         this.mm.toArray(arr, nm * 16);
         nm++;
       }

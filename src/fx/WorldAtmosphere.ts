@@ -206,7 +206,7 @@ export class WorldAtmosphere {
   private readonly moteTime = { value: 0 };
   private readonly moteScale = { value: 400 };
 
-  private readonly fountains: readonly { x: number; z: number; r: number }[];
+  private readonly fountains: readonly { x: number; y?: number; z: number; r: number }[];
   private fountainTimer = 0;
   private rippleTimer = 0;
   private t = 0;
@@ -214,7 +214,7 @@ export class WorldAtmosphere {
   constructor(
     private readonly ctx: LevelContext,
     preset: AtmospherePreset,
-    opts?: { fountains?: readonly { x: number; z: number; r: number }[]; centerX?: number; centerZ?: number },
+    opts?: { fountains?: readonly { x: number; y?: number; z: number; r: number }[]; centerX?: number; centerZ?: number },
   ) {
     this.spec = PRESETS[preset];
     this.fountains = opts?.fountains ?? [];
@@ -396,9 +396,10 @@ export class WorldAtmosphere {
           const dx = f.x - px;
           const dz = f.z - pz;
           if (dx * dx + dz * dz > 48 * 48) continue;
-          this.ctx.fx.sparkles.burst(f.x, 1.75, f.z, 3, 1.4, 0xd8f8ff, { life: 0.75, up: 3.1, gravity: 7.2 });
+          const fy = f.y ?? 0;
+          this.ctx.fx.sparkles.burst(f.x, fy + 1.75, f.z, 3, 1.4, 0xd8f8ff, { life: 0.75, up: 3.1, gravity: 7.2 });
           if (this.rippleTimer <= 0) {
-            this.ctx.fx.rings.spawn(f.x, 0.48, f.z, Math.max(1.8, f.r * 0.72), 1.05, 0xa8ecff, 0.45);
+            this.ctx.fx.rings.spawn(f.x, fy + 0.48, f.z, Math.max(1.8, f.r * 0.72), 1.05, 0xa8ecff, 0.45);
           }
         }
         if (this.rippleTimer <= 0) this.rippleTimer = 0.95;

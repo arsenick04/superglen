@@ -5,6 +5,7 @@ import { box, cyl, merge, sph, type Part } from './ColorMesh';
 import { personGeo } from './CityPeople';
 import { Clip, type Crowd, type PoseState, crowdColor, drawPose, newPose, packLook, stepPose } from './Crowd';
 import { CITY_LAYOUT } from './CityData';
+import { groundY } from './CityTerrain';
 import { getShopPanel } from '../../ui/ShopPanel';
 import { QuizIcons } from '../../ui/QuizIcons';
 
@@ -83,7 +84,7 @@ export class CityShop {
     if (!crowd.ready) {
       const p = personGeo(0x8e4fd8, 0x4a2a1a);
       p.rotateY(S.yaw);
-      p.translate(S.keeper.x, 0, S.keeper.z);
+      p.translate(S.keeper.x, groundY(S.keeper.x, S.keeper.z), S.keeper.z);
       out.push(p);
     }
     const geo = mergeGeometries(out, false);
@@ -103,7 +104,7 @@ export class CityShop {
     // end of the facade and the screen top cuts off anything above ~3.5 m.
     const [sx, sz] = [Math.cos(S.yaw), -Math.sin(S.yaw)];
     this.sign.scale.setScalar(0.72);
-    this.sign.position.set(S.facade.x + fx * 0.14 + sx * 2.2, 3.2, S.facade.z + fz * 0.14 + sz * 2.2);
+    this.sign.position.set(S.facade.x + fx * 0.14 + sx * 2.2, groundY(S.facade.x, S.facade.z) + 3.2, S.facade.z + fz * 0.14 + sz * 2.2);
     this.sign.rotation.y = S.yaw;
     ctx.root.add(this.sign);
 
@@ -121,7 +122,7 @@ export class CityShop {
       this.hint.remove();
     });
 
-    const pos = new THREE.Vector3(S.keeper.x, 0.9, S.keeper.z);
+    const pos = new THREE.Vector3(S.keeper.x, groundY(S.keeper.x, S.keeper.z) + 0.9, S.keeper.z);
     ctx.interactions.add({
       position: () => pos,
       radius: 3.4,
@@ -156,7 +157,7 @@ export class CityShop {
     }
     if (!this.crowd.ready || d2 > 90 * 90) return;
     stepPose(this.crowd, KEEPER_VARIANT, this.pose, d2 < 49 ? Clip.wave : Clip.idle, dt);
-    drawPose(this.crowd, KEEPER_VARIANT, this.look, S.keeper.x, 0, S.keeper.z, S.yaw, 0.98, this.pose);
+    drawPose(this.crowd, KEEPER_VARIANT, this.look, S.keeper.x, groundY(S.keeper.x, S.keeper.z), S.keeper.z, S.yaw, 0.98, this.pose);
   }
 
   /** Where the shop is (map icon). */

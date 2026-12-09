@@ -13,6 +13,8 @@ import { ShadowFollower } from '../../core/ShadowSnap';
 import { CITY, CITY_LAYOUT, FACE_VEC, KOTA_REACH, districtAt } from './CityData';
 import { buildCity, FLAT_BIAS_UNITS, type BuiltCity } from './CityBuilder';
 import { ChunkStreamer, STREAM, applyStreamQuality } from './ChunkStreamer';
+import { groundY } from './CityTerrain';
+import { buildMountainsAndIslets, buildOcean, type OceanHandle } from './IslandScenery';
 import { CityHud } from './CityHud';
 import { CityMap } from './CityMap';
 import type { MapSource } from '../MapSource';
@@ -135,6 +137,7 @@ export class KotaLevel implements Level {
   private dressing!: CityDressing;
   private trees!: CityNature;
   private atmo!: WorldAtmosphere;
+  private ocean: OceanHandle | null = null;
   private follower: ShadowFollower | null = null;
   private readonly sunOffset = new THREE.Vector3(30, 45, 18);
   private glimmer!: THREE.Mesh;
@@ -236,7 +239,7 @@ export class KotaLevel implements Level {
     // Physical fog distances keep the same colour on touch and desktop; draw distance can still follow the preset.
     // Start the atmospheric perspective before the skyline: distant blocks
     // recede while the player and nearby NPCs remain crisp.
-    scene.fog = new THREE.Fog(0x96d4ff, 125 * Quality.fogScale, 305 * Quality.fogScale);
+    scene.fog = new THREE.Fog(0x96d4ff, 155 * Quality.fogScale, 420 * Quality.fogScale);
     const hemi = new THREE.HemisphereLight(0xd9efff, 0xe2d6ae, 1.18);
     this.hemi = hemi;
     root.add(hemi);
@@ -250,7 +253,17 @@ export class KotaLevel implements Level {
       this.sun.color.setHex(0xfff0d4);
       (scene.fog as THREE.Fog).color.setHex(0x96d4ff);
     });
-    this.atmo = new WorldAtmosphere(ctx, 'kota', { fountains: CITY_LAYOUT.ponds });
+    this.atmo = new WorldAtmosphere(ctx, 'kota', { fountains: CITY_LAYOUT.ponds.map((p) => ({ ...p, y: groundY(p.x, p.z) })) });
+    // Pulau Botanica surroundings: animated tropical ocean + sculpted layered mountains & offshore islets (2 draw calls total).
+    this.ocean = buildOcean();
+    root.add(this.ocean.mesh);
+    ctx.onDispose(() => { this.ocean?.dispose(); this.ocean = null; });
+    const mountains = buildMountainsAndIslets();
+    root.add(mountains);
+    ctx.onDispose(() => {
+      mountains.geometry.dispose();
+      (mountains.material as THREE.Material).dispose();
+    });
     const tod = new URLSearchParams(window.location.search).get('tod'); // debug: ?tod=night|sunset
     if (tod === 'night') this.setNight();
     else if (tod === 'sunset') this.setSunset();
@@ -281,8 +294,9 @@ export class KotaLevel implements Level {
     mats.glow.polygonOffset = true;
     mats.glow.polygonOffsetFactor = -2;
     mats.glow.polygonOffsetUnits = -8;
-    // Flat ground levels: same heights as the collider (+-1 cm), layered by depth bias instead of by lifting.
-    const flatMats = BUILT.flatLayers.map((_, lv) => (lv === 0 ? this.cityLit : makeCityMaterial([-0.5 * lv, -lv * FLAT_BIAS_UNITS])));
+    // Terrain-draped road/ground levels: layered cleanly by depth bias above the subdivided island terrain.
+    const flatCount = Math.max(BUILT.flatLayers.length, BUILT.drapedLayers.length);
+    const flatMats = Array.from({ length: flatCount }, (_, lv) => (lv === 0 ? this.cityLit : makeCityMaterial([-0.5 * lv, -lv * FLAT_BIAS_UNITS])));
     applyStreamQuality();
     ctx.onDispose(onQualityChange(applyStreamQuality));
     this.streamer = new ChunkStreamer(BUILT, physics, root, this.cityLit, mats.glow, this.cityDeco, flatMats);
@@ -302,7 +316,7 @@ export class KotaLevel implements Level {
     if (sandbox || bab1) {
       const b = CITY_LAYOUT.chapter1.bar;
       const kit = new Kit(ctx.physics, mats, true);
-      new JumpTutorial(ctx, kit, ctx.fx.sparkles, { x: b.x, z: b.z, half: b.w / 2, h: b.h, plankDx: 1.6, collider: false, y: 0 });
+      new JumpTutorial(ctx, kit, ctx.fx.sparkles, { x: b.x, z: b.z, half: b.w / 2, h: b.h, plankDx: 1.6, collider: false, y: groundY(b.x, b.z) });
       kit.build(root);
     }
 
@@ -564,6 +578,7 @@ export class KotaLevel implements Level {
       this.ctx.root.add(this.lampPool);
     }
     this.atmo.setMood('night');
+    this.ocean?.setMood('night');
   }
 
   /** Shadow map size and distance of the current quality tier (also runs when the tier changes: the old map is released). */
@@ -622,6 +637,7 @@ export class KotaLevel implements Level {
     this.sunOffset.set(...SUNSET.sunOffset);
     this.fitShadowBias();
     this.atmo.setMood('sunset');
+    this.ocean?.setMood('sunset');
   }
 
   /** Story pauses that require Glen to walk home before the next morning. */
@@ -921,7 +937,7 @@ export class KotaLevel implements Level {
   placePlayer(x: number, z: number, yaw: number): void {
     this.prepareTeleport(x, z);
     this.ctx.physics.refreshQueries();
-    this.ctx.player.placeAt(x, 0, z, yaw);
+    this.ctx.player.placeAt(x, groundY(x, z), z, yaw);
     this.ctx.cameraRig.snapBehind(yaw);
   }
 
@@ -962,6 +978,7 @@ export class KotaLevel implements Level {
     this.dressing.update(p.x, p.z); T = PF('dressing', T);
     this.trees.update(p.x, p.z); T = PF('trees', T);
     this.atmo.update(dt, p.x, p.y, p.z);
+    this.ocean?.update(dt);
     if (this.follower) this.follower.follow(p);
     else {
       this.sun.position.copy(p).add(this.sunOffset);

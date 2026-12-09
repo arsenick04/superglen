@@ -10,6 +10,7 @@ import { box, cone, cyl, merge, sph, type Part } from './ColorMesh';
 import { personGeo } from './CityPeople';
 import { Clip, type Crowd, type PoseState, crowdColor, drawPose, newPose, packLook, stepPose } from './Crowd';
 import { CITY_LAYOUT } from './CityData';
+import { groundY } from './CityTerrain';
 
 type CareKind = 'stall' | 'rs';
 
@@ -35,7 +36,7 @@ function careGeo(withDoctor: boolean): THREE.BufferGeometry {
   const out: THREE.BufferGeometry[] = [];
   const place = (g: THREE.BufferGeometry, x: number, z: number, yaw: number): void => {
     g.rotateY(yaw);
-    g.translate(x, 0, z);
+    g.translate(x, groundY(x, z), z);
     out.push(g);
   };
   // The food stall: a wooden counter, a striped awning on two poles, buns and fruit, a big heart on top.
@@ -148,7 +149,7 @@ export class CityCare {
 
     const C = CITY_LAYOUT.places.care;
     for (const [kind, at] of [['stall', C.stall], ['rs', C.doctor]] as const) {
-      const pos = new THREE.Vector3(at.x, 0.9, at.z);
+      const pos = new THREE.Vector3(at.x, groundY(at.x, at.z) + 0.9, at.z);
       ctx.interactions.add({
         position: () => pos,
         radius: kind === 'stall' ? 3.4 : 3.2,
@@ -243,7 +244,7 @@ export class CityCare {
     const d2 = (p.x - C.x) ** 2 + (p.z - C.z) ** 2;
     if (d2 > 90 * 90) return;
     stepPose(this.crowd, 7, this.doctorPose, d2 < 36 ? Clip.wave : Clip.idle, dt);
-    drawPose(this.crowd, 7, this.doctorLook, C.x, 0, C.z, C.yaw, 0.98, this.doctorPose);
+    drawPose(this.crowd, 7, this.doctorLook, C.x, groundY(C.x, C.z), C.z, C.yaw, 0.98, this.doctorPose);
   }
 
   fixedUpdate(): void {

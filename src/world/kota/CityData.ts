@@ -2,6 +2,7 @@ import { Parkour } from '../../config/parkour';
 import { PlayerConfig } from '../../player/PlayerConfig';
 import { topOf, type Building, type BuildingClass, type Foothold, type LevelReachData } from '../kits/ParkourData';
 import { generatePlaces, type CityPlaces } from './CityPlaces';
+import { groundY, islandCoastDist, TERRAIN_SIZE } from './CityTerrain';
 
 /**
  * KOTA BOTANICA: the open-world city as PURE DATA (no three.js, no Rapier, no DOM). `CityBuilder.ts` turns it into meshes
@@ -243,7 +244,7 @@ export interface Poi {
 /** A collider and what the reach checker sees of it. Every collider of the city is a Solid. */
 export interface Solid {
   id: string;
-  shape: 'box' | 'cyl' | 'hull';
+  shape: 'box' | 'cyl' | 'hull' | 'heightfield';
   /** Centre and size of the COLLIDER (box: x, y, z extents; cyl: diameter, height, diameter). */
   c: [number, number, number];
   s: [number, number, number];
@@ -397,7 +398,7 @@ class Gen {
       w,
       d,
       face: o.face,
-      base: o.base ?? 0,
+      base: o.base ?? r2(groundY(o.x, o.z)),
       wall: 0,
       level: o.level,
       roof: o.roof,
@@ -419,11 +420,11 @@ class Gen {
     const b = this.building({ district, kind: 'house', cls: 'house', x, z, face, along: 6, deep: 5.6, roof: 'hip', level: 1 });
     b.wall = this.pick([3.4, 3.6, 3.8]);
     if (this.rng() < 0.6) {
-      this.piece(b, 'ac', 'ac', -2.0, 1.4, 1.2, 1.9, { thick: 0.8 });
-      this.piece(b, 'canopy', 'awning', 0.6, 1.7, 2.4, 2.6, { thick: 0.25 });
+      this.piece(b, 'ac', 'ac', -2.0, 1.4, 1.2, b.base + 1.9, { thick: 0.8 });
+      this.piece(b, 'canopy', 'awning', 0.6, 1.7, 2.4, b.base + 2.6, { thick: 0.25 });
     } else {
-      this.piece(b, 'crates', 'crate', -2.3, 1.2, 1.2, 1.8, { n: 2 });
-      this.piece(b, 'awning', 'awning', 0.2, 1.7, 3.0, 2.62, { thick: 0.25 });
+      this.piece(b, 'crates', 'crate', -2.3, 1.2, 1.2, b.base + 1.8, { n: 2 });
+      this.piece(b, 'awning', 'awning', 0.2, 1.7, 3.0, b.base + 2.62, { thick: 0.25 });
     }
     return b;
   }
@@ -432,8 +433,8 @@ class Gen {
   kiosk(district: DistrictId, x: number, z: number, face: Facing): CityBuilding {
     const b = this.building({ district, kind: 'kiosk', cls: 'house', x, z, face, along: 3.4, deep: 3.4, roof: 'flat', level: 1 });
     b.wall = 3.0;
-    this.piece(b, 'crate', 'crate', -1.25, 1.0, 0.9, 0.9, { n: 1 });
-    this.piece(b, 'awning', 'awning', 0.45, 1.3, 2.3, 2.2, { thick: 0.2 });
+    this.piece(b, 'crate', 'crate', -1.25, 1.0, 0.9, b.base + 0.9, { n: 1 });
+    this.piece(b, 'awning', 'awning', 0.45, 1.3, 2.3, b.base + 2.2, { thick: 0.2 });
     return b;
   }
 
@@ -478,8 +479,8 @@ class Gen {
     b.floors = 4;
     // The podium (12 x 12) around the tower, solid to the ground; a two-crate stack in front of it.
     const [fx, fz] = FACE_VEC[face];
-    b.pieces.push({ id: `${b.id}:podium`, type: 'podium', x: b.x, z: b.z, w: 12, d: 12, top: podium });
-    b.pieces.push({ id: `${b.id}:crates`, type: 'crate', x: r2(b.x + fx * 6.7 + fz * 2.5), z: r2(b.z + fz * 6.7 - fx * 2.5), w: 1.2, d: 1.2, top: 1.8, n: 2 });
+    b.pieces.push({ id: `${b.id}:podium`, type: 'podium', x: b.x, z: b.z, w: 12, d: 12, top: r2(b.base + podium) });
+    b.pieces.push({ id: `${b.id}:crates`, type: 'crate', x: r2(b.x + fx * 6.7 + fz * 2.5), z: r2(b.z + fz * 6.7 - fx * 2.5), w: 1.2, d: 1.2, top: r2(b.base + 1.8), n: 2 });
     this.L.pois.push({ id: b.id, name: towerName(style), x: b.x, z: b.z, radius: 16 });
     return b;
   }
@@ -630,15 +631,16 @@ class Gen {
     const step = PlayerConfig.stepHeight;
     const h = r2(step + (Parkour.glenApex - step) / 4);
     const bar = { x: OLD_PATH_X, z: -70, w: 6, d: 0.6, h };
+    const barY = r2(groundY(bar.x, bar.z));
     this.L.chapter1 = {
       // Facing east (+x) along the school street.
-      start: { x: sx, y: 0, z: r2(sz), yaw: Math.PI / 2 },
+      start: { x: sx, y: r2(groundY(sx, sz)), z: r2(sz), yaw: Math.PI / 2 },
       route: [[0, -93], [50, -93], [50, -50], [OLD_PATH_X, -50], [OLD_PATH_X, -62], [OLD_PATH_X, -76], [90, -82], [100, -88], [door.x, r2(door.z + 2.4)]],
       seeIndex: 3,
       fenceIndex: 7,
       bar,
     };
-    this.footBox({ id: 'jumpBar', kind: 'other', glen: true, center: [bar.x, h / 2, bar.z], size: [bar.w, h, bar.d] }, bar.x, bar.z);
+    this.footBox({ id: 'jumpBar', kind: 'other', glen: true, center: [bar.x, barY + h / 2, bar.z], size: [bar.w, h, bar.d] }, bar.x, bar.z);
   }
 
   // ---- Solids (colliders) and reach data -----------------------------------------------------------------------------------
@@ -647,22 +649,23 @@ class Gen {
     this.L.solids.push({ ...s, chunk: chunkIndex(ownerX, ownerZ) });
   }
 
-  /** Collider of a foothold box: `friendly` wider on every side, same top. */
-  private footBox(f: Foothold, ox: number, oz: number): void {
+  /** Collider of a foothold box: `friendly` wider on every side, same top. Optional `skirt` extends the physical bottom into sloped ground. */
+  private footBox(f: Foothold, ox: number, oz: number, skirt = 0): void {
     const [x, y, z] = f.center;
     const [w, h, d] = f.size;
-    this.solid({ id: f.id, shape: 'box', c: [x, y, z], s: [w + 2 * FRIENDLY, h, d + 2 * FRIENDLY], foothold: f }, ox, oz);
+    this.solid({ id: f.id, shape: 'box', c: [x, y - skirt / 2, z], s: [w + 2 * FRIENDLY, h + skirt, d + 2 * FRIENDLY], foothold: f }, ox, oz);
   }
 
   solidsFor(b: CityBuilding): void {
     const base = b.base;
     const top = base + b.wall;
+    const skirt = base > 0.02 ? 1.6 : 0;
     // Body: a plain box (the wall carries the roof). For a hip roof the checker sees it as part of the roof foothold.
     if (b.kind === 'tower' && b.tower) {
       const t = b.tower;
       const pod = b.pieces.find((p) => p.type === 'podium') as CityPiece;
       for (const p of b.pieces) if (p.type !== 'podium') this.pieceSolid(b, p);
-      this.footBox({ id: pod.id, building: b.id, kind: 'pier', center: [pod.x, base + t.podium / 2, pod.z], size: [pod.w, t.podium, pod.d] }, b.x, b.z);
+      this.footBox({ id: pod.id, building: b.id, kind: 'pier', center: [pod.x, base + t.podium / 2, pod.z], size: [pod.w, t.podium, pod.d] }, b.x, b.z, skirt);
       const f: Foothold = { id: b.roofId, building: b.id, kind: 'roof', isRoof: true, center: [b.x, base + b.wall / 2, b.z], size: [t.size, b.wall, t.size], round: t.round };
       if (t.round) this.solid({ id: f.id, shape: 'cyl', c: [b.x, base + b.wall / 2, b.z], s: [t.size + 2 * FRIENDLY, b.wall, t.size + 2 * FRIENDLY], foothold: f }, b.x, b.z);
       else this.footBox(f, b.x, b.z);
@@ -670,9 +673,9 @@ class Gen {
     }
     if (b.roof === 'flat') {
       const f: Foothold = { id: b.roofId, building: b.id, kind: 'roof', isRoof: true, center: [b.x, base + b.wall / 2, b.z], size: [b.w, b.wall, b.d] };
-      this.footBox(f, b.x, b.z);
+      this.footBox(f, b.x, b.z, skirt);
     } else {
-      this.solid({ id: `${b.id}:body`, shape: 'box', c: [b.x, base + b.wall / 2, b.z], s: [b.w, b.wall, b.d] }, b.x, b.z);
+      this.solid({ id: `${b.id}:body`, shape: 'box', c: [b.x, base + (b.wall - skirt) / 2, b.z], s: [b.w, b.wall + skirt, b.d] }, b.x, b.z);
       // Walkable hip roof: one convex hull, friendly at the eaves, cut flat just below the apex (kits/Roofs.addHipRoof).
       const hw = b.roofW / 2 + FRIENDLY;
       const hd = b.roofD / 2 + FRIENDLY;
@@ -702,8 +705,9 @@ class Gen {
 
   private pieceSolid(b: CityBuilding, p: CityPiece): void {
     const t = p.thick ?? p.top - b.base;
+    const skirt = p.thick === undefined && b.base > 0.02 ? 1.2 : 0;
     const kind = p.type === 'crate' ? 'crate' : p.type === 'ac' ? 'ac' : p.type === 'sign' ? 'sign' : p.type === 'bay' ? 'balcony' : p.type === 'podium' ? 'pier' : 'awning';
-    this.footBox({ id: p.id, building: b.id, kind, center: [p.x, p.top - t / 2, p.z], size: [p.w, t, p.d] }, b.x, b.z);
+    this.footBox({ id: p.id, building: b.id, kind, center: [p.x, p.top - t / 2, p.z], size: [p.w, t, p.d] }, b.x, b.z, skirt);
   }
 
   propSolids(): void {
@@ -723,16 +727,19 @@ class Gen {
     for (let i = 0; i < L.lamps.length; i++) {
       const l = L.lamps[i];
       if (!l.solid) continue;
-      this.solid({ id: `lamp${i}`, shape: 'cyl', c: [l.x, 1.7, l.z], s: [0.24, 3.4, 0.24], foothold: { id: `lamp${i}`, kind: 'pole', center: [l.x, 1.7, l.z], size: [0.24, 3.4, 0.24], round: true } }, l.x, l.z);
+      const gy = r2(groundY(l.x, l.z));
+      this.solid({ id: `lamp${i}`, shape: 'cyl', c: [l.x, gy + 1.7, l.z], s: [0.24, 3.4, 0.24], foothold: { id: `lamp${i}`, kind: 'pole', center: [l.x, gy + 1.7, l.z], size: [0.24, 3.4, 0.24], round: true } }, l.x, l.z);
     }
     for (let i = 0; i < L.benches.length; i++) {
       const b = L.benches[i];
       if (!b.solid) continue;
+      const gy = r2(groundY(b.x, b.z));
       const [w, d] = b.alongX ? [1.8, 0.6] : [0.6, 1.8];
-      this.solid({ id: `bench${i}`, shape: 'box', c: [b.x, 0.25, b.z], s: [w, 0.5, d], foothold: { id: `bench${i}`, kind: 'other', center: [b.x, 0.25, b.z], size: [w, 0.5, d] } }, b.x, b.z);
+      this.solid({ id: `bench${i}`, shape: 'box', c: [b.x, gy + 0.25, b.z], s: [w, 0.5, d], foothold: { id: `bench${i}`, kind: 'other', center: [b.x, gy + 0.25, b.z], size: [w, 0.5, d] } }, b.x, b.z);
     }
     for (let i = 0; i < L.ponds.length; i++) {
       const p = L.ponds[i];
+      const gy = r2(groundY(p.x, p.z));
       // A low rim (4 slabs) and the fountain column in the middle.
       const h = 0.45;
       const t = 0.5;
@@ -742,8 +749,8 @@ class Gen {
         [p.x - p.r, p.z, t, p.r * 2 - t],
         [p.x + p.r, p.z, t, p.r * 2 - t],
       ];
-      rims.forEach(([x, z, w, d], k) => this.solid({ id: `pond${i}r${k}`, shape: 'box', c: [x, h / 2, z], s: [w, h, d], foothold: { id: `pond${i}r${k}`, kind: 'other', center: [x, h / 2, z], size: [w, h, d] } }, p.x, p.z));
-      this.solid({ id: `pond${i}c`, shape: 'cyl', c: [p.x, 0.8, p.z], s: [1.2, 1.6, 1.2], foothold: { id: `pond${i}c`, kind: 'pole', center: [p.x, 0.8, p.z], size: [1.2, 1.6, 1.2], round: true } }, p.x, p.z);
+      rims.forEach(([x, z, w, d], k) => this.solid({ id: `pond${i}r${k}`, shape: 'box', c: [x, gy + h / 2, z], s: [w, h, d], foothold: { id: `pond${i}r${k}`, kind: 'other', center: [x, gy + h / 2, z], size: [w, h, d] } }, p.x, p.z));
+      this.solid({ id: `pond${i}c`, shape: 'cyl', c: [p.x, gy + 0.8, p.z], s: [1.2, 1.6, 1.2], foothold: { id: `pond${i}c`, kind: 'pole', center: [p.x, gy + 0.8, p.z], size: [1.2, 1.6, 1.2], round: true } }, p.x, p.z);
     }
     for (const h of L.hills) {
       // Frustum hull (14 sides), slope well under the walkable limit; the checker sees a walkable ramp up to its plateau.
@@ -1032,16 +1039,27 @@ function banners(g: Gen): void {
     }
 }
 
-/** Forest and hedges between the last blocks and the soft boundary. */
+/** Lush forest belt following the organic island rim & mountain foothills (replaces the old square pine fence). */
 function edges(g: Gen): void {
-  const a = CITY.buildHalf + 3;
-  const b = CITY.playHalf + 8;
-  for (let t = -b; t <= b; t += 7) {
+  const a = CITY.buildHalf + 2;
+  const b = CITY.playHalf + 14;
+  for (let t = -b; t <= b; t += 6.5) {
     for (const s of [-1, 1]) {
-      for (let d = a; d < b; d += 7) {
-        const j = (g.rng() - 0.5) * 3;
-        g.tree(s * (d + j), t + (g.rng() - 0.5) * 3, 1.1 + g.rng() * 0.6, 'pine', 0, false);
-        g.tree(t + (g.rng() - 0.5) * 3, s * (d + j), 1.1 + g.rng() * 0.6, 'pine', 0, false);
+      for (let d = a; d < b; d += 6.5) {
+        const x1 = s * (d + (g.rng() - 0.5) * 3);
+        const z1 = t + (g.rng() - 0.5) * 3;
+        if (islandCoastDist(x1, z1) < -9) {
+          const isNorth = z1 < -45;
+          const kind = isNorth || g.rng() < 0.42 ? 'pine' : 'round';
+          g.tree(x1, z1, (isNorth ? 1.8 : 1.55) + g.rng() * 1.15, kind, 0, false);
+        }
+        const x2 = t + (g.rng() - 0.5) * 3;
+        const z2 = s * (d + (g.rng() - 0.5) * 3);
+        if (islandCoastDist(x2, z2) < -9) {
+          const isNorth = z2 < -45;
+          const kind = isNorth || g.rng() < 0.42 ? 'pine' : 'round';
+          g.tree(x2, z2, (isNorth ? 1.8 : 1.55) + g.rng() * 1.15, kind, 0, false);
+        }
       }
     }
   }
@@ -1065,7 +1083,7 @@ export function generateCity(seed: number = CITY.seed): CityLayout {
   if (best) {
     best.glen = true;
     // Glen's house: no awning and nothing in front of the door. The climb route is a small crate staircase on the SIDE wall
-    // (0.9 m, 1.8 m, 2.6 m: same tops as the old ac / awning route, so the roof stays reachable).
+    // (0.9 m, 1.8 m, 2.6 m above base: same tops as the old ac / awning route, so the roof stays reachable).
     {
       const [gfx, gfz] = FACE_VEC[best.face];
       const ux = -gfz;
@@ -1076,7 +1094,7 @@ export function generateCity(seed: number = CITY.seed): CityLayout {
         const off = 1.7 - i * 1.15;
         const x = r2(best.x + ux * t + gfx * off);
         const z = r2(best.z + uz * t + gfz * off);
-        return { id: `${best.id}:step${i}`, type: 'crate' as const, x, z, w: 1.0, d: 1.0, top, n: i + 1 };
+        return { id: `${best.id}:step${i}`, type: 'crate' as const, x, z, w: 1.0, d: 1.0, top: r2(best.base + top), n: i + 1 };
       });
     }
     best.wallColor = 0xffc36b;
@@ -1094,33 +1112,40 @@ export function generateCity(seed: number = CITY.seed): CityLayout {
   g.L.trees = g.L.trees.filter((t) => !onOldPath(t.x, t.z) && !inBuilding(t.x, t.z, 1.2) && !onRoad(t.x, t.z) && !inPond(t.x, t.z) && (t.base > 0 || !onHillSlope(t.x, t.z) || !t.solid));
   g.L.lamps = g.L.lamps.filter((l) => !inBuilding(l.x, l.z, 0.8) && !onRoad(l.x, l.z) && !inPond(l.x, l.z));
   g.L.benches = g.L.benches.filter((b) => !inBuilding(b.x, b.z, 1.5) && !inPond(b.x, b.z));
-  // Trees that stand on a hill slope have their base there (no floating trunks).
-  for (const t of g.L.trees) if (t.base === 0) for (const h of g.L.hills) { const r = Math.hypot(t.x - h.x, t.z - h.z); if (r < h.rBottom) t.base = r2(hillY(h, r)); }
-  for (const t of g.L.trees) if (t.base > 0) t.solid = false;
+  // Ground every tree on the undulating terrain (and on Bukit Lab's slope where higher); hill-slope trees stay soft.
+  for (const t of g.L.trees) {
+    let onHill = t.base > 0;
+    const gy = r2(groundY(t.x, t.z));
+    if (t.base === 0) t.base = gy;
+    for (const h of g.L.hills) {
+      const r = Math.hypot(t.x - h.x, t.z - h.z);
+      if (r < h.rBottom) {
+        const hy = r2(hillY(h, r));
+        if (hy > t.base) {
+          t.base = hy;
+          onHill = true;
+        }
+      }
+    }
+    if (onHill) t.solid = false;
+  }
+  // Fences follow the terrain as well as Bukit Lab's slope.
+  for (const f of g.L.fences) {
+    f.base0 = r2(Math.max(f.base0, groundY(f.x0, f.z0)));
+    f.base1 = r2(Math.max(f.base1, groundY(f.x1, f.z1)));
+  }
   g.softenNearGated();
-  // Colliders.
-  g.L.solids.push({ id: 'ground', shape: 'box', c: [0, -0.5, 0], s: [CITY.half * 2 + 120, 1, CITY.half * 2 + 120], global: true, chunk: 0 });
+  // Colliders: full island Rapier heightfield for the ground (matches CityTerrain.ts & IslandScenery.ts).
+  g.L.solids.push({ id: 'ground', shape: 'heightfield', c: [0, 0, 0], s: [TERRAIN_SIZE, 1, TERRAIN_SIZE], global: true, chunk: 0 });
   for (const b of g.L.buildings) g.solidsFor(b);
   g.propSolids();
   g.chapter1();
-  // Boundary hills (outside the play area, so not in the reach data): a steep ring the soft push never lets you reach.
-  const ring = CITY.half + 14;
-  for (let t = -ring; t <= ring; t += 26) {
-    for (const [x, z] of [[t, -ring], [t, ring], [-ring, t], [ring, t]] as const) {
-      const id = `edgeHill${g.L.hills.length}`;
-      const hh = { id, x, z, rBottom: 20, rTop: 20 * HILL_TOP, h: 22 + ((Math.abs(t) * 7) % 9) };
-      g.L.hills.push(hh);
-      const pts: number[] = [];
-      hillHull(hh, pts);
-      g.L.solids.push({ id, shape: 'hull', c: [x, hh.h / 2, z], s: [40, hh.h, 40], hull: pts, global: true, chunk: 0 });
-    }
-  }
   // Package D3 content (last: it avoids every collider made above).
   g.L.places = generatePlaces(g.L, { chunkIndex, districtAt, cellZone, flyHeight: CITY.flyHeight });
   return g.L;
 }
 
-/** Hills inside the play area (the boundary ring is generated too, after these). */
+/** Hills inside the play area (edgeHill domes were replaced by the island coastline & sculpted mountains). */
 export function isEdgeHill(h: CityHill): boolean {
   return h.id.startsWith('edgeHill');
 }
@@ -1132,6 +1157,29 @@ export const CITY_LAYOUT: CityLayout = generateCity();
 function reachData(L: CityLayout): LevelReachData {
   const footholds: Foothold[] = [];
   for (const s of L.solids) if (s.foothold) footholds.push(s.foothold);
+  // Walkable rolling terrain pads under elevated buildings and climbable trees so `check:reach` models walking up the heightfield.
+  for (const b of L.buildings) {
+    if (b.base <= 0.05 || b.kind === 'oldBarongsai') continue;
+    const padW = (b.kind === 'tower' ? 12 : b.w) + 8;
+    const padD = (b.kind === 'tower' ? 12 : b.d) + 8;
+    footholds.push({
+      id: `${b.id}:terrain`,
+      kind: 'other',
+      center: [b.x, b.base / 2, b.z],
+      size: [padW, b.base, padD],
+      ramp: true,
+    });
+  }
+  L.trees.forEach((t, i) => {
+    if (!t.solid || t.kind !== 'round' || t.far || t.base <= 0.05) return;
+    footholds.push({
+      id: `tree${i}:terrain`,
+      kind: 'other',
+      center: [t.x, t.base / 2, t.z],
+      size: [3.2, t.base, 3.2],
+      ramp: true,
+    });
+  });
   const buildings: Building[] = L.buildings.map((b) => ({ id: b.id, class: b.cls, roofIds: [b.roofId], wall: b.wall, level: b.level }));
   return { id: 'kota', starts: ['ground'], footholds, buildings, coins: L.places.reachCoins, gates: [], greenLinks: L.greenLinks, compact: true };
 }
