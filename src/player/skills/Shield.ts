@@ -14,28 +14,57 @@ export const ShieldConfig = {
   popOut: 0.12,
 } as const;
 
-/** Full translucent sphere, brightest along its silhouette. */
-function buildDomeGeometry(): THREE.BufferGeometry {
-  const geo = new THREE.SphereGeometry(1, 28, 16);
-  const pos = geo.attributes.position;
-  const col = new Float32Array(pos.count * 4);
-  for (let i = 0; i < pos.count; i++) {
-    const z = pos.getZ(i);
-    const rim = Math.pow(1 - Math.abs(z), 1.6);
-    const y = pos.getY(i);
-    const sheen = Math.max(0, y) * 0.12;
-    const a = 0.3 + 0.55 * rim + sheen;
-    col[i * 4] = 0.12 + 0.12 * rim;
-    col[i * 4 + 1] = 0.52 + 0.25 * rim;
-    col[i * 4 + 2] = 1;
-    col[i * 4 + 3] = Math.min(0.72, a * 0.7);
-  }
-  geo.setAttribute('color', new THREE.BufferAttribute(col, 4));
-  return geo;
+const SHIELD_VERT = /* glsl */ `
+varying vec3 vLocal;
+varying vec3 vNorm;
+varying vec3 vView;
+void main() {
+  vLocal = position;
+  vNorm = normalize(normalMatrix * normal);
+  vec4 mv = modelViewMatrix * vec4(position, 1.0);
+  vView = normalize(-mv.xyz);
+  gl_Position = projectionMatrix * mv;
+}`;
+
+const SHIELD_FRAG = /* glsl */ `
+uniform float uTime;
+uniform float uFlash;
+uniform float uOpacity;
+varying vec3 vLocal;
+varying vec3 vNorm;
+varying vec3 vView;
+
+// Lightweight procedural hexagonal distance (0 at hex edge, >0 inside cell).
+float hexEdge(vec2 p) {
+  p.x *= 1.1547;
+  p.y += mod(floor(p.x), 2.0) * 0.5;
+  vec2 f = abs(fract(p) - 0.5);
+  return abs(max(f.x * 1.5 + f.y, f.y * 2.0) - 1.0);
 }
 
+void main() {
+  float ndv = abs(dot(normalize(vNorm), normalize(vView)));
+  float fresnel = pow(1.0 - ndv, 2.2);
+
+  // Spherical UV for crisp hex honeycomb across the dome.
+  float ang = atan(vLocal.z, vLocal.x);
+  vec2 uv = vec2(ang * 2.8, vLocal.y * 4.5);
+  float edge = 1.0 - smoothstep(0.02, 0.14, hexEdge(uv));
+
+  // Upward holographic scan band + impact shockwave pulse.
+  float scan = smoothstep(0.75, 1.0, sin(vLocal.y * 5.0 - uTime * 4.5));
+  float ripple = uFlash * (0.55 + 0.45 * sin(vLocal.y * 18.0 - uTime * 28.0));
+
+  vec3 baseCol = mix(vec3(0.08, 0.58, 1.0), vec3(0.45, 0.94, 1.0), fresnel * 0.75 + edge * 0.35);
+  vec3 col = baseCol + vec3(0.55, 0.95, 1.0) * (edge * 0.42 + scan * 0.25);
+  col = mix(col, vec3(1.0, 0.92, 0.48), clamp(ripple * 0.75, 0.0, 1.0));
+
+  float alpha = (0.14 + fresnel * 0.66 + edge * 0.20 + scan * 0.12 + ripple * 0.35) * uOpacity;
+  gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
+}`;
+
 /**
- * Perisai cahaya: one press raises a blue sphere around Superglen for three seconds.
+ * Perisai cahaya: one press raises a holographic hex-energy dome around Superglen for three seconds.
  * While raised: 60% speed, no laser, and incoming projectiles bounce back from every direction.
  *
  * Events: player.skills 'shieldUp' / 'shieldDown' / 'shieldBlock'. State: player.skills.shield.up.
@@ -43,7 +72,7 @@ function buildDomeGeometry(): THREE.BufferGeometry {
 export class Shield {
   private readonly group = new THREE.Group();
   private readonly dome: THREE.Mesh;
-  private readonly mat: THREE.MeshBasicMaterial;
+  private readonly mat: THREE.ShaderMaterial;
   private upTime = 0;
   /** Visual animation clocks: 0..1 pop progress. */
   private pop = 0;
@@ -57,15 +86,21 @@ export class Shield {
     private readonly player: Player,
     private readonly input: Input,
   ) {
-    this.mat = new THREE.MeshBasicMaterial({
-      vertexColors: true,
+    this.mat = new THREE.ShaderMaterial({
+      vertexShader: SHIELD_VERT,
+      fragmentShader: SHIELD_FRAG,
+      uniforms: {
+        uTime: { value: 0 },
+        uFlash: { value: 0 },
+        uOpacity: { value: 0 },
+      },
       transparent: true,
-      opacity: 1,
+      blending: THREE.AdditiveBlending,
       side: THREE.DoubleSide,
       depthWrite: false,
       fog: false,
     });
-    this.dome = new THREE.Mesh(buildDomeGeometry(), this.mat);
+    this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), this.mat);
     this.dome.renderOrder = 4;
     this.dome.frustumCulled = false;
     this.group.add(this.dome);
@@ -111,16 +146,15 @@ export class Shield {
     st.x = p.x + Math.sin(yaw) * ShieldConfig.forward;
     st.y = p.y;
     st.z = p.z + Math.cos(yaw) * ShieldConfig.forward;
-
   }
 
-  /** Per rendered frame: follow the interpolated body, pop-in/out animation, shimmer. */
+  /** Per rendered frame: follow the interpolated body, pop-in/out animation, hex-energy shimmer & block flash. */
   update(dt: number): void {
     const st = this.player.skills.shield;
     const blocks = this.player.skills.stats.shieldBlocks;
     if (blocks !== this.lastBlocks) {
       this.lastBlocks = blocks;
-      this.flash = 1; // a ball just bounced: brighten the dome for a moment
+      this.flash = 1; // a shot just bounced: gold-cyan shockwave ripple across the dome
     }
     const target = st.up ? 1 : 0;
     const rate = st.up ? 1 / ShieldConfig.popIn : 1 / ShieldConfig.popOut;
@@ -128,17 +162,19 @@ export class Shield {
     this.group.visible = this.warming || this.pop > 0.001;
     if (this.pop <= 0.001) return;
     this.t += dt;
-    this.flash = Math.max(0, this.flash - dt * 4);
+    this.flash = Math.max(0, this.flash - dt * 3.2);
     const v = this.player.visualPosition;
     const yaw = this.player.object.rotation.y;
     this.group.position.set(v.x + Math.sin(yaw) * ShieldConfig.forward, v.y, v.z + Math.cos(yaw) * ShieldConfig.forward);
-    this.group.rotation.y = yaw;
+    this.group.rotation.y = yaw + this.t * 0.35;
     // easeOutBack on the way in, plain shrink on the way out.
     const x = this.pop;
     const s = st.up ? 1 + 2.2 * Math.pow(x - 1, 3) + 1.2 * Math.pow(x - 1, 2) : x;
     const r = ShieldConfig.radius;
     this.group.scale.set(r * s, r * s * 0.95, r * s);
-    this.mat.opacity = Math.min(1, (0.88 + 0.12 * Math.sin(this.t * 9) + this.flash * 0.4) * Math.min(1, this.pop * 1.5));
+    this.mat.uniforms.uTime.value = this.t;
+    this.mat.uniforms.uFlash.value = this.flash;
+    this.mat.uniforms.uOpacity.value = Math.min(1, (0.9 + 0.1 * Math.sin(this.t * 8)) * Math.min(1, this.pop * 1.5));
   }
 
   warm(on: boolean): void {
