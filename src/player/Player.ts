@@ -227,6 +227,10 @@ export class Player {
   private auraLevel = 0;
   private squash = 0;
   private squashVel = 0;
+  /** Smooth procedural turn banking (roll) and sprint forward lean (pitch) for lively modern platformer game feel. */
+  private turnBank = 0;
+  private runLean = 0;
+  private lastVisualYaw = Math.PI;
   /** 0..1 sitting/crouching look (the story lowers the body for the lunch scene). Visual only. */
   crouch = 0;
   private pop = 0;
@@ -1268,18 +1272,31 @@ export class Player {
         this.bodyMat.emissiveIntensity = 1;
       }
     }
-    const sy = (1 + this.squash) * (1 - 0.32 * this.crouch);
-    const sxz = (1 - this.squash * 0.5) * (1 + 0.1 * this.crouch);
+    const isFly = this.flight.isFlying || this.extFlying;
+    const airStretch = !this.grounded && !isFly && this.extSwim < 0.1 ? Math.max(-0.04, Math.min(0.08, this.verticalVelocity * 0.008)) : 0;
+    const sy = (1 + this.squash + airStretch) * (1 - 0.32 * this.crouch);
+    const sxz = (1 - (this.squash + airStretch) * 0.5) * (1 + 0.1 * this.crouch);
     this.squashGroup.scale.set(sxz, sy, sxz);
     this.object.scale.setScalar(1 + this.pop);
 
     // Flight visuals: flames, trail, lean and hover bob (the spin flip shares the same group).
     const F = this.flight;
-    const isFly = F.isFlying || this.extFlying;
     F.updateVisual(dt, this.visualPosition, this.velocity.x, this.velocity.z, this.object.rotation.y, this.verticalVelocity);
+    const hSpeed = Math.hypot(this.velocity.x, this.velocity.z);
     if (dt > 0) {
+      const yawNow = this.object.rotation.y;
+      const dYaw = angleDelta(this.lastVisualYaw, yawNow) / Math.max(dt, 1 / 120);
+      this.lastVisualYaw = yawNow;
+      const canLean = !this.externalDrive && !isFly && !this.mantle.active && this.extSwim < 0.1;
+      const spdFrac = Math.min(1, hSpeed / 5.5);
+      const bankTarget = canLean && hSpeed > 1.2 ? THREE.MathUtils.clamp(-dYaw * 0.045 * spdFrac, -0.22, 0.22) : 0;
+      const leanTarget = canLean && this.grounded && hSpeed > 1.8 && !this.ride ? 0.085 * spdFrac : 0;
+      const kTilt = 1 - Math.exp(-Math.min(dt, 0.05) * 10);
+      this.turnBank += (bankTarget - this.turnBank) * kTilt;
+      this.runLean += (leanTarget - this.runLean) * kTilt;
+
       const fs = this.figState;
-      fs.speed = Math.hypot(this.velocity.x, this.velocity.z);
+      fs.speed = hSpeed;
       fs.airborne = !this.grounded;
       fs.vy = this.verticalVelocity;
       fs.flying = isFly;
@@ -1299,7 +1316,7 @@ export class Player {
       }
     }
     const extPitch = (this.extFlying ? 0.56 : 0) + this.extSwim * (1.42 + 0.42 * this.extDive);
-    this.spinGroup.rotation.set(this.spinAngle + F.tiltX + extPitch, this.extRoll * this.extSwim, F.tiltZ + this.extTiltZ);
+    this.spinGroup.rotation.set(this.spinAngle + F.tiltX + extPitch + this.runLean, this.extRoll * this.extSwim, F.tiltZ + this.extTiltZ + this.turnBank);
     this.spinGroup.position.y = CENTER_TO_FEET + F.bob + this.rideLift;
 
     // Blob shadow on the ground below: shrinks and fades with height.
@@ -1360,6 +1377,9 @@ export class Player {
     this.squash = 0;
     this.headBouncePending = false;
     this.squashVel = 0;
+    this.turnBank = 0;
+    this.runLean = 0;
+    this.lastVisualYaw = this.facing;
     this.crouch = 0;
     this.peakFeetY = y - CENTER_TO_FEET;
   }
