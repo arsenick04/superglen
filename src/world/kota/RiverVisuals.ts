@@ -43,35 +43,71 @@ uniform vec3 uSunDir;
 varying vec3 vWorld;
 varying vec2 vFlowUv;
 
+float hash21(vec2 p) {
+  p = fract(p * vec2(123.34, 456.21));
+  p += dot(p, p + 45.32);
+  return fract(p.x * p.y);
+}
+
+float vnoise(vec2 p) {
+  vec2 i = floor(p);
+  vec2 f = fract(p);
+  vec2 u = f * f * (3.0 - 2.0 * f);
+  float a = hash21(i);
+  float b = hash21(i + vec2(1.0, 0.0));
+  float c = hash21(i + vec2(0.0, 1.0));
+  float d = hash21(i + vec2(1.0, 1.0));
+  return mix(mix(a, b, u.x), mix(c, d, u.x), u.y);
+}
+
+float flowFbm(vec2 p) {
+  float v = 0.0;
+  float a = 0.55;
+  for (int i = 0; i < 3; i++) {
+    v += a * vnoise(p);
+    p = p * vec2(2.05, 1.92) + vec2(13.7, 7.3);
+    a *= 0.48;
+  }
+  return v;
+}
+
 void main() {
   float across = abs(vFlowUv.x * 2.0 - 1.0); // 0 center -> 1 bank edge
-  float bankT = smoothstep(0.32, 0.96, across);
+  float bankT = smoothstep(0.28, 0.96, across);
   vec3 water = mix(uCenter, uShallow, bankT);
 
-  // Flowing downstream ripples & sunlit caustic streaks.
-  float flow = vFlowUv.y * 0.42 - uTime * 1.85;
-  float r1 = sin(flow * 2.3 + sin(vFlowUv.x * 9.0 + uTime * 0.9) * 1.1);
-  float r2 = cos(flow * 3.7 - vFlowUv.x * 13.0 + uTime * 0.6);
-  float ripple = (r1 + r2) * 0.5;
-  water += vec3(0.045, 0.075, 0.085) * ripple;
+  // Smooth elongated downstream flow coordinates (stretched 6x along the stream -> silky streaks, ZERO polka-dots!).
+  float t = uTime;
+  vec2 stA = vec2(vFlowUv.x * 5.2, vFlowUv.y * 0.11 - t * 0.52);
+  vec2 stB = vec2(vFlowUv.x * 8.4 + 2.1, vFlowUv.y * 0.16 - t * 0.78);
+  float warp = (vnoise(vec2(vFlowUv.x * 3.0, vFlowUv.y * 0.08 - t * 0.25)) - 0.5) * 0.85;
+  float n1 = flowFbm(stA + vec2(warp, 0.0));
+  float n2 = flowFbm(stB - vec2(warp * 0.6, 0.0));
 
-  // Bright caustic shimmer ribbon near center current.
-  float caustic = smoothstep(0.55, 0.95, sin(flow * 4.5 + vFlowUv.x * 11.0) * cos(flow * 2.9 - vFlowUv.x * 7.5));
-  water += vec3(0.14, 0.22, 0.24) * caustic * (1.0 - bankT * 0.6);
+  // Soft silky current color variation (flowing longitudinal ribbons).
+  float current = (n1 * 0.6 + n2 * 0.4) - 0.5;
+  water += vec3(0.055, 0.105, 0.115) * current;
 
-  // Specular sun sparkle on moving current.
+  // Crisp stylized anime/cartoon elongated water-flow highlights drifting smoothly downstream!
+  float streak = smoothstep(0.64, 0.84, n1) * (1.0 - bankT * 0.55);
+  float fineLine = smoothstep(0.70, 0.88, n2) * (1.0 - bankT * 0.35);
+  water += vec3(0.16, 0.28, 0.30) * streak * 0.55;
+  water = mix(water, vec3(0.86, 0.98, 1.0), fineLine * 0.34);
+
+  // Soft sunlit specular glints along the silky current crests.
   vec3 V = normalize(cameraPosition - vWorld);
-  vec3 N = normalize(vec3(r1 * 0.1, 1.0, r2 * 0.1));
+  vec3 N = normalize(vec3((n1 - 0.5) * 0.22, 1.0, (n2 - 0.5) * 0.16));
   vec3 H = normalize(V + normalize(uSunDir));
-  float spec = pow(max(dot(N, H), 0.0), 38.0);
-  water += vec3(1.0, 0.97, 0.86) * spec * 0.58;
+  float spec = pow(max(dot(N, H), 0.0), 42.0);
+  water += vec3(1.0, 0.97, 0.88) * spec * 0.52;
 
-  // Soft white foam hugging both banks & lively current streaks.
-  float edgeFoam = smoothstep(0.76, 0.98, across) * (0.55 + 0.45 * sin(flow * 3.1 + vWorld.x * 0.5));
-  water = mix(water, vec3(0.94, 0.99, 1.0), edgeFoam * 0.58);
+  // Delicate organic white foam hugging both riverbanks.
+  float foamNoise = vnoise(vec2(vFlowUv.x * 6.0, vFlowUv.y * 0.28 - t * 0.65));
+  float edgeFoam = smoothstep(0.78, 0.98, across + (foamNoise - 0.5) * 0.14);
+  water = mix(water, vec3(0.95, 0.99, 1.0), edgeFoam * 0.56);
 
-  // Semi-transparent near banks so sandy pebble riverbed shows through!
-  float alpha = mix(0.84, 0.66, bankT);
+  // Semi-transparent near banks so sandy pebble riverbed shows through naturally!
+  float alpha = mix(0.86, 0.68, bankT);
   gl_FragColor = vec4(water, alpha);
 }
 `;

@@ -229,7 +229,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
 
   // Distinct Hospital Ambulance parked cleanly beside Rumah Sakit (front-right emergency bay) so RS feels unmistakable vs Bank!
   if (hospBld) {
-    const ax = hospBld.x + 12.2;
+    const ax = hospBld.x + 12.8;
     const az = hospBld.z - 4.5;
     const ay = groundY(ax, az);
     pushGeo(lit, box1, 0xffffff, ax, ay + 0.95, az, 1.85, 1.3, 3.6);
@@ -304,15 +304,15 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     pushGeo(lit, cyl1, 0xf8fafc, fx, fy + 4.4, fz, 0.1, 8.2, 0.1);
     pushGeo(lit, box1, 0xe8453c, fx + 0.85, fy + 7.95, fz, 1.65, 0.52, 0.08); // Merah
     pushGeo(lit, box1, 0xffffff, fx + 0.85, fy + 7.43, fz, 1.65, 0.52, 0.08); // Putih
-    // Welcoming Blue-and-White School Gate pillars framing the calm campus entrance
-    const gx = schoolBld.x;
-    const gz = -58.5;
+    // Welcoming Blue-and-White School Gate pillars framing the ACTUAL campus entrance street (x = 0, z = -60.5)!
+    const gx = 0;
+    const gz = -60.5;
     const gy = groundY(gx, gz);
     for (const sd of [-1, 1]) {
-      pushGeo(lit, box1, 0xf5f8fc, gx + sd * 6.5, gy + 1.85, gz, 0.82, 3.7, 0.82);
-      pushGeo(lit, box1, 0x2f7fd1, gx + sd * 6.5, gy + 3.85, gz, 1.0, 0.34, 1.0);
+      pushGeo(lit, box1, 0xf5f8fc, gx + sd * 5.6, gy + 1.85, gz, 0.82, 3.7, 0.82);
+      pushGeo(lit, box1, 0x2f7fd1, gx + sd * 5.6, gy + 3.85, gz, 1.0, 0.34, 1.0);
     }
-    pushGeo(lit, box1, 0x2f7fd1, gx, gy + 3.65, gz, 13.6, 0.45, 0.45);
+    pushGeo(lit, box1, 0x2f7fd1, gx, gy + 3.65, gz, 11.8, 0.45, 0.45);
 
     // Crisp high-resolution CanvasTexture signboard: "LITTLE AVERY SCHOOL"
     const cvs = document.createElement('canvas');
@@ -346,11 +346,11 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     signTex.anisotropy = 4;
     const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.42, metalness: 0.05 });
     const backMat = new THREE.MeshStandardMaterial({ color: 0x1a5ca8, roughness: 0.55 });
-    // 1) Main building facade signboard placed directly over the school's built-in blue eye-level entrance marquee!
-    const bSignGeo = new THREE.BoxGeometry(7.2, 1.12, 0.16);
+    // 1) Main building facade signboard covering 100% of the school's built-in blue eye-level entrance marquee!
+    const bSignGeo = new THREE.BoxGeometry(9.2, 1.32, 0.22);
     const bSignMesh = new THREE.Mesh(bSignGeo, [backMat, backMat, backMat, backMat, signMat, backMat]);
     bSignMesh.name = 'little-avery-school-facade-sign';
-    bSignMesh.position.set(schoolBld.x - 1.35, schoolBld.base + 3.95, schoolBld.z + schoolBld.d / 2 + 0.36);
+    bSignMesh.position.set(schoolBld.x - 2.0, schoolBld.base + 3.98, schoolBld.z + schoolBld.d / 2 + 0.38);
     ctx.root.add(bSignMesh);
     // 2) Double-sided campus gate banner right over the welcoming blue-and-white School Gate!
     const gSignGeo = new THREE.BoxGeometry(8.0, 1.15, 0.22);

@@ -869,6 +869,8 @@ function drawProps(B: Builder, L: CityLayout): void {
   const PINES = KENNEY_PINE.map(([n, h]) => [cityModels.template(n), h] as const).filter(([id]) => id >= 0);
   const lampK = cityModels.template('road_light-curved');
   for (const t of L.trees) {
+    // Keep Little Avery School front entrance & signboard view unobstructed from sidewalk trees!
+    if (!t.solid && Math.abs(t.x + 24) < 8 && t.z > -101 && t.z < -96.5) continue;
     const ch = B.at(t.x, t.z);
     const s = t.s;
     const hv = hsh(t.x, t.z, 2);
@@ -1164,7 +1166,7 @@ function scatterGreen(B: Builder, L: CityLayout): void {
           if (Math.abs(tx) < 32 && Math.abs(tz) < 32) continue; // keep Alun-Alun central sightlines open
           if (Math.abs(tx - 78) < 4.5 && tz > -64 && tz < -40) continue; // keep Chapter 1 path opening clear
           if (islandCoastDist(tx, tz) > -26 && mountainRimWeight(tx, tz) < 0.24) continue; // let Coconut Palms frame the beaches!
-          if (onRoad(tx, tz, 1.2) || onHill(tx, tz)) continue;
+          if (onRoad(tx, tz, 1.2) || onHill(tx, tz) || inRiverChannel(tx, tz, 2.8) || onRiverBridge(tx, tz, 4.2) || inUnderpass(tx, tz, 4.2)) continue;
           const tallH = 7.8 + hsh(tx, tz, 41) * 3.4;
           green('tree_a', tx, tz, tallH, 42, TALL_LEAF_TINT, false, undefined, 0.78);
         }
@@ -1447,10 +1449,10 @@ function drawGround(B: Builder, L: CityLayout): void {
           if (o === r) continue;
           const oAlongX = o.x1 - o.x0 > o.z1 - o.z0;
           if (oAlongX === alongX) continue;
-          const oh = (o.main ? CITY.main.road : CITY.local.road) + 0.7;
+          const oh = (o.main ? CITY.main.road : CITY.local.road) + seg * 0.5 + 0.25;
           const ocx = (o.x0 + o.x1) / 2;
           const ocz = (o.z0 + o.z1) / 2;
-          const pad = !o.main ? joinExt + 0.8 : 0;
+          const pad = !o.main ? joinExt + seg * 0.5 : seg * 0.5;
           if (
             oAlongX
               ? Math.abs(z - ocz) < oh && x > o.x0 - pad && x < o.x1 + pad
