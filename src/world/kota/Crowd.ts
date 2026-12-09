@@ -215,7 +215,7 @@ export class CrowdModels {
     for (let g = 0; g < 2; g++) {
       const first = meshes.get(VARIANTS.find((v) => v.gender === g)!.name);
       if (!first) throw new Error('residents.glb: missing variant');
-      bakes.push(this.bake(gltf, first.skeleton, g === 0 ? 'm_' : 'f_', speeds));
+      bakes.push(this.bake(gltf, first, g === 0 ? 'm_' : 'f_', speeds));
     }
     for (const v of VARIANTS) {
       const mesh = meshes.get(v.name);
@@ -236,7 +236,8 @@ export class CrowdModels {
   }
 
   /** Bake all clips of one skeleton: row = clip frame, three texels per bone (the first three rows of its skin matrix). */
-  bake(gltf: { animations: THREE.AnimationClip[]; scene: THREE.Group }, sk: THREE.Skeleton, pfx: string, speeds: Record<string, number>): GenderBake {
+  bake(gltf: { animations: THREE.AnimationClip[]; scene: THREE.Group }, repMesh: THREE.SkinnedMesh, pfx: string, speeds: Record<string, number>): GenderBake {
+    const sk = repMesh.skeleton;
     const bones = sk.bones;
     const bindP = bones.map((b) => b.position.clone());
     const bindQ = bones.map((b) => b.quaternion.clone());
@@ -292,6 +293,43 @@ export class CrowdModels {
     const data = new Float32Array(width * rows * 4);
     const scene = gltf.scene;
     const m = new THREE.Matrix4();
+    // Pre-collect the lowest-body vertices (feet/shoes) so we can measure exact skinned foot-sole Y per clip and keep feet cleanly on the sidewalk.
+    const posAttr = repMesh.geometry.getAttribute('position');
+    const jntAttr = repMesh.geometry.getAttribute('skinIndex');
+    const wgtAttr = repMesh.geometry.getAttribute('skinWeight');
+    const footVerts: number[] = [];
+    if (posAttr && jntAttr && wgtAttr) {
+      let minRestY = Infinity;
+      for (let i = 0; i < posAttr.count; i++) {
+        const y = posAttr.getY(i);
+        if (y < minRestY) minRestY = y;
+      }
+      for (let i = 0; i < posAttr.count; i++) {
+        if (posAttr.getY(i) <= minRestY + 0.25) footVerts.push(i);
+      }
+    }
+    const rowMinFootY = (row: number): number => {
+      if (footVerts.length === 0) return 0;
+      let minY = Infinity;
+      for (let fi = 0; fi < footVerts.length; fi++) {
+        const vi = footVerts[fi];
+        const px = posAttr.getX(vi), py = posAttr.getY(vi), pz = posAttr.getZ(vi);
+        let r1x = 0, r1y = 0, r1z = 0, r1w = 0;
+        for (let k = 0; k < 4; k++) {
+          const w = k === 0 ? wgtAttr.getX(vi) : k === 1 ? wgtAttr.getY(vi) : k === 2 ? wgtAttr.getZ(vi) : wgtAttr.getW(vi);
+          if (w <= 0) continue;
+          const j = Math.round(k === 0 ? jntAttr.getX(vi) : k === 1 ? jntAttr.getY(vi) : k === 2 ? jntAttr.getZ(vi) : jntAttr.getW(vi));
+          const o = (row * width + j * 3 + 1) * 4;
+          r1x += data[o] * w;
+          r1y += data[o + 1] * w;
+          r1z += data[o + 2] * w;
+          r1w += data[o + 3] * w;
+        }
+        const sy = r1x * px + r1y * py + r1z * pz + r1w;
+        if (sy < minY) minY = sy;
+      }
+      return minY;
+    };
     const writeRow = (row: number, dy: number, dz: number): void => {
       for (let b = 0; b < bones.length; b++) {
         m.multiplyMatrices(bones[b].matrixWorld, sk.boneInverses[b]);
@@ -321,11 +359,25 @@ export class CrowdModels {
       }
       scene.updateMatrixWorld(true);
     };
+    // Sidewalk top sits at ~0.02 m: lift each clip uniformly by the exact lowest foot-sole vertex so shoes never clip into the ground.
+    const GROUND_Y = 0.025;
     clips.forEach((c, ci) => {
       if (!c) return;
+      let clipMinY = Infinity;
       for (let f = 0; f < frames[ci]; f++) {
         setFrame(c, f);
         writeRow(row0[ci] + f, 0, 0);
+        const my = rowMinFootY(row0[ci] + f);
+        if (my < clipMinY) clipMinY = my;
+      }
+      if (Number.isFinite(clipMinY)) {
+        const lift = GROUND_Y - clipMinY;
+        for (let f = 0; f < frames[ci]; f++) {
+          const row = row0[ci] + f;
+          for (let b = 0; b < bones.length; b++) {
+            data[(row * width + b * 3 + 1) * 4 + 3] += lift;
+          }
+        }
       }
     });
     // Riding pose: idle frame 0, then aim bones (their local +Y runs along the limb) in model space (+Z forward, +X left).

@@ -231,12 +231,12 @@ export class KotaLevel implements Level {
     // Bright morning: sky, a long fog (the far layer is cheap), one shadow-casting sun that follows the player.
     scene.userData.cityDaylight = true;
     ctx.onDispose(() => { delete scene.userData.cityDaylight; });
-    const sky = 0x9fd8ff;
+    const sky = 0x5ab8ff;
     scene.background = new THREE.Color(sky);
     // Physical fog distances keep the same colour on touch and desktop; draw distance can still follow the preset.
     // Start the atmospheric perspective before the skyline: distant blocks
     // recede while the player and nearby NPCs remain crisp.
-    scene.fog = new THREE.Fog(0xccebff, 105 * Quality.fogScale, 275 * Quality.fogScale);
+    scene.fog = new THREE.Fog(0x96d4ff, 125 * Quality.fogScale, 305 * Quality.fogScale);
     const hemi = new THREE.HemisphereLight(0xd9efff, 0xe2d6ae, 1.18);
     this.hemi = hemi;
     root.add(hemi);
@@ -248,7 +248,7 @@ export class KotaLevel implements Level {
       hemi.groundColor.setHex(0xe3d7b0); // warm bounce light from the ground
       this.sun.intensity = 2.35;
       this.sun.color.setHex(0xfff0d4);
-      (scene.fog as THREE.Fog).color.setHex(0xccebff);
+      (scene.fog as THREE.Fog).color.setHex(0x96d4ff);
     });
     this.atmo = new WorldAtmosphere(ctx, 'kota', { fountains: CITY_LAYOUT.ponds });
     const tod = new URLSearchParams(window.location.search).get('tod'); // debug: ?tod=night|sunset
