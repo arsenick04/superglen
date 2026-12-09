@@ -57,10 +57,10 @@ const STONE = 0xe8d9b5;
  * FLAT_BIAS_UNITS per level (each level is its own mesh/material, see ChunkStreamer), so ground tints, plazas, sidewalks, asphalt and
  * markings never z-fight at any distance, without lifting them off the collider.
  */
-const FLAT_STEP = 0.004;
-const FLAT_Y0 = 0.008;
+const FLAT_STEP = 0.008;
+const FLAT_Y0 = 0.036;
 /** Depth bias per flat level (polygonOffset units; the real layering, the small height steps only keep planes apart). */
-export const FLAT_BIAS_UNITS = 3;
+export const FLAT_BIAS_UNITS = 4;
 /** Height of the dirt path quads above the collider surface (just over the z-fight tolerance of the ground layers, under the 2 cm target). */
 const PATH_LIFT = 0.016;
 const FLAT_CLASS: Record<GroundKind, number> = { grass: 1, field: 2, flowers: 3, sand: 4, dirt: 5, plaza: 6, paving: 7, water: 8 };
@@ -475,8 +475,8 @@ function drawBody(B: Builder, b: CityBuilding): void {
     edge(B, b.x, b.z, b.w, b.d, top);
   }
   if (b.kind === 'tower' || b.abandoned) return;
-  // Brick plinth round the foot of the wall (a ring of 4 thin slabs would be 40 triangles: one slightly larger box is 10).
-  B.ch.deco.boxNB([b.w + 0.1, 0.55, b.d + 0.1], [b.x, b.base + 0.275, b.z], 0xffffff, undefined, T.brick);
+  // Clean neutral stone base trim (subtle, never mismatched red brick).
+  B.ch.deco.boxNB([b.w + 0.04, 0.28, b.d + 0.04], [b.x, b.base + 0.14, b.z], 0xdcd5c6);
   // Downpipe at the facade's right corner.
   B.ch.deco.boxNB(fs(b, 0.09, 0.09, b.wall - 0.3), fp(b, facadeLen(b) / 2 - 0.12, 0.05, b.base + (b.wall - 0.3) / 2 + 0.15), 0x9aa5b1);
 }
@@ -1130,7 +1130,7 @@ function scatterGreen(B: Builder, L: CityLayout): void {
         const r = hsh(jx, jz, 5);
         if (nature) {
           if (g.kind === 'flowers') green('flowerbed', jx, jz, 0.95, 6);
-          else if (r < 0.13 && !onRoad(jx, jz, 2.4) && !onHill(jx, jz) && !(Math.abs(jx) < 30 && Math.abs(jz) < 30)) {
+          else if (r < 0.13 && !onRoad(jx, jz, 2.4) && !onHill(jx, jz) && !(Math.abs(jx) < 30 && Math.abs(jz) < 30) && !(islandCoastDist(jx, jz) > -26 && mountainRimWeight(jx, jz) < 0.24)) {
             // Tall leafy shade trees (Bandung vibe: 7.5..11.2 m graceful canopy towering above rooftops!).
             const tallH = 7.5 + hsh(jx, jz, 31) * 3.7;
             const kind: NatureId = jz < -55 && hsh(jx, jz, 32) < 0.45 ? 'pine_a' : 'tree_a';
@@ -1162,6 +1162,7 @@ function scatterGreen(B: Builder, L: CityLayout): void {
           const tz = alongX ? c + sd * off : a + (sd > 0 ? 6 : 0);
           if (Math.abs(tx) < 32 && Math.abs(tz) < 32) continue; // keep Alun-Alun central sightlines open
           if (Math.abs(tx - 78) < 4.5 && tz > -64 && tz < -40) continue; // keep Chapter 1 path opening clear
+          if (islandCoastDist(tx, tz) > -26 && mountainRimWeight(tx, tz) < 0.24) continue; // let Coconut Palms frame the beaches!
           if (onRoad(tx, tz, 1.2) || onHill(tx, tz)) continue;
           const tallH = 7.8 + hsh(tx, tz, 41) * 3.4;
           green('tree_a', tx, tz, tallH, 42, TALL_LEAF_TINT, false, undefined, 0.78);
@@ -1322,16 +1323,28 @@ function drawGround(B: Builder, L: CityLayout): void {
       }
     }
   }
+  const nearMainEdge = (v: number): boolean =>
+    Math.abs(Math.abs(v) - (50 - CITY.main.half)) < 1.2 || Math.abs(Math.abs(v) - (50 + CITY.main.half)) < 1.2;
+  const joinExt = CITY.main.half - CITY.main.road + 0.6;
   for (const r of L.roads) {
     const cx = (r.x0 + r.x1) / 2;
     const cz = (r.z0 + r.z1) / 2;
     const w = r.x1 - r.x0;
     const d = r.z1 - r.z0;
-    addFlat(FLAT_WALK, cx, cz, w, d, SIDEWALK, T.paving, 3.5);
+    // Fine 2.0 m subdivision prevents convex terrain triangles from ever poking through sidewalks or asphalt!
+    addFlat(FLAT_WALK, cx, cz, w, d, SIDEWALK, T.paving, 2.0);
     const half = r.main ? CITY.main.road : CITY.local.road;
     const alongX = w > d;
-    if (alongX) addFlat(FLAT_ROAD, cx, cz, w, half * 2, 0x676f7d, 0, 3.5);
-    else addFlat(FLAT_ROAD, cx, cz, half * 2, d, 0x676f7d, 0, 3.5);
+    if (alongX) {
+      // Extend local road asphalt across the main avenue's sidewalk strip so T-junctions connect smoothly!
+      const rx0 = !r.main && nearMainEdge(r.x0) ? r.x0 - joinExt : r.x0;
+      const rx1 = !r.main && nearMainEdge(r.x1) ? r.x1 + joinExt : r.x1;
+      addFlat(FLAT_ROAD, (rx0 + rx1) / 2, cz, rx1 - rx0, half * 2, 0x676f7d, 0, 2.0);
+    } else {
+      const rz0 = !r.main && nearMainEdge(r.z0) ? r.z0 - joinExt : r.z0;
+      const rz1 = !r.main && nearMainEdge(r.z1) ? r.z1 + joinExt : r.z1;
+      addFlat(FLAT_ROAD, cx, (rz0 + rz1) / 2, half * 2, rz1 - rz0, 0x676f7d, 0, 2.0);
+    }
   }
   // Centre-line dashes, skipped where another road crosses.
   for (const r of L.roads) {
@@ -1350,11 +1363,11 @@ function drawGround(B: Builder, L: CityLayout): void {
         if (x > o.x0 - 1 && x < o.x1 + 1 && z > o.z0 - 1 && z < o.z1 + 1) skip = true;
       }
       if (skip) continue;
-      addFlat(FLAT_MARK, x, z, alongX ? 2.1 : 0.24, alongX ? 0.24 : 2.1, MARK, 0, 2.5);
+      addFlat(FLAT_MARK, x, z, alongX ? 2.1 : 0.24, alongX ? 0.24 : 2.1, MARK, 0, 2.0);
     }
   }
   layerFlat(B, flat);
-  // L18: raised kerbs along the asphalt (visual only, 12 cm), following the undulating terrain & broken at crossings.
+  // L18: raised kerbs along the asphalt (visual only, 12 cm), following the undulating terrain & broken at crossings and T-junctions.
   for (const r of L.roads) {
     const alongX = r.x1 - r.x0 > r.z1 - r.z0;
     const len = alongX ? r.x1 - r.x0 : r.z1 - r.z0;
@@ -1371,10 +1384,15 @@ function drawGround(B: Builder, L: CityLayout): void {
           if (o === r) continue;
           const oAlongX = o.x1 - o.x0 > o.z1 - o.z0;
           if (oAlongX === alongX) continue;
-          const oh = (o.main ? CITY.main.road : CITY.local.road) + 0.6;
+          const oh = (o.main ? CITY.main.road : CITY.local.road) + 0.7;
           const ocx = (o.x0 + o.x1) / 2;
           const ocz = (o.z0 + o.z1) / 2;
-          if (oAlongX ? Math.abs(z - ocz) < oh && x > o.x0 && x < o.x1 : Math.abs(x - ocx) < oh && z > o.z0 && z < o.z1) skip = true;
+          const pad = !o.main ? joinExt + 0.8 : 0;
+          if (
+            oAlongX
+              ? Math.abs(z - ocz) < oh && x > o.x0 - pad && x < o.x1 + pad
+              : Math.abs(x - ocx) < oh && z > o.z0 - pad && z < o.z1 + pad
+          ) skip = true;
         }
         if (skip || onRiverBridge(x, z, 1.0) || inRiverChannel(x, z, 1.0)) continue;
         const ky = roadGroundY(x, z);
@@ -1518,7 +1536,11 @@ function drawDressed(B: Builder, b: CityBuilding, d: Dress): void {
   const modelBase = Math.max(b.base, body.min.y);
   // (A tower's podium is a closed 12 x 12 body already: a plinth inside it would only share the podium's top plane.)
   if (modelBase > b.base + 0.08 && b.kind !== 'tower') {
-    B.far.box([Math.min(b.w, body.max.x - body.min.x), modelBase - b.base, Math.min(b.d, body.max.z - body.min.z)], [(body.min.x + body.max.x) / 2, (modelBase + b.base) / 2, (body.min.z + body.max.z) / 2], 0xe5d3b4, undefined, T.brick);
+    B.far.box(
+      [Math.max(0.5, Math.min(b.w, body.max.x - body.min.x) - 0.12), modelBase - b.base, Math.max(0.5, Math.min(b.d, body.max.z - body.min.z) - 0.12)],
+      [(body.min.x + body.max.x) / 2, (modelBase + b.base) / 2, (body.min.z + body.max.z) / 2],
+      0xded6c8,
+    );
   }
   // Flat-roof slab: kept 3 cm under the model's own roof plane and 4 cm inside its walls (it only closes gaps), so it never shares a plane.
   if (!custom && b.roof === 'flat' && b.kind !== 'tower') B.far.box([b.w - 0.08, 0.12, b.d - 0.08], [b.x, top - 0.09, b.z], 0xf3e6ce);
@@ -1550,13 +1572,24 @@ function drawDressed(B: Builder, b: CityBuilding, d: Dress): void {
   }
 }
 
-/** Warm stonework plinth anchoring hillside buildings into sloped terrain so no corner ever floats. */
+/** Recessed clean concrete footing anchoring hillside buildings into sloped terrain without protruding past walls. */
 function drawFoundation(B: Builder, b: CityBuilding): void {
-  if (b.base <= 0.02 || b.kind === 'oldBarongsai') return;
-  const w = b.kind === 'tower' ? 12.16 : b.w + 0.14;
-  const d = b.kind === 'tower' ? 12.16 : b.d + 0.14;
-  const depth = 1.65;
-  B.far.boxNB([w, depth, d], [b.x, b.base - depth / 2 + 0.02, b.z], 0xd8cdb8, undefined, T.brick);
+  if (b.kind === 'oldBarongsai') return;
+  const hw = (b.kind === 'tower' ? 12 : b.w) * 0.5;
+  const hd = (b.kind === 'tower' ? 12 : b.d) * 0.5;
+  const minCornerY = Math.min(
+    terrainHeight(b.x - hw, b.z - hd),
+    terrainHeight(b.x + hw, b.z - hd),
+    terrainHeight(b.x - hw, b.z + hd),
+    terrainHeight(b.x + hw, b.z + hd),
+  );
+  // Only add a footing when a corner actually sits above sloped ground; inset inside walls so it never sticks out on flat sides!
+  const drop = b.base - minCornerY;
+  if (drop < 0.08) return;
+  const w = (b.kind === 'tower' ? 11.88 : Math.max(1, b.w - 0.12));
+  const d = (b.kind === 'tower' ? 11.88 : Math.max(1, b.d - 0.12));
+  const depth = Math.min(2.2, drop + 0.55);
+  B.far.boxNB([w, depth, d], [b.x, b.base - depth / 2 - 0.01, b.z], 0xd5cfc2);
 }
 
 export function buildCity(L: CityLayout): BuiltCity {

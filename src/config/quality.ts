@@ -53,23 +53,23 @@ export interface TierSpec {
 
 export const TIERS: Record<Tier, TierSpec> = {
   high: {
-    maxPixelRatio: 2, antialias: true, shadowMapSize: 2048, shadowArea: 25, propShadows: true, cameraFar: 300,
+    maxPixelRatio: 2, antialias: true, shadowMapSize: 2048, shadowArea: 25, propShadows: true, cameraFar: 520,
     chunkScale: 1, natureRadius: 1, natureDensity: 1, crowdRadius: 1, crowdSim: 1, particleKeep: 1, fireLite: false, post: true, vignette: true,
     shadows: true, renderScale: 1, fogScale: 1, cheapMaterials: false, mapMs: 70,
   },
   medium: {
-    maxPixelRatio: 1.5, antialias: true, shadowMapSize: 1536, shadowArea: 20, propShadows: true, cameraFar: 220,
+    maxPixelRatio: 1.5, antialias: true, shadowMapSize: 1536, shadowArea: 20, propShadows: true, cameraFar: 460,
     chunkScale: 0.88, natureRadius: 0.8, natureDensity: 0.7, crowdRadius: 0.8, crowdSim: 0.7, particleKeep: 0.7, fireLite: true, post: false, vignette: true,
     shadows: true, renderScale: 1, fogScale: 1, cheapMaterials: false, mapMs: 70,
   },
   low: {
-    maxPixelRatio: 1.25, antialias: false, shadowMapSize: 1024, shadowArea: 15, propShadows: false, cameraFar: 150,
+    maxPixelRatio: 1.25, antialias: false, shadowMapSize: 1024, shadowArea: 15, propShadows: false, cameraFar: 400,
     chunkScale: 0.76, natureRadius: 0.6, natureDensity: 0.45, crowdRadius: 0.6, crowdSim: 0.5, particleKeep: 0.45, fireLite: true, post: false, vignette: false,
     shadows: true, renderScale: 1, fogScale: 1, cheapMaterials: false, mapMs: 70,
   },
   /** 'TV ringan' (Sangat Rendah): for slow TV browsers. ~0.55 internal resolution, no shadows, short view, thin crowd. */
   tv: {
-    maxPixelRatio: 1, antialias: false, shadowMapSize: 512, shadowArea: 10, propShadows: false, cameraFar: 120,
+    maxPixelRatio: 1, antialias: false, shadowMapSize: 512, shadowArea: 10, propShadows: false, cameraFar: 320,
     chunkScale: 0.5, natureRadius: 0.3, natureDensity: 0.12, crowdRadius: 0.42, crowdSim: 0.2, particleKeep: 0.2, fireLite: true, post: false, vignette: false,
     shadows: false, renderScale: 0.55, fogScale: 0.42, cheapMaterials: true, mapMs: 200,
   },

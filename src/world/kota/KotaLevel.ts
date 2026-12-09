@@ -14,7 +14,7 @@ import { CITY, CITY_LAYOUT, FACE_VEC, KOTA_REACH, districtAt } from './CityData'
 import { buildCity, FLAT_BIAS_UNITS, type BuiltCity } from './CityBuilder';
 import { ChunkStreamer, STREAM, applyStreamQuality } from './ChunkStreamer';
 import { groundY } from './CityTerrain';
-import { buildMountainsAndIslets, buildOcean, type OceanHandle } from './IslandScenery';
+import { buildCoastalPalms, buildMountainsAndIslets, buildOcean, type OceanHandle } from './IslandScenery';
 import { mountRiverVisuals, type RiverVisualsHandle } from './RiverVisuals';
 import { RiverSwim } from './RiverSwim';
 import { CityHud } from './CityHud';
@@ -268,6 +268,12 @@ export class KotaLevel implements Level {
       mountains.geometry.dispose();
       (mountains.material as THREE.Material).dispose();
     });
+    const palms = buildCoastalPalms(CITY_LAYOUT.roads, CITY_LAYOUT.buildings);
+    root.add(palms);
+    ctx.onDispose(() => {
+      palms.geometry.dispose();
+      (palms.material as THREE.Material).dispose();
+    });
     // Sungai Botanica: flowing river shader, 5 zonal bridges, 2 wooden swimming docks & kid-safe swimming for Glen/Superglen!
     this.river = mountRiverVisuals(ctx);
     ctx.onDispose(() => { this.river = null; });
@@ -305,7 +311,7 @@ export class KotaLevel implements Level {
     mats.glow.polygonOffsetUnits = -8;
     // Terrain-draped road/ground levels: layered cleanly by depth bias above the subdivided island terrain.
     const flatCount = Math.max(BUILT.flatLayers.length, BUILT.drapedLayers.length);
-    const flatMats = Array.from({ length: flatCount }, (_, lv) => (lv === 0 ? this.cityLit : makeCityMaterial([-0.5 * lv, -lv * FLAT_BIAS_UNITS])));
+    const flatMats = Array.from({ length: flatCount }, (_, lv) => (lv === 0 ? this.cityLit : makeCityMaterial([-0.85 * lv, -lv * FLAT_BIAS_UNITS])));
     applyStreamQuality();
     ctx.onDispose(onQualityChange(applyStreamQuality));
     this.streamer = new ChunkStreamer(BUILT, physics, root, this.cityLit, mats.glow, this.cityDeco, flatMats);

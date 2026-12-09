@@ -3,7 +3,7 @@ import { PlayerConfig } from '../../player/PlayerConfig';
 import { topOf, type Building, type BuildingClass, type Foothold, type LevelReachData } from '../kits/ParkourData';
 import { generatePlaces, type CityPlaces } from './CityPlaces';
 import { inRiverChannel, onRiverBridge } from './CityRiver';
-import { groundY, islandCoastDist, roadGroundY, TERRAIN_SIZE } from './CityTerrain';
+import { groundY, islandCoastDist, mountainRimWeight, roadGroundY, TERRAIN_SIZE } from './CityTerrain';
 
 /**
  * KOTA BOTANICA: the open-world city as PURE DATA (no three.js, no Rapier, no DOM). `CityBuilder.ts` turns it into meshes
@@ -581,7 +581,7 @@ class Gen {
     const [x0, x1, z0, z1] = bx;
     const cx = (x0 + x1) / 2;
     const cz = (z0 + z1) / 2;
-    this.L.ground.push({ x0: cx - 9, z0: cz - 9, x1: cx + 9, z1: cz + 9, kind: 'plaza', color: districtById(district).color });
+    this.L.ground.push({ x0: cx - 9, z0: cz - 9, x1: cx + 9, z1: cz + 9, kind: 'plaza', color: 0xefe3c8 });
     const b = this.tower(district, cx, cz, face, style, round);
     // Trees in the corners (soft when close: the gate rule decides).
     for (const [qx, qz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) this.tree(cx + qx * ((x1 - x0) / 2 - 3), cz + qz * ((z1 - z0) / 2 - 3));
@@ -1053,14 +1053,15 @@ function edges(g: Gen): void {
       for (let d = a; d < b; d += 6.5) {
         const x1 = s * (d + (g.rng() - 0.5) * 3);
         const z1 = t + (g.rng() - 0.5) * 3;
-        if (islandCoastDist(x1, z1) < -9) {
+        // Only place forest/pine trees along the mountain side (North/NE); sunny beaches get curved Coconut Palms!
+        if (islandCoastDist(x1, z1) < -9 && mountainRimWeight(x1, z1) >= 0.24) {
           const isNorth = z1 < -45;
           const kind = isNorth || g.rng() < 0.42 ? 'pine' : 'round';
           g.tree(x1, z1, (isNorth ? 1.8 : 1.55) + g.rng() * 1.15, kind, 0, false);
         }
         const x2 = t + (g.rng() - 0.5) * 3;
         const z2 = s * (d + (g.rng() - 0.5) * 3);
-        if (islandCoastDist(x2, z2) < -9) {
+        if (islandCoastDist(x2, z2) < -9 && mountainRimWeight(x2, z2) >= 0.24) {
           const isNorth = z2 < -45;
           const kind = isNorth || g.rng() < 0.42 ? 'pine' : 'round';
           g.tree(x2, z2, (isNorth ? 1.8 : 1.55) + g.rng() * 1.15, kind, 0, false);

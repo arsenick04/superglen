@@ -98,21 +98,21 @@ export function scooterGeo(): THREE.BufferGeometry {
 }
 
 export function bicycleGeo(): THREE.BufferGeometry {
-  const R = 0.3;
-  const Z = 0.58;
+  const R = 0.23;
+  const Z = 0.44;
   const parts: Tagged[] = [
-    ...wheelParts(R, Z, 0.07, 0xe9edf3),
-    ...wheelParts(R, -Z, 0.07, 0xe9edf3),
-    // Frame: top tube, down tube, seat post, fork.
-    { g: cyl(0.032, 0.032, 0.95, 7), c: W, p: [0, 0.5, 0.05], r: [Math.PI / 2 - 0.12, 0, 0], m: 1 },
-    { g: cyl(0.032, 0.032, 0.8, 7), c: W, p: [0, 0.4, 0.15], r: [Math.PI / 2 + 0.7, 0, 0], m: 1 },
-    { g: cyl(0.03, 0.03, 0.42, 7), c: GREY, p: [0, 0.42, -0.22] },
-    { g: cyl(0.03, 0.03, 0.74, 7), c: W, p: [0, 0.62, 0.48], r: [0.2, 0, 0], m: 1 },
-    { g: cyl(0.025, 0.025, 0.5, 7), c: GREY, p: [0, 0.96, 0.42], r: [0, 0, Math.PI / 2] },
-    { g: sph(0.06, 6, 5), c: DARK, p: [0.26, 0.96, 0.42] },
-    { g: sph(0.06, 6, 5), c: DARK, p: [-0.26, 0.96, 0.42] },
-    { g: sph(0.15, 10, 6), c: 0x4a2f27, p: [0, 0.62, -0.24], s: [0.9, 0.35, 1.5] },
-    ...[-1, 1].map((s): Tagged => ({ g: box(0.1, 0.03, 0.2), c: DARK, p: [s * 0.2, 0.26, 0.16] })),
+    ...wheelParts(R, Z, 0.044, 0xe9edf3),
+    ...wheelParts(R, -Z, 0.044, 0xe9edf3),
+    // Sleek compact frame: top tube, down tube, seat post, fork.
+    { g: cyl(0.022, 0.022, 0.72, 7), c: W, p: [0, 0.42, 0.04], r: [Math.PI / 2 - 0.12, 0, 0], m: 1 },
+    { g: cyl(0.022, 0.022, 0.62, 7), c: W, p: [0, 0.34, 0.12], r: [Math.PI / 2 + 0.7, 0, 0], m: 1 },
+    { g: cyl(0.02, 0.02, 0.34, 7), c: GREY, p: [0, 0.38, -0.17] },
+    { g: cyl(0.022, 0.022, 0.58, 7), c: W, p: [0, 0.49, 0.37], r: [0.22, 0, 0], m: 1 },
+    { g: cyl(0.018, 0.018, 0.4, 7), c: GREY, p: [0, 0.76, 0.31], r: [0, 0, Math.PI / 2] },
+    { g: sph(0.04, 6, 5), c: DARK, p: [0.21, 0.76, 0.31] },
+    { g: sph(0.04, 6, 5), c: DARK, p: [-0.21, 0.76, 0.31] },
+    { g: sph(0.11, 10, 6), c: 0x4a2f27, p: [0, 0.53, -0.19], s: [0.9, 0.35, 1.45] },
+    ...[-1, 1].map((s): Tagged => ({ g: box(0.08, 0.025, 0.15), c: DARK, p: [s * 0.15, 0.22, 0.1] })),
   ];
   return build(parts);
 }
