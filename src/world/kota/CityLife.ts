@@ -365,8 +365,18 @@ export class CityLife {
         }
       }
     };
+    // Keep Sekolah local lanes calm & Pasar gravel market alleys car/motorbike-free (bicycles & pedestrians only!).
+    const motoLanes = lanes.filter((l) => {
+      if (l.main) return true;
+      const mid = (l.a0 + l.a1) * 0.5;
+      const mx = l.ax === 'x' ? mid : l.c;
+      const mz = l.ax === 'x' ? l.c : mid;
+      if (mz < -55) return false; // calm Sekolah campus
+      if (mx > 55 && mz > -45) return false; // traditional gravel Pasar alleys
+      return true;
+    });
     place(0, LifeConfig.cars, mainLanes);
-    place(1, LifeConfig.motos, lanes);
+    place(1, LifeConfig.motos, motoLanes.length > 0 ? motoLanes : mainLanes);
     place(2, LifeConfig.bikes, lanes);
     // Leader of each vehicle = the next one ahead on its lane (wrapping), so followers keep their distance.
     for (const [lane, list] of byLane) {

@@ -1335,27 +1335,35 @@ function drawGround(B: Builder, L: CityLayout): void {
     const cz = (r.z0 + r.z1) / 2;
     const w = r.x1 - r.x0;
     const d = r.z1 - r.z0;
+    // Distinct road & sidewalk materials per district so Pasar, Sekolah, Perumahan & Metropolitan feel completely different!
+    const isPasarStreet = !r.main && cx > 55 && cz > -45;
+    const isSekolahStreet = !r.main && cz < -55;
+    const isBandungStreet = !r.main && cx < -55 && cz > -45;
+    const walkCol = isPasarStreet ? 0xd9c29c : isBandungStreet ? 0xe5d6bc : SIDEWALK;
+    const roadCol = isPasarStreet ? 0xc2a67a : isSekolahStreet ? 0x8793a1 : isBandungStreet ? 0x767d87 : 0x676f7d;
+    const roadTile = isPasarStreet ? T.paving : 0;
     // Fine 2.0 m subdivision prevents convex terrain triangles from ever poking through sidewalks or asphalt!
-    addFlat(FLAT_WALK, cx, cz, w, d, SIDEWALK, T.paving, 2.0);
+    addFlat(FLAT_WALK, cx, cz, w, d, walkCol, T.paving, 2.0);
     const half = r.main ? CITY.main.road : CITY.local.road;
     const alongX = w > d;
     if (alongX) {
-      // Extend local road asphalt across the main avenue's sidewalk strip so T-junctions connect smoothly!
+      // Extend local road surface across the main avenue's sidewalk strip so T-junctions connect smoothly!
       const rx0 = !r.main && nearMainEdge(r.x0) ? r.x0 - joinExt : r.x0;
       const rx1 = !r.main && nearMainEdge(r.x1) ? r.x1 + joinExt : r.x1;
-      addFlat(FLAT_ROAD, (rx0 + rx1) / 2, cz, rx1 - rx0, half * 2, 0x676f7d, 0, 2.0);
+      addFlat(FLAT_ROAD, (rx0 + rx1) / 2, cz, rx1 - rx0, half * 2, roadCol, roadTile, 2.0);
     } else {
       const rz0 = !r.main && nearMainEdge(r.z0) ? r.z0 - joinExt : r.z0;
       const rz1 = !r.main && nearMainEdge(r.z1) ? r.z1 + joinExt : r.z1;
-      addFlat(FLAT_ROAD, cx, (rz0 + rz1) / 2, half * 2, rz1 - rz0, 0x676f7d, 0, 2.0);
+      addFlat(FLAT_ROAD, cx, (rz0 + rz1) / 2, half * 2, rz1 - rz0, roadCol, roadTile, 2.0);
     }
   }
-  // Centre-line dashes, skipped where another road crosses.
+  // Centre-line dashes: highway & avenue markings only (skip traditional gravel Pasar alleys & quiet Sekolah campus lanes!).
   for (const r of L.roads) {
     const alongX = r.x1 - r.x0 > r.z1 - r.z0;
     const len = alongX ? r.x1 - r.x0 : r.z1 - r.z0;
     const cx = (r.x0 + r.x1) / 2;
     const cz = (r.z0 + r.z1) / 2;
+    if (!r.main && ((cx > 55 && cz > -45) || cz < -55)) continue;
     for (let t = 3; t < len - 3; t += 5.5) {
       const x = alongX ? r.x0 + t : cx;
       const z = alongX ? cz : r.z0 + t;

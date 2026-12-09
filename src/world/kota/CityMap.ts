@@ -2,6 +2,7 @@ import type { MapSource } from '../MapSource';
 import { CITY, CITY_LAYOUT, DISTRICTS, type DistrictId } from './CityData';
 import { SAWAH_ZONES, WORSHIP_SITES } from './CityLandmarks';
 import { CITY_UNDERPASSES, RIVER_BRIDGES, riverCenterX, riverHalfWidth } from './CityRiver';
+import { islandCoastDist, mountainRimWeight } from './CityTerrain';
 
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 const MAP_FONT = '"Arial Rounded MT Bold", "Nunito", "Quicksand", ui-rounded, system-ui, -apple-system, sans-serif';
@@ -105,7 +106,8 @@ function buildMarks(): Mark[] {
  * decluttered rounded pill labels (collision-avoided), and Part 2 adventure gateways.
  */
 export class CityMap implements MapSource {
-  readonly half = CITY.half;
+  /** Slightly wider than playable city half (150 m) so the organic coastline & surrounding tropical ocean frame the island on both full map and minimap while keeping player/goal markers pixel-accurate. */
+  readonly half = CITY.half + 18;
   version = 0;
   private readonly marks = buildMarks();
   private readonly secretPos = ((): { x: number; z: number } => {
@@ -143,50 +145,105 @@ export class CityMap implements MapSource {
 
   draw(g: CanvasRenderingContext2D, px: number, big: boolean, viewportPx = px): void {
     const L = CITY_LAYOUT;
-    const k = px / (CITY.half * 2);
-    const X = (x: number): number => (x + CITY.half) * k;
-    const Z = (z: number): number => (z + CITY.half) * k;
+    const mapHalf = this.half;
+    const k = px / (mapHalf * 2);
+    const X = (x: number): number => (x + mapHalf) * k;
+    const Z = (z: number): number => (z + mapHalf) * k;
     g.clearRect(0, 0, px, px);
 
-    // 1. Soft clean parchment / meadow ground + airy pastel districts.
-    g.fillStyle = big ? '#fdf6e2' : '#edf5d8';
-    g.fillRect(0, 0, px, px);
-    for (const d of DISTRICTS) {
-      g.fillStyle = hex(d.color);
-      g.globalAlpha = big ? 0.24 : 0.34;
-      for (const [ci, cj] of d.cells) {
-        const x0 = ci === -1 ? -CITY.half : ci * 100 - 50;
-        const x1 = ci === 1 ? CITY.half : ci * 100 + 50;
-        const z0 = cj === -1 ? -CITY.half : cj * 100 - 50;
-        const z1 = cj === 1 ? CITY.half : cj * 100 + 50;
-        g.fillRect(X(x0), Z(z0), (x1 - x0) * k, (z1 - z0) * k);
-      }
-    }
-    g.globalAlpha = 1;
-
-    // Subtle district dividers.
-    g.strokeStyle = 'rgba(255,255,255,0.72)';
-    g.lineWidth = Math.max(1.5, px / 220);
-    g.setLineDash([px / 55, px / 80]);
-    for (const v of [-50, 50]) {
+    /** Trace the organic Pulau Botanica coastline contour at coast offset `offset` (0 = shore, -8 = inland turf). */
+    const traceCoast = (offset: number): void => {
+      const steps = 96;
       g.beginPath();
-      g.moveTo(X(v), 0);
-      g.lineTo(X(v), px);
-      g.moveTo(0, Z(v));
-      g.lineTo(px, Z(v));
+      for (let i = 0; i <= steps; i++) {
+        const ang = (i / steps) * Math.PI * 2;
+        const ca = Math.cos(ang);
+        const sa = Math.sin(ang);
+        // Binary-search exact radius where `islandCoastDist(r*ca, r*sa) == offset`!
+        let lo = 110;
+        let hi = 215;
+        for (let it = 0; it < 9; it++) {
+          const mid = (lo + hi) * 0.5;
+          if (islandCoastDist(mid * ca, mid * sa) < offset) lo = mid;
+          else hi = mid;
+        }
+        const r = (lo + hi) * 0.5;
+        const mx = X(r * ca);
+        const my = Z(r * sa);
+        if (i === 0) g.moveTo(mx, my);
+        else g.lineTo(mx, my);
+      }
+      g.closePath();
+    };
+
+    // 1. Tropical azure ocean + turquoise coastal reef halo + organic golden sandy island silhouette!
+    g.fillStyle = '#339ed6';
+    g.fillRect(0, 0, px, px);
+    traceCoast(14);
+    g.fillStyle = '#53c8e6';
+    g.fill();
+    traceCoast(5);
+    g.fillStyle = '#89e4f2';
+    g.fill();
+    // Sandy beach ring framing the island
+    traceCoast(0);
+    g.fillStyle = '#f2dca4';
+    g.fill();
+
+    // Clip inland turf, soft district watercolor washes, roads & river cleanly inside the organic island shore!
+    g.save();
+    traceCoast(-5);
+    g.fillStyle = big ? '#d7efb8' : '#dcedbf';
+    g.fill();
+    g.clip();
+
+    // Soft organic radial watercolor washes per region (NO rigid dashed 3x3 boxes!).
+    const regionWashes: [number, number, number, string][] = [
+      [-92, 42, 78, 'rgba(235, 168, 136, 0.28)'], // Perumahan Bandung Homey (warm terracotta hills)
+      [-65, -96, 76, 'rgba(116, 185, 255, 0.28)'], // Sekolah (calm sky-blue campus)
+      [0, 0, 52, 'rgba(246, 206, 102, 0.30)'], // Alun-Alun (golden civic heart)
+      [96, 44, 76, 'rgba(245, 178, 102, 0.28)'], // Pasar & Desa (warm amber market)
+      [0, 96, 60, 'rgba(90, 212, 202, 0.26)'], // Metropolitan Bank & RS (crisp cyan)
+      [104, -104, 72, 'rgba(92, 176, 86, 0.34)'], // Bukit Barongsai (deep pine forest)
+    ];
+    for (const [rx, rz, rr, col] of regionWashes) {
+      const grad = g.createRadialGradient(X(rx), Z(rz), rr * k * 0.15, X(rx), Z(rz), rr * k);
+      grad.addColorStop(0, col);
+      grad.addColorStop(1, 'rgba(255,255,255,0)');
+      g.fillStyle = grad;
+      g.beginPath();
+      g.arc(X(rx), Z(rz), rr * k, 0, Math.PI * 2);
+      g.fill();
+    }
+
+    // Subtle topographic highland contour loops for West Bandung Hills & North/NE Mountain Foothills!
+    g.strokeStyle = 'rgba(84, 148, 76, 0.26)';
+    g.lineWidth = Math.max(1, px / 300);
+    for (const [hx, hz, rx, rz] of [[-98, 25, 36, 52], [-96, 88, 30, 36], [102, -102, 34, 34], [-18, -124, 58, 22]] as const) {
+      g.beginPath();
+      g.ellipse(X(hx), Z(hz), rx * k, rz * k, 0, 0, Math.PI * 2);
       g.stroke();
     }
-    g.setLineDash([]);
+    // North/NE lush mountain rim shading
+    for (let gx = -140; gx <= 140; gx += 28) {
+      const mz = -142;
+      if (mountainRimWeight(gx, mz) > 0.25) {
+        g.beginPath();
+        g.arc(X(gx), Z(mz), 28 * k, 0, Math.PI * 2);
+        g.fillStyle = 'rgba(72, 152, 74, 0.36)';
+        g.fill();
+      }
+    }
 
     // 2. Hills, plazas, fields, sand and ponds.
     for (const h of L.hills) {
       g.beginPath();
       g.arc(X(h.x), Z(h.z), h.rBottom * k, 0, Math.PI * 2);
-      g.fillStyle = 'rgba(126,196,104,0.48)';
+      g.fillStyle = 'rgba(110,186,92,0.52)';
       g.fill();
       g.beginPath();
       g.arc(X(h.x), Z(h.z), h.rTop * k, 0, Math.PI * 2);
-      g.fillStyle = 'rgba(98,176,86,0.52)';
+      g.fillStyle = 'rgba(82,162,74,0.56)';
       g.fill();
     }
     for (const r of L.ground) {
@@ -194,47 +251,50 @@ export class CityMap implements MapSource {
       g.fillStyle = r.kind === 'plaza' ? '#fff3d1' : r.kind === 'sand' ? '#f7e4b2' : '#c2eba0';
       g.fillRect(X(r.x0), Z(r.z0), (r.x1 - r.x0) * k, (r.z1 - r.z0) * k);
     }
-    g.fillStyle = '#73ccf5';
+    g.fillStyle = '#5fc5ec';
     for (const p of L.ponds) {
       g.beginPath();
       g.arc(X(p.x), Z(p.z), Math.max(1.5, p.r * k), 0, Math.PI * 2);
       g.fill();
     }
 
-    // 2b. Winding Sungai Botanica flowing north-east mountain spring to south tropical sea.
+    // 2b. Winding Sungai Botanica flowing north-east mountain spring all the way out to the south tropical sea!
     {
       const step = 4;
-      const drawRiverPath = (): void => {
-        g.beginPath();
-        for (let z = -CITY.half; z <= CITY.half; z += step) {
-          const rx = X(riverCenterX(z) - riverHalfWidth(z));
-          const rz = Z(z);
-          if (z === -CITY.half) g.moveTo(rx, rz);
-          else g.lineTo(rx, rz);
-        }
-        for (let z = CITY.half; z >= -CITY.half; z -= step) {
-          g.lineTo(X(riverCenterX(z) + riverHalfWidth(z)), Z(z));
-        }
-        g.closePath();
-      };
-      drawRiverPath();
-      g.fillStyle = '#4ec0e8';
+      g.beginPath();
+      for (let z = -mapHalf; z <= mapHalf; z += step) {
+        const rx = X(riverCenterX(z) - riverHalfWidth(z));
+        const rz = Z(z);
+        if (z === -mapHalf) g.moveTo(rx, rz);
+        else g.lineTo(rx, rz);
+      }
+      for (let z = mapHalf; z >= -mapHalf; z -= step) {
+        g.lineTo(X(riverCenterX(z) + riverHalfWidth(z)), Z(z));
+      }
+      g.closePath();
+      g.fillStyle = '#3bb8e6';
       g.fill();
-      g.strokeStyle = 'rgba(232, 248, 255, 0.72)';
+      g.strokeStyle = 'rgba(232, 248, 255, 0.78)';
       g.lineWidth = Math.max(1, px / 240);
       g.stroke();
     }
 
-    // 3. Clean roads (soft warm border + bright ribbon).
-    const edge = Math.max(1.4, px / 180);
-    g.fillStyle = 'rgba(155,134,105,0.42)';
+    // 3. Clean roads (distinct warm gravel color for Pasar market lanes vs crisp white for city avenues!).
+    const edge = Math.max(1.3, px / 190);
+    g.fillStyle = 'rgba(140,122,94,0.42)';
     for (const r of L.roads) {
       g.fillRect(X(r.x0) - edge, Z(r.z0) - edge, Math.max(1, (r.x1 - r.x0) * k) + edge * 2, Math.max(1, (r.z1 - r.z0) * k) + edge * 2);
     }
     for (const r of L.roads) {
-      g.fillStyle = r.main ? '#ffffff' : '#f7f2e4';
+      const rcx = (r.x0 + r.x1) * 0.5;
+      const rcz = (r.z0 + r.z1) * 0.5;
+      const isPasarGravel = !r.main && rcx > 55 && rcz > -45;
+      g.fillStyle = r.main ? '#ffffff' : isPasarGravel ? '#e6cfa3' : '#f7f2e4';
       g.fillRect(X(r.x0), Z(r.z0), Math.max(1, (r.x1 - r.x0) * k), Math.max(1, (r.z1 - r.z0) * k));
     }
+
+    // Release island clip so labels, bridges, and ocean landmarks render crisply!
+    g.restore();
 
     // 3b. Bridge accent bars where avenues & paths cross Sungai Botanica.
     for (const br of RIVER_BRIDGES) {

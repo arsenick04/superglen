@@ -217,20 +217,46 @@ export function dressOf(b: CityBuilding): Dress | null {
     });
     return ok.length ? ok[Math.floor(r * Math.min(4, ok.length))] : undefined;
   };
-  tmpC.setHex(b.roofColor);
-  const accent = new THREE.Vector4(tmpC.r, tmpC.g, tmpC.b, wallHue);
+  // Per-district architectural palette & variety so Perumahan (Bandung), Pasar, Sekolah, and Metropolitan feel unmistakably distinct!
+  const BANDUNG_ROOFS = [0xc95238, 0xb84a2f, 0xd46a3e, 0x8f4e32, 0x4a7c59, 0x9c4654];
+  const BANDUNG_WALL_HUES = [0.08, 0.11, 0.14, 0.05, 0.28, 0.03]; // warm cream, terracotta-peach, butter, sage
+  const PASAR_ROOFS = [0xe85d3f, 0xf59f00, 0x1e9e92, 0x3b82f6, 0x2f9e44, 0xd6336c];
+  const PASAR_WALL_HUES = [0.09, 0.13, 0.04, 0.48, 0.16, 0.96];
+  const METRO_ROOFS = [0x3b6e8c, 0x2ec4b6, 0x4b6584, 0x5f85a8];
+  const METRO_WALL_HUES = [0.55, 0.52, 0.58, 0.0]; // crisp modern glass-white & cool sky-blue
+
+  const hPick = Math.floor(hsh(b.x, b.z, 19) * 6);
+  let districtRoof = b.roofColor;
+  let districtWallHue = wallHue;
+  if (b.district === 'perumahan' && b.kind === 'house') {
+    districtRoof = BANDUNG_ROOFS[hPick % BANDUNG_ROOFS.length];
+    districtWallHue = BANDUNG_WALL_HUES[Math.floor(hsh(b.x, b.z, 23) * BANDUNG_WALL_HUES.length)];
+  } else if (b.district === 'pasar' && (b.kind === 'kiosk' || b.kind === 'ruko')) {
+    districtRoof = PASAR_ROOFS[hPick % PASAR_ROOFS.length];
+    districtWallHue = PASAR_WALL_HUES[Math.floor(hsh(b.x, b.z, 23) * PASAR_WALL_HUES.length)];
+  } else if (b.district === 'bank' && b.kind === 'ruko') {
+    districtRoof = METRO_ROOFS[hPick % METRO_ROOFS.length];
+    districtWallHue = METRO_WALL_HUES[Math.floor(hsh(b.x, b.z, 23) * METRO_WALL_HUES.length)];
+  }
+  tmpC.setHex(districtRoof);
+  const accent = new THREE.Vector4(tmpC.r, tmpC.g, tmpC.b, districtWallHue);
+  // Subtle organic height variation (±7%) on visual houses/kiosks breaks rigid uniform rows without changing rooftop colliders!
+  const vMul = b.kind === 'house' || b.kind === 'kiosk' ? 0.94 + hsh(b.x, b.z, 29) * 0.13 : 1;
   switch (b.kind) {
     case 'house': {
-      const dt = dtPick(DT_HOUSES, 5);
-      if (dt) return { model: dt.name, matrix: fitExact(dt, b.x, b.base, b.z, yaw, along, b.wall, deep), color: accent, skipBody: true, skipRoof: true, skipFacade: true };
+      // Mix Downtown houses AND cozy Kenney suburban houses in Perumahan for genuine neighborhood variety!
+      const useSuburban = b.district === 'perumahan' && hsh(b.x, b.z, 31) < 0.42;
+      const dt = useSuburban ? undefined : dtPick(DT_HOUSES, 5);
+      if (dt) return { model: dt.name, matrix: fitExact(dt, b.x, b.base, b.z, yaw, along, b.wall * vMul, deep), color: accent, skipBody: true, skipRoof: true, skipFacade: true };
       const m = pick(HOUSES);
       if (!m) return null;
       const roofW = b.face < 2 ? b.roofW : b.roofD;
       const roofD = b.face < 2 ? b.roofD : b.roofW;
-      return { model: m.name, matrix: fit(m.min, m.max, b.x, b.base, b.z, yaw, roofW, b.wall + b.roofH * (1 - Parkour.world.roofPlateau), roofD), color: accent, skipBody: true, skipRoof: true, skipFacade: true };
+      return { model: m.name, matrix: fit(m.min, m.max, b.x, b.base, b.z, yaw, roofW, (b.wall + b.roofH * (1 - Parkour.world.roofPlateau)) * vMul, roofD), color: accent, skipBody: true, skipRoof: true, skipFacade: true };
     }
     case 'ruko': {
-      const dt = dtPick(DT_RUKOS, 6);
+      const useKenneyShop = b.district === 'pasar' && hsh(b.x, b.z, 33) < 0.45;
+      const dt = useKenneyShop ? undefined : dtPick(DT_RUKOS, 6);
       if (dt) return { model: dt.name, matrix: fitExact(dt, b.x, b.base, b.z, yaw, along, b.wall, deep), color: accent, skipBody: true, skipRoof: true, skipFacade: true };
       const m = pick(SHOPS);
       if (!m) return null;
@@ -238,10 +264,10 @@ export function dressOf(b: CityBuilding): Dress | null {
     }
     case 'kiosk': {
       const dt = dtPick(DT_KIOSKS, 7);
-      if (dt) return { model: dt.name, matrix: fitExact(dt, b.x, b.base, b.z, yaw, along, b.wall, deep), color: accent, skipBody: true, skipRoof: true, skipFacade: false };
+      if (dt) return { model: dt.name, matrix: fitExact(dt, b.x, b.base, b.z, yaw, along, b.wall * vMul, deep), color: accent, skipBody: true, skipRoof: true, skipFacade: false };
       const m = pick(KIOSKS);
       if (!m) return null;
-      return { model: m.name, matrix: fit(m.min, m.max, b.x, b.base, b.z, yaw, along, b.wall, deep), color: accent, skipBody: true, skipRoof: true, skipFacade: false };
+      return { model: m.name, matrix: fit(m.min, m.max, b.x, b.base, b.z, yaw, along, b.wall * vMul, deep), color: accent, skipBody: true, skipRoof: true, skipFacade: false };
     }
     case 'tower': {
       const t = b.tower;
