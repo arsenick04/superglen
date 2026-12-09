@@ -5,6 +5,8 @@ import { Quality } from '../../core/Quality';
 import { bakeStatic, Slot, type Recipe } from './CityMesher';
 import type { BuiltCity, ChunkRecipes } from './CityBuilder';
 import type { Solid } from './CityData';
+import { buildHeightfieldData } from './CityTerrain';
+import { buildIslandTerrainMesh } from './IslandScenery';
 
 /**
  * Streaming of the open city around the player, with hysteresis and per-frame budgets.
@@ -12,12 +14,12 @@ import type { Solid } from './CityData';
  * VISUALS: chunk details are expanded into preallocated GPU slots (CityMesher.Slot): `slots` per layer, sized for the
  * largest chunk. A chunk starts loading when the player comes within `visIn` m of its square and is dropped beyond `visOut`.
  * At most `vertsPerFrame` vertices are expanded per frame (spread over frames: no hitch); a chunk shows when all three of its
- * layers are done. The far layer (skyline) and the flat ground are baked once and always drawn.
+ * layers are done. The far layer (skyline) and the island terrain + draped roads are baked once and always drawn.
  *
  * COLLIDERS: a chunk's Rapier bodies are created when the player is within `colIn` m (at most `collidersPerFrame` a frame)
  * and removed beyond `colOut` (`removalsPerFrame` a frame). Safety net (`ensureNear`, every fixed step): a chunk closer than
  * `colSafe` m that is not complete is finished at once and the scene queries refreshed, so a teleport, a respawn or a very
- * fast flight never meets a missing floor or wall. Ground, hills and the boundary are global (always there).
+ * fast flight never meets a missing floor or wall. Ground heightfield and Bukit Lab hill are global (always there).
  *
  * Steady state (no chunk changing) allocates nothing: distances are plain numbers in typed arrays.
  */
@@ -70,6 +72,7 @@ export class ChunkStreamer {
   readonly farMeshes: THREE.Mesh[] = [];
   readonly flatMesh: THREE.Mesh | null;
   readonly flatLayerMeshes: THREE.Mesh[] = [];
+  readonly terrainMesh: THREE.Mesh;
   private readonly n: number;
   private readonly dist: Float32Array;
   private readonly vis: Uint8Array;
@@ -110,10 +113,19 @@ export class ChunkStreamer {
         this.farMeshes.push(m);
       }
     }
+    this.terrainMesh = buildIslandTerrainMesh(lit);
+    root.add(this.terrainMesh);
     this.flatMesh = bakeStatic(city.flat, lit, false, true);
     if (this.flatMesh) root.add(this.flatMesh);
     city.flatLayers.forEach((r, lv) => {
       const m = lv > 0 ? bakeStatic(r, flatMats[lv] ?? lit, false, true) : null;
+      if (m) {
+        root.add(m);
+        this.flatLayerMeshes.push(m);
+      }
+    });
+    city.drapedLayers.forEach((d, lv) => {
+      const m = lv > 0 ? d.bake(flatMats[lv] ?? lit, `draped-lv${lv}`) : null;
       if (m) {
         root.add(m);
         this.flatLayerMeshes.push(m);
@@ -254,6 +266,10 @@ export class ChunkStreamer {
 
   private make(s: Solid): RAPIER.RigidBody | null {
     const p = this.physics;
+    if (s.shape === 'heightfield') {
+      const hf = buildHeightfieldData();
+      return p.addFixedHeightfield(hf.nrows, hf.ncols, hf.heights, hf.scale).body;
+    }
     const c = { x: s.c[0], y: s.c[1], z: s.c[2] };
     if (s.shape === 'box') return p.addFixedCuboid({ x: s.s[0] / 2, y: s.s[1] / 2, z: s.s[2] / 2 }, c).body;
     if (s.shape === 'cyl') return p.addFixedCylinder(s.s[1] / 2, s.s[0] / 2, c).body;

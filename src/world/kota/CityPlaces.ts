@@ -1,6 +1,7 @@
 import { Parkour } from '../../config/parkour';
 import type { Coin as ReachCoin } from '../kits/ParkourData';
 import type { CityBuilding, CityLayout, DistrictId } from './CityData';
+import { groundY } from './CityTerrain';
 
 /**
  * KOTA BOTANICA, PACKAGE D3: where the extra content stands, as PURE DATA (no three.js, no DOM). Generated from the finished
@@ -186,7 +187,7 @@ export function generatePlaces(L: CityLayout, k: PlacesKit): CityPlaces {
       const t = n === 1 ? 0 : i / (n - 1);
       const x = x0 + (x1 - x0) * t;
       const z = z0 + (z1 - z0) * t;
-      if (free(x, z, 0.6)) addCoin(group, idx++, x, GROUND_LIFT, z, kind, 'ground');
+      if (free(x, z, 0.6)) addCoin(group, idx++, x, groundY(x, z) + GROUND_LIFT, z, kind, 'ground');
     }
   };
 
@@ -213,7 +214,7 @@ export function generatePlaces(L: CityLayout, k: PlacesKit): CityPlaces {
       const t = (a / 8) * Math.PI * 2 + Math.PI / 8;
       const x = Math.cos(t) * 15.5;
       const z = Math.sin(t) * 15.5;
-      if (free(x, z, 0.6)) addCoin('PL', idx++, x, GROUND_LIFT, z, 'park', 'ground');
+      if (free(x, z, 0.6)) addCoin('PL', idx++, x, groundY(x, z) + GROUND_LIFT, z, 'park', 'ground');
     }
   }
   const parks = L.pois.filter((p) => p.name === 'Taman');
@@ -223,7 +224,7 @@ export function generatePlaces(L: CityLayout, k: PlacesKit): CityPlaces {
       const t = (a / 10) * Math.PI * 2;
       const x = p.x + Math.cos(t) * 5.5;
       const z = p.z + Math.sin(t) * 5.5;
-      if (free(x, z, 0.8)) addCoin(`P${n}`, idx++, x, GROUND_LIFT, z, 'park', 'ground');
+      if (free(x, z, 0.8)) addCoin(`P${n}`, idx++, x, groundY(x, z) + GROUND_LIFT, z, 'park', 'ground');
     }
   });
 
@@ -292,17 +293,17 @@ export function generatePlaces(L: CityLayout, k: PlacesKit): CityPlaces {
     const [fx, fz] = FACE[glen.face];
     const half = glen.face < 2 ? glen.d / 2 : glen.w / 2;
     const p = findFree(glen.x + fx * (half + 3.4) - fz * 2.4, glen.z + fz * (half + 3.4) + fx * 2.4, 1.0, 6);
-    bikes.push({ id: 'bike-rumah', x: p.x, z: p.z, yaw: Math.atan2(-fz, fx) + Math.PI / 2 });
+    bikes.push({ id: 'bike-rumah', x: p.x, y: r2(groundY(p.x, p.z)), z: p.z, yaw: Math.atan2(-fz, fx) + Math.PI / 2 });
   }
   const plazaBike = findFree(-15, 11, 1.0, 5);
-  bikes.push({ id: 'bike-alun', x: plazaBike.x, z: plazaBike.z, yaw: Math.PI / 2 });
+  bikes.push({ id: 'bike-alun', x: plazaBike.x, y: r2(groundY(plazaBike.x, plazaBike.z)), z: plazaBike.z, yaw: Math.PI / 2 });
   const eastBike = findFree(64, -18, 1.0, 6);
-  bikes.push({ id: 'bike-pasar', x: eastBike.x, z: eastBike.z, yaw: 0 });
+  bikes.push({ id: 'bike-pasar', x: eastBike.x, y: r2(groundY(eastBike.x, eastBike.z)), z: eastBike.z, yaw: 0 });
   // More bikes, a few in every district (always on free ground away from buildings, trees, lamps and benches; never on a street).
   const near = (x: number, z: number): boolean => bikes.some((b) => Math.hypot(b.x - x, b.z - z) < 12);
   const extra = (id: string, x: number, z: number, yaw: number): void => {
     const p = findFree(x, z, 1.6, 8);
-    if (free(p.x, p.z, 1.6) && !near(p.x, p.z)) bikes.push({ id, x: p.x, z: p.z, yaw });
+    if (free(p.x, p.z, 1.6) && !near(p.x, p.z)) bikes.push({ id, x: p.x, y: r2(groundY(p.x, p.z)), z: p.z, yaw });
   };
   const schoolB = L.buildings.find((b) => b.kind === 'school');
   if (schoolB) extra('bike-sekolah', schoolB.x + schoolB.w / 2 + 5, schoolB.z + schoolB.d / 2 + 4, 0.8);
@@ -355,7 +356,7 @@ export function generatePlaces(L: CityLayout, k: PlacesKit): CityPlaces {
     const far = parkIn(-1, -1);
     const kit = findFree(far.x + 4, far.z - 3, 1.2, 8);
     person('sari', 'Bu Sari', { x: home.x + 4, z: home.z + 4 }, 0xe8577e, 0x3a2a22, 'kucing');
-    missions.push({ id: 'kucing', giver: 'sari', icon: 'cat', kind: 'collect', items: [{ x: kit.x, y: 0.5, z: kit.z }], returns: true, offer: 'Kucingku hilang! Tolong cari.', remind: 'Cari kucing di taman, ya.', done: 'Kucingku pulang! Terima kasih!', reward: 9 });
+    missions.push({ id: 'kucing', giver: 'sari', icon: 'cat', kind: 'collect', items: [{ x: kit.x, y: r2(groundY(kit.x, kit.z) + 0.5), z: kit.z }], returns: true, offer: 'Kucingku hilang! Tolong cari.', remind: 'Cari kucing di taman, ya.', done: 'Kucingku pulang! Terima kasih!', reward: 9 });
   }
   // 2. Apples: Pak Joko (Pasar park) wants 5 from the market stalls.
   {
@@ -365,7 +366,7 @@ export function generatePlaces(L: CityLayout, k: PlacesKit): CityPlaces {
       return ci === 1 && cj === 0;
     }).sort((a, b) => a.z - b.z || a.x - b.x);
     const front = kiosks.map((b) => findFree(frontOf(b, 2.9).x, frontOf(b, 2.9).z, 0.9, 3));
-    const items = spots(5, front).map((p) => ({ x: p.x, y: 0.8, z: p.z }));
+    const items = spots(5, front).map((p) => ({ x: p.x, y: r2(groundY(p.x, p.z) + 0.8), z: p.z }));
     person('joko', 'Pak Joko', { x: home.x - 4, z: home.z + 4 }, 0xf0a020, 0x222222, 'apel');
     missions.push({ id: 'apel', giver: 'joko', icon: 'apple', kind: 'collect', items, returns: true, offer: 'Aku mau 5 apel dari pasar.', remind: 'Ambil apel di pasar, ya.', done: 'Apel segar! Terima kasih!', reward: 8 });
   }
@@ -415,7 +416,7 @@ export function generatePlaces(L: CityLayout, k: PlacesKit): CityPlaces {
     missions.push({ id: 'surat', giver: 'pos', icon: 'letter', kind: 'deliver', items: [], deliverTo: 'ani', returns: false, offer: 'Tolong antar surat ke dokter.', remind: 'Surat untuk Dokter Ani.', done: 'Suratnya sampai! Terima kasih!', reward: 8 });
     const ct = towerOf('coin');
     const ball = findFree(ct.x - 10, ct.z + 6, 1.2, 8);
-    missions.push({ id: 'bola', giver: 'ani', icon: 'ball', kind: 'collect', items: [{ x: ball.x, y: 0.5, z: ball.z }], returns: true, offer: 'Bolaku hilang! Bisa cari?', remind: 'Bolanya dekat menara koin.', done: 'Bolaku ketemu! Terima kasih!', reward: 8 });
+    missions.push({ id: 'bola', giver: 'ani', icon: 'ball', kind: 'collect', items: [{ x: ball.x, y: r2(groundY(ball.x, ball.z) + 0.5), z: ball.z }], returns: true, offer: 'Bolaku hilang! Bisa cari?', remind: 'Bolanya dekat menara koin.', done: 'Bolaku ketemu! Terima kasih!', reward: 8 });
   }
   // 8. Flowers on the school field for Kak Bima (he waits on the west side of the plaza, about 95 m away).
   {
@@ -423,7 +424,7 @@ export function generatePlaces(L: CityLayout, k: PlacesKit): CityPlaces {
     const field = L.pois.find((p) => p.name === 'Lapangan' && cellOf(p.x, p.z)[0] === -1 && cellOf(p.x, p.z)[1] === -1) ?? { x: home.x + 40, z: home.z + 40 };
     const items = [[-5, -4], [5, -4], [-5, 4], [5, 4]].map(([dx, dz]) => {
       const p = findFree(field.x + dx, field.z + dz, 1.0, 4);
-      return { x: p.x, y: 0.5, z: p.z };
+      return { x: p.x, y: r2(groundY(p.x, p.z) + 0.5), z: p.z };
     });
     person('bima', 'Kak Bima', { x: home.x, z: home.z }, 0x7bc96f, 0x1b1b1b, 'bunga');
     missions.push({ id: 'bunga', giver: 'bima', icon: 'flower', kind: 'collect', items, returns: true, offer: 'Aku mau 4 bunga. Bantu?', remind: 'Bunganya ada di lapangan.', done: 'Cantik sekali! Terima kasih!', reward: 8 });

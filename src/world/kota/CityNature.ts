@@ -46,11 +46,11 @@ let frozen = false;
 /** Filled by CityBuilder.scatterGreen while the city is built (once per page). */
 export const GREEN_PLAN: NaturePut[] = [];
 
-/** Draw radius (m) per variant, and the most instances drawn at once. */
-const RADIUS: Record<NatureId, number> = { tree_a: 72, pine_a: 72, bush: 55, flowerbed: 48, grass: 40, rock: 60 };
-const CAP: Record<NatureId, number> = { tree_a: 200, pine_a: 200, bush: 300, flowerbed: 220, grass: 260, rock: 120 };
+/** Draw radius (m) per variant, and the most instances drawn at once (tall trees stay visible across the island!). */
+const RADIUS: Record<NatureId, number> = { tree_a: 140, pine_a: 165, bush: 58, flowerbed: 50, grass: 42, rock: 95 };
+const CAP: Record<NatureId, number> = { tree_a: 520, pine_a: 550, bush: 380, flowerbed: 260, grass: 340, rock: 220 };
 const CASTS = new Set<NatureId>(['tree_a', 'pine_a']);
-const EDGE = 10;
+const EDGE = 12;
 
 /** Boot: download the model file. Resolves (never rejects) when done, failed or after 10 s; availability is frozen after that. */
 export function preloadCityNature(): Promise<void> {
@@ -103,8 +103,8 @@ export function natureSize(id: NatureId): THREE.Vector3 | null {
   return assets.get(id)?.size ?? null;
 }
 
-const LEAF_TINTS = [0xffffff, 0xf2ffe0, 0xe6ffd2, 0xfff2cc];
-const PINE_TINTS = [0xeafff0, 0xdcf8e6, 0xf2ffe8];
+const LEAF_TINTS = [0xffffff, 0xefffdb, 0xe0f8c8, 0xf8f0c8, 0xd8f3ce];
+const PINE_TINTS = [0xdcf6e4, 0xcbedd8, 0xe8f9e4, 0xc3e6d0];
 
 function hash(a: number, b: number, k = 0): number {
   const s = Math.sin(a * 12.9898 + b * 78.233 + k * 37.719) * 43758.5453;
@@ -130,15 +130,19 @@ export class CityNature {
     const add = (p: NaturePut): void => { (items.get(p.id) ?? items.set(p.id, []).get(p.id))?.push(p); };
     for (const tree of CITY_LAYOUT.trees) {
       const crown = treePlatforms(tree)[4];
-      const height = crown ? crown.center[1] + crown.size[1] / 2 - tree.base : (tree.kind === 'pine' ? 4.25 : 4) * tree.s;
+      const baseHeight = crown ? crown.center[1] + crown.size[1] / 2 - tree.base : (tree.kind === 'pine' ? 4.6 : 4.5) * tree.s;
+      // Solid climbable trees keep exact collider height; decorative shade/forest trees grow tall and graceful (Bandung canopy!).
+      const height = crown ? baseHeight : baseHeight * (tree.kind === 'pine' ? 1.24 : 1.38);
       const hv = hash(tree.x, tree.z, 2);
       const id: NatureId = tree.kind === 'pine' ? 'pine_a' : 'tree_a';
       const a = assets.get(id);
       if (!a) continue;
-      // Fit the crown height of the collider; width follows the tree (a little stout, like a storybook tree).
       const s = height / a.size.y;
       const tints = tree.kind === 'pine' ? PINE_TINTS : LEAF_TINTS;
-      add({ id, x: tree.x, y: tree.base, z: tree.z, yaw: Math.sin(tree.x * 7 + tree.z) * Math.PI, s, w: tree.kind === 'pine' ? 0.85 + hash(tree.z, tree.x, 3) * 0.25 : 0.95 + hash(tree.z, tree.x, 3) * 0.3, tint: tints[Math.floor(hv * 997) % tints.length] });
+      const wScale = crown
+        ? (tree.kind === 'pine' ? 0.85 + hash(tree.z, tree.x, 3) * 0.24 : 0.92 + hash(tree.z, tree.x, 3) * 0.24)
+        : (tree.kind === 'pine' ? 0.82 + hash(tree.z, tree.x, 3) * 0.18 : 0.72 + hash(tree.z, tree.x, 3) * 0.18);
+      add({ id, x: tree.x, y: tree.base - (crown ? 0.08 : 0.22), z: tree.z, yaw: Math.sin(tree.x * 7 + tree.z) * Math.PI, s, w: wScale, tint: tints[Math.floor(hv * 997) % tints.length] });
     }
     for (const p of GREEN_PLAN) add(p);
     for (const [id, list] of items) {

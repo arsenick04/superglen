@@ -103,6 +103,14 @@ export class Physics {
     return { body, collider };
   }
 
+  /** Fixed terrain heightfield (column-major heights: heights[col * (nrows + 1) + row], col along X, row along Z). */
+  addFixedHeightfield(nrows: number, ncols: number, heights: Float32Array, scale: Vec3Like): StaticBodyHandle {
+    const body = this.world.createRigidBody(RAPIER.RigidBodyDesc.fixed());
+    const collider = this.world.createCollider(RAPIER.ColliderDesc.heightfield(nrows, ncols, heights, scale), body);
+    this.levelBodies.add(body);
+    return { body, collider };
+  }
+
   /** Register a level-owned body (e.g. a dynamic ball) so `disposeLevelBodies` removes it. */
   track(body: RAPIER.RigidBody): void {
     this.levelBodies.add(body);

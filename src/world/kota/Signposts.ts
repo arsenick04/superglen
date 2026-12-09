@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import type { LevelContext } from '../Level';
 import type { CitySign, SignDest, SignIcon } from './CityPlaces';
+import { groundY } from './CityTerrain';
 
 const CELL_W = 256;
 const CELL_H = 64;
@@ -161,13 +162,14 @@ class Mesher {
   idx: number[] = [];
   /** World offset of the post being built. */
   ox = 0;
+  oy = 0;
   oz = 0;
 
   /** A quad with corners bl, br, tr, tl (counter-clockwise seen from the side the normal points to). */
   quad(bl: THREE.Vector3, br: THREE.Vector3, tr: THREE.Vector3, tl: THREE.Vector3, n: THREE.Vector3, uvr: [number, number, number, number]): void {
     const o = this.pos.length / 3;
     for (const p of [bl, br, tr, tl]) {
-      this.pos.push(p.x + this.ox, p.y, p.z + this.oz);
+      this.pos.push(p.x + this.ox, p.y + this.oy, p.z + this.oz);
       this.nor.push(n.x, n.y, n.z);
     }
     const [u0, v0, u1, v1] = uvr;
@@ -237,6 +239,7 @@ export class Signposts {
     for (const s of signs) {
       this.n++;
       m.ox = s.x;
+      m.oy = groundY(s.x, s.z);
       m.oz = s.z;
       m.box(0, POLE_H / 2, 0, 0.16, POLE_H, 0.16, midWood);
       m.box(0, POLE_H + 0.06, 0, 0.26, 0.12, 0.26, midWood);

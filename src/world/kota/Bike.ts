@@ -334,7 +334,7 @@ export class BikeSystem {
     if (this.riding >= 0 && SESSION) {
       // Left the city on the bike (door, restart): park it where the player was.
       const p = this.ctx.player.visualPosition;
-      SESSION[this.riding] = { x: p.x, y: 0, z: p.z, yaw: this.ctx.player.facing };
+      SESSION[this.riding] = { x: p.x, y: Math.max(0, p.y), z: p.z, yaw: this.ctx.player.facing };
     }
     this.disposed = true;
     this.ctx.player.avatar.setRide(null);

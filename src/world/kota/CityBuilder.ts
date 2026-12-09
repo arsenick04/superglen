@@ -9,13 +9,15 @@ import { dressedBody, dressOf, type Dress } from './CityDressing';
 import { cityModels } from './CityModels';
 import { GREEN_PLAN, hasCityTree, natureReady, natureSize, type NatureId } from './CityNature';
 import { CHUNKS, CITY, FACE_VEC, chunkIndex, districtById, hillSurfaceY, treePlatforms, isEdgeHill, type CityBuilding, type CityLayout, type CityPiece, type GroundKind, type Solid } from './CityData';
+import { DrapedLayer } from './IslandScenery';
+import { groundY, islandCoastDist, mountainRimWeight, terrainHeight } from './CityTerrain';
 
 /**
  * Turns the city data (CityData.ts) into geometry recipes and collider lists:
  *
  *   far   always drawn, casts shadows: building bodies and roofs, the landmark towers, hills, district banners. About 10 k
  *         triangles for the whole city: the skyline never pops, a child always sees the landmarks.
- *   flat  always drawn, receives shadows only: ground, district tints, roads, sidewalks, markings.
+ *   flat  always drawn, receives shadows only: kerbs & flat details; terrain-draped ground/roads live in `drapedLayers`.
  *   chunk per 50 m chunk, streamed: climbing pieces (with their bright edges), windows, doors, trees, lamps, benches, fences,
  *         ponds. Three layers: lit (casts), deco (no shadow casting), glow (unlit).
  *
@@ -39,6 +41,8 @@ export interface BuiltCity {
   flat: Recipe;
   /** Flat ground items of level 1.. (index = level; [0] unused): same height band, each level its own mesh with a depth bias (see FLAT_STEP). */
   flatLayers: Recipe[];
+  /** Terrain-draped surface layers (roads, sidewalks, crossings, district tints, plazas) hugging `terrainHeight(x, z)`. */
+  drapedLayers: DrapedLayer[];
   chunks: ChunkRecipes[];
   globalSolids: Solid[];
 }
@@ -47,15 +51,14 @@ const SIDEWALK = 0xeadcbf;
 const MARK = 0xfff3b0;
 const STONE = 0xe8d9b5;
 /**
- * Visual heights of the flat layers (the collider ground is y = 0, the feet stand on it: every flat layer stays within +-1 cm of it).
- * Every flat item that overlaps an item of a different look gets its own level: a 2.5 mm height step plus a polygonOffset of
+ * Visual heights of the flat layers (relative to `terrainHeight(x, z)`, staying within +-2.5 cm of the collider surface).
+ * Every flat item that overlaps an item of a different look gets its own level: a small height step plus a polygonOffset of
  * FLAT_BIAS_UNITS per level (each level is its own mesh/material, see ChunkStreamer), so ground tints, plazas, sidewalks, asphalt and
- * markings never z-fight at any distance, without lifting them off the collider. Items are stacked by class (later classes lie above
- * earlier ones, see `FLAT_CLASS`); an item's height is `FLAT_Y0 + level * FLAT_STEP` (see `layerFlat`).
+ * markings never z-fight at any distance, without lifting them off the collider.
  */
-const FLAT_STEP = 0.0025;
-const FLAT_Y0 = -0.005;
-/** Depth bias per flat level (polygonOffset units; the real layering, the 2.5 mm height steps only keep planes apart). */
+const FLAT_STEP = 0.004;
+const FLAT_Y0 = 0.008;
+/** Depth bias per flat level (polygonOffset units; the real layering, the small height steps only keep planes apart). */
 export const FLAT_BIAS_UNITS = 3;
 /** Height of the dirt path quads above the collider surface (just over the z-fight tolerance of the ground layers, under the 2 cm target). */
 const PATH_LIFT = 0.016;
@@ -81,9 +84,14 @@ class Builder {
   far: Recipe = this.farCells[4];
   readonly flat = new Recipe();
   readonly flatLayers: Recipe[] = [new Recipe()];
+  readonly drapedLayers: DrapedLayer[] = [new DrapedLayer()];
   flatAt(level: number): Recipe {
     while (this.flatLayers.length <= level) this.flatLayers.push(new Recipe());
     return this.flatLayers[level];
+  }
+  drapedAt(level: number): DrapedLayer {
+    while (this.drapedLayers.length <= level) this.drapedLayers.push(new DrapedLayer());
+    return this.drapedLayers[level];
   }
   readonly chunks: ChunkRecipes[] = [];
   readonly globalSolids: Solid[] = [];
@@ -938,63 +946,67 @@ function drawProps(B: Builder, L: CityLayout): void {
   }
   for (const l of L.lamps) {
     const ch = B.at(l.x, l.z);
+    const ly = groundY(l.x, l.z);
     if (lampK >= 0) {
       // Kenney curved street light, 3.7 m, arm turned to +x; the bulb stays in the glow layer.
-      ch.deco.add(lampK as Sh, [l.x, 0, l.z], [5.5, 5.5, 5.5], 0xffffff, [0, -Math.PI / 2, 0]);
-      ch.glow.ball(0.16, [l.x + 1.0, 3.62, l.z], 0xffe9a0);
+      ch.deco.add(lampK as Sh, [l.x, ly, l.z], [5.5, 5.5, 5.5], 0xffffff, [0, -Math.PI / 2, 0]);
+      ch.glow.ball(0.16, [l.x + 1.0, ly + 3.62, l.z], 0xffe9a0);
       continue;
     }
     if (E.lamp >= 0) {
       // Env model: rounded plinth, tapered pole, curved arm, golden hood; the bulb stays in the glow layer.
-      ch.deco.add(E.lamp as Sh, [l.x, 0, l.z], [1, 1, 1], 0xffffff);
-      ch.glow.ball(0.2, [l.x + 0.42, 3.36, l.z], 0xffe9a0);
+      ch.deco.add(E.lamp as Sh, [l.x, ly, l.z], [1, 1, 1], 0xffffff);
+      ch.glow.ball(0.2, [l.x + 0.42, ly + 3.36, l.z], 0xffe9a0);
       continue;
     }
     // Teal pole on a base, a short arm with a golden cap and a glowing lantern.
-    ch.deco.boxNB([0.3, 0.35, 0.3], [l.x, 0.175, l.z], 0x3d7f8a);
-    ch.deco.trunk(0.07, 3.1, [l.x, 1.9, l.z], 0x3d7f8a);
-    ch.deco.boxNB([0.5, 0.07, 0.07], [l.x + 0.2, 3.4, l.z], 0x3d7f8a);
-    ch.deco.cone(0.26, 0.2, [l.x + 0.4, 3.62, l.z], C.GOLD);
-    ch.glow.ball(0.22, [l.x + 0.4, 3.38, l.z], 0xffe9a0);
+    ch.deco.boxNB([0.3, 0.35, 0.3], [l.x, ly + 0.175, l.z], 0x3d7f8a);
+    ch.deco.trunk(0.07, 3.1, [l.x, ly + 1.9, l.z], 0x3d7f8a);
+    ch.deco.boxNB([0.5, 0.07, 0.07], [l.x + 0.2, ly + 3.4, l.z], 0x3d7f8a);
+    ch.deco.cone(0.26, 0.2, [l.x + 0.4, ly + 3.62, l.z], C.GOLD);
+    ch.glow.ball(0.22, [l.x + 0.4, ly + 3.38, l.z], 0xffe9a0);
   }
   for (const b of L.benches) {
     const ch = B.at(b.x, b.z);
+    const by = groundY(b.x, b.z);
     const [w, d] = b.alongX ? [1.8, 0.6] : [0.6, 1.8];
     const bs = envModels.size('bench');
     if (E.bench >= 0 && bs) {
       // Poly Haven painted bench (CC0), fitted to the old 1.8 x 0.6 footprint; its backrest is on local -z (turned to -x across).
-      ch.deco.add(E.bench as Sh, [b.x, 0, b.z], [1.8 / bs.x, 0.85 / bs.y, 0.62 / bs.z], 0xffffff, b.alongX ? undefined : [0, Math.PI / 2, 0]);
+      ch.deco.add(E.bench as Sh, [b.x, by, b.z], [1.8 / bs.x, 0.85 / bs.y, 0.62 / bs.z], 0xffffff, b.alongX ? undefined : [0, Math.PI / 2, 0]);
     } else {
-    ch.deco.box([w, 0.1, d], [b.x, 0.45, b.z], 0xffffff, undefined, T.wood);
-    ch.deco.boxNB(b.alongX ? [1.8, 0.5, 0.08] : [0.08, 0.5, 1.8], [b.x - (b.alongX ? 0 : 0.26), 0.75, b.z - (b.alongX ? 0.26 : 0)], 0xffffff, undefined, T.wood);
-    for (const s of [-1, 1]) ch.deco.boxNB([b.alongX ? 0.1 : 0.62, 0.42, b.alongX ? 0.62 : 0.1], [b.x + (b.alongX ? s * 0.8 : 0), 0.21, b.z + (b.alongX ? 0 : s * 0.8)], 0x3d7f8a);
+      ch.deco.box([w, 0.1, d], [b.x, by + 0.45, b.z], 0xffffff, undefined, T.wood);
+      ch.deco.boxNB(b.alongX ? [1.8, 0.5, 0.08] : [0.08, 0.5, 1.8], [b.x - (b.alongX ? 0 : 0.26), by + 0.75, b.z - (b.alongX ? 0.26 : 0)], 0xffffff, undefined, T.wood);
+      for (const s of [-1, 1]) ch.deco.boxNB([b.alongX ? 0.1 : 0.62, 0.42, b.alongX ? 0.62 : 0.1], [b.x + (b.alongX ? s * 0.8 : 0), by + 0.21, b.z + (b.alongX ? 0 : s * 0.8)], 0x3d7f8a);
     }
     // A flower pot at one end.
     const px = b.x + (b.alongX ? 1.15 : 0);
     const pz = b.z + (b.alongX ? 0 : 1.15);
+    const py = groundY(px, pz);
     // Downtown City MegaKit planter (concrete box with soil) when loaded; the bush on top stays.
     const planter = cityModels.template('dt_prop_planter');
     const pm = cityModels.get('dt_prop_planter');
     if (planter >= 0 && pm) {
-      ch.deco.add(planter as Sh, [px, 0, pz], [0.52 / (pm.max.x - pm.min.x), 0.3 / (pm.max.y - pm.min.y), 0.52 / (pm.max.z - pm.min.z)], 0xffffff);
-      ch.deco.ball(0.2, [px, 0.4, pz], 0x4f9f3a, [1, 0.85, 1]);
+      ch.deco.add(planter as Sh, [px, py, pz], [0.52 / (pm.max.x - pm.min.x), 0.3 / (pm.max.y - pm.min.y), 0.52 / (pm.max.z - pm.min.z)], 0xffffff);
+      ch.deco.ball(0.2, [px, py + 0.4, pz], 0x4f9f3a, [1, 0.85, 1]);
     } else {
-      ch.deco.boxNB([0.3, 0.28, 0.3], [px, 0.14, pz], 0xd9632f);
-      ch.deco.ball(0.22, [px, 0.46, pz], 0x4f9f3a, [1, 0.85, 1]);
+      ch.deco.boxNB([0.3, 0.28, 0.3], [px, py + 0.14, pz], 0xd9632f);
+      ch.deco.ball(0.22, [px, py + 0.46, pz], 0x4f9f3a, [1, 0.85, 1]);
     }
   }
   for (const p of L.ponds) {
     const ch = B.at(p.x, p.z);
+    const py = groundY(p.x, p.z);
     const t = 0.5;
-    ch.lit.box([p.r * 2 + t, 0.45, t], [p.x, 0.225, p.z - p.r], 0xcfc6b5);
-    ch.lit.box([p.r * 2 + t, 0.45, t], [p.x, 0.225, p.z + p.r], 0xcfc6b5);
-    ch.lit.box([t, 0.45, p.r * 2 - t], [p.x - p.r, 0.225, p.z], 0xcfc6b5);
-    ch.lit.box([t, 0.45, p.r * 2 - t], [p.x + p.r, 0.225, p.z], 0xcfc6b5);
-    ch.deco.quad(p.r * 2 - t, p.r * 2 - t, [p.x, 0.2, p.z], 0x6fc3e8);
-    ch.lit.cyl(0.6, 1.6, [p.x, 0.8, p.z], 0xe8e0d0);
-    ch.lit.cyl(0.9, 0.2, [p.x, 1.55, p.z], C.GOLD);
-    ch.glow.sph(0.35, [p.x, 1.9, p.z], 0xbfeaff, [1, 1.4, 1]);
-    edge(B, p.x, p.z, 1.2, 1.2, 1.6);
+    ch.lit.box([p.r * 2 + t, 0.45, t], [p.x, py + 0.225, p.z - p.r], 0xcfc6b5);
+    ch.lit.box([p.r * 2 + t, 0.45, t], [p.x, py + 0.225, p.z + p.r], 0xcfc6b5);
+    ch.lit.box([t, 0.45, p.r * 2 - t], [p.x - p.r, py + 0.225, p.z], 0xcfc6b5);
+    ch.lit.box([t, 0.45, p.r * 2 - t], [p.x + p.r, py + 0.225, p.z], 0xcfc6b5);
+    ch.deco.quad(p.r * 2 - t, p.r * 2 - t, [p.x, py + 0.2, p.z], 0x6fc3e8);
+    ch.lit.cyl(0.6, 1.6, [p.x, py + 0.8, p.z], 0xe8e0d0);
+    ch.lit.cyl(0.9, 0.2, [p.x, py + 1.55, p.z], C.GOLD);
+    ch.glow.sph(0.35, [p.x, py + 1.9, p.z], 0xbfeaff, [1, 1.4, 1]);
+    edge(B, p.x, p.z, 1.2, 1.2, py + 1.6);
   }
   for (const f of L.fences) {
     const len = Math.hypot(f.x1 - f.x0, f.z1 - f.z0);
@@ -1019,24 +1031,26 @@ function drawProps(B: Builder, L: CityLayout): void {
   scatterGreen(B, L);
   for (const gl of L.goals) {
     const ch = B.at(gl.x, gl.z);
+    const gy = groundY(gl.x, gl.z);
     const W = 3.2;
     const along = !gl.alongX; // the goal mouth spans across the field's long axis
-    const off = (s: number): Vec3 => (along ? [gl.x + s * W / 2, 1.0, gl.z] : [gl.x, 1.0, gl.z + s * W / 2]);
+    const off = (s: number): Vec3 => (along ? [gl.x + s * W / 2, gy + 1.0, gl.z] : [gl.x, gy + 1.0, gl.z + s * W / 2]);
     ch.deco.cyl(0.07, 2.0, off(-1), 0xffffff);
     ch.deco.cyl(0.07, 2.0, off(1), 0xffffff);
-    ch.deco.box(along ? [W, 0.12, 0.12] : [0.12, 0.12, W], [gl.x, 2.0, gl.z], 0xffffff);
+    ch.deco.box(along ? [W, 0.12, 0.12] : [0.12, 0.12, W], [gl.x, gy + 2.0, gl.z], 0xffffff);
   }
   for (const bn of L.banners) {
     B.at(bn.x, bn.z);
-    B.far.cyl(0.08, 6.5, [bn.x, 3.25, bn.z], C.GREY);
-    B.far.box([0.06, 2.2, 1.1], [bn.x, 5.0, bn.z + 0.6], bn.color);
-    B.far.sph(0.16, [bn.x, 6.6, bn.z], C.GOLD);
+    const by = groundY(bn.x, bn.z);
+    B.far.cyl(0.08, 6.5, [bn.x, by + 3.25, bn.z], C.GREY);
+    B.far.box([0.06, 2.2, 1.1], [bn.x, by + 5.0, bn.z + 0.6], bn.color);
+    B.far.sph(0.16, [bn.x, by + 6.6, bn.z], C.GOLD);
   }
 }
 
 /**
- * L18: Kenney nature kit bushes, flowers and grass tufts (decoration, no collider): in front of every house and shop and scattered
- * over the grass of the blocks, never on a building, a climbing piece or a path. Deterministic (hash of the position).
+ * L18 + Pulau Botanica lush greenery: bushes, flowers, grass tufts, tall Bandung shade trees (8-15 m),
+ * mountain-foothill pines, and coastal rocks (decoration, no collider). Deterministic (hash of position).
  */
 function scatterGreen(B: Builder, L: CityLayout): void {
   const nature = natureReady();
@@ -1048,29 +1062,46 @@ function scatterGreen(B: Builder, L: CityLayout): void {
   const blocked = (x: number, z: number, m: number): boolean =>
     L.buildings.some((b) => Math.abs(x - b.x) < b.w / 2 + m && Math.abs(z - b.z) < b.d / 2 + m) ||
     L.buildings.some((b) => b.pieces.some((p) => Math.abs(x - p.x) < p.w / 2 + m && Math.abs(z - p.z) < p.d / 2 + m)) ||
-    L.trees.some((t) => Math.abs(x - t.x) < 1 && Math.abs(z - t.z) < 1) ||
+    L.trees.some((t) => Math.abs(x - t.x) < 1.2 && Math.abs(z - t.z) < 1.2) ||
     L.benches.some((t) => Math.abs(x - t.x) < 1.6 && Math.abs(z - t.z) < 1.6) ||
-    L.ponds.some((p) => Math.abs(x - p.x) < p.r + 1 && Math.abs(z - p.z) < p.r + 1);
+    L.ponds.some((p) => Math.abs(x - p.x) < p.r + 1.2 && Math.abs(z - p.z) < p.r + 1.2);
+  const onRoad = (x: number, z: number, m = 0.6): boolean =>
+    L.roads.some((r) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m);
+  const onHill = (x: number, z: number): boolean =>
+    L.hills.some((h) => Math.hypot(x - h.x, z - h.z) < h.rBottom + 1.5);
   const put = (list: number[], x: number, z: number, size: number, k: number): void => {
     if (blocked(x, z, 0.4)) return;
     const h = hsh(x, z, k);
     const ch = B.at(x, z);
     const scale = size * (0.92 + h * 0.16);
-    ch.deco.add(list[Math.floor(h * 97) % list.length] as Sh, [x, 0, z], [scale, scale, scale], 0xffffff, [0, h * 6.283, 0]);
+    ch.deco.add(list[Math.floor(h * 97) % list.length] as Sh, [x, groundY(x, z), z], [scale, scale, scale], 0xffffff, [0, h * 6.283, 0]);
   };
   // MegaKit plants (CityNature.ts): same places, drawn as instances around the player; `size` is the height in metres.
-  const green = (id: NatureId, x: number, z: number, size: number, k: number, tints: number[] = [0xffffff], free = false): void => {
-    if (!free && blocked(x, z, 0.4)) return;
+  const green = (id: NatureId, x: number, z: number, size: number, k: number, tints: number[] = [0xffffff], free = false, yOverride?: number, widthScale?: number): void => {
+    if (!free && blocked(x, z, id === 'tree_a' || id === 'pine_a' ? 2.2 : 0.4)) return;
     const h = hsh(x, z, k);
     const a = natureSize(id);
     if (!a) return;
-    GREEN_PLAN.push({ id, x, y: 0, z, yaw: h * 6.283, s: (size * (0.9 + hsh(x, z, k + 11) * 0.2)) / a.y, tint: tints[Math.floor(h * 97) % tints.length] });
+    const sink = id === 'tree_a' || id === 'pine_a' ? 0.24 : 0.05;
+    const y = (yOverride ?? terrainHeight(x, z)) - sink;
+    GREEN_PLAN.push({
+      id,
+      x,
+      y,
+      z,
+      yaw: h * 6.283,
+      s: (size * (0.88 + hsh(x, z, k + 11) * 0.24)) / a.y,
+      tint: tints[Math.floor(h * 97) % tints.length],
+      w: widthScale,
+    });
   };
   const BUSH_TINT = [0xffffff, 0xf0ffd8, 0xe4ffd0];
   const GRASS_TINT = [0xffffff, 0xf2ffd6, 0xe6ffc8];
+  const TALL_LEAF_TINT = [0xffffff, 0xebffdb, 0xdcf7c6, 0xf8f3c8, 0xe3f4d8];
+  const TALL_PINE_TINT = [0xd8f5e0, 0xc8ebd6, 0xe4f8e0, 0xc0e4ce];
   // Front gardens: a bush at both front corners, flowers between.
   for (const b of L.buildings) {
-    if (b.base > 0 || (b.kind !== 'house' && b.kind !== 'ruko' && b.kind !== 'kiosk')) continue;
+    if (b.kind === 'oldBarongsai' || (b.kind !== 'house' && b.kind !== 'ruko' && b.kind !== 'kiosk')) continue;
     const L2 = facadeLen(b) / 2;
     for (const s of [-1, 1]) {
       const [x, , z] = fp(b, s * (L2 - 0.3), 0.75, 0);
@@ -1084,22 +1115,27 @@ function scatterGreen(B: Builder, L: CityLayout): void {
       }
     }
   }
-  // Grass of the blocks: a tuft, a flower bed, a bush or a rock every ~9 m (jittered grid).
+  // Grass of the blocks: tufts, flowerbeds, bushes, rocks, PLUS tall stately Bandung shade trees (7.5-11 m) on open lawns!
   for (const g of L.ground) {
     if (g.kind !== 'grass' && g.kind !== 'flowers') continue;
-    const step = g.kind === 'flowers' ? (nature ? 3 : 1.6) : 9;
+    const step = g.kind === 'flowers' ? (nature ? 3 : 1.6) : 8.5;
     for (let x = g.x0 + step / 2; x < g.x1; x += step)
       for (let z = g.z0 + step / 2; z < g.z1; z += step) {
-        const jx = x + (hsh(x, z, 3) - 0.5) * step * 0.8;
-        const jz = z + (hsh(x, z, 4) - 0.5) * step * 0.8;
+        const jx = x + (hsh(x, z, 3) - 0.5) * step * 0.78;
+        const jz = z + (hsh(x, z, 4) - 0.5) * step * 0.78;
         if (jx < g.x0 + 0.5 || jx > g.x1 - 0.5 || jz < g.z0 + 0.5 || jz > g.z1 - 0.5) continue;
         const r = hsh(jx, jz, 5);
         if (nature) {
           if (g.kind === 'flowers') green('flowerbed', jx, jz, 0.95, 6);
-          else if (r < 0.5) green('grass', jx, jz, 0.8, 7, GRASS_TINT);
-          else if (r < 0.74) green('flowerbed', jx, jz, 0.95, 8);
-          else if (r < 0.93) green('bush', jx, jz, 1.1, 9, BUSH_TINT);
-          else green('rock', jx, jz, 0.55 + hsh(jx, jz, 14) * 0.4, 10);
+          else if (r < 0.13 && !onRoad(jx, jz, 2.4) && !onHill(jx, jz) && !(Math.abs(jx) < 30 && Math.abs(jz) < 30)) {
+            // Tall leafy shade trees (Bandung vibe: 7.5..11.2 m graceful canopy towering above rooftops!).
+            const tallH = 7.5 + hsh(jx, jz, 31) * 3.7;
+            const kind: NatureId = jz < -55 && hsh(jx, jz, 32) < 0.45 ? 'pine_a' : 'tree_a';
+            green(kind, jx, jz, tallH, 33, kind === 'pine_a' ? TALL_PINE_TINT : TALL_LEAF_TINT, false, undefined, kind === 'pine_a' ? 0.8 : 0.76);
+          } else if (r < 0.52) green('grass', jx, jz, 0.85, 7, GRASS_TINT);
+          else if (r < 0.74) green('flowerbed', jx, jz, 0.98, 8);
+          else if (r < 0.92) green('bush', jx, jz, 1.2, 9, BUSH_TINT);
+          else green('rock', jx, jz, 0.6 + hsh(jx, jz, 14) * 0.45, 10);
           continue;
         }
         if (g.kind === 'flowers') put(flower, jx, jz, 3.0, 6);
@@ -1108,8 +1144,48 @@ function scatterGreen(B: Builder, L: CityLayout): void {
         else put(bush, jx, jz, 2.2, 9);
       }
   }
-  // Pond edges: a ring of rocks with a few tufts (nature kit only).
   if (nature) {
+    // Shady boulevard canopy trees (7.8-11 m) lining the main avenues so streets feel lush like Bandung/Bogor!
+    for (const r of L.roads) {
+      if (!r.main) continue;
+      const alongX = r.x1 - r.x0 > r.z1 - r.z0;
+      const a0 = alongX ? r.x0 + 10 : r.z0 + 10;
+      const a1 = alongX ? r.x1 - 10 : r.z1 - 10;
+      const c = alongX ? (r.z0 + r.z1) / 2 : (r.x0 + r.x1) / 2;
+      const off = CITY.main.half + 2.6;
+      for (let a = a0; a <= a1; a += 18) {
+        for (const sd of [-1, 1]) {
+          const tx = alongX ? a + (sd > 0 ? 6 : 0) : c + sd * off;
+          const tz = alongX ? c + sd * off : a + (sd > 0 ? 6 : 0);
+          if (Math.abs(tx) < 32 && Math.abs(tz) < 32) continue; // keep Alun-Alun central sightlines open
+          if (Math.abs(tx - 78) < 4.5 && tz > -64 && tz < -40) continue; // keep Chapter 1 path opening clear
+          if (onRoad(tx, tz, 1.2) || onHill(tx, tz)) continue;
+          const tallH = 7.8 + hsh(tx, tz, 41) * 3.4;
+          green('tree_a', tx, tz, tallH, 42, TALL_LEAF_TINT, false, undefined, 0.78);
+        }
+      }
+    }
+    // Dense towering mountain-foothill pines & coastal boulders framing Pulau Botanica!
+    for (let x = -174; x <= 174; x += 11) {
+      for (let z = -174; z <= 174; z += 11) {
+        const cd = islandCoastDist(x, z);
+        if (cd < -14 || cd > 26) continue;
+        const jx = x + (hsh(x, z, 51) - 0.5) * 8;
+        const jz = z + (hsh(x, z, 52) - 0.5) * 8;
+        const mRim = mountainRimWeight(jx, jz);
+        const y = terrainHeight(jx, jz);
+        if (mRim > 0.28 && y > 0.8) {
+          // Tall pines & mountain forest clothing the North/NE ridges!
+          const pineH = 10.0 + hsh(jx, jz, 53) * 7.5;
+          const kind: NatureId = hsh(jx, jz, 54) < 0.72 ? 'pine_a' : 'tree_a';
+          green(kind, jx, jz, pineH, 55, kind === 'pine_a' ? TALL_PINE_TINT : TALL_LEAF_TINT, true, y - 0.2, kind === 'pine_a' ? 0.88 : 0.82);
+        } else if (cd > -4 && cd < 10 && y > -0.25 && y < 1.2 && hsh(jx, jz, 56) < 0.28) {
+          // Natural weathered boulders along sandy island coves & headlands.
+          green('rock', jx, jz, 1.1 + hsh(jx, jz, 57) * 1.4, 58, [0xebe5d8, 0xdcd6c8], true, y - 0.12, 1.35);
+        }
+      }
+    }
+    // Pond edges: a ring of rocks with a few tufts (nature kit only).
     for (const p of L.ponds) {
       const n = 9;
       for (let i = 0; i < n; i++) {
@@ -1136,7 +1212,7 @@ const GROUND_TILE: Record<GroundKind, number> = {
   water: 0,
 };
 
-/** One flat item of the ground / road layers: its footprint on XZ, its look and how to emit it at a given height. */
+/** One draped item of the ground / road layers: its footprint on XZ, its look and how to emit it at a given terrain offset. */
 interface FlatItem {
   cls: number;
   x0: number;
@@ -1145,12 +1221,12 @@ interface FlatItem {
   z1: number;
   look: string;
   level: number;
-  emit: (y: number, R: Recipe) => void;
+  emit: (yOffset: number, D: DrapedLayer) => void;
 }
 
 /**
- * Give every flat item the lowest step such that it lies above every earlier-class item it overlaps (one extra step when the look
- * differs: identical looks may share a plane, nothing to fight over). The base quad is level 0. Returns the highest level.
+ * Give every terrain-draped item the lowest step such that it lies above every earlier-class item it overlaps (one extra step when the look
+ * differs: identical looks may share a level, nothing to fight over). The base terrain mesh is level 0. Returns the highest level.
  */
 function layerFlat(B: Builder, items: FlatItem[]): number {
   items.sort((a, b) => a.cls - b.cls);
@@ -1166,7 +1242,7 @@ function layerFlat(B: Builder, items: FlatItem[]): number {
     }
     e.level = lv;
     if (lv > top) top = lv;
-    e.emit(FLAT_Y0 + lv * FLAT_STEP, B.flatAt(lv));
+    e.emit(FLAT_Y0 + lv * FLAT_STEP, B.drapedAt(lv));
   }
   return top;
 }
@@ -1174,49 +1250,34 @@ function layerFlat(B: Builder, items: FlatItem[]): number {
 function drawGround(B: Builder, L: CityLayout): void {
   const F = B.flat;
   const flat: FlatItem[] = [];
-  /** Axis-aligned flat quad (footprint w x d centred on cx, cz); `rot` turns a strip tile (the footprint stays w x d in the world). */
-  const addFlat = (cls: number, cx: number, cz: number, w: number, d: number, color: number, tile: number, rot?: Vec3): void => {
+  /** Axis-aligned draped quad (footprint w x d centred on cx, cz) hugging `terrainHeight(x, z)`. */
+  const addFlat = (cls: number, cx: number, cz: number, w: number, d: number, color: number, tile: number, step = 4): void => {
+    const x0 = cx - w / 2;
+    const x1 = cx + w / 2;
+    const z0 = cz - d / 2;
+    const z1 = cz + d / 2;
     flat.push({
       cls,
-      x0: cx - w / 2,
-      x1: cx + w / 2,
-      z0: cz - d / 2,
-      z1: cz + d / 2,
+      x0,
+      x1,
+      z0,
+      z1,
       look: `${color}:${tile}`,
       level: 0,
-      emit: (y, R) => (rot ? R.quad(d, w, [cx, y, cz], color, tile, rot) : R.quad(w, d, [cx, y, cz], color, tile)),
+      emit: (yOff, D) => D.add(x0, z0, x1, z1, yOff, color, tile, step),
     });
   };
-  const roadKit = cityModels.template('road_road-straight');
-  const roadTiles: { x: number; z: number; ax: boolean; half: number; width: number }[] = [];
-  if (roadKit >= 0) {
-    for (const r of L.roads) {
-      const ax = r.x1 - r.x0 > r.z1 - r.z0;
-      // Fit the complete square tile to the existing road + sidewalk corridor, with one uniform scale and no grass spill.
-      const scale = (r.main ? CITY.main.half : CITY.local.half) * 2;
-      const a0 = ax ? r.x0 : r.z0;
-      const a1 = ax ? r.x1 : r.z1;
-      const c = ax ? (r.z0 + r.z1) / 2 : (r.x0 + r.x1) / 2;
-      for (let a = a0 + scale / 2; a + scale / 2 <= a1 + 0.001; a += scale) {
-        const x = ax ? a : c;
-        const z = ax ? c : a;
-        const crossing = L.roads.some((other) => {
-          if ((other.x1 - other.x0 > other.z1 - other.z0) === ax) return false;
-          return x + (ax ? scale / 2 : 0) > other.x0 - 0.1 && x - (ax ? scale / 2 : 0) < other.x1 + 0.1 && z + (ax ? 0 : scale / 2) > other.z0 - 0.1 && z - (ax ? 0 : scale / 2) < other.z1 + 0.1;
-        });
-        if (!crossing) roadTiles.push({ x, z, ax, half: scale / 2, width: scale });
-      }
-    }
-  }
-  const onRoadTile = (x: number, z: number): boolean => roadTiles.some((t) => Math.abs(x - t.x) < (t.ax ? t.half : t.width / 2) + 0.01 && Math.abs(z - t.z) < (t.ax ? t.width / 2 : t.half) + 0.01);
-  F.quad(CITY.half * 2 + 140, CITY.half * 2 + 140, [0, FLAT_Y0, 0], 0x6eb85a, T.grass);
+  void FLAT_TILE;
+  // Base grass & island coastline come from the subdivided IslandTerrainMesh (IslandScenery.ts).
   for (const g of L.ground) {
+    // Skip plain grass overlays that match the base meadow so the rich biome-shaded island turf shines through!
+    if (g.kind === 'grass') continue;
     const w = g.x1 - g.x0;
     const d = g.z1 - g.z0;
     if (w <= 0 || d <= 0) continue;
-    addFlat(FLAT_CLASS[g.kind], (g.x0 + g.x1) / 2, (g.z0 + g.z1) / 2, w, d, g.color ?? GROUND_COLOR[g.kind], GROUND_TILE[g.kind]);
+    addFlat(FLAT_CLASS[g.kind], (g.x0 + g.x1) / 2, (g.z0 + g.z1) / 2, w, d, g.color ?? GROUND_COLOR[g.kind], GROUND_TILE[g.kind], 4.5);
   }
-  // Zebra crossings sit just outside every intersection. Paint and road stay in the same flat batch.
+  // Zebra crossings sit just outside every intersection.
   const crossingKeys = new Set<string>();
   for (const r of L.roads) {
     const ax = r.x1 - r.x0 > r.z1 - r.z0;
@@ -1235,7 +1296,7 @@ function drawGround(B: Builder, L: CityLayout): void {
         const key = `${ax}:${x.toFixed(2)}:${z.toFixed(2)}`;
         if (crossingKeys.has(key)) continue;
         crossingKeys.add(key);
-        for (let a = -half + 0.55; a < half - 0.2; a += 1.05) addFlat(FLAT_MARK, x + (ax ? 0 : a), z + (ax ? a : 0), ax ? 2.2 : 0.58, ax ? 0.58 : 2.2, 0xfff9df, 0);
+        for (let a = -half + 0.55; a < half - 0.2; a += 1.05) addFlat(FLAT_MARK, x + (ax ? 0 : a), z + (ax ? a : 0), ax ? 2.2 : 0.58, ax ? 0.58 : 2.2, 0xfff9df, 0, 2.5);
       }
     }
   }
@@ -1244,25 +1305,11 @@ function drawGround(B: Builder, L: CityLayout): void {
     const cz = (r.z0 + r.z1) / 2;
     const w = r.x1 - r.x0;
     const d = r.z1 - r.z0;
-    addFlat(FLAT_WALK, cx, cz, w, d, SIDEWALK, T.paving);
+    addFlat(FLAT_WALK, cx, cz, w, d, SIDEWALK, T.paving, 3.5);
     const half = r.main ? CITY.main.road : CITY.local.road;
     const alongX = w > d;
-    // Same vertex-colour asphalt as the Kenney surface: no near/far or tile/intersection colour seams.
-    if (alongX) addFlat(FLAT_ROAD, cx, cz, w, half * 2, 0x6f7683, 0, [0, Math.PI / 2, 0]);
-    else addFlat(FLAT_ROAD, cx, cz, half * 2, d, 0x6f7683, 0);
-  }
-  for (const t of roadTiles) {
-    // The Kenney tile (flat model, its asphalt is as wide as the corridor): its own step above the procedural asphalt.
-    flat.push({
-      cls: FLAT_TILE,
-      x0: t.x - t.width / 2,
-      x1: t.x + t.width / 2,
-      z0: t.z - t.width / 2,
-      z1: t.z + t.width / 2,
-      look: 'kenney-road',
-      level: 0,
-      emit: (y, R) => R.add(roadKit as Sh, [t.x, y, t.z], [t.width, t.width, t.width], 0xffffff, t.ax ? undefined : [0, Math.PI / 2, 0]),
-    });
+    if (alongX) addFlat(FLAT_ROAD, cx, cz, w, half * 2, 0x676f7d, 0, 3.5);
+    else addFlat(FLAT_ROAD, cx, cz, half * 2, d, 0x676f7d, 0, 3.5);
   }
   // Centre-line dashes, skipped where another road crosses.
   for (const r of L.roads) {
@@ -1270,11 +1317,9 @@ function drawGround(B: Builder, L: CityLayout): void {
     const len = alongX ? r.x1 - r.x0 : r.z1 - r.z0;
     const cx = (r.x0 + r.x1) / 2;
     const cz = (r.z0 + r.z1) / 2;
-    for (let t = 3; t < len - 3; t += 6) {
+    for (let t = 3; t < len - 3; t += 5.5) {
       const x = alongX ? r.x0 + t : cx;
       const z = alongX ? cz : r.z0 + t;
-      if (onRoadTile(x, z)) continue; // the Kenney tile carries its own lane markings
-      // Inside another road's corridor (perpendicular) = an intersection.
       let skip = false;
       for (const o of L.roads) {
         if (o === r) continue;
@@ -1283,18 +1328,18 @@ function drawGround(B: Builder, L: CityLayout): void {
         if (x > o.x0 - 1 && x < o.x1 + 1 && z > o.z0 - 1 && z < o.z1 + 1) skip = true;
       }
       if (skip) continue;
-      addFlat(FLAT_MARK, x, z, alongX ? 1.6 : 0.2, alongX ? 0.2 : 1.6, MARK, 0);
+      addFlat(FLAT_MARK, x, z, alongX ? 2.1 : 0.24, alongX ? 0.24 : 2.1, MARK, 0, 2.5);
     }
   }
   layerFlat(B, flat);
-  // L18: raised kerbs along the asphalt (Kenney roads look; visual only, 12 cm), broken at the crossings.
+  // L18: raised kerbs along the asphalt (visual only, 12 cm), following the undulating terrain & broken at crossings.
   for (const r of L.roads) {
     const alongX = r.x1 - r.x0 > r.z1 - r.z0;
     const len = alongX ? r.x1 - r.x0 : r.z1 - r.z0;
     const half = r.main ? CITY.main.road : CITY.local.road;
     const cx = (r.x0 + r.x1) / 2;
     const cz = (r.z0 + r.z1) / 2;
-    const seg = 2;
+    const seg = 2.5;
     for (let t = seg / 2; t < len; t += seg) {
       for (const sd of [-1, 1]) {
         const x = alongX ? r.x0 + t : cx + sd * (half + 0.1);
@@ -1310,7 +1355,12 @@ function drawGround(B: Builder, L: CityLayout): void {
           if (oAlongX ? Math.abs(z - ocz) < oh && x > o.x0 && x < o.x1 : Math.abs(x - ocx) < oh && z > o.z0 && z < o.z1) skip = true;
         }
         if (skip) continue;
-        F.boxNB(alongX ? [seg, 0.12, 0.2] : [0.2, 0.12, seg], [x, 0.06, z], 0xd9d6cf);
+        const ky = groundY(x, z);
+        const slope = alongX
+          ? (groundY(x + seg * 0.5, z) - groundY(x - seg * 0.5, z)) / seg
+          : (groundY(x, z + seg * 0.5) - groundY(x, z - seg * 0.5)) / seg;
+        const rot: Vec3 | undefined = Math.abs(slope) > 0.005 ? (alongX ? [0, 0, Math.atan(slope)] : [-Math.atan(slope), 0, 0]) : undefined;
+        F.boxNB(alongX ? [seg + 0.04, 0.14, 0.2] : [0.2, 0.14, seg + 0.04], [x, ky + 0.05, z], 0xd9d6cf, rot);
       }
     }
   }
@@ -1318,10 +1368,9 @@ function drawGround(B: Builder, L: CityLayout): void {
     const edgeHill = isEdgeHill(h);
     B.at(h.x, h.z);
     if (edgeHill) {
-      // Distant, non-playable hills are broad overlapping domes rather than a wall of identical cut-off cones.
-      const r = hsh(h.x, h.z, 41);
-      B.far.add(Sh.BackHill, [h.x, -0.1, h.z], [h.rBottom * (1.15 + r * 0.35), h.h * (0.82 + r * 0.23), h.rBottom * 1.2], r > 0.5 ? 0x7ab278 : 0x89be79);
-    } else B.far.hill(h.rBottom, h.h, [h.x, h.h / 2, h.z], 0x78bb60);
+      // Distant edgeHill domes were replaced by sculpted mountains in IslandScenery.ts.
+      continue;
+    } else B.far.hill(h.rBottom, h.h, [h.x, h.h / 2, h.z], 0x62a854);
   }
   // The old dirt path up the hill (short tilted strips following the slope).
   const hill = L.hills.find((h) => h.id === L.lab.hill);
@@ -1356,20 +1405,21 @@ function drawGround(B: Builder, L: CityLayout): void {
           const cx = x0 + dxn * (t + seg / 2) + dzn * off;
           const cz = z0 + dzn * (t + seg / 2) - dxn * off;
           const e = 0.15;
-          const sx = (hillSurfaceY(hill, cx + e, cz) - hillSurfaceY(hill, cx - e, cz)) / (2 * e);
-          const sz = (hillSurfaceY(hill, cx, cz + e) - hillSurfaceY(hill, cx, cz - e)) / (2 * e);
+          const surfAt = (sx0: number, sz0: number): number => Math.max(groundY(sx0, sz0), hillSurfaceY(hill, sx0, sz0));
+          const sx = (surfAt(cx + e, cz) - surfAt(cx - e, cz)) / (2 * e);
+          const sz = (surfAt(cx, cz + e) - surfAt(cx, cz - e)) / (2 * e);
           const nrm = new THREE.Vector3(-sx, 1, -sz).normalize();
           const q = new THREE.Quaternion().setFromUnitVectors(up, nrm).multiply(qYaw);
           const rot = new THREE.Euler().setFromQuaternion(q, 'XYZ');
           const ch = B.at(cx, cz);
           // A tilted quad covers less ground: grow it a little so neighbours overlap (same colour, no seam).
           // Over a ridge between two sides of the hill the tangent plane lies above the surface: split that error (+- half).
-          const yc = hillSurfaceY(hill, cx, cz);
+          const yc = surfAt(cx, cz);
           let excess = 0;
           for (const [ox, oz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
             const px = cx + ox * (PATH_W / COLS / 2) * dzn + oz * (seg / 2) * dxn;
             const pz = cz - ox * (PATH_W / COLS / 2) * dxn + oz * (seg / 2) * dzn;
-            excess = Math.max(excess, yc + sx * (px - cx) + sz * (pz - cz) - hillSurfaceY(hill, px, pz));
+            excess = Math.max(excess, yc + sx * (px - cx) + sz * (pz - cz) - surfAt(px, pz));
           }
           ch.deco.quad(PATH_W / COLS + 0.06, seg * (onHill ? 1.15 : 1.02) + 0.04, [cx, yc + PATH_LIFT - excess / 2, cz], 0xc9a46f, 0, [rot.x, rot.y, rot.z]);
         }
@@ -1478,12 +1528,22 @@ function drawDressed(B: Builder, b: CityBuilding, d: Dress): void {
   }
 }
 
+/** Warm stonework plinth anchoring hillside buildings into sloped terrain so no corner ever floats. */
+function drawFoundation(B: Builder, b: CityBuilding): void {
+  if (b.base <= 0.02 || b.kind === 'oldBarongsai') return;
+  const w = b.kind === 'tower' ? 12.16 : b.w + 0.14;
+  const d = b.kind === 'tower' ? 12.16 : b.d + 0.14;
+  const depth = 1.65;
+  B.far.boxNB([w, depth, d], [b.x, b.base - depth / 2 + 0.02, b.z], 0xd8cdb8, undefined, T.brick);
+}
+
 export function buildCity(L: CityLayout): BuiltCity {
   const B = new Builder();
   envModels.cityBuilt = true;
   drawGround(B, L);
   for (const b of L.buildings) {
     B.at(b.x, b.z);
+    drawFoundation(B, b);
     // L18: buildings dressed with a model (CityDressing.ts) keep only what the model does not show (climbing pieces always).
     const dress = dressOf(b);
     if (dress) {
@@ -1506,5 +1566,5 @@ export function buildCity(L: CityLayout): BuiltCity {
   for (const r of B.farCells) r.trim();
   B.flat.trim();
   for (const r of B.flatLayers) r.trim();
-  return { far: B.farCells, flat: B.flat, flatLayers: B.flatLayers, chunks: B.chunks, globalSolids: B.globalSolids };
+  return { far: B.farCells, flat: B.flat, flatLayers: B.flatLayers, drapedLayers: B.drapedLayers, chunks: B.chunks, globalSolids: B.globalSolids };
 }
