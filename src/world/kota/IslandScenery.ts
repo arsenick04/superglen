@@ -334,6 +334,8 @@ varying vec3 vWorld;
 varying float vCoast;
 
 void main() {
+  // Never render the ocean sheet deep inland (keeps sunken road underpasses 100% dry!).
+  if (vCoast < -18.0) discard;
   // Distance from shore -> turquoise shallows to rich tropical azure.
   float depthT = smoothstep(-2.0, 62.0, vCoast);
   vec3 water = mix(uShallow, uDeep, depthT);

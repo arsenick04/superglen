@@ -79,24 +79,24 @@ export function rawTerrainHeight(x: number, z: number): number {
   const waves = w1 * 0.58 + w2 * 0.42;
 
   // Regional elevation character across Pulau Botanica:
-  //   - West & NW (Bandung Homey Hills): gentle rolling hills (up to ~1.45 m)
-  //   - South (Metropolitan): elevated civic terrace (~0.8..1.25 m)
+  //   - West & NW (Bandung Homey Hills): noticeably hillier cozy residential neighborhood (up to ~1.85 m!)
+  //   - South (Metropolitan): elevated civic terrace (~0.75..1.15 m)
   //   - East (Desa & Sawah): soft verdant valley swells (~0.4..1.05 m)
-  //   - North (School & foothills): smooth hillside (~0.6..1.35 m)
-  const westBandung = smoothstep(-28, -112, x);
+  //   - North (Sekolah): calm gentle hillside (~0.45..1.05 m)
+  const westBandung = smoothstep(-28, -108, x);
   const southMetro = smoothstep(38, 102, z) * (1 - smoothstep(48, 102, Math.abs(x)));
   const eastDesa = smoothstep(40, 114, x) * smoothstep(-60, 20, z);
   const northSchool = smoothstep(-36, -106, z) * smoothstep(78, -12, x);
 
   let h =
-    0.22 * waves +
-    westBandung * (0.42 + 0.82 * waves) +
-    southMetro * (0.45 + 0.52 * waves) +
+    0.18 * waves +
+    westBandung * (0.68 + 0.98 * waves) +
+    southMetro * (0.4 + 0.45 * waves) +
     eastDesa * (0.28 + 0.56 * waves) +
-    northSchool * (0.35 + 0.68 * waves);
+    northSchool * (0.26 + 0.52 * waves);
 
   // Keep playable heights cleanly bounded for smooth road grades & effortless street coins.
-  h = Math.min(1.55, h);
+  h = Math.min(1.88, h);
 
   // Wide, silky-smooth flat basins (30-38 m transitions!) so roads never dip abruptly entering Alun-Alun or arenas:
   const mAlun = basinMask(x, z, 0, 0, 34, 68);

@@ -227,6 +227,110 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     }
   }
 
+  // Distinct Hospital Ambulance parked cleanly beside Rumah Sakit (front-right emergency bay) so RS feels unmistakable vs Bank!
+  if (hospBld) {
+    const ax = hospBld.x + 12.2;
+    const az = hospBld.z - 4.5;
+    const ay = groundY(ax, az);
+    pushGeo(lit, box1, 0xffffff, ax, ay + 0.95, az, 1.85, 1.3, 3.6);
+    pushGeo(lit, box1, 0xe8453c, ax, ay + 0.72, az, 1.9, 0.24, 3.64); // red medical stripe
+    pushGeo(glass, box1, 0x73c9f5, ax, ay + 1.18, az - 1.25, 1.65, 0.56, 0.85); // windshield
+    pushGeo(lit, box1, 0x2d3436, ax - 0.88, ay + 0.34, az - 1.1, 0.22, 0.62, 0.62);
+    pushGeo(lit, box1, 0x2d3436, ax + 0.88, ay + 0.34, az - 1.1, 0.22, 0.62, 0.62);
+    pushGeo(lit, box1, 0x2d3436, ax - 0.88, ay + 0.34, az + 1.1, 0.22, 0.62, 0.62);
+    pushGeo(lit, box1, 0x2d3436, ax + 0.88, ay + 0.34, az + 1.1, 0.22, 0.62, 0.62);
+    pushGeo(lit, box1, 0xe8453c, ax, ay + 1.7, az - 0.9, 0.55, 0.18, 0.22); // siren bar
+    ctx.physics.addFixedCuboid({ x: 0.95, y: 0.85, z: 1.85 }, { x: ax, y: ay + 0.85, z: az });
+  }
+
+  // =========================================================================================================================
+  // 3. PASAR TRADISIONAL BOTANICA (Festive colorful market canopies, bunting flags & Gapura Pasar archways!)
+  // =========================================================================================================================
+  const BUNTING_COLS = [0xe8453c, 0xf59f00, 0x2ec4b6, 0x4dabf7, 0xffd23f, 0x51cf66];
+  // Welcoming Gapura Pasar archways at Pasar West entrances (x = 61, z = 0 & z = 93)
+  for (const gz of [0, 93]) {
+    const gx = 61;
+    const gy = groundY(gx, gz);
+    for (const sd of [-1, 1]) {
+      pushGeo(lit, box1, 0xc86446, gx, gy + 2.3, gz + sd * 5.2, 0.72, 4.6, 0.72);
+      pushGeo(lit, cone4, 0xd9432f, gx, gy + 5.15, gz + sd * 5.2, 1.35, 1.1, 1.35);
+    }
+    pushGeo(lit, box1, 0xf2b632, gx, gy + 4.45, gz, 0.48, 0.62, 11.2);
+    pushGeo(lit, box1, 0xd9432f, gx, gy + 4.82, gz, 0.56, 0.24, 11.6);
+  }
+  // Overhead festive triangular market bunting flags spanning across the gravel Pasar alleys!
+  const buntingLines: [number, number, boolean][] = [
+    [76, 0, false],
+    [93, -24, true],
+    [93, 24, true],
+    [108, 0, false],
+    [76, 93, false],
+    [93, 72, true],
+    [93, 112, true],
+    [108, 93, false],
+  ];
+  for (let bi = 0; bi < buntingLines.length; bi++) {
+    const [bx, bz, alongX] = buntingLines[bi];
+    const by = groundY(bx, bz) + 4.25;
+    // Twin bamboo poles flanking the gravel market lane
+    for (const sd of [-1, 1]) {
+      const px = alongX ? bx + sd * 5.0 : bx;
+      const pz = alongX ? bz : bz + sd * 5.0;
+      const py = groundY(px, pz);
+      pushGeo(lit, cyl1, BAMBOO_GREEN, px, py + 2.25, pz, 0.14, 4.5, 0.14);
+    }
+    // String of 7 colorful drooping market pennant flags + overhead tarp strip!
+    for (let k = -3; k <= 3; k++) {
+      const off = k * 1.35;
+      const sag = (1 - (k * k) / 11) * 0.48;
+      const fx = alongX ? bx + off : bx;
+      const fz = alongX ? bz : bz + off;
+      const col = BUNTING_COLS[(bi * 3 + k + 9) % BUNTING_COLS.length];
+      pushGeo(lit, cone4, col, fx, by - sag, fz, 0.56, 0.62, 0.16, Math.PI, alongX ? 0 : Math.PI / 2, 0);
+    }
+  }
+
+  // =========================================================================================================================
+  // 4. SEKOLAH TENANG & RAMAH (Calm Campus Gate + Indonesian Merah-Putih Flagpole!)
+  // =========================================================================================================================
+  const schoolBld = CITY_LAYOUT.buildings.find((b) => b.kind === 'school');
+  if (schoolBld) {
+    // Tall white flagpole with Indonesian Merah-Putih flag in the school front courtyard!
+    const fx = schoolBld.x - 9.5;
+    const fz = schoolBld.z + 9.5;
+    const fy = groundY(fx, fz);
+    pushGeo(lit, box1, 0xe8e4dc, fx, fy + 0.25, fz, 1.4, 0.5, 1.4);
+    pushGeo(lit, cyl1, 0xf8fafc, fx, fy + 4.4, fz, 0.1, 8.2, 0.1);
+    pushGeo(lit, box1, 0xe8453c, fx + 0.85, fy + 7.95, fz, 1.65, 0.52, 0.08); // Merah
+    pushGeo(lit, box1, 0xffffff, fx + 0.85, fy + 7.43, fz, 1.65, 0.52, 0.08); // Putih
+    // Welcoming Blue-and-White School Gate pillars framing the calm campus avenue
+    const gx = schoolBld.x;
+    const gz = -58.5;
+    const gy = groundY(gx, gz);
+    for (const sd of [-1, 1]) {
+      pushGeo(lit, box1, 0xf5f8fc, gx + sd * 6.5, gy + 1.85, gz, 0.82, 3.7, 0.82);
+      pushGeo(lit, box1, 0x2f7fd1, gx + sd * 6.5, gy + 3.85, gz, 1.0, 0.34, 1.0);
+    }
+    pushGeo(lit, box1, 0x2f7fd1, gx, gy + 3.65, gz, 13.6, 0.45, 0.45);
+  }
+
+  // =========================================================================================================================
+  // 5. PERUMAHAN BANDUNG HOMEY (Warm wooden neighborhood Gapura & flower arches along West Hills!)
+  // =========================================================================================================================
+  for (const gz of [0, 93]) {
+    const gx = -61;
+    const gy = groundY(gx, gz);
+    for (const sd of [-1, 1]) {
+      pushGeo(lit, box1, 0xd8cbb8, gx, gy + 1.8, gz + sd * 5.2, 0.78, 3.6, 0.78);
+      pushGeo(lit, box1, WOOD, gx, gy + 3.9, gz + sd * 5.2, 0.92, 0.8, 0.92);
+    }
+    // Warm timber pergola beam overhead welcoming residents into the Bandung hillside neighborhood!
+    pushGeo(lit, box1, WOOD, gx, gy + 4.35, gz, 0.55, 0.36, 11.4);
+    for (let k = -4; k <= 4; k++) {
+      pushGeo(lit, box1, 0xb87b4b, gx, gy + 4.6, gz + k * 1.15, 1.25, 0.14, 0.16);
+    }
+  }
+
   box1.dispose();
   cyl1.dispose();
   cone4.dispose();
