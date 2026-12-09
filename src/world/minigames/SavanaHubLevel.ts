@@ -4,6 +4,7 @@ import { ShadowFollower } from '../../core/ShadowSnap';
 import { startGate } from '../../core/StartGate';
 import type { Level, LevelContext } from '../Level';
 import { applySky } from '../kota/Sky';
+import { WorldAtmosphere } from '../../fx/WorldAtmosphere';
 import { AaraActor } from '../kota/Aara';
 import { makeMaterials } from '../bab1/Batch';
 import { startCheetahRace, takeArrival, travel } from '../progress';
@@ -69,6 +70,7 @@ export class SavanaHubLevel implements Level {
   private readonly sunOffset = new THREE.Vector3(24, 34, 18);
   private cheetah!: CheetahModel;
   private aara!: AaraActor;
+  private atmo!: WorldAtmosphere;
   private raceRing!: THREE.Mesh;
   private guideBannerEl: HTMLDivElement | null = null;
   private readonly disposables: { dispose(): void }[] = [];
@@ -324,6 +326,7 @@ export class SavanaHubLevel implements Level {
 
     const mats = makeMaterials();
     this.aara = new AaraActor(mats.lit, ctx.dialog);
+    this.atmo = new WorldAtmosphere(ctx, 'savana');
     this.aara.setLevel(3);
     this.aara.place(-2.2, -9.2, 0.4);
     root.add(this.aara.group);
@@ -410,6 +413,7 @@ export class SavanaHubLevel implements Level {
     }
     this.cheetah.updateIdle(dt);
     this.aara.update(dt);
+    this.atmo.update(dt, p.x, p.y, p.z);
     const pulse = 1 + 0.06 * Math.sin(this.time * 3.2);
     this.raceRing.scale.set(pulse, 1, pulse);
   }

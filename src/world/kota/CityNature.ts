@@ -3,6 +3,7 @@ import { Quality } from '../../core/Quality';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { LevelContext } from '../Level';
 import { CITY_LAYOUT, treePlatforms, type CityTree } from './CityData';
+import { addWindSway } from './TreeMaterial';
 
 /**
  * The city's vegetation: Quaternius "Stylized Nature MegaKit" (CC0), optimised by scripts/build-megakit.mjs into
@@ -39,6 +40,7 @@ export interface NaturePut {
 
 const assets = new Map<NatureId, Asset>();
 let material: THREE.MeshStandardMaterial | null = null;
+let rockMaterial: THREE.MeshStandardMaterial | null = null;
 let loading: Promise<void> | null = null;
 let frozen = false;
 /** Filled by CityBuilder.scatterGreen while the city is built (once per page). */
@@ -67,10 +69,12 @@ export function preloadCityNature(): Promise<void> {
           material.side = THREE.DoubleSide;
           material.shadowSide = THREE.DoubleSide;
           material.alphaTest = Math.max(material.alphaTest, 0.42);
-          material.roughness = 0.92;
+          material.roughness = 0.86;
           material.metalness = 0;
-          material.envMapIntensity = 0.65;
+          material.envMapIntensity = 0.78;
           if (material.map) { material.map.anisotropy = 4; material.map.generateMipmaps = true; material.map.minFilter = THREE.LinearMipmapLinearFilter; }
+          rockMaterial = material.clone();
+          addWindSway(material, { amp: 0.085, speed: 1.7, minH: 0.12, maxH: 1.4 });
         }
         assets.set(o.name as NatureId, { geometry, size: (geometry.boundingBox as THREE.Box3).getSize(new THREE.Vector3()) });
       });
@@ -90,7 +94,8 @@ export function hasCityTree(_tree: CityTree): boolean {
 /** Shared geometry + material of a variant, for other levels (ForestScenery). Never dispose them. */
 export function natureAsset(id: NatureId): { geometry: THREE.BufferGeometry; material: THREE.MeshStandardMaterial; size: THREE.Vector3 } | null {
   const a = assets.get(id);
-  return a && material ? { geometry: a.geometry, material, size: a.size } : null;
+  const m = id === 'rock' ? (rockMaterial ?? material) : material;
+  return a && m ? { geometry: a.geometry, material: m, size: a.size } : null;
 }
 
 /** Model size at scale 1 (for fitting). */
@@ -138,8 +143,9 @@ export class CityNature {
     for (const p of GREEN_PLAN) add(p);
     for (const [id, list] of items) {
       const a = assets.get(id);
-      if (!a || !material) continue;
-      const mesh = new THREE.InstancedMesh(a.geometry, material, Math.min(list.length, CAP[id]));
+      const mat = id === 'rock' ? (rockMaterial ?? material) : material;
+      if (!a || !mat) continue;
+      const mesh = new THREE.InstancedMesh(a.geometry, mat, Math.min(list.length, CAP[id]));
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.setColorAt(0, this.tint.set(0xffffff));
       mesh.castShadow = CASTS.has(id) && Quality.propShadows;

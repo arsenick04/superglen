@@ -4,6 +4,7 @@ import { ShadowFollower } from '../../core/ShadowSnap';
 import { startGate } from '../../core/StartGate';
 import type { Level, LevelContext } from '../Level';
 import { applySky } from '../kota/Sky';
+import { WorldAtmosphere } from '../../fx/WorldAtmosphere';
 import { AaraActor } from '../kota/Aara';
 import { merge } from '../kota/ColorMesh';
 import { makeMaterials } from '../bab1/Batch';
@@ -75,6 +76,7 @@ export class ZooLevel implements Level {
   private readonly disposables: { dispose(): void }[] = [];
   private friends: ZooFriend[] = [];
   private aara!: AaraActor;
+  private atmo!: WorldAtmosphere;
   private nino!: NinoActor;
   private ui!: ZooUI;
   private hearts!: ZooHearts;
@@ -553,6 +555,7 @@ export class ZooLevel implements Level {
     this.track(mats.lit);
     this.track(mats.glow);
     this.aara = new AaraActor(mats.lit, ctx.dialog);
+    this.atmo = new WorldAtmosphere(ctx, 'zoo');
     this.aara.setLevel(3);
     // While the ribbon waits, the hosts stand by it (facing the carpet).
     const atShow = this.ceremony === 'ready';
@@ -1068,6 +1071,7 @@ export class ZooLevel implements Level {
     this.hearts.update(dt);
     this.aara.update(dt);
     this.nino.update(dt);
+    this.atmo.update(dt, p.x, p.y, p.z);
     if (this.gateRing) {
       const k = 1 + 0.07 * Math.sin(this.time * 3.4);
       this.gateRing.scale.set(k, 1, k);

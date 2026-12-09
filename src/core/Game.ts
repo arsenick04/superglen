@@ -24,6 +24,7 @@ import { Laser } from '../player/skills/Laser';
 import { Shield } from '../player/skills/Shield';
 import type { PlayerMode } from '../player/PlayerConfig';
 import { tickCostumeLook } from '../player/CostumeLook';
+import { tickWind } from '../world/kota/TreeMaterial';
 import { getLayout, type ControlProfile, type TouchButtonDef } from '../ui/TouchControls';
 import { Hud } from '../ui/Hud';
 import { DialogBubble } from '../ui/DialogBubble';
@@ -1205,6 +1206,7 @@ export class Game {
   /** Per rendered frame: skill visuals (particles, rings, balls, beams, dome) and the touch "jets" button state. */
   private skillFrame(dt: number): void {
     tickCostumeLook(dt);
+    tickWind(dt);
     this.sparkles.update(dt);
     this.flashes.update(dt);
     this.stars.update(dt);
