@@ -10,7 +10,7 @@ import { inRiverChannel } from './CityRiver';
 import { groundY, roadGroundY } from './CityTerrain';
 import { box, merge, sph } from './ColorMesh';
 import { bicycleGeo, scooterGeo, vehicleMaterial } from './Scooter';
-import { Clip, Crowd, CrowdConfig, RiderScale, VARIANT_COUNT, randomLook } from './Crowd';
+import { Clip, Crowd, CrowdConfig, VARIANT_COUNT, randomLook } from './Crowd';
 
 /**
  * PACKAGE D6 L14: a living Kota Botanica. Ambient, NON-interactive people and traffic: pedestrians on the sidewalks, children
@@ -925,7 +925,7 @@ export class CityLife {
         const dEnd = Math.min(a.s - a.lane.a0, a.lane.a1 - a.s);
         if (dEnd < 6) edgeFade = Math.max(0.01, dEnd / 6);
       }
-      const bScale = a.kind === 2 ? 0.88 : 1;
+      const bScale = a.kind === 2 ? 0.96 : 1;
       const sx = a.sx * bScale * edgeFade;
       const sy = a.sy * bScale * edgeFade;
       const sz = a.sz * bScale * edgeFade;
@@ -950,7 +950,12 @@ export class CityLife {
       if (roll) roll.array[idx] = a.roll;
       mesh.setColorAt(idx, this.tc.setHex(a.color));
       n[k]++;
-      if ((k === 1 || k === 2) && edgeFade > 0.2) this.crowd.add(a.variant, a.look, a.x, a.y - (k === 2 ? 0.08 : 0), a.z, a.yaw, a.sy * RiderScale * bScale * edgeFade, this.crowd.row(a.variant, Clip.ride, 0), 0, 0);
+      // Keep bicycle & scooter riders at natural full adult human scale (~1.02, matching walkers!) seated cleanly on the saddle!
+      if ((k === 1 || k === 2) && edgeFade > 0.2) {
+        const riderScale = a.sy * 1.02 * edgeFade;
+        const seatDrop = k === 2 ? 0.24 : 0.14;
+        this.crowd.add(a.variant, a.look, a.x, a.y - seatDrop, a.z, a.yaw, riderScale, this.crowd.row(a.variant, Clip.ride, 0), 0, 0);
+      }
     }
     // Balls.
     const bm = this.ballMesh.instanceMatrix.array as Float32Array;
