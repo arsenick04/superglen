@@ -6,7 +6,8 @@ import * as THREE from 'three';
 import { Quality } from '../../core/Quality';
 import type { LevelContext } from '../Level';
 import { CITY, CITY_LAYOUT, districtAt, FACE_VEC } from './CityData';
-import { groundY } from './CityTerrain';
+import { inRiverChannel } from './CityRiver';
+import { groundY, roadGroundY } from './CityTerrain';
 import { box, merge, sph } from './ColorMesh';
 import { bicycleGeo, scooterGeo, vehicleMaterial } from './Scooter';
 import { Clip, Crowd, CrowdConfig, RiderScale, VARIANT_COUNT, randomLook } from './Crowd';
@@ -406,12 +407,15 @@ export class CityLife {
       let cx = sp.x;
       let cz = sp.z;
       for (const [dx, dz] of [[4, 4], [-4, 4], [4, -4], [-4, -4], [0, 6], [0, -6]]) {
-        if (!ponds.some((p) => Math.hypot(sp.x + dx - p.x, sp.z + dz - p.z) < p.r + 5)) {
-          cx = sp.x + dx;
-          cz = sp.z + dz;
+        const px = sp.x + dx;
+        const pz = sp.z + dz;
+        if (!ponds.some((p) => Math.hypot(px - p.x, pz - p.z) < p.r + 5) && !inRiverChannel(px, pz, 4.5)) {
+          cx = px;
+          cz = pz;
           break;
         }
       }
+      if (inRiverChannel(cx, cz, 4.0)) continue;
       const kid = (): Agent => {
         const a = this.blank(4);
         a.color = pick(PALETTE);
@@ -464,7 +468,9 @@ export class CityLife {
       for (const b of shops) {
         const f = FACE_VEC[b.face];
         const half = b.face < 2 ? b.d / 2 : b.w / 2;
-        fronts.push({ x: b.x + f[0] * (half + 3.3), z: b.z + f[1] * (half + 3.3), yaw: Math.atan2(-f[0], -f[1]) });
+        const fx = b.x + f[0] * (half + 3.3);
+        const fz = b.z + f[1] * (half + 3.3);
+        if (!inRiverChannel(fx, fz, 2.6)) fronts.push({ x: fx, z: fz, yaw: Math.atan2(-f[0], -f[1]) });
       }
       for (let i = 0; i < LifeConfig.idlers && fronts.length > 0; i++) {
         const f = fronts[Math.floor(rnd() * fronts.length)];
@@ -1011,7 +1017,7 @@ export class CityLife {
     if (l.dir > 0 && a.s > l.a1) a.s = l.a0;
     else if (l.dir < 0 && a.s < l.a0) a.s = l.a1;
     this.lanePlace(a);
-    a.y = groundY(a.x, a.z) + (a.kind === 2 ? 0 : 0.03);
+    a.y = roadGroundY(a.x, a.z) + (a.kind === 2 ? 0 : 0.03);
   }
 
   /** Walker: strolls along the sidewalk and turns round at the ends; waits when Glen is right in front. */
@@ -1036,7 +1042,7 @@ export class CityLife {
     }
     // `lanePlace` reads `mode` as the facing: > 0 follows the lane direction.
     this.lanePlace(a);
-    a.y = groundY(a.x, a.z);
+    a.y = roadGroundY(a.x, a.z);
     a.want = a.v < 0.12 ? Clip.idle : Clip.walk;
     a.spd = a.v;
   }
@@ -1059,7 +1065,7 @@ export class CityLife {
           if (this.shoutGap <= 0 && this.shouts < 8 && (a.x - px) ** 2 + (a.z - pz) ** 2 < 55 * 55) {
             this.shoutGap = 0.28;
             this.shouts++;
-            this.onShout?.(a.x, groundY(a.x, a.z) + 1.9, a.z, 'Awas!');
+            this.onShout?.(a.x, roadGroundY(a.x, a.z) + 1.9, a.z, 'Awas!');
           }
         }
       }
@@ -1093,7 +1099,7 @@ export class CityLife {
     }
     a.x += a.ox;
     a.z += a.oz;
-    const gy = groundY(a.x, a.z);
+    const gy = roadGroundY(a.x, a.z);
     if (a.flee === 2) {
       this.watching++;
       // Face the fight; hop and wave when a star just broke.

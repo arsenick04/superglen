@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { ATLAS_TILES, T } from './CityAtlas';
+import { riverSample } from './CityRiver';
 import {
   SEA_LEVEL,
   TERRAIN_CELLS,
@@ -7,6 +8,7 @@ import {
   TERRAIN_SIZE,
   islandCoastDist,
   mountainRimWeight,
+  roadGroundY,
   terrainHeight,
   terrainNormal,
 } from './CityTerrain';
@@ -60,7 +62,7 @@ function ridgedFbm(x: number, z: number): number {
 
 /**
  * Single draw-call subdivided island ground mesh using `CityMaterial` (grass atlas tile on land, smooth sand on beaches,
- * volcanic rock & mossy slopes on North/NE foothills). Matches the Rapier heightfield vertex-for-vertex.
+ * river pebbles & mossy riverbanks along Sungai Botanica, volcanic rock & mossy slopes on North/NE foothills).
  */
 export function buildIslandTerrainMesh(mat: THREE.Material): THREE.Mesh {
   const n = TERRAIN_CELLS;
@@ -80,6 +82,8 @@ export function buildIslandTerrainMesh(mat: THREE.Material): THREE.Mesh {
   const cSand = new THREE.Color(0xedd59e);
   const cWetSand = new THREE.Color(0xcba86e);
   const cSeabed = new THREE.Color(0x479da0);
+  const cRiverBank = new THREE.Color(0x9a9c7a);
+  const cRiverBed = new THREE.Color(0x4f938f);
   const cRock = new THREE.Color(0x7d7a72);
 
   for (let r = 0; r <= n; r++) {
@@ -111,6 +115,17 @@ export function buildIslandTerrainMesh(mat: THREE.Material): THREE.Mesh {
       // Subtle grass speckle variation so meadows never look flat.
       tmpCol.multiplyScalar(0.94 + fine * 0.12);
 
+      // Riverbank pebble / sandy shoal shading along Sungai Botanica.
+      const rv = riverSample(x, z);
+      const riverMix = 1 - smoothstep(rv.halfW - 0.5, rv.halfW + 4.4, rv.dist);
+      if (riverMix > 0.01) {
+        tmpColB.copy(cRiverBank);
+        const sub = smoothstep(rv.waterY + 0.15, rv.waterY - 1.2, y);
+        tmpColB.lerp(cWetSand, smoothstep(0.0, 0.45, sub) * 0.7);
+        tmpColB.lerp(cRiverBed, smoothstep(0.35, 1.0, sub));
+        tmpCol.lerp(tmpColB, riverMix);
+      }
+
       // Beach & coastal sand transition on non-mountain rims.
       const beachMix = smoothstep(-6, 5, cd) * (1 - mRim);
       if (beachMix > 0.01) {
@@ -130,7 +145,7 @@ export function buildIslandTerrainMesh(mat: THREE.Material): THREE.Mesh {
       col[i3] = tmpCol.r;
       col[i3 + 1] = tmpCol.g;
       col[i3 + 2] = tmpCol.b;
-      tile[idx] = beachMix > 0.55 || rockMix > 0.5 ? 0 : T.grass;
+      tile[idx] = beachMix > 0.55 || rockMix > 0.5 || riverMix > 0.45 ? 0 : T.grass;
     }
   }
 
@@ -184,7 +199,7 @@ export interface DrapedItem {
 
 /**
  * Collects terrain-draped surface strips (roads, sidewalks, crossings, lane markings, district grass tints, plazas)
- * and bakes them into a single `CityMaterial`-compatible `THREE.Mesh` hugging `terrainHeight(x, z)`.
+ * and bakes them into a single `CityMaterial`-compatible `THREE.Mesh` hugging `roadGroundY(x, z)` (rising smoothly over bridges!).
  */
 export class DrapedLayer {
   readonly items: DrapedItem[] = [];
@@ -235,7 +250,7 @@ export class DrapedLayer {
           const x = it.x0 + cx * dx;
           const v = vOff + rz * stride + cx;
           const v3 = v * 3;
-          const y = terrainHeight(x, z) + it.yOffset;
+          const y = roadGroundY(x, z) + it.yOffset;
           const [unx, uny, unz] = terrainNormal(x, z);
           pos[v3] = x;
           pos[v3 + 1] = y;
