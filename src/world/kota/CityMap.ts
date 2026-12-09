@@ -1,5 +1,6 @@
 import type { MapSource } from '../MapSource';
 import { CITY, CITY_LAYOUT, DISTRICTS, type DistrictId } from './CityData';
+import { RIVER_BRIDGES, riverCenterX, riverHalfWidth } from './CityRiver';
 
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 const MAP_FONT = '"Arial Rounded MT Bold", "Nunito", "Quicksand", ui-rounded, system-ui, -apple-system, sans-serif';
@@ -199,6 +200,30 @@ export class CityMap implements MapSource {
       g.fill();
     }
 
+    // 2b. Winding Sungai Botanica flowing north-east mountain spring to south tropical sea.
+    {
+      const step = 4;
+      const drawRiverPath = (): void => {
+        g.beginPath();
+        for (let z = -CITY.half; z <= CITY.half; z += step) {
+          const rx = X(riverCenterX(z) - riverHalfWidth(z));
+          const rz = Z(z);
+          if (z === -CITY.half) g.moveTo(rx, rz);
+          else g.lineTo(rx, rz);
+        }
+        for (let z = CITY.half; z >= -CITY.half; z -= step) {
+          g.lineTo(X(riverCenterX(z) + riverHalfWidth(z)), Z(z));
+        }
+        g.closePath();
+      };
+      drawRiverPath();
+      g.fillStyle = '#4ec0e8';
+      g.fill();
+      g.strokeStyle = 'rgba(232, 248, 255, 0.72)';
+      g.lineWidth = Math.max(1, px / 240);
+      g.stroke();
+    }
+
     // 3. Clean roads (soft warm border + bright ribbon).
     const edge = Math.max(1.4, px / 180);
     g.fillStyle = 'rgba(155,134,105,0.42)';
@@ -208,6 +233,23 @@ export class CityMap implements MapSource {
     for (const r of L.roads) {
       g.fillStyle = r.main ? '#ffffff' : '#f7f2e4';
       g.fillRect(X(r.x0), Z(r.z0), Math.max(1, (r.x1 - r.x0) * k), Math.max(1, (r.z1 - r.z0) * k));
+    }
+
+    // 3b. Bridge accent bars where avenues & paths cross Sungai Botanica.
+    for (const br of RIVER_BRIDGES) {
+      const bx = X(br.x);
+      const bz = Z(br.z);
+      const lenPx = Math.max(4, br.span * k);
+      const widPx = Math.max(2.6, br.width * k);
+      g.save();
+      g.translate(bx, bz);
+      if (br.axis === 'z') g.rotate(Math.PI / 2);
+      g.fillStyle = '#fff9ec';
+      g.strokeStyle = '#c48f45';
+      g.lineWidth = Math.max(1, px / 280);
+      g.fillRect(-lenPx / 2, -widPx / 2, lenPx, widPx);
+      g.strokeRect(-lenPx / 2, -widPx / 2, lenPx, widPx);
+      g.restore();
     }
 
     // 4. Subtle uppercase district watermarks BEHIND pins on the big map (zero visual clutter!).

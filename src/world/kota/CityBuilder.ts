@@ -10,7 +10,8 @@ import { cityModels } from './CityModels';
 import { GREEN_PLAN, hasCityTree, natureReady, natureSize, type NatureId } from './CityNature';
 import { CHUNKS, CITY, FACE_VEC, chunkIndex, districtById, hillSurfaceY, treePlatforms, isEdgeHill, type CityBuilding, type CityLayout, type CityPiece, type GroundKind, type Solid } from './CityData';
 import { DrapedLayer } from './IslandScenery';
-import { groundY, islandCoastDist, mountainRimWeight, terrainHeight } from './CityTerrain';
+import { inRiverChannel, onRiverBridge, RIVER_DOCKS, riverCenterX, riverHalfWidth } from './CityRiver';
+import { groundY, islandCoastDist, mountainRimWeight, roadGroundY, terrainHeight } from './CityTerrain';
 
 /**
  * Turns the city data (CityData.ts) into geometry recipes and collider lists:
@@ -946,7 +947,7 @@ function drawProps(B: Builder, L: CityLayout): void {
   }
   for (const l of L.lamps) {
     const ch = B.at(l.x, l.z);
-    const ly = groundY(l.x, l.z);
+    const ly = roadGroundY(l.x, l.z);
     if (lampK >= 0) {
       // Kenney curved street light, 3.7 m, arm turned to +x; the bulb stays in the glow layer.
       ch.deco.add(lampK as Sh, [l.x, ly, l.z], [5.5, 5.5, 5.5], 0xffffff, [0, -Math.PI / 2, 0]);
@@ -968,7 +969,7 @@ function drawProps(B: Builder, L: CityLayout): void {
   }
   for (const b of L.benches) {
     const ch = B.at(b.x, b.z);
-    const by = groundY(b.x, b.z);
+    const by = roadGroundY(b.x, b.z);
     const [w, d] = b.alongX ? [1.8, 0.6] : [0.6, 1.8];
     const bs = envModels.size('bench');
     if (E.bench >= 0 && bs) {
@@ -1064,7 +1065,9 @@ function scatterGreen(B: Builder, L: CityLayout): void {
     L.buildings.some((b) => b.pieces.some((p) => Math.abs(x - p.x) < p.w / 2 + m && Math.abs(z - p.z) < p.d / 2 + m)) ||
     L.trees.some((t) => Math.abs(x - t.x) < 1.2 && Math.abs(z - t.z) < 1.2) ||
     L.benches.some((t) => Math.abs(x - t.x) < 1.6 && Math.abs(z - t.z) < 1.6) ||
-    L.ponds.some((p) => Math.abs(x - p.x) < p.r + 1.2 && Math.abs(z - p.z) < p.r + 1.2);
+    L.ponds.some((p) => Math.abs(x - p.x) < p.r + 1.2 && Math.abs(z - p.z) < p.r + 1.2) ||
+    inRiverChannel(x, z, 1.6) ||
+    onRiverBridge(x, z, 1.2);
   const onRoad = (x: number, z: number, m = 0.6): boolean =>
     L.roads.some((r) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m);
   const onHill = (x: number, z: number): boolean =>
@@ -1172,6 +1175,7 @@ function scatterGreen(B: Builder, L: CityLayout): void {
         if (cd < -14 || cd > 26) continue;
         const jx = x + (hsh(x, z, 51) - 0.5) * 8;
         const jz = z + (hsh(x, z, 52) - 0.5) * 8;
+        if (inRiverChannel(jx, jz, 2.2)) continue;
         const mRim = mountainRimWeight(jx, jz);
         const y = terrainHeight(jx, jz);
         if (mRim > 0.28 && y > 0.8) {
@@ -1183,6 +1187,24 @@ function scatterGreen(B: Builder, L: CityLayout): void {
           // Natural weathered boulders along sandy island coves & headlands.
           green('rock', jx, jz, 1.1 + hsh(jx, jz, 57) * 1.4, 58, [0xebe5d8, 0xdcd6c8], true, y - 0.12, 1.35);
         }
+      }
+    }
+    // Scenic riverbank boulders, lush reeds/grass & riverside flowers framing Sungai Botanica!
+    for (let z = -152; z <= 152; z += 6.5) {
+      const cx = riverCenterX(z);
+      const hw = riverHalfWidth(z);
+      for (const sd of [-1, 1]) {
+        const rx = cx + sd * (hw + 1.35 + hsh(z, sd, 71) * 1.4);
+        const rz = z + (hsh(z, sd, 72) - 0.5) * 3.0;
+        if (onRiverBridge(rx, rz, 2.8) || onRoad(rx, rz, 1.0)) continue;
+        if (RIVER_DOCKS.some((dk) => Math.hypot(rx - dk.x, rz - dk.z) < 4.5)) continue;
+        if (L.buildings.some((b) => Math.abs(rx - b.x) < b.w / 2 + 1.4 && Math.abs(rz - b.z) < b.d / 2 + 1.4)) continue;
+        const y = terrainHeight(rx, rz);
+        const k = hsh(rx, rz, 73);
+        if (k < 0.34) green('rock', rx, rz, 0.55 + hsh(rx, rz, 74) * 0.65, 75, [0xded8ca, 0xc9c6ba], true, y - 0.08, 1.25);
+        else if (k < 0.72) green('grass', rx, rz, 0.95 + hsh(rx, rz, 76) * 0.35, 77, GRASS_TINT, true, y - 0.04);
+        else if (k < 0.9) green('bush', rx, rz, 1.15 + hsh(rx, rz, 78) * 0.4, 79, BUSH_TINT, true, y - 0.05);
+        else green('flowerbed', rx, rz, 0.95, 80, [0xffffff], true, y - 0.03);
       }
     }
     // Pond edges: a ring of rocks with a few tufts (nature kit only).
@@ -1354,11 +1376,11 @@ function drawGround(B: Builder, L: CityLayout): void {
           const ocz = (o.z0 + o.z1) / 2;
           if (oAlongX ? Math.abs(z - ocz) < oh && x > o.x0 && x < o.x1 : Math.abs(x - ocx) < oh && z > o.z0 && z < o.z1) skip = true;
         }
-        if (skip) continue;
-        const ky = groundY(x, z);
+        if (skip || onRiverBridge(x, z, 1.0) || inRiverChannel(x, z, 1.0)) continue;
+        const ky = roadGroundY(x, z);
         const slope = alongX
-          ? (groundY(x + seg * 0.5, z) - groundY(x - seg * 0.5, z)) / seg
-          : (groundY(x, z + seg * 0.5) - groundY(x, z - seg * 0.5)) / seg;
+          ? (roadGroundY(x + seg * 0.5, z) - roadGroundY(x - seg * 0.5, z)) / seg
+          : (roadGroundY(x, z + seg * 0.5) - roadGroundY(x, z - seg * 0.5)) / seg;
         const rot: Vec3 | undefined = Math.abs(slope) > 0.005 ? (alongX ? [0, 0, Math.atan(slope)] : [-Math.atan(slope), 0, 0]) : undefined;
         F.boxNB(alongX ? [seg + 0.04, 0.14, 0.2] : [0.2, 0.14, seg + 0.04], [x, ky + 0.05, z], 0xd9d6cf, rot);
       }

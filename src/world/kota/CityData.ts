@@ -2,7 +2,8 @@ import { Parkour } from '../../config/parkour';
 import { PlayerConfig } from '../../player/PlayerConfig';
 import { topOf, type Building, type BuildingClass, type Foothold, type LevelReachData } from '../kits/ParkourData';
 import { generatePlaces, type CityPlaces } from './CityPlaces';
-import { groundY, islandCoastDist, TERRAIN_SIZE } from './CityTerrain';
+import { inRiverChannel, onRiverBridge } from './CityRiver';
+import { groundY, islandCoastDist, roadGroundY, TERRAIN_SIZE } from './CityTerrain';
 
 /**
  * KOTA BOTANICA: the open-world city as PURE DATA (no three.js, no Rapier, no DOM). `CityBuilder.ts` turns it into meshes
@@ -727,13 +728,13 @@ class Gen {
     for (let i = 0; i < L.lamps.length; i++) {
       const l = L.lamps[i];
       if (!l.solid) continue;
-      const gy = r2(groundY(l.x, l.z));
+      const gy = r2(roadGroundY(l.x, l.z));
       this.solid({ id: `lamp${i}`, shape: 'cyl', c: [l.x, gy + 1.7, l.z], s: [0.24, 3.4, 0.24], foothold: { id: `lamp${i}`, kind: 'pole', center: [l.x, gy + 1.7, l.z], size: [0.24, 3.4, 0.24], round: true } }, l.x, l.z);
     }
     for (let i = 0; i < L.benches.length; i++) {
       const b = L.benches[i];
       if (!b.solid) continue;
-      const gy = r2(groundY(b.x, b.z));
+      const gy = r2(roadGroundY(b.x, b.z));
       const [w, d] = b.alongX ? [1.8, 0.6] : [0.6, 1.8];
       this.solid({ id: `bench${i}`, shape: 'box', c: [b.x, gy + 0.25, b.z], s: [w, 0.5, d], foothold: { id: `bench${i}`, kind: 'other', center: [b.x, gy + 0.25, b.z], size: [w, 0.5, d] } }, b.x, b.z);
     }
@@ -957,10 +958,10 @@ function bukit(g: Gen): void {
     const nz = (bx2 - ax) / len;
     for (const s of [-1, 1]) g.L.fences.push({ x0: ax + nx * s * 2, z0: az + nz * s * 2, x1: bx2 + nx * s * 2, z1: bz2 + nz * s * 2, base0: ya, base1: yb, broken: (k + (s > 0 ? 1 : 0)) % 2 === 0 });
   }
-  // Farm houses near the edges (houses: easy roofs).
-  g.house('bukit', 66, -118, 2);
+  // Farm houses near the edges (houses: easy roofs; west house shifted slightly west to clear Sungai Botanica's bank).
+  g.house('bukit', 60, -118, 2);
   g.house('bukit', 122, -66, 1);
-  g.L.ground.push({ x0: 60, z0: -128, x1: 74, z1: -108, kind: 'field', color: 0xb5d96a });
+  g.L.ground.push({ x0: 54, z0: -128, x1: 68, z1: -108, kind: 'field', color: 0xb5d96a });
   g.L.pois.push({ id: 'labHint', name: 'Gedung Barongsai Tua', x: ob.x, z: ob.z, radius: 14 });
 }
 
@@ -1024,9 +1025,13 @@ function roads(g: Gen): void {
     const { zone, mx, mz } = blocksOf(pl.cell[0], pl.cell[1]);
     const [x0, x1, z0, z1] = zone;
     const h = CITY.local.half;
-    g.L.roads.push({ x0: mx - h, z0, x1: mx + h, z1, main: false });
+    // In cell [0, 1] (Bank & Hospital), x = 0 is the Metropolitan Riverfront Canal of Sungai Botanica.
+    const isCanalCell = pl.cell[0] === 0 && pl.cell[1] === 1;
+    if (!isCanalCell) {
+      g.L.roads.push({ x0: mx - h, z0, x1: mx + h, z1, main: false });
+      g.streetDressing(mx, z0 + 4, mx, z1 - 4, h);
+    }
     g.L.roads.push({ x0, z0: mz - h, x1, z1: mz + h, main: false });
-    g.streetDressing(mx, z0 + 4, mx, z1 - 4, h);
     g.streetDressing(x0 + 4, mz, x1 - 4, mz, h);
   }
 }
@@ -1101,17 +1106,19 @@ export function generateCity(seed: number = CITY.seed): CityLayout {
     best.roofColor = 0xd9432f;
     g.L.pois.push({ id: 'rumahGlen', name: 'Rumah Glen', x: best.x, z: best.z, radius: 9 });
   }
-  // Drop props that ended up inside a building, a road or a hill slope (soft trees on the slope are fine).
+  // Drop props that ended up inside a building, a road, a river channel, a bridge deck, or a hill slope.
   const inBuilding = (x: number, z: number, m: number): boolean =>
     g.L.buildings.some((b) => rectDist([b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2], x, z) < m || b.pieces.some((p) => rectDist([p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2], x, z) < m) || (b.tower !== undefined && Math.abs(x - b.x) < 6.8 && Math.abs(z - b.z) < 6.8));
   const onRoad = (x: number, z: number): boolean => g.L.roads.some((r) => x > r.x0 + 1.2 && x < r.x1 - 1.2 && z > r.z0 + 1.2 && z < r.z1 - 1.2 && (r.x1 - r.x0 > r.z1 - r.z0 ? Math.abs(z - (r.z0 + r.z1) / 2) < (r.main ? CITY.main.road : CITY.local.road) + 0.2 : Math.abs(x - (r.x0 + r.x1) / 2) < (r.main ? CITY.main.road : CITY.local.road) + 0.2));
   const inPond = (x: number, z: number): boolean => g.L.ponds.some((p) => Math.abs(x - p.x) < p.r + 1.5 && Math.abs(z - p.z) < p.r + 1.5);
+  const inRiverOrBridge = (x: number, z: number): boolean => inRiverChannel(x, z, 2.0) || onRiverBridge(x, z, 1.4);
   const onHillSlope = (x: number, z: number): boolean => g.L.hills.some((h) => Math.hypot(x - h.x, z - h.z) < h.rBottom + 1);
   // The opening of the old hill path stays free (Chapter 1 walks through it; a street tree stood right in it).
   const onOldPath = (x: number, z: number): boolean => Math.abs(x - OLD_PATH_X) < 3 && z > -62 && z < -42;
-  g.L.trees = g.L.trees.filter((t) => !onOldPath(t.x, t.z) && !inBuilding(t.x, t.z, 1.2) && !onRoad(t.x, t.z) && !inPond(t.x, t.z) && (t.base > 0 || !onHillSlope(t.x, t.z) || !t.solid));
-  g.L.lamps = g.L.lamps.filter((l) => !inBuilding(l.x, l.z, 0.8) && !onRoad(l.x, l.z) && !inPond(l.x, l.z));
-  g.L.benches = g.L.benches.filter((b) => !inBuilding(b.x, b.z, 1.5) && !inPond(b.x, b.z));
+  g.L.trees = g.L.trees.filter((t) => !onOldPath(t.x, t.z) && !inBuilding(t.x, t.z, 1.2) && !onRoad(t.x, t.z) && !inPond(t.x, t.z) && !inRiverOrBridge(t.x, t.z) && (t.base > 0 || !onHillSlope(t.x, t.z) || !t.solid));
+  g.L.lamps = g.L.lamps.filter((l) => !inBuilding(l.x, l.z, 0.8) && !onRoad(l.x, l.z) && !inPond(l.x, l.z) && !inRiverOrBridge(l.x, l.z));
+  g.L.benches = g.L.benches.filter((b) => !inBuilding(b.x, b.z, 1.5) && !inPond(b.x, b.z) && !inRiverOrBridge(b.x, b.z));
+  g.L.banners = g.L.banners.filter((bn) => !inRiverChannel(bn.x, bn.z, 1.8));
   // Ground every tree on the undulating terrain (and on Bukit Lab's slope where higher); hill-slope trees stay soft.
   for (const t of g.L.trees) {
     let onHill = t.base > 0;

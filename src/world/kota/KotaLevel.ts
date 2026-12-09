@@ -15,6 +15,8 @@ import { buildCity, FLAT_BIAS_UNITS, type BuiltCity } from './CityBuilder';
 import { ChunkStreamer, STREAM, applyStreamQuality } from './ChunkStreamer';
 import { groundY } from './CityTerrain';
 import { buildMountainsAndIslets, buildOcean, type OceanHandle } from './IslandScenery';
+import { mountRiverVisuals, type RiverVisualsHandle } from './RiverVisuals';
+import { RiverSwim } from './RiverSwim';
 import { CityHud } from './CityHud';
 import { CityMap } from './CityMap';
 import type { MapSource } from '../MapSource';
@@ -138,6 +140,8 @@ export class KotaLevel implements Level {
   private trees!: CityNature;
   private atmo!: WorldAtmosphere;
   private ocean: OceanHandle | null = null;
+  private river: RiverVisualsHandle | null = null;
+  private riverSwim: RiverSwim | null = null;
   private follower: ShadowFollower | null = null;
   private readonly sunOffset = new THREE.Vector3(30, 45, 18);
   private glimmer!: THREE.Mesh;
@@ -264,6 +268,11 @@ export class KotaLevel implements Level {
       mountains.geometry.dispose();
       (mountains.material as THREE.Material).dispose();
     });
+    // Sungai Botanica: flowing river shader, 5 zonal bridges, 2 wooden swimming docks & kid-safe swimming for Glen/Superglen!
+    this.river = mountRiverVisuals(ctx);
+    ctx.onDispose(() => { this.river = null; });
+    this.riverSwim = new RiverSwim(ctx, () => ctx.dialog.active || !ctx.game.controlsEnabled);
+    ctx.onDispose(() => { this.riverSwim = null; });
     const tod = new URLSearchParams(window.location.search).get('tod'); // debug: ?tod=night|sunset
     if (tod === 'night') this.setNight();
     else if (tod === 'sunset') this.setSunset();
@@ -579,6 +588,7 @@ export class KotaLevel implements Level {
     }
     this.atmo.setMood('night');
     this.ocean?.setMood('night');
+    this.river?.setMood('night');
   }
 
   /** Shadow map size and distance of the current quality tier (also runs when the tier changes: the old map is released). */
@@ -638,6 +648,7 @@ export class KotaLevel implements Level {
     this.fitShadowBias();
     this.atmo.setMood('sunset');
     this.ocean?.setMood('sunset');
+    this.river?.setMood('sunset');
   }
 
   /** Story pauses that require Glen to walk home before the next morning. */
@@ -935,6 +946,7 @@ export class KotaLevel implements Level {
 
   /** Story helper: stand the player on the ground at (x, z) (colliders ready first) and swing the camera behind. */
   placePlayer(x: number, z: number, yaw: number): void {
+    this.riverSwim?.abort();
     this.prepareTeleport(x, z);
     this.ctx.physics.refreshQueries();
     this.ctx.player.placeAt(x, groundY(x, z), z, yaw);
@@ -958,6 +970,7 @@ export class KotaLevel implements Level {
     this.forestAaraFollower?.fixedUpdate(dt);
     this.d3?.fixedUpdate(dt);
     this.life?.fixedUpdate(dt);
+    this.riverSwim?.fixedUpdate(dt);
     const p = this.ctx.player.position;
     if (this.doorBeam) {
       const d = CITY_LAYOUT.lab.door;
@@ -979,6 +992,8 @@ export class KotaLevel implements Level {
     this.trees.update(p.x, p.z); T = PF('trees', T);
     this.atmo.update(dt, p.x, p.y, p.z);
     this.ocean?.update(dt);
+    this.river?.update(dt);
+    this.riverSwim?.update(dt);
     if (this.follower) this.follower.follow(p);
     else {
       this.sun.position.copy(p).add(this.sunOffset);

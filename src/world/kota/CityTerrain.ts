@@ -16,6 +16,8 @@
  *      into sculpted coastal mountain ridges along North/Northeast behind Bukit Barongsai.
  */
 
+import { applyRiverCarve, bridgeDeckY } from './CityRiver';
+
 export const TERRAIN_SIZE = 380;
 export const TERRAIN_HALF = TERRAIN_SIZE / 2;
 /** 152 cells across 380 m -> 2.5 m vertex spacing (crisp hills, lightweight Rapier heightfield & single-draw-call mesh). */
@@ -69,12 +71,8 @@ export function mountainRimWeight(x: number, z: number): number {
   return clamp01(north * (0.45 + 0.55 * east));
 }
 
-/**
- * Continuous rolling terrain height (m) at world `(x, z)`.
- * Inside playable town (`±138 m`): smoothly undulating 0.00..2.05 m (always >= 0).
- * Beyond the island rim: drops to sandy beaches & seabed (-2.4 m), except North/NE which rises into mountain foothills.
- */
-export function terrainHeight(x: number, z: number): number {
+/** Base rolling terrain height BEFORE carving Sungai Botanica (used for bridge approaches & reference elevation). */
+export function rawTerrainHeight(x: number, z: number): number {
   // Multi-octave gentle rolling hills (wavelengths 55..130 m -> smooth walkable/drivable waves).
   const w1 = 0.5 + 0.5 * Math.sin(x * 0.042 + z * 0.026 + 0.4);
   const w2 = 0.5 + 0.5 * Math.cos(x * 0.028 - z * 0.046 - 0.7);
@@ -130,10 +128,24 @@ export function terrainHeight(x: number, z: number): number {
   return h;
 }
 
-/** Playable ground height (always >= 0 inside the city). */
+/**
+ * Continuous rolling terrain height (m) at world `(x, z)` including the carved winding Sungai Botanica riverbed.
+ */
+export function terrainHeight(x: number, z: number): number {
+  return applyRiverCarve(x, z, rawTerrainHeight(x, z));
+}
+
+/** Playable ground height (always >= 0 on dry land; dips below 0 inside the carved river channel). */
 export function groundY(x: number, z: number): number {
   const h = terrainHeight(x, z);
   return h > 0 ? h : 0;
+}
+
+/** Road & walkway surface elevation: seamlessly rides across any river bridge deck, otherwise follows `terrainHeight`. */
+export function roadGroundY(x: number, z: number): number {
+  const by = bridgeDeckY(x, z, 0.5);
+  if (by !== null) return Math.max(by, terrainHeight(x, z));
+  return terrainHeight(x, z);
 }
 
 /** Surface normal of `terrainHeight` at `(x, z)` via central differences. */
