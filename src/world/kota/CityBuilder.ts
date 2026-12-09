@@ -11,7 +11,7 @@ import { GREEN_PLAN, hasCityTree, natureReady, natureSize, type NatureId } from 
 import { CHUNKS, CITY, FACE_VEC, chunkIndex, districtById, hillSurfaceY, treePlatforms, isEdgeHill, type CityBuilding, type CityLayout, type CityPiece, type GroundKind, type Solid } from './CityData';
 import { DrapedLayer } from './IslandScenery';
 import { inSawahZone, inWorshipSite } from './CityLandmarks';
-import { inRiverChannel, onRiverBridge, RIVER_DOCKS, riverCenterX, riverHalfWidth } from './CityRiver';
+import { inRiverChannel, inUnderpass, onRiverBridge, RIVER_DOCKS, riverCenterX, riverHalfWidth } from './CityRiver';
 import { groundY, islandCoastDist, mountainRimWeight, roadGroundY, terrainHeight } from './CityTerrain';
 
 /**
@@ -1069,6 +1069,7 @@ function scatterGreen(B: Builder, L: CityLayout): void {
     L.ponds.some((p) => Math.abs(x - p.x) < p.r + 1.2 && Math.abs(z - p.z) < p.r + 1.2) ||
     inRiverChannel(x, z, 1.6) ||
     onRiverBridge(x, z, 1.2) ||
+    inUnderpass(x, z, 1.8) ||
     inWorshipSite(x, z, 1.4) ||
     inSawahZone(x, z, 1.2);
   const onRoad = (x: number, z: number, m = 0.6): boolean =>
@@ -1397,7 +1398,7 @@ function drawGround(B: Builder, L: CityLayout): void {
               : Math.abs(x - ocx) < oh && z > o.z0 - pad && z < o.z1 + pad
           ) skip = true;
         }
-        if (skip || onRiverBridge(x, z, 1.0) || inRiverChannel(x, z, 1.0)) continue;
+        if (skip || onRiverBridge(x, z, 1.0) || inRiverChannel(x, z, 1.0) || inUnderpass(x, z, 1.0)) continue;
         const ky = roadGroundY(x, z);
         const slope = alongX
           ? (roadGroundY(x + seg * 0.5, z) - roadGroundY(x - seg * 0.5, z)) / seg

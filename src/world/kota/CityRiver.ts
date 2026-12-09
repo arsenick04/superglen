@@ -157,45 +157,45 @@ export interface RiverBridge {
   id: string;
   name: string;
   style: BridgeStyle;
+  /** True for elevated highway viaduct flyovers with tall concrete piers & long approach ramps. */
+  flyover?: boolean;
   /** Center of the bridge deck. */
   x: number;
   z: number;
   /** Direction of travel across the bridge: 'x' (east-west road) or 'z' (north-south road). */
   axis: 'x' | 'z';
-  /** Total span along `axis` (m), anchored solidly into both banks. */
+  /** Total span along `axis` (m), extending well beyond both riverbanks for seamless dry approaches. */
   span: number;
   /** Total deck width perpendicular to `axis` (m), matching road + sidewalks. */
   width: number;
-  /** Base deck elevation at the approaches (m); center arches gently by `archRise`. */
-  baseY: number;
-  /** Gentle arch crown rise (m) at mid-span (kept <= 0.45 m for effortless biking & driving). */
-  archRise: number;
+  /** Target deck elevation (m) at mid-span crown (tall enough for boats & swimmers to pass freely underneath!). */
+  crownY: number;
 }
 
 export const RIVER_BRIDGES: readonly RiverBridge[] = [
   {
     id: 'bridge-bukit',
-    name: 'Jembatan Bukit',
+    name: 'Flyover Bukit',
     style: 'bukit',
-    x: 64,
+    flyover: true,
+    x: 68,
     z: -50,
     axis: 'x',
-    span: 22,
+    span: 44,
     width: 16.4,
-    baseY: 0.48,
-    archRise: 0.36,
+    crownY: 3.7,
   },
   {
     id: 'bridge-bandung',
-    name: 'Jembatan Taman Timur',
+    name: 'Flyover Taman Timur',
     style: 'bandung',
+    flyover: true,
     x: 50,
-    z: -34,
+    z: -26,
     axis: 'z',
-    span: 24,
+    span: 42,
     width: 16.4,
-    baseY: 0.32,
-    archRise: 0.36,
+    crownY: 3.5,
   },
   {
     id: 'bridge-alun',
@@ -204,22 +204,21 @@ export const RIVER_BRIDGES: readonly RiverBridge[] = [
     x: 35.5,
     z: 0,
     axis: 'x',
-    span: 20,
+    span: 28,
     width: 7.4,
-    baseY: 0.06,
-    archRise: 0.42,
+    crownY: 2.2,
   },
   {
     id: 'bridge-metro',
-    name: 'Jembatan Metropolitan',
+    name: 'Flyover Metropolitan',
     style: 'metro',
+    flyover: true,
     x: 16,
     z: 50,
     axis: 'x',
-    span: 24,
+    span: 46,
     width: 16.4,
-    baseY: 0.42,
-    archRise: 0.38,
+    crownY: 3.85,
   },
   {
     id: 'bridge-bank',
@@ -228,10 +227,9 @@ export const RIVER_BRIDGES: readonly RiverBridge[] = [
     x: -2,
     z: 93,
     axis: 'x',
-    span: 21,
+    span: 32,
     width: 12.4,
-    baseY: 1.18,
-    archRise: 0.32,
+    crownY: 2.75,
   },
 ];
 
@@ -272,26 +270,119 @@ export const RIVER_DOCKS: readonly RiverDock[] = [
 ];
 
 /**
- * Elevation (m) of any bridge deck at (x, z), or `null` when (x, z) is not on a bridge.
- * Used by traffic (`CityLife.ts`), pedestrians, and draped roads so everything glides over the river cleanly.
+ * Smooth S-curve profile `0..1` along a bridge or flyover (`1` across central span, smoothly tapering with zero slope to `0` at `|u| = 1`).
+ * Guarantees zero cracks, zero steps, and zero water gaps where highway approaches meet normal ground!
  */
-export function bridgeDeckY(x: number, z: number, pad = 0): number | null {
+export function bridgeProfile(b: RiverBridge, along: number): number {
+  const halfSpan = b.span * 0.5;
+  const u = Math.min(1, Math.abs(along) / halfSpan);
+  if (u >= 1) return 0;
+  // Flyovers keep a wider level crown across the central 28% before smoothly sloping down on both ramps.
+  const flat = b.flyover ? 0.24 : 0.12;
+  if (u <= flat) return 1;
+  const t = (u - flat) / (1 - flat);
+  return 0.5 + 0.5 * Math.cos(t * Math.PI);
+}
+
+/**
+ * Elevation (m) of any bridge/flyover deck at `(x, z)` blended seamlessly from `baseY` (un-carved terrain height),
+ * or `null` when `(x, z)` is not on a bridge footprint.
+ */
+export function bridgeDeckY(x: number, z: number, pad = 0, baseY = 0): number | null {
   for (let i = 0; i < RIVER_BRIDGES.length; i++) {
     const b = RIVER_BRIDGES[i];
     const along = b.axis === 'x' ? x - b.x : z - b.z;
     const across = b.axis === 'x' ? z - b.z : x - b.x;
-    const halfSpan = b.span / 2 + pad;
-    const halfW = b.width / 2 + pad;
+    const halfSpan = b.span * 0.5 + pad;
+    const halfW = b.width * 0.5 + pad;
     if (Math.abs(along) <= halfSpan && Math.abs(across) <= halfW) {
-      const u = Math.min(1, Math.abs(along) / (b.span / 2));
-      const arch = Math.cos(u * Math.PI * 0.5);
-      return b.baseY + b.archRise * arch * arch;
+      const k = bridgeProfile(b, along);
+      return baseY + Math.max(0, b.crownY - baseY) * k;
     }
   }
   return null;
 }
 
-/** True when (x, z) is over any bridge deck footprint. */
+/** True when (x, z) is over any bridge/flyover deck footprint. */
 export function onRiverBridge(x: number, z: number, pad = 0): boolean {
-  return bridgeDeckY(x, z, pad) !== null;
+  return bridgeDeckY(x, z, pad, 0) !== null;
+}
+
+// ---- 2 Road Underpasses (sunken tunnel approaches + lush pedestrian garden bridges overhead!) --------------------------------
+
+export interface CityUnderpass {
+  id: string;
+  name: string;
+  x: number;
+  z: number;
+  /** Direction of the sunken road: 'x' or 'z'. */
+  axis: 'x' | 'z';
+  /** Total sunken trench length including both entry/exit ramps (m). */
+  span: number;
+  /** Length of the covered tunnel ceiling & overhead pedestrian park bridge (m). */
+  roofSpan: number;
+  /** Width of the sunken highway corridor (m). */
+  width: number;
+  /** Tunnel road depth below surrounding ground (m) — 2.4 m gives ~3.0 m vertical headroom! */
+  depth: number;
+}
+
+export const CITY_UNDERPASSES: readonly CityUnderpass[] = [
+  {
+    id: 'underpass-perumahan',
+    name: 'Underpass Perumahan–Alun-Alun',
+    x: -50,
+    z: -24,
+    axis: 'z',
+    span: 36,
+    roofSpan: 12,
+    width: 16.4,
+    depth: 2.35,
+  },
+  {
+    id: 'underpass-metro',
+    name: 'Underpass Alun-Alun–Metropolitan',
+    x: -20,
+    z: 50,
+    axis: 'x',
+    span: 36,
+    roofSpan: 12,
+    width: 16.4,
+    depth: 2.35,
+  },
+];
+
+/** Carve the smooth sunken tunnel approaches of both underpasses directly into the Rapier Heightfield & terrain mesh. */
+export function applyUnderpassCarve(x: number, z: number, y: number): number {
+  for (let i = 0; i < CITY_UNDERPASSES.length; i++) {
+    const u = CITY_UNDERPASSES[i];
+    const along = u.axis === 'x' ? x - u.x : z - u.z;
+    const across = u.axis === 'x' ? z - u.z : x - u.x;
+    const halfSpan = u.span * 0.5;
+    const halfW = u.width * 0.5;
+    if (Math.abs(along) >= halfSpan || Math.abs(across) >= halfW + 1.8) continue;
+
+    // Smooth longitudinal trough (flat through tunnel roof, smooth cosine entry/exit ramps).
+    const flatHalf = u.roofSpan * 0.5 + 1.5;
+    let kLong = 1;
+    if (Math.abs(along) > flatHalf) {
+      const t = (Math.abs(along) - flatHalf) / Math.max(0.1, halfSpan - flatHalf);
+      kLong = 0.5 + 0.5 * Math.cos(clamp01(t) * Math.PI);
+    }
+    // Crisp concrete retaining wall cut along the road edges (blends rapidly outside the road corridor).
+    const wallBlend = 1 - smoothstep(halfW - 0.3, halfW + 1.6, Math.abs(across));
+    const dip = u.depth * kLong * wallBlend;
+    y -= dip;
+  }
+  return y;
+}
+
+export function inUnderpass(x: number, z: number, pad = 0): boolean {
+  for (let i = 0; i < CITY_UNDERPASSES.length; i++) {
+    const u = CITY_UNDERPASSES[i];
+    const along = u.axis === 'x' ? x - u.x : z - u.z;
+    const across = u.axis === 'x' ? z - u.z : x - u.x;
+    if (Math.abs(along) <= u.span * 0.5 + pad && Math.abs(across) <= u.width * 0.5 + pad) return true;
+  }
+  return false;
 }

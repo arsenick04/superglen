@@ -18,6 +18,7 @@ import { buildCoastalPalms, buildMountainsAndIslets, buildOcean, buildSkySun, ty
 import { mountAlunWorship } from './AlunWorship';
 import { mountRegionalScenery } from './RegionalScenery';
 import { mountRiverVisuals, type RiverVisualsHandle } from './RiverVisuals';
+import { mountRiverLife, type RiverLifeHandle } from './RiverLife';
 import { RiverSwim } from './RiverSwim';
 import { CityHud } from './CityHud';
 import { CityMap } from './CityMap';
@@ -144,6 +145,7 @@ export class KotaLevel implements Level {
   private ocean: OceanHandle | null = null;
   private skySun: SkySunHandle | null = null;
   private river: RiverVisualsHandle | null = null;
+  private riverLife: RiverLifeHandle | null = null;
   private riverSwim: RiverSwim | null = null;
   private follower: ShadowFollower | null = null;
   private readonly sunOffset = new THREE.Vector3(30, 45, 18);
@@ -286,6 +288,8 @@ export class KotaLevel implements Level {
     // Sungai Botanica: flowing river shader, 5 zonal bridges, 2 wooden swimming docks & kid-safe swimming for Glen/Superglen!
     this.river = mountRiverVisuals(ctx);
     ctx.onDispose(() => { this.river = null; });
+    this.riverLife = mountRiverLife(ctx);
+    ctx.onDispose(() => { this.riverLife?.dispose(); this.riverLife = null; });
     this.riverSwim = new RiverSwim(ctx, () => ctx.dialog.active || !ctx.game.controlsEnabled);
     ctx.onDispose(() => { this.riverSwim = null; });
     const tod = new URLSearchParams(window.location.search).get('tod'); // debug: ?tod=night|sunset
@@ -1011,6 +1015,7 @@ export class KotaLevel implements Level {
     this.ocean?.update(dt);
     this.skySun?.update(dt, p, this.sunOffset, this.ctx.cameraRig.camera);
     this.river?.update(dt);
+    this.riverLife?.update(dt);
     this.riverSwim?.update(dt);
     if (this.follower) this.follower.follow(p);
     else {

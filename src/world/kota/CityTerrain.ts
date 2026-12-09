@@ -16,7 +16,7 @@
  *      into sculpted coastal mountain ridges along North/Northeast behind Bukit Barongsai.
  */
 
-import { applyRiverCarve, bridgeDeckY } from './CityRiver';
+import { applyRiverCarve, applyUnderpassCarve, bridgeDeckY } from './CityRiver';
 
 export const TERRAIN_SIZE = 380;
 export const TERRAIN_HALF = TERRAIN_SIZE / 2;
@@ -128,23 +128,28 @@ export function rawTerrainHeight(x: number, z: number): number {
 }
 
 /**
- * Continuous rolling terrain height (m) at world `(x, z)` including the carved winding Sungai Botanica riverbed.
+ * Continuous rolling terrain height (m) at world `(x, z)` including the carved winding Sungai Botanica riverbed & road underpasses.
  */
 export function terrainHeight(x: number, z: number): number {
-  return applyRiverCarve(x, z, rawTerrainHeight(x, z));
+  const raw = rawTerrainHeight(x, z);
+  return applyUnderpassCarve(x, z, applyRiverCarve(x, z, raw));
 }
 
-/** Playable ground height (always >= 0 on dry land; dips below 0 inside the carved river channel). */
+/** Playable ground height (always >= 0 on dry land; dips below 0 inside the carved river channel or underpasses). */
 export function groundY(x: number, z: number): number {
   const h = terrainHeight(x, z);
   return h > 0 ? h : 0;
 }
 
-/** Road & walkway surface elevation: seamlessly rides across any river bridge deck, otherwise follows `terrainHeight`. */
+/**
+ * Road & walkway surface elevation: seamlessly rides across any elevated flyover / bridge deck (blending smoothly
+ * from un-carved terrain so approaches never dip into water!), otherwise follows `terrainHeight` (including underpasses!).
+ */
 export function roadGroundY(x: number, z: number): number {
-  const by = bridgeDeckY(x, z, 0.5);
-  if (by !== null) return Math.max(by, terrainHeight(x, z));
-  return terrainHeight(x, z);
+  const raw = rawTerrainHeight(x, z);
+  const by = bridgeDeckY(x, z, 0, raw);
+  if (by !== null) return by;
+  return applyUnderpassCarve(x, z, applyRiverCarve(x, z, raw));
 }
 
 /** Surface normal of `terrainHeight` at `(x, z)` via central differences. */

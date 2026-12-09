@@ -2,15 +2,19 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { LevelContext } from '../Level';
 import {
+  CITY_UNDERPASSES,
   RIVER_BRIDGES,
   RIVER_DOCKS,
+  bridgeProfile,
   riverCenterX,
   riverHalfWidth,
   riverSlopeDXDZ,
   riverWaterY,
+  type CityUnderpass,
   type RiverBridge,
   type RiverDock,
 } from './CityRiver';
+import { rawTerrainHeight } from './CityTerrain';
 import { box, cyl, sph, merge, type Part } from './ColorMesh';
 
 // ---- 1. Animated GLSL Flowing River Ribbon (1 draw call) --------------------------------------------------------------------
@@ -199,22 +203,26 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
     target.push({ g: sph(r, 8, 6), c: color, p: [wx, ly, wz] });
   };
 
-  const archAt = (lx: number): number => {
-    const u = Math.min(1, Math.abs(lx) / (b.span / 2));
-    const a = Math.cos(u * Math.PI * 0.5);
-    return b.baseY + b.archRise * a * a;
+  const deckAt = (lx: number): number => {
+    const wx = b.x + lx * cosY;
+    const wz = b.z - lx * sinY;
+    const baseY = rawTerrainHeight(wx, wz);
+    const k = bridgeProfile(b, lx);
+    return baseY + Math.max(0, b.crownY - baseY) * k;
   };
 
   // Zonal color palette.
-  const deckCol = b.style === 'bukit' ? 0xb58657 : b.style === 'alun' ? 0xebdcc0 : b.style === 'metro' ? 0xd9e1e8 : 0xe4d7bf;
-  const trimCol = b.style === 'bukit' ? 0x7c5334 : b.style === 'alun' ? 0xd9432f : b.style === 'metro' ? 0xf5f9fc : 0xcabca4;
-  const accentCol = b.style === 'bukit' ? 0x6f7368 : b.style === 'alun' ? 0xf2b632 : b.style === 'metro' ? 0x2ec4b6 : 0x8f9a8e;
-  const railCol = b.style === 'bukit' ? 0x8a5d3b : b.style === 'alun' ? 0xf2b632 : b.style === 'metro' ? 0xffffff : 0xf4ede0;
+  const isFly = !!b.flyover;
+  const deckCol = isFly ? 0xd5dce3 : b.style === 'alun' ? 0xebdcc0 : b.style === 'metro' ? 0xd9e1e8 : 0xe4d7bf;
+  const trimCol = isFly ? 0xeef3f8 : b.style === 'alun' ? 0xd9432f : b.style === 'metro' ? 0xf5f9fc : 0xcabca4;
+  const pierCol = isFly ? 0x9aa5b1 : b.style === 'alun' ? 0xc4a47c : 0x8f9a8e;
+  const accentCol = b.style === 'bukit' ? 0x5c8a5e : b.style === 'alun' ? 0xf2b632 : b.style === 'metro' ? 0x2ec4b6 : 0x7c8d84;
+  const railCol = isFly ? 0xffffff : b.style === 'alun' ? 0xf2b632 : b.style === 'metro' ? 0xffffff : 0xf4ede0;
 
-  // 1) Arched deck slab (7 segments) + matching smooth Rapier colliders so walking, biking & skating feel silky!
-  const segs = 7;
+  // 1) Smoothly curved elevated flyover / bridge deck (11 segments) + matching angled Rapier colliders!
+  const segs = isFly ? 12 : 9;
   const segLen = b.span / segs;
-  const deckThick = 0.52;
+  const deckThick = isFly ? 0.68 : 0.52;
   const qTmp = new THREE.Quaternion();
   const eTmp = new THREE.Euler();
 
@@ -222,19 +230,23 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
     const lx0 = -b.span / 2 + i * segLen;
     const lx1 = lx0 + segLen;
     const lxm = (lx0 + lx1) / 2;
-    const y0 = archAt(lx0);
-    const y1 = archAt(lx1);
+    const y0 = deckAt(lx0);
+    const y1 = deckAt(lx1);
     const ym = (y0 + y1) / 2;
     const slope = Math.atan2(y1 - y0, segLen);
-    const hyp = Math.hypot(segLen, y1 - y0) + 0.08;
+    const hyp = Math.hypot(segLen, y1 - y0) + 0.1;
 
-    // Visual deck underside & fascia beam (top lies 3 cm under DrapedLayer road surface so zero z-fight!).
-    addBox(parts, lxm, ym - deckThick / 2 - 0.03, 0, hyp, deckThick, b.width + 0.35, deckCol, 0, slope);
+    // Visual deck underside & sleek highway girder fascia (top sits 3 cm below DrapedLayer asphalt -> zero z-fighting!).
+    addBox(parts, lxm, ym - deckThick / 2 - 0.03, 0, hyp, deckThick, b.width + 0.45, deckCol, 0, slope);
     for (const sd of [-1, 1]) {
-      addBox(parts, lxm, ym - 0.16, sd * (b.width / 2 + 0.16), hyp, 0.42, 0.28, trimCol, 0, slope);
+      addBox(parts, lxm, ym - 0.18, sd * (b.width / 2 + 0.2), hyp, isFly ? 0.62 : 0.44, 0.34, trimCol, 0, slope);
+      if (isFly) {
+        // Low concrete highway parapet curb along flyover edges (still low enough for Superglen/Glen to hop over!).
+        addBox(parts, lxm, ym + 0.36, sd * (b.width / 2 - 0.16), hyp, 0.52, 0.28, trimCol, 0, slope);
+      }
     }
 
-    // Physical Rapier deck collider matching exact arch top `ym`!
+    // Physical Rapier deck collider matching exact ramp & crown elevation `ym`!
     const wx = b.x + lxm * cosY;
     const wz = b.z - lxm * sinY;
     eTmp.set(0, yaw, slope, 'YXZ');
@@ -246,70 +258,160 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
     );
   }
 
-  // 2) Support piers planted deep into the riverbed.
-  const pierOffsets = [-b.span * 0.36, b.span * 0.36];
+  // 2) Tall sculpted concrete viaduct piers planted deep into riverbanks & bed (leaving wide boat/swimming channel in center!).
+  const pierOffsets = isFly ? [-b.span * 0.34, -b.span * 0.18, b.span * 0.18, b.span * 0.34] : [-b.span * 0.3, b.span * 0.3];
   for (const px of pierOffsets) {
-    const py = archAt(px);
-    const pierH = py + 2.4;
-    for (const sd of [-1, 1]) {
-      addBox(parts, px, py - pierH / 2 - 0.1, sd * (b.width * 0.36), 1.4, pierH, 1.4, accentCol);
+    const py = deckAt(px);
+    const pierH = py + 2.6;
+    if (isFly) {
+      // Modern twin cylindrical concrete flyover columns + flared pier cap cross-beam!
+      for (const sd of [-1, 1]) {
+        addCyl(parts, px, py - pierH / 2 - 0.3, sd * (b.width * 0.28), 0.72, pierH, pierCol);
+        addBox(parts, px, py - 0.9, sd * (b.width * 0.28), 1.65, 0.52, 1.65, trimCol);
+      }
+      addBox(parts, px, py - 0.92, 0, 1.3, 0.72, b.width - 1.2, pierCol);
+    } else {
+      for (const sd of [-1, 1]) {
+        addBox(parts, px, py - pierH / 2 - 0.1, sd * (b.width * 0.36), 1.35, pierH, 1.35, pierCol);
+      }
+      addBox(parts, px, py - 0.72, 0, 1.1, 0.55, b.width - 0.4, pierCol);
     }
-    // Cross-beam under the bridge deck.
-    addBox(parts, px, py - 0.72, 0, 1.1, 0.55, b.width - 0.4, accentCol);
   }
 
-  // 3) Low scenic railings, pillars & glowing bridge lanterns along both sides (low enough for Glen to hop over into the river!).
+  // 3) Scenic railings, highway lampposts & glowing lanterns along both sides.
   const railZ = b.width / 2 - 0.14;
-  const posts = 6;
+  const posts = isFly ? 8 : 6;
   for (const sd of [-1, 1]) {
     for (let i = 0; i <= posts; i++) {
       const lx = -b.span / 2 + (b.span * i) / posts;
-      const py = archAt(lx);
-      const isEnd = i === 0 || i === posts || i === posts / 2;
-      const postH = isEnd ? 1.18 : 0.88;
-      addBox(parts, lx, py + postH / 2, sd * railZ, isEnd ? 0.36 : 0.2, postH, isEnd ? 0.36 : 0.2, trimCol);
-      if (isEnd) {
-        // Warm globe lantern atop key bridge posts!
-        addCyl(parts, lx, py + postH + 0.18, sd * railZ, 0.05, 0.36, trimCol);
-        addSph(glowParts, lx, py + postH + 0.46, sd * railZ, 0.22, b.style === 'metro' ? 0xd8f8ff : 0xffe896);
+      const py = deckAt(lx);
+      const isLamp = isFly ? i === 2 || i === 4 || i === 6 : i === 0 || i === posts || i === posts / 2;
+      const postH = isFly ? 0.95 : isLamp ? 1.18 : 0.88;
+      if (!isFly || isLamp) {
+        addBox(parts, lx, py + postH / 2, sd * railZ, isLamp ? 0.32 : 0.2, postH, isLamp ? 0.32 : 0.2, trimCol);
+      }
+      if (isLamp) {
+        // Tall curved-feel highway lamp on flyovers, cozy globe lantern on scenic bridges!
+        const poleH = isFly ? 3.2 : 0.36;
+        addCyl(parts, lx, py + postH + poleH / 2, sd * railZ, isFly ? 0.08 : 0.05, poleH, isFly ? 0x7a8896 : trimCol);
+        if (isFly) {
+          addBox(parts, lx, py + postH + poleH - 0.05, sd * (railZ - 0.48), 0.14, 0.1, 1.0, 0x7a8896);
+          addSph(glowParts, lx, py + postH + poleH - 0.16, sd * (railZ - 0.88), 0.22, 0xfff3c4);
+        } else {
+          addSph(glowParts, lx, py + postH + poleH + 0.22, sd * railZ, 0.22, b.style === 'metro' ? 0xd8f8ff : 0xffe896);
+        }
       }
       if (i < posts) {
         const lxNext = -b.span / 2 + (b.span * (i + 1)) / posts;
         const lxm = (lx + lxNext) / 2;
-        const y0 = archAt(lx);
-        const y1 = archAt(lxNext);
+        const y0 = deckAt(lx);
+        const y1 = deckAt(lxNext);
         const ym = (y0 + y1) / 2;
         const sl = Math.atan2(y1 - y0, lxNext - lx);
         const rl = Math.hypot(lxNext - lx, y1 - y0);
-        addBox(parts, lxm, ym + 0.78, sd * railZ, rl, 0.12, 0.14, railCol, 0, sl);
-        addBox(parts, lxm, ym + 0.42, sd * railZ, rl, 0.08, 0.1, railCol, 0, sl);
+        addBox(parts, lxm, ym + (isFly ? 0.86 : 0.78), sd * railZ, rl, 0.11, 0.14, railCol, 0, sl);
+        if (!isFly) addBox(parts, lxm, ym + 0.42, sd * railZ, rl, 0.08, 0.1, railCol, 0, sl);
       }
     }
-    // Signature overhead parabolic steel arch on Modern Metropolitan bridges!
+    // Signature overhead parabolic steel arch on Metropolitan Flyover & Bank Bridge!
     if (b.style === 'metro') {
       const archSegs = 8;
-      const archH = 4.2;
+      const archH = isFly ? 5.0 : 4.2;
+      const spanFrac = isFly ? 0.56 : 0.84;
       for (let i = 0; i < archSegs; i++) {
         const t0 = i / archSegs;
         const t1 = (i + 1) / archSegs;
-        const x0 = -b.span * 0.46 + b.span * 0.92 * t0;
-        const x1 = -b.span * 0.46 + b.span * 0.92 * t1;
-        const y0 = archAt(x0) + Math.sin(t0 * Math.PI) * archH;
-        const y1 = archAt(x1) + Math.sin(t1 * Math.PI) * archH;
+        const x0 = -b.span * spanFrac * 0.5 + b.span * spanFrac * t0;
+        const x1 = -b.span * spanFrac * 0.5 + b.span * spanFrac * t1;
+        const y0 = deckAt(x0) + Math.sin(t0 * Math.PI) * archH;
+        const y1 = deckAt(x1) + Math.sin(t1 * Math.PI) * archH;
         const xm = (x0 + x1) / 2;
         const ym = (y0 + y1) / 2;
         const sl = Math.atan2(y1 - y0, x1 - x0);
         const len = Math.hypot(x1 - x0, y1 - y0) + 0.08;
-        addBox(parts, xm, ym, sd * (railZ + 0.08), len, 0.34, 0.34, 0xffffff, 0, sl);
-        // Vertical suspender cable down to deck.
+        addBox(parts, xm, ym, sd * (railZ + 0.08), len, 0.36, 0.36, 0xffffff, 0, sl);
         if (i > 0) {
-          const deckY = archAt(x0);
-          const cabH = y0 - deckY;
-          if (cabH > 0.4) addCyl(parts, x0, deckY + cabH / 2, sd * (railZ + 0.08), 0.045, cabH, accentCol);
+          const dY = deckAt(x0);
+          const cabH = y0 - dY;
+          if (cabH > 0.4) addCyl(parts, x0, dY + cabH / 2, sd * (railZ + 0.08), 0.045, cabH, accentCol);
         }
       }
     }
   }
+}
+
+/** Build one illuminated concrete Road Underpass with retaining walls, striped clearance portals & walkable green park bridge overhead! */
+function buildUnderpassParts(u: CityUnderpass, parts: Part[], glowParts: Part[], physics: LevelContext['physics']): void {
+  const alongX = u.axis === 'x';
+  const yaw = alongX ? 0 : Math.PI / 2;
+  const cosY = Math.cos(yaw);
+  const sinY = Math.sin(yaw);
+  const groundRef = rawTerrainHeight(u.x, u.z);
+  const roofY = groundRef + 0.42; // walkable overhead garden bridge deck!
+  const roofThick = 0.48;
+  const wallH = u.depth + 0.85;
+
+  const addBox = (target: Part[], lx: number, ly: number, lz: number, sx: number, sy: number, sz: number, color: number): void => {
+    const wx = u.x + lx * cosY + lz * sinY;
+    const wz = u.z - lx * sinY + lz * cosY;
+    target.push({ g: box(sx, sy, sz), c: color, p: [wx, ly, wz], r: [0, yaw, 0] });
+  };
+
+  const CONCRETE = 0xd6dce2;
+  const WALL_TRIM = 0xf4f7fa;
+  const DARK_STRIPE = 0x2d3436;
+  const WARN_YELLOW = 0xffc928;
+  const PARK_GRASS = 0x67bd5b;
+
+  // 1) Concrete retaining walls flanking both sides of the sunken trench + smooth safety parapets along ground level.
+  for (const sd of [-1, 1]) {
+    const lz = sd * (u.width * 0.5 + 0.45);
+    addBox(parts, 0, groundRef - u.depth * 0.45, lz, u.span - 2, wallH, 0.72, CONCRETE);
+    addBox(parts, 0, groundRef + 0.24, lz, u.span - 2, 0.24, 0.86, WALL_TRIM);
+    // Low guard wall along the trench rim so pedestrians above don't fall in!
+    addBox(parts, 0, groundRef + 0.65, sd * (u.width * 0.5 + 0.6), u.span - 4, 0.62, 0.26, WALL_TRIM);
+    // Static collider along both retaining walls
+    const wx = u.x + lz * sinY;
+    const wz = u.z + lz * cosY;
+    physics.addFixedCuboid(
+      { x: alongX ? (u.span - 2) * 0.5 : 0.4, y: wallH * 0.5, z: alongX ? 0.4 : (u.span - 2) * 0.5 },
+      { x: wx, y: groundRef - u.depth * 0.45, z: wz },
+    );
+  }
+
+  // 2) Covered tunnel roof slab & lush landscaped overhead pedestrian park bridge!
+  addBox(parts, 0, roofY - roofThick * 0.5, 0, u.roofSpan, roofThick, u.width + 1.8, CONCRETE);
+  // Crisp pedestrian walkway paving + twin lush green garden planter strips on the roof bridge!
+  addBox(parts, 0, roofY + 0.04, 0, u.roofSpan - 3.2, 0.1, u.width + 2.2, 0xeee1c4);
+  for (const sx of [-1, 1]) {
+    const px = sx * (u.roofSpan * 0.5 - 0.85);
+    addBox(parts, px, roofY + 0.26, 0, 1.5, 0.44, u.width + 1.6, WALL_TRIM);
+    addBox(parts, px, roofY + 0.49, 0, 1.15, 0.12, u.width + 1.2, PARK_GRASS);
+    // Cute rounded green shrubs lining the overhead park bridge!
+    for (let pz = -u.width * 0.4; pz <= u.width * 0.4; pz += 3.2) {
+      const wx = u.x + px * cosY + pz * sinY;
+      const wz = u.z - px * sinY + pz * cosY;
+      parts.push({ g: sph(0.55, 8, 6), c: 0x4ca640, p: [wx, roofY + 0.82, wz] });
+    }
+    // Signature yellow-and-black striped safety portal clearance beams at both tunnel mouths!
+    const mouthX = sx * (u.roofSpan * 0.5 + 0.08);
+    for (let k = -3; k <= 3; k++) {
+      addBox(parts, mouthX, roofY - 0.28, k * 2.1, 0.22, 0.34, 1.05, k % 2 === 0 ? WARN_YELLOW : DARK_STRIPE);
+    }
+  }
+
+  // 3) Warm glowing ceiling LED light strips inside the underpass tunnel (cheery & bright for kids!).
+  for (const sx of [-3.2, 0, 3.2]) {
+    for (const sz of [-3.2, 3.2]) {
+      addBox(glowParts, sx, roofY - roofThick - 0.04, sz, 2.2, 0.08, 0.36, 0xfff5cc);
+    }
+  }
+
+  // 4) Walkable static Rapier collider for the overhead pedestrian park bridge!
+  physics.addFixedCuboid(
+    { x: alongX ? u.roofSpan * 0.5 : (u.width + 1.8) * 0.5, y: roofThick * 0.5, z: alongX ? (u.width + 1.8) * 0.5 : u.roofSpan * 0.5 },
+    { x: u.x, y: roofY - roofThick * 0.5, z: u.z },
+  );
 }
 
 function buildDockParts(d: RiverDock, parts: Part[], glowParts: Part[], physics: LevelContext['physics']): void {
@@ -366,6 +468,7 @@ export function mountRiverVisuals(ctx: LevelContext): RiverVisualsHandle {
   const glowParts: Part[] = [];
   for (const b of RIVER_BRIDGES) buildBridgeParts(b, solidParts, glowParts, physics);
   for (const d of RIVER_DOCKS) buildDockParts(d, solidParts, glowParts, physics);
+  for (const u of CITY_UNDERPASSES) buildUnderpassParts(u, solidParts, glowParts, physics);
 
   const solidGeo = merge(solidParts);
   const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.04 });

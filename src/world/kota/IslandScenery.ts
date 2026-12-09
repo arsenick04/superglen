@@ -979,18 +979,21 @@ export function buildSkySun(): SkySunHandle {
   mesh.name = 'island-sky-sun';
   mesh.frustumCulled = false;
   mesh.renderOrder = -1;
-  const dir = new THREE.Vector3();
 
   return {
     mesh,
     update(dt: number, anchor: THREE.Vector3, sunOffset: THREE.Vector3, camera: THREE.Camera) {
       mat.uniforms.uTime.value += dt;
-      // Place radiant sun high in the sky along the directional light vector so rays match the world shadows!
-      dir.copy(sunOffset).normalize();
+      // Place radiant sun in the visible upper sky along the directional light azimuth so kids clearly see the sun & rays!
+      const hLen = Math.hypot(sunOffset.x, sunOffset.z) || 1;
+      const sx = sunOffset.x / hLen;
+      const sz = sunOffset.z / hLen;
+      const elev = Math.min(0.48, Math.max(0.24, sunOffset.y / (sunOffset.length() || 1) * 0.55));
+      const horiz = Math.sqrt(Math.max(0.1, 1 - elev * elev));
       mesh.position.set(
-        anchor.x + dir.x * 340,
-        Math.max(48, anchor.y + dir.y * 340),
-        anchor.z + dir.z * 340,
+        anchor.x + sx * horiz * 340,
+        anchor.y + elev * 340,
+        anchor.z + sz * horiz * 340,
       );
       mesh.quaternion.copy(camera.quaternion);
     },

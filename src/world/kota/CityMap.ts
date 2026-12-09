@@ -1,7 +1,7 @@
 import type { MapSource } from '../MapSource';
 import { CITY, CITY_LAYOUT, DISTRICTS, type DistrictId } from './CityData';
 import { SAWAH_ZONES, WORSHIP_SITES } from './CityLandmarks';
-import { RIVER_BRIDGES, riverCenterX, riverHalfWidth } from './CityRiver';
+import { CITY_UNDERPASSES, RIVER_BRIDGES, riverCenterX, riverHalfWidth } from './CityRiver';
 
 const hex = (c: number): string => `#${c.toString(16).padStart(6, '0')}`;
 const MAP_FONT = '"Arial Rounded MT Bold", "Nunito", "Quicksand", ui-rounded, system-ui, -apple-system, sans-serif';
@@ -250,6 +250,21 @@ export class CityMap implements MapSource {
       g.lineWidth = Math.max(1, px / 280);
       g.fillRect(-lenPx / 2, -widPx / 2, lenPx, widPx);
       g.strokeRect(-lenPx / 2, -widPx / 2, lenPx, widPx);
+      g.restore();
+    }
+    for (const up of CITY_UNDERPASSES) {
+      const ux = X(up.x);
+      const uz = Z(up.z);
+      const rLen = Math.max(4, up.roofSpan * k);
+      const rWid = Math.max(4, (up.width + 1.6) * k);
+      g.save();
+      g.translate(ux, uz);
+      if (up.axis === 'z') g.rotate(Math.PI / 2);
+      g.fillStyle = '#7bd36b';
+      g.strokeStyle = '#3d6e35';
+      g.lineWidth = Math.max(1, px / 280);
+      g.fillRect(-rLen / 2, -rWid / 2, rLen, rWid);
+      g.strokeRect(-rLen / 2, -rWid / 2, rLen, rWid);
       g.restore();
     }
 
