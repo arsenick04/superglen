@@ -73,38 +73,37 @@ export function mountainRimWeight(x: number, z: number): number {
 
 /** Base rolling terrain height BEFORE carving Sungai Botanica (used for bridge approaches & reference elevation). */
 export function rawTerrainHeight(x: number, z: number): number {
-  // Multi-octave gentle rolling hills (wavelengths 55..130 m -> smooth walkable/drivable waves).
-  const w1 = 0.5 + 0.5 * Math.sin(x * 0.042 + z * 0.026 + 0.4);
-  const w2 = 0.5 + 0.5 * Math.cos(x * 0.028 - z * 0.046 - 0.7);
-  const w3 = 0.5 + 0.5 * Math.sin((x - z) * 0.058 + 1.2);
-  const waves = w1 * 0.48 + w2 * 0.34 + w3 * 0.18;
+  // Broad, graceful rolling Bandung-style hills (wavelengths 105..195 m -> buttery smooth ~2-3 deg road grades, never bumpy!).
+  const w1 = 0.5 + 0.5 * Math.sin(x * 0.025 + z * 0.017 + 0.4);
+  const w2 = 0.5 + 0.5 * Math.cos(x * 0.018 - z * 0.029 - 0.7);
+  const waves = w1 * 0.58 + w2 * 0.42;
 
   // Regional elevation character across Pulau Botanica:
-  //   - West & NW (Bandung Homey Hills): highest rolling residential hills (up to ~2.0 m)
-  //   - South (Metropolitan): stately elevated plateau (~1.2..1.7 m)
-  //   - East (Desa & Sawah): gentle verdant swells (~0.5..1.5 m)
-  //   - North (School & foothills): rolling ~0.7..1.85 m
-  const westBandung = smoothstep(-24, -105, x);
-  const southMetro = smoothstep(32, 92, z) * (1 - smoothstep(45, 95, Math.abs(x)));
-  const eastDesa = smoothstep(36, 108, x) * smoothstep(-60, 15, z);
-  const northSchool = smoothstep(-32, -98, z) * smoothstep(75, -10, x);
+  //   - West & NW (Bandung Homey Hills): gentle rolling hills (up to ~1.45 m)
+  //   - South (Metropolitan): elevated civic terrace (~0.8..1.25 m)
+  //   - East (Desa & Sawah): soft verdant valley swells (~0.4..1.05 m)
+  //   - North (School & foothills): smooth hillside (~0.6..1.35 m)
+  const westBandung = smoothstep(-28, -112, x);
+  const southMetro = smoothstep(38, 102, z) * (1 - smoothstep(48, 102, Math.abs(x)));
+  const eastDesa = smoothstep(40, 114, x) * smoothstep(-60, 20, z);
+  const northSchool = smoothstep(-36, -106, z) * smoothstep(78, -12, x);
 
   let h =
-    0.35 * waves +
-    westBandung * (0.55 + 1.15 * waves) +
-    southMetro * (0.65 + 0.72 * waves) +
-    eastDesa * (0.35 + 0.85 * waves) +
-    northSchool * (0.45 + 0.95 * waves);
+    0.22 * waves +
+    westBandung * (0.42 + 0.82 * waves) +
+    southMetro * (0.45 + 0.52 * waves) +
+    eastDesa * (0.28 + 0.56 * waves) +
+    northSchool * (0.35 + 0.68 * waves);
 
-  // Keep playable heights cleanly bounded below 2.05 m so street coins (< 3 m) & green routes stay effortless.
-  h = Math.min(2.05, h);
+  // Keep playable heights cleanly bounded for smooth road grades & effortless street coins.
+  h = Math.min(1.55, h);
 
-  // Smoothly flatten key civic & gameplay basins so Alun-Alun, Bukit Lab base, and boss fights sit perfectly level:
-  const mAlun = basinMask(x, z, 0, 0, 34, 52);
-  const mBukit = basinMask(x, z, 102, -102, 27, 44);
-  const mSnake = basinMask(x, z, -72.5, -72.5, 20, 34);
-  const mRakus = basinMask(x, z, 111, 49, 22, 38);
-  const mZoo = basinMask(x, z, 0, -104, 12, 22);
+  // Wide, silky-smooth flat basins (30-38 m transitions!) so roads never dip abruptly entering Alun-Alun or arenas:
+  const mAlun = basinMask(x, z, 0, 0, 34, 68);
+  const mBukit = basinMask(x, z, 102, -102, 27, 56);
+  const mSnake = basinMask(x, z, -72.5, -72.5, 18, 46);
+  const mRakus = basinMask(x, z, 111, 49, 20, 48);
+  const mZoo = basinMask(x, z, 0, -104, 12, 34);
   const basin = mAlun * mBukit * mSnake * mRakus * mZoo;
   h *= basin;
 

@@ -14,7 +14,9 @@ import { CITY, CITY_LAYOUT, FACE_VEC, KOTA_REACH, districtAt } from './CityData'
 import { buildCity, FLAT_BIAS_UNITS, type BuiltCity } from './CityBuilder';
 import { ChunkStreamer, STREAM, applyStreamQuality } from './ChunkStreamer';
 import { groundY } from './CityTerrain';
-import { buildCoastalPalms, buildMountainsAndIslets, buildOcean, type OceanHandle } from './IslandScenery';
+import { buildCoastalPalms, buildMountainsAndIslets, buildOcean, buildSkySun, type OceanHandle, type SkySunHandle } from './IslandScenery';
+import { mountAlunWorship } from './AlunWorship';
+import { mountRegionalScenery } from './RegionalScenery';
 import { mountRiverVisuals, type RiverVisualsHandle } from './RiverVisuals';
 import { RiverSwim } from './RiverSwim';
 import { CityHud } from './CityHud';
@@ -140,6 +142,7 @@ export class KotaLevel implements Level {
   private trees!: CityNature;
   private atmo!: WorldAtmosphere;
   private ocean: OceanHandle | null = null;
+  private skySun: SkySunHandle | null = null;
   private river: RiverVisualsHandle | null = null;
   private riverSwim: RiverSwim | null = null;
   private follower: ShadowFollower | null = null;
@@ -274,6 +277,12 @@ export class KotaLevel implements Level {
       palms.geometry.dispose();
       (palms.material as THREE.Material).dispose();
     });
+    this.skySun = buildSkySun();
+    root.add(this.skySun.mesh);
+    ctx.onDispose(() => { this.skySun?.dispose(); this.skySun = null; });
+    // Alun-Alun 4 Houses of Worship (Masjid, Gereja, Wihara, Pura) + Regional Sawah Terasering & Metropolitan Skyline!
+    mountAlunWorship(ctx);
+    mountRegionalScenery(ctx);
     // Sungai Botanica: flowing river shader, 5 zonal bridges, 2 wooden swimming docks & kid-safe swimming for Glen/Superglen!
     this.river = mountRiverVisuals(ctx);
     ctx.onDispose(() => { this.river = null; });
@@ -595,6 +604,7 @@ export class KotaLevel implements Level {
     this.atmo.setMood('night');
     this.ocean?.setMood('night');
     this.river?.setMood('night');
+    this.skySun?.setMood('night');
   }
 
   /** Shadow map size and distance of the current quality tier (also runs when the tier changes: the old map is released). */
@@ -655,6 +665,7 @@ export class KotaLevel implements Level {
     this.atmo.setMood('sunset');
     this.ocean?.setMood('sunset');
     this.river?.setMood('sunset');
+    this.skySun?.setMood('sunset');
   }
 
   /** Story pauses that require Glen to walk home before the next morning. */
@@ -998,6 +1009,7 @@ export class KotaLevel implements Level {
     this.trees.update(p.x, p.z); T = PF('trees', T);
     this.atmo.update(dt, p.x, p.y, p.z);
     this.ocean?.update(dt);
+    this.skySun?.update(dt, p, this.sunOffset, this.ctx.cameraRig.camera);
     this.river?.update(dt);
     this.riverSwim?.update(dt);
     if (this.follower) this.follower.follow(p);

@@ -419,7 +419,7 @@ export class CityLife {
       const kid = (): Agent => {
         const a = this.blank(4);
         a.color = pick(PALETTE);
-        a.sx = a.sy = a.sz = 0.72 + rnd() * 0.08;
+        a.sx = a.sy = a.sz = 0.78 + rnd() * 0.08;
         this.agents.push(a);
         return a;
       };
@@ -498,7 +498,7 @@ export class CityLife {
         let vi = 0;
         while (vi < VARIANT_COUNT - 1 && u >= W[vi]) u -= W[vi++];
         a.variant = vi;
-        a.vs = a.kind === 4 && a.mode !== 3 ? 0.8 : 1;
+        a.vs = 1;
         a.look = randomLook(pr);
         a.ct = pr();
       }

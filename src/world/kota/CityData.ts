@@ -2,6 +2,7 @@ import { Parkour } from '../../config/parkour';
 import { PlayerConfig } from '../../player/PlayerConfig';
 import { topOf, type Building, type BuildingClass, type Foothold, type LevelReachData } from '../kits/ParkourData';
 import { generatePlaces, type CityPlaces } from './CityPlaces';
+import { inSawahZone, inWorshipSite, SAWAH_ZONES, WORSHIP_SITES } from './CityLandmarks';
 import { inRiverChannel, onRiverBridge } from './CityRiver';
 import { groundY, islandCoastDist, mountainRimWeight, roadGroundY, TERRAIN_SIZE } from './CityTerrain';
 
@@ -895,15 +896,16 @@ function alunAlun(g: Gen): void {
   // Shops facing the plaza (north and south edges).
   g.row('ruko', 'alun', -27, 27, z0 + 7.2 + CITY.setback * 2 + 0.4, 0);
   g.row('ruko', 'alun', -27, 27, z1 - 7.2 - CITY.setback * 2 - 0.4, 1);
-  // Ponds east and west, gardens in the four corners, benches round the plaza.
+  // Ponds east and west, benches round the plaza, and POIs for the 4 Houses of Worship & East Sawah.
   g.L.ponds.push({ x: -26, z: 0, r: 4 }, { x: 26, z: 0, r: 4 });
   for (const [qx, qz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
-    const cx = qx * 32;
-    const cz = qz * 14;
-    g.L.ground.push({ x0: cx - 6, z0: cz - 4, x1: cx + 6, z1: cz + 4, kind: 'flowers' });
-    g.tree(cx - 5, cz, 1.1);
-    g.tree(cx + 5, cz, 1.0);
     g.bench(qx * 14, qz * 18, true);
+  }
+  for (const ws of WORSHIP_SITES) {
+    g.L.pois.push({ id: `worship-${ws.id}`, name: ws.name, x: ws.x, z: ws.z, radius: 10 });
+  }
+  for (const sz of SAWAH_ZONES) {
+    g.L.pois.push({ id: sz.id, name: sz.name, x: (sz.x0 + sz.x1) / 2, z: (sz.z0 + sz.z1) / 2, radius: 16 });
   }
   g.L.pois.push({ id: 'alun', name: 'Alun-alun', x: 0, z: 0, radius: 30 });
   g.L.spawn = { x: 0, y: 0, z: 26, yaw: Math.PI };
@@ -1112,7 +1114,8 @@ export function generateCity(seed: number = CITY.seed): CityLayout {
     g.L.buildings.some((b) => rectDist([b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2], x, z) < m || b.pieces.some((p) => rectDist([p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2], x, z) < m) || (b.tower !== undefined && Math.abs(x - b.x) < 6.8 && Math.abs(z - b.z) < 6.8));
   const onRoad = (x: number, z: number): boolean => g.L.roads.some((r) => x > r.x0 + 1.2 && x < r.x1 - 1.2 && z > r.z0 + 1.2 && z < r.z1 - 1.2 && (r.x1 - r.x0 > r.z1 - r.z0 ? Math.abs(z - (r.z0 + r.z1) / 2) < (r.main ? CITY.main.road : CITY.local.road) + 0.2 : Math.abs(x - (r.x0 + r.x1) / 2) < (r.main ? CITY.main.road : CITY.local.road) + 0.2));
   const inPond = (x: number, z: number): boolean => g.L.ponds.some((p) => Math.abs(x - p.x) < p.r + 1.5 && Math.abs(z - p.z) < p.r + 1.5);
-  const inRiverOrBridge = (x: number, z: number): boolean => inRiverChannel(x, z, 2.0) || onRiverBridge(x, z, 1.4);
+  const inRiverOrBridge = (x: number, z: number): boolean =>
+    inRiverChannel(x, z, 2.0) || onRiverBridge(x, z, 1.4) || inWorshipSite(x, z, 1.4) || inSawahZone(x, z, 1.2);
   const onHillSlope = (x: number, z: number): boolean => g.L.hills.some((h) => Math.hypot(x - h.x, z - h.z) < h.rBottom + 1);
   // The opening of the old hill path stays free (Chapter 1 walks through it; a street tree stood right in it).
   const onOldPath = (x: number, z: number): boolean => Math.abs(x - OLD_PATH_X) < 3 && z > -62 && z < -42;
