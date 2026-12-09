@@ -113,45 +113,87 @@ class CharacterModels {
     }
   }
 
-  /** Start loading all four models in parallel (safe to call many times). Resolves when every load has settled. */
-  load(): Promise<void> {
-    if (this.loading) return this.loading;
-    const t0 = performance.now();
+  /** Fetch and parse one character GLB with retries (prevents mobile/PWA hiccups from stranding Glen as a blocky fallback). */
+  private async loadOne(loader: GLTFLoader, kind: ModelKind): Promise<boolean> {
+    if (this.templates.has(kind)) return true;
     const base = import.meta.env.BASE_URL;
-    const loader = new GLTFLoader();
-    loader.setMeshoptDecoder(MeshoptDecoder);
-    const kinds: ModelKind[] = ['glen', 'superglen', 'nino', 'aara'];
-    const one = async (kind: ModelKind): Promise<void> => {
+    let lastErr: unknown;
+    for (let attempt = 0; attempt < 3; attempt++) {
       try {
-        const url = `${base}models/${kind}.glb`;
-        const res = await fetch(url);
+        const suffix = attempt === 0 ? '' : `?r=${attempt}`;
+        const url = `${base}models/${kind}.glb${suffix}`;
+        const res = await fetch(url, attempt === 0 ? undefined : { cache: 'reload' });
         if (!res.ok) throw new Error(`${url}: ${res.status}`);
         const buf = await res.arrayBuffer();
-        this.bytes += buf.byteLength;
+        if (buf.byteLength < 1024) throw new Error(`${url}: truncated (${buf.byteLength} bytes)`);
         const gltf = await loader.parseAsync(buf, `${base}models/`);
+        this.bytes += buf.byteLength;
         const clips = new Map<string, THREE.AnimationClip>();
         for (const c of gltf.animations) clips.set(c.name, c);
         sharpenTextures(gltf.scene);
         this.templates.set(kind, { scene: gltf.scene, clips });
+        const fi = this.failed.indexOf(kind);
+        if (fi >= 0) this.failed.splice(fi, 1);
+        return true;
       } catch (err) {
-        this.failed.push(kind);
-        console.warn(`Character model ${kind} failed to load, using the low-poly figure.`, err);
+        lastErr = err;
+        if (attempt < 2) await new Promise((r) => setTimeout(r, 350 * (attempt + 1)));
       }
-    };
-    this.loading = Promise.all(kinds.map(one)).then(() => {
+    }
+    if (!this.failed.includes(kind)) this.failed.push(kind);
+    console.warn(`Character model ${kind} failed to load after retries, using the low-poly figure.`, lastErr);
+    return false;
+  }
+
+  private notifyReady(kind: ModelKind): void {
+    if (!this.templates.has(kind)) return;
+    for (const cb of this.waiters.get(kind)?.splice(0) ?? []) {
+      try {
+        cb();
+      } catch (e) {
+        console.error('Character ready callback failed:', e);
+      }
+    }
+  }
+
+  /** Start loading all four models (safe to call many times). On touch/mobile, loads sequentially to avoid iOS memory spikes. */
+  load(): Promise<void> {
+    if (this.loading) return this.loading;
+    const t0 = performance.now();
+    const kinds: ModelKind[] = ['glen', 'superglen', 'nino', 'aara'];
+    this.loading = (async () => {
+      try {
+        await MeshoptDecoder.ready;
+      } catch {
+        /* fallback if already initialized */
+      }
+      const loader = new GLTFLoader();
+      loader.setMeshoptDecoder(MeshoptDecoder);
+      if (Quality.isTouch) {
+        for (const kind of kinds) {
+          await this.loadOne(loader, kind);
+        }
+      } else {
+        await Promise.all(kinds.map((k) => this.loadOne(loader, k)));
+      }
       this.borrow();
       this.loadMs = performance.now() - t0;
-      for (const kind of kinds) {
-        if (!this.templates.has(kind)) continue;
-        for (const cb of this.waiters.get(kind)?.splice(0) ?? []) {
-          try {
-            cb();
-          } catch (e) {
-            console.error('Character ready callback failed:', e);
-          }
-        }
+      for (const kind of kinds) this.notifyReady(kind);
+      // If any model still failed (e.g. momentary offline drop), retry quietly in background after 3 s.
+      if (this.failed.length > 0) {
+        const retryList = this.failed.slice() as ModelKind[];
+        window.setTimeout(() => {
+          void (async () => {
+            for (const kind of retryList) {
+              if (await this.loadOne(loader, kind)) {
+                this.borrow();
+                this.notifyReady(kind);
+              }
+            }
+          })();
+        }, 3000);
       }
-    });
+    })();
     return this.loading;
   }
 

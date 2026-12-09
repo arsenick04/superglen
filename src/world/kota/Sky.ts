@@ -77,15 +77,16 @@ function blueBackground(): THREE.Texture {
       const sunHalo = Math.pow(sunDot, 10) * 0.34 + Math.pow(sunDot, 90) * 0.55;
       const sunDisc = THREE.MathUtils.smoothstep(sunDot, 0.9965, 0.9992);
 
-      // Base sky: luminous pastel horizon melting into vivid azure zenith.
-      let r = THREE.MathUtils.lerp(0.75, 0.14, t) + horizonGlow * 0.10;
-      let g = THREE.MathUtils.lerp(0.92, 0.52, t) + horizonGlow * 0.05;
-      let b = THREE.MathUtils.lerp(1.00, 0.96, t);
+      // Base sky: rich Nintendo tropical sky blue right from the horizon up into deep cerulean zenith.
+      const horizonLift = horizonGlow * 0.08;
+      let r = THREE.MathUtils.lerp(0.32, 0.05, t) + horizonLift;
+      let g = THREE.MathUtils.lerp(0.74, 0.36, t) + horizonLift * 0.5;
+      let b = THREE.MathUtils.lerp(0.99, 0.90, t);
 
-      // Blend warm sunlit glow around the sun.
-      r = Math.min(1, r + sunHalo * 0.95 + sunDisc * 0.6);
-      g = Math.min(1, g + sunHalo * 0.72 + sunDisc * 0.55);
-      b = Math.min(1, b + sunHalo * 0.30 + sunDisc * 0.35);
+      // Blend warm sunlit glow cleanly around the sun without washing out the rest of the sky.
+      r = Math.min(1, r + sunHalo * 0.65 + sunDisc * 0.65);
+      g = Math.min(1, g + sunHalo * 0.48 + sunDisc * 0.60);
+      b = Math.min(1, b + sunHalo * 0.12 + sunDisc * 0.35);
 
       // Painterly shaded cumulus clouds (sunlit warm-white tops + soft periwinkle undersides).
       let cloud = 0;
@@ -145,7 +146,7 @@ export function setSkyRenderer(r: THREE.WebGLRenderer): void {
 /** Apply to a scene (synchronous: the pictures were preloaded at boot). `onApplied` lets the level tone its other lights down. */
 export function applySky(scene: THREE.Scene, onApplied: () => void): void {
   if (Quality.cheapMaterials) {
-    scene.background = new THREE.Color(0x9fd8ff); // simple sky: a flat colour, no environment map (PMREM); the lights keep their full strength
+    scene.background = new THREE.Color(0x5ab8ff); // simple sky: a vivid blue colour, no environment map (PMREM); the lights keep their full strength
     return;
   }
   scene.background = blueBackground();
