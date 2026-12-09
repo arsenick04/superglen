@@ -72,8 +72,8 @@ function makeBoatModel(hullHex: number): { group: THREE.Group; oar: THREE.Mesh }
     // Wooden bench seats
     { g: box(0.98, 0.08, 0.36), c: 0xc9965c, p: [0, 0.28, -0.35] },
     { g: box(0.98, 0.08, 0.36), c: 0xc9965c, p: [0, 0.28, 0.65] },
-    // Traditional Indonesian woven bamboo caping hat perched snugly on the seated Crowd rower's head!
-    { g: cyl(0.05, 0.30, 0.16, 12), c: 0xe6c473, p: [0, 1.10, -0.34] },
+    // Traditional Indonesian woven bamboo caping hat perched snugly on the full-scale adult Crowd rower's head!
+    { g: cyl(0.05, 0.34, 0.18, 12), c: 0xe6c473, p: [0, 1.34, -0.34] },
     // Colorful woven basket / fruit cargo at the bow
     { g: cyl(0.24, 0.18, 0.28, 8), c: 0xd9a05b, p: [0, 0.44, 0.98] },
     { g: sph(0.12, 6, 5), c: 0xff9f43, p: [0.06, 0.6, 0.99] },
@@ -177,10 +177,10 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
     const wy = riverWaterY(sp.z);
     const yaw = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
 
-    // Register sleek GPU-skinned stylized human citizen (Crowd Clip.ride seated pose — no blocky boxes!)
+    // Register sleek GPU-skinned full-size adult human citizen (scale 1.12 matching walking city adults!)
     anglers.push({
-      x: sp.x + dir * 0.12,
-      y: y0 - 0.18,
+      x: sp.x + dir * 0.14,
+      y: y0 - 0.34,
       z: sp.z,
       yaw,
       variant: (i + 2) % VARIANT_COUNT,
@@ -188,18 +188,18 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
     });
 
     // Wooden folding stool + woven fish bucket beside them + bamboo caping hat snugly on their head!
-    anglerParts.push({ g: box(0.44, 0.42, 0.44), c: 0x8f5b34, p: [sp.x, y0 + 0.21, sp.z] });
-    anglerParts.push({ g: cyl(0.18, 0.15, 0.28, 8), c: 0x4dabf7, p: [sp.x - dir * 0.22, y0 + 0.14, sp.z + 0.56] });
-    anglerParts.push({ g: cyl(0.05, 0.30, 0.16, 12), c: sp.hat, p: [sp.x + dir * 0.10, y0 + 1.27, sp.z] });
+    anglerParts.push({ g: box(0.48, 0.52, 0.48), c: 0x8f5b34, p: [sp.x, y0 + 0.26, sp.z] });
+    anglerParts.push({ g: cyl(0.20, 0.16, 0.32, 8), c: 0x4dabf7, p: [sp.x - dir * 0.24, y0 + 0.16, sp.z + 0.60] });
+    anglerParts.push({ g: cyl(0.05, 0.34, 0.18, 12), c: sp.hat, p: [sp.x + dir * 0.10, y0 + 1.54, sp.z] });
 
     // Long slender bamboo fishing rod held in their hands extending gracefully over the water!
-    const rodLen = 3.2;
-    const tipX = sp.x + dir * 2.95;
-    const tipY = y0 + 1.72;
+    const rodLen = 3.3;
+    const tipX = sp.x + dir * 3.05;
+    const tipY = y0 + 1.92;
     anglerParts.push({
-      g: cyl(0.016, 0.032, rodLen, 6),
+      g: cyl(0.018, 0.036, rodLen, 6),
       c: 0xc29b48,
-      p: [sp.x + dir * 1.56, y0 + 1.24, sp.z],
+      p: [sp.x + dir * 1.62, y0 + 1.40, sp.z],
       r: [0, 0, -dir * 1.22],
     });
     // Thin vertical fishing line from rod tip down to water surface
@@ -254,15 +254,15 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
         // Smooth gentle rowing motion!
         const stroke = Math.sin(t * 3.1 + b.phase);
         b.oar.rotation.set(stroke * 0.42, 0, -0.32 + Math.cos(t * 3.1 + b.phase) * 0.16);
-        // Place sleek seated Crowd human rower right on the sampan's rear wooden bench!
+        // Place full-size adult seated Crowd human rower right on the sampan's rear wooden bench!
         const rx = bx - Math.sin(yaw) * 0.18;
         const rz = b.z - Math.cos(yaw) * 0.18;
-        crowd.add(b.variant, b.look, rx, wy + bob - 0.28, rz, yaw, 0.86, crowd.row(b.variant, Clip.ride, 0), 0, 0);
+        crowd.add(b.variant, b.look, rx, wy + bob - 0.46, rz, yaw, 1.08, crowd.row(b.variant, Clip.ride, 0), 0, 0);
       }
-      // Draw all 6 sleek seated Crowd human anglers along docks & riverbanks!
+      // Draw all 6 full-size adult seated Crowd human anglers along docks & riverbanks!
       for (let i = 0; i < anglers.length; i++) {
         const a = anglers[i];
-        crowd.add(a.variant, a.look, a.x, a.y, a.z, a.yaw, 0.88, crowd.row(a.variant, Clip.ride, 0), 0, 0);
+        crowd.add(a.variant, a.look, a.x, a.y, a.z, a.yaw, 1.12, crowd.row(a.variant, Clip.ride, 0), 0, 0);
       }
       // Bob fishing floats on the river ripples (occasional cute fish nibble dip!)
       for (let i = 0; i < floats.length; i++) {
