@@ -564,9 +564,6 @@ function drawRuko(B: Builder, b: CityBuilding): void {
   windows(B, b, ground, b.base + 1.5, 1.4, 1.6, false);
   const dist = districtById(b.district);
   if (b.kind === 'school') {
-    B.far.cyl(0.08, 6, fp(b, -L / 2 - 1.2, 2, 3), C.GREY);
-    B.far.box(fs(b, 1.6, 0.06, 1.0), fp(b, -L / 2 - 0.4, 2, 5.4), C.RED);
-    B.ch.deco.box(fs(b, 6, 0.12, 0.9), fp(b, 4, 0.06, b.base + b.wall - 0.8), dist.color);
     facadeDecal(B.ch.deco, b, T.signBook, -1.2, 0.1, b.base + 2.6, 1.0);
   } else if (b.kind === 'bank') {
     for (let a = -L / 2 + 1; a <= L / 2 - 1; a += 2.5) B.ch.deco.cyl(0.25, b.wall - 0.6, fp(b, a, 0.2, b.base + (b.wall - 0.6) / 2), 0xf4f1e8);

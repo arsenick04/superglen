@@ -291,19 +291,20 @@ export function mountRegionalScenery(ctx: LevelContext): void {
   }
 
   // =========================================================================================================================
-  // 4. SEKOLAH TENANG & RAMAH (Calm Campus Gate + Indonesian Merah-Putih Flagpole!)
+  // 4. LITTLE AVERY SCHOOL (Calm Campus Gate, High-Contrast Signboards & Indonesian Merah-Putih Flagpole!)
   // =========================================================================================================================
+  const schoolDisposables: { dispose(): void }[] = [];
   const schoolBld = CITY_LAYOUT.buildings.find((b) => b.kind === 'school');
   if (schoolBld) {
-    // Tall white flagpole with Indonesian Merah-Putih flag in the school front courtyard!
-    const fx = schoolBld.x - 9.5;
-    const fz = schoolBld.z + 9.5;
+    // Tall white flagpole with Indonesian Merah-Putih flag neatly inside the green front school courtyard (off the sidewalk!).
+    const fx = schoolBld.x - 9.4;
+    const fz = schoolBld.z + schoolBld.d / 2 + 1.5;
     const fy = groundY(fx, fz);
-    pushGeo(lit, box1, 0xe8e4dc, fx, fy + 0.25, fz, 1.4, 0.5, 1.4);
+    pushGeo(lit, box1, 0xe8e4dc, fx, fy + 0.25, fz, 1.3, 0.5, 1.3);
     pushGeo(lit, cyl1, 0xf8fafc, fx, fy + 4.4, fz, 0.1, 8.2, 0.1);
     pushGeo(lit, box1, 0xe8453c, fx + 0.85, fy + 7.95, fz, 1.65, 0.52, 0.08); // Merah
     pushGeo(lit, box1, 0xffffff, fx + 0.85, fy + 7.43, fz, 1.65, 0.52, 0.08); // Putih
-    // Welcoming Blue-and-White School Gate pillars framing the calm campus avenue
+    // Welcoming Blue-and-White School Gate pillars framing the calm campus entrance
     const gx = schoolBld.x;
     const gz = -58.5;
     const gy = groundY(gx, gz);
@@ -312,6 +313,55 @@ export function mountRegionalScenery(ctx: LevelContext): void {
       pushGeo(lit, box1, 0x2f7fd1, gx + sd * 6.5, gy + 3.85, gz, 1.0, 0.34, 1.0);
     }
     pushGeo(lit, box1, 0x2f7fd1, gx, gy + 3.65, gz, 13.6, 0.45, 0.45);
+
+    // Crisp high-resolution CanvasTexture signboard: "LITTLE AVERY SCHOOL"
+    const cvs = document.createElement('canvas');
+    cvs.width = 1024;
+    cvs.height = 168;
+    const g2 = cvs.getContext('2d');
+    if (g2) {
+      // Vibrant school-blue gradient plaque with crisp golden trim & rounded corners
+      const grad = g2.createLinearGradient(0, 0, 0, cvs.height);
+      grad.addColorStop(0, '#1e6ec7');
+      grad.addColorStop(1, '#144c91');
+      g2.fillStyle = grad;
+      g2.fillRect(0, 0, cvs.width, cvs.height);
+      g2.strokeStyle = '#ffd15c';
+      g2.lineWidth = 14;
+      g2.strokeRect(10, 10, cvs.width - 20, cvs.height - 20);
+      g2.strokeStyle = 'rgba(255,255,255,0.45)';
+      g2.lineWidth = 3;
+      g2.strokeRect(22, 22, cvs.width - 44, cvs.height - 44);
+      // Crisp bold title text
+      g2.font = '900 72px "Arial Rounded MT Bold", "Nunito", system-ui, -apple-system, sans-serif';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.fillStyle = 'rgba(10, 28, 58, 0.55)';
+      g2.fillText('★  LITTLE AVERY SCHOOL  ★', cvs.width / 2 + 3, cvs.height / 2 + 5);
+      g2.fillStyle = '#ffffff';
+      g2.fillText('★  LITTLE AVERY SCHOOL  ★', cvs.width / 2, cvs.height / 2 + 1);
+    }
+    const signTex = new THREE.CanvasTexture(cvs);
+    signTex.colorSpace = THREE.SRGBColorSpace;
+    signTex.anisotropy = 4;
+    const signMat = new THREE.MeshStandardMaterial({ map: signTex, roughness: 0.42, metalness: 0.05 });
+    const backMat = new THREE.MeshStandardMaterial({ color: 0x1a5ca8, roughness: 0.55 });
+    // 1) Main building facade signboard placed directly over the school's built-in blue eye-level entrance marquee!
+    const bSignGeo = new THREE.BoxGeometry(7.2, 1.12, 0.16);
+    const bSignMesh = new THREE.Mesh(bSignGeo, [backMat, backMat, backMat, backMat, signMat, backMat]);
+    bSignMesh.name = 'little-avery-school-facade-sign';
+    bSignMesh.position.set(schoolBld.x - 1.35, schoolBld.base + 3.95, schoolBld.z + schoolBld.d / 2 + 0.36);
+    ctx.root.add(bSignMesh);
+    // 2) Double-sided campus gate banner right over the welcoming blue-and-white School Gate!
+    const gSignGeo = new THREE.BoxGeometry(8.0, 1.15, 0.22);
+    const gSignMesh = new THREE.Mesh(gSignGeo, [backMat, backMat, backMat, backMat, signMat, signMat]);
+    gSignMesh.name = 'little-avery-school-gate-sign';
+    gSignMesh.position.set(gx, gy + 4.25, gz);
+    ctx.root.add(gSignMesh);
+    schoolDisposables.push(signTex, signMat, backMat, bSignGeo, gSignGeo);
+    ctx.onDispose(() => {
+      ctx.root.remove(bSignMesh, gSignMesh);
+    });
   }
 
   // =========================================================================================================================
@@ -353,5 +403,6 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     litMat.dispose();
     glassMesh.geometry.dispose();
     glassMat.dispose();
+    for (const d of schoolDisposables) d.dispose();
   });
 }
