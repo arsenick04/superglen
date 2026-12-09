@@ -1037,7 +1037,8 @@ export class CityLife {
     if (l.dir > 0 && a.s > l.a1) a.s = l.a0;
     else if (l.dir < 0 && a.s < l.a0) a.s = l.a1;
     this.lanePlace(a);
-    a.y = roadGroundY(a.x, a.z) + (a.kind === 2 ? 0 : 0.03);
+    // Match rendered DrapedLayer road & crossing surface height (~+0.08..0.095 m above raw terrain) so bicycle & car tires sit cleanly ON TOP of the road!
+    a.y = roadGroundY(a.x, a.z) + (a.kind === 2 ? 0.095 : 0.08);
   }
 
   /** Walker: strolls along the sidewalk and turns round at the ends; waits when Glen is right in front. */
@@ -1062,7 +1063,7 @@ export class CityLife {
     }
     // `lanePlace` reads `mode` as the facing: > 0 follows the lane direction.
     this.lanePlace(a);
-    a.y = roadGroundY(a.x, a.z);
+    a.y = roadGroundY(a.x, a.z) + 0.06;
     a.want = a.v < 0.12 ? Clip.idle : Clip.walk;
     a.spd = a.v;
   }

@@ -288,8 +288,6 @@ export class KotaLevel implements Level {
     // Sungai Botanica: flowing river shader, 5 zonal bridges, 2 wooden swimming docks & kid-safe swimming for Glen/Superglen!
     this.river = mountRiverVisuals(ctx);
     ctx.onDispose(() => { this.river = null; });
-    this.riverLife = mountRiverLife(ctx);
-    ctx.onDispose(() => { this.riverLife?.dispose(); this.riverLife = null; });
     this.riverSwim = new RiverSwim(ctx, () => ctx.dialog.active || !ctx.game.controlsEnabled);
     ctx.onDispose(() => { this.riverSwim = null; });
     const tod = new URLSearchParams(window.location.search).get('tod'); // debug: ?tod=night|sunset
@@ -390,6 +388,8 @@ export class KotaLevel implements Level {
     // D3: the city fills up once Chapter 1 is done (and in the free roam). Never during the Chapter 1 walk.
     this.crowd = new Crowd(ctx.root);
     ctx.onDispose(() => this.crowd.dispose());
+    this.riverLife = mountRiverLife(ctx, this.crowd);
+    ctx.onDispose(() => { this.riverLife?.dispose(); this.riverLife = null; });
     const freeActivityOk = (): boolean =>
       ctx.save.data.interlude === '' && !this.doorBeam && !(this.ch3?.active ?? false) && !(this.ch4?.active ?? false) && !(this.ch5?.active ?? false) && !(this.ch6?.active ?? false);
     const qs = new URLSearchParams(window.location.search);
@@ -1015,7 +1015,6 @@ export class KotaLevel implements Level {
     this.ocean?.update(dt);
     this.skySun?.update(dt, p, this.sunOffset, this.ctx.cameraRig.camera);
     this.river?.update(dt);
-    this.riverLife?.update(dt);
     this.riverSwim?.update(dt);
     if (this.follower) this.follower.follow(p);
     else {
@@ -1024,6 +1023,7 @@ export class KotaLevel implements Level {
     }
     this.hud.update(dt, p.x, p.z);
     this.crowd.begin();
+    this.riverLife?.update(dt);
     this.d3?.update(dt); T = PF('d3', T);
     this.life?.update(); T = PF('life', T);
     this.ch3?.update(dt);
