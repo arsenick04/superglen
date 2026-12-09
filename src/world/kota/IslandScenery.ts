@@ -469,13 +469,13 @@ function appendSculptedPeak(
   const cSand = new THREE.Color(0xe8d09a);
   const cMist = new THREE.Color(0x6fa8c9);
 
-  // Build ring vertices from outer skirt (r = 1) up to craggy peak (r = 0).
+  // Build ring vertices from outer skirt (r = 1) up to a smooth rounded summit ring (never r = 0 so normals stay valid!).
   const gridX: number[][] = [];
   const gridY: number[][] = [];
   const gridZ: number[][] = [];
 
   for (let ri = 0; ri <= rings; ri++) {
-    const t = ri / rings; // 0 = base skirt, 1 = summit
+    const t = ri / rings; // 0 = base skirt, 1 = summit shoulder
     const rowX: number[] = [];
     const rowY: number[] = [];
     const rowZ: number[] = [];
@@ -489,17 +489,17 @@ function appendSculptedPeak(
         0.22 * Math.sin(a * 3 + seed * 1.7) +
         0.14 * Math.cos(a * 5 - seed * 2.3) +
         0.08 * Math.sin(a * 7 + seed * 0.9);
-      const rFrac = (1 - t) * radNoise;
+      // Keep top ring at >= 5% radius so tangent vectors never collapse to zero (fixes black peaks!).
+      const rFrac = (0.05 + 0.95 * (1 - t)) * radNoise;
       const lx = ca * rx * rFrac;
       const lz = sa * rz * rFrac;
       const wx = cx + lx * cosY - lz * sinY;
       const wz = cz + lx * sinY + lz * cosY;
 
-      // Ridged elevation profile: natural concave foothills + steep rock face + organic asymmetrical summit.
+      // Ridged elevation profile: natural concave foothills + lush rounded tropical peak.
       const ridge = ridgedFbm(wx * 0.022 + seed * 3.1, wz * 0.022 - seed * 2.7);
-      const profile = Math.pow(t, 1.32) * (1 - 0.14 * Math.pow(t, 3));
-      const detail = t * (1 - t * 0.35) * (ridge - 0.35) * height * 0.58;
-      // Offset summit crest slightly for organic asymmetry.
+      const profile = Math.pow(t, 1.24) * (1 - 0.1 * Math.pow(t, 3));
+      const detail = t * (1 - t * 0.55) * (ridge - 0.35) * height * 0.52;
       const skew = Math.sin(a + seed) * t * (1 - t) * height * 0.14;
       const wy = baseY + Math.max(0, profile * height + detail + skew);
 
@@ -512,7 +512,11 @@ function appendSculptedPeak(
     gridZ.push(rowZ);
   }
 
-  // Push vertices & compute vertex normals from neighboring grid points.
+  // Push vertices & compute valid outward-upward normals from neighboring grid points.
+  let topAvgY = 0;
+  for (let si = 0; si < segs; si++) topAvgY += gridY[rings][si];
+  topAvgY /= segs;
+
   for (let ri = 0; ri <= rings; ri++) {
     for (let si = 0; si <= segs; si++) {
       const wx = gridX[ri][si];
@@ -520,38 +524,57 @@ function appendSculptedPeak(
       const wz = gridZ[ri][si];
       buf.pos.push(wx, wy, wz);
 
-      const sL = (si + segs - 1) % segs;
-      const sR = (si + 1) % segs;
-      const rD = Math.max(0, ri - 1);
-      const rU = Math.min(rings, ri + 1);
-      const tx = gridX[ri][sR] - gridX[ri][sL];
-      const ty = gridY[ri][sR] - gridY[ri][sL];
-      const tz = gridZ[ri][sR] - gridZ[ri][sL];
-      const bx = gridX[rU][si] - gridX[rD][si];
-      const by = gridY[rU][si] - gridY[rD][si];
-      const bz = gridZ[rU][si] - gridZ[rD][si];
-      let nx = by * tz - bz * ty;
-      let ny = bz * tx - bx * tz;
-      let nz = bx * ty - by * tx;
-      const len = Math.hypot(nx, ny, nz) || 1;
-      nx /= len;
-      ny /= len;
-      nz /= len;
-      if (ny < 0) {
-        nx = -nx;
-        ny = -ny;
-        nz = -nz;
+      let nx = 0;
+      let ny = 1;
+      let nz = 0;
+      if (ri < rings) {
+        const sL = (si + segs - 1) % segs;
+        const sR = (si + 1) % segs;
+        const rD = Math.max(0, ri - 1);
+        const rU = Math.min(rings, ri + 1);
+        const tx = gridX[ri][sR] - gridX[ri][sL];
+        const ty = gridY[ri][sR] - gridY[ri][sL];
+        const tz = gridZ[ri][sR] - gridZ[ri][sL];
+        const bx = gridX[rU][si] - gridX[rD][si];
+        const by = gridY[rU][si] - gridY[rD][si];
+        const bz = gridZ[rU][si] - gridZ[rD][si];
+        nx = by * tz - bz * ty;
+        ny = bz * tx - bx * tz;
+        nz = bx * ty - by * tx;
+        const len = Math.hypot(nx, ny, nz);
+        if (len > 1e-4) {
+          nx /= len;
+          ny /= len;
+          nz /= len;
+          if (ny < 0) {
+            nx = -nx;
+            ny = -ny;
+            nz = -nz;
+          }
+        } else {
+          nx = 0;
+          ny = 1;
+          nz = 0;
+        }
+      } else {
+        // Soft rounded summit normal pointing mostly upward + slightly outward.
+        const ox = wx - cx;
+        const oz = wz - cz;
+        const ol = Math.hypot(ox, oz) || 1;
+        nx = (ox / ol) * 0.25;
+        ny = 0.968;
+        nz = (oz / ol) * 0.25;
       }
       buf.nrm.push(nx, ny, nz);
 
-      // Altitude & slope-driven natural mountain shading (forest -> highland grass -> rocky cliffs -> atmospheric mist).
+      // Altitude & slope-driven natural tropical Indonesian mountain shading (lush green summit, never black!).
       const altT = clamp01((wy - baseY) / Math.max(1, height));
       const slope = 1 - ny;
       tmpCol.copy(cForest);
-      tmpCol.lerp(cMidGrass, smoothstep(0.18, 0.65, altT));
-      tmpCol.lerp(cHighRidge, smoothstep(0.62, 0.95, altT) * 0.65);
-      const rockT = smoothstep(0.24, 0.56, slope) * smoothstep(0.15, 0.45, altT);
-      tmpCol.lerp(cRock, rockT * 0.82);
+      tmpCol.lerp(cMidGrass, smoothstep(0.16, 0.62, altT));
+      tmpCol.lerp(cHighRidge, smoothstep(0.58, 0.96, altT) * 0.78);
+      const rockT = smoothstep(0.32, 0.64, slope) * smoothstep(0.18, 0.5, altT) * (1 - smoothstep(0.82, 0.98, altT) * 0.5);
+      tmpCol.lerp(cRock, rockT * 0.55);
       if (baseY < 0 && wy < 1.1) {
         // Sandy cove skirt on offshore tropical islets.
         tmpCol.lerp(cSand, smoothstep(1.1, -0.3, wy));
@@ -560,6 +583,15 @@ function appendSculptedPeak(
       buf.col.push(tmpCol.r, tmpCol.g, tmpCol.b);
     }
   }
+
+  // Add closed summit center vertex so there is zero opening at the peak!
+  const apexIdx = buf.pos.length / 3;
+  const apexY = topAvgY + height * 0.045;
+  buf.pos.push(cx, apexY, cz);
+  buf.nrm.push(0, 1, 0);
+  tmpCol.copy(cMidGrass).lerp(cHighRidge, 0.8);
+  if (mist > 0) tmpCol.lerp(cMist, mist);
+  buf.col.push(tmpCol.r, tmpCol.g, tmpCol.b);
 
   const rowStride = segs + 1;
   for (let ri = 0; ri < rings; ri++) {
@@ -570,6 +602,11 @@ function appendSculptedPeak(
       const d = c + 1;
       buf.idx.push(a, b, c, b, d, c);
     }
+  }
+  // Close the summit cap cleanly with outward-facing triangles.
+  const topRow = baseV + rings * rowStride;
+  for (let si = 0; si < segs; si++) {
+    buf.idx.push(topRow + si, topRow + si + 1, apexIdx);
   }
 }
 
@@ -586,42 +623,42 @@ export function buildMountainsAndIslets(): THREE.Mesh {
   // Layer A: Foreground lush forested mountain ridges wrapping North & Northeast of the island.
   const nearPeaks: [number, number, number, number, number, number, number][] = [
     // [cx, cz, rx, rz, height, yaw, seed]
-    [-125, -182, 54, 42, 26, 0.25, 1.1],
-    [-64, -196, 62, 46, 36, -0.18, 2.4],
-    [4, -204, 68, 50, 44, 0.12, 3.7],
-    [76, -198, 66, 48, 48, -0.24, 4.9],
-    [144, -178, 64, 52, 45, 0.35, 6.2],
-    [192, -132, 56, 58, 38, -0.32, 7.5],
-    [206, -68, 50, 56, 29, 0.18, 8.8],
-    [202, -4, 44, 46, 20, -0.22, 9.4],
+    [-125, -180, 54, 42, 26, 0.25, 1.1],
+    [-64, -192, 62, 46, 36, -0.18, 2.4],
+    [4, -198, 68, 50, 44, 0.12, 3.7],
+    [76, -194, 66, 48, 48, -0.24, 4.9],
+    [144, -176, 64, 52, 45, 0.35, 6.2],
+    [188, -130, 56, 58, 38, -0.32, 7.5],
+    [200, -68, 50, 56, 29, 0.18, 8.8],
+    [196, -6, 44, 46, 20, -0.22, 9.4],
   ];
   for (const [cx, cz, rx, rz, h, yaw, seed] of nearPeaks) {
     appendSculptedPeak(buf, cx, cz, rx, rz, h, yaw, seed, 0.08, -1.5, 10, 22);
   }
 
-  // Layer B: Distant grand mountain silhouettes (higher, atmospheric blue-teal haze for huge depth!).
+  // Layer B: Distant grand mountain silhouettes (pulled cleanly inside cameraFar so they never clip hollow!).
   const farPeaks: [number, number, number, number, number, number, number][] = [
-    [-185, -245, 92, 68, 56, 0.2, 11.3],
-    [-82, -278, 108, 76, 74, -0.15, 12.7],
-    [35, -288, 116, 82, 82, 0.14, 14.1],
-    [152, -262, 106, 78, 76, -0.28, 15.6],
-    [252, -198, 96, 84, 66, 0.32, 17.2],
-    [276, -98, 86, 82, 52, -0.18, 18.5],
+    [-168, -225, 84, 62, 54, 0.2, 11.3],
+    [-75, -242, 96, 68, 68, -0.15, 12.7],
+    [32, -248, 104, 72, 74, 0.14, 14.1],
+    [138, -232, 96, 70, 68, -0.28, 15.6],
+    [224, -182, 86, 74, 58, 0.32, 17.2],
+    [244, -92, 78, 72, 46, -0.18, 18.5],
   ];
   for (const [cx, cz, rx, rz, h, yaw, seed] of farPeaks) {
-    appendSculptedPeak(buf, cx, cz, rx, rz, h, yaw, seed, 0.44, -2.5, 9, 20);
+    appendSculptedPeak(buf, cx, cz, rx, rz, h, yaw, seed, 0.42, -2.5, 9, 20);
   }
 
   // Layer C: Scenic tropical offshore islets out in the blue ocean (West, South-West, South, East) so the sea feels alive!
   const islets: [number, number, number, number, number, number, number][] = [
-    [-258, -42, 36, 28, 16, 0.4, 21.1],
-    [-242, 118, 42, 32, 19, -0.5, 22.8],
-    [-86, 255, 48, 34, 21, 0.25, 24.3],
-    [112, 248, 44, 30, 17, -0.35, 25.9],
-    [252, 124, 38, 30, 15, 0.6, 27.4],
+    [-232, -38, 34, 26, 15, 0.4, 21.1],
+    [-222, 110, 40, 30, 18, -0.5, 22.8],
+    [-82, 228, 44, 32, 19, 0.25, 24.3],
+    [106, 224, 42, 28, 16, -0.35, 25.9],
+    [228, 118, 36, 28, 15, 0.6, 27.4],
   ];
   for (const [cx, cz, rx, rz, h, yaw, seed] of islets) {
-    appendSculptedPeak(buf, cx, cz, rx, rz, h, yaw, seed, 0.18, -2.2, 8, 18);
+    appendSculptedPeak(buf, cx, cz, rx, rz, h, yaw, seed, 0.16, -2.2, 8, 18);
   }
 
   const geo = new THREE.BufferGeometry();
@@ -642,6 +679,233 @@ export function buildMountainsAndIslets(): THREE.Mesh {
   mesh.name = 'island-mountains';
   mesh.castShadow = false;
   mesh.receiveShadow = false;
+  mesh.frustumCulled = false;
+  return mesh;
+}
+
+// ---- 5. Tropical Coastal Coconut Palms (Pohon Kelapa, 1 single batched draw call!) -----------------------------------------
+
+function appendTaperedSeg(
+  buf: MergeBuf,
+  x0: number, y0: number, z0: number, r0: number,
+  x1: number, y1: number, z1: number, r1: number,
+  colHex: number,
+  sides = 6,
+): void {
+  const baseV = buf.pos.length / 3;
+  tmpCol.setHex(colHex);
+  const dx = x1 - x0;
+  const dy = y1 - y0;
+  const dz = z1 - z0;
+  const len = Math.hypot(dx, dy, dz) || 1;
+  const ux = dx / len;
+  const uy = dy / len;
+  const uz = dz / len;
+  // Build perpendicular basis (px, pz) around axis u.
+  let tx = Math.abs(uy) < 0.9 ? 0 : 1;
+  let ty = Math.abs(uy) < 0.9 ? 1 : 0;
+  let tz = 0;
+  let bx = uy * tz - uz * ty;
+  let by = uz * tx - ux * tz;
+  let bz = ux * ty - uy * tx;
+  const bl = Math.hypot(bx, by, bz) || 1;
+  bx /= bl; by /= bl; bz /= bl;
+  const cx = uy * bz - uz * by;
+  const cy = uz * bx - ux * bz;
+  const cz = ux * by - uy * bx;
+
+  for (let i = 0; i <= sides; i++) {
+    const a = (i / sides) * Math.PI * 2;
+    const ca = Math.cos(a);
+    const sa = Math.sin(a);
+    const nx = bx * ca + cx * sa;
+    const ny = by * ca + cy * sa;
+    const nz = bz * ca + cz * sa;
+    buf.pos.push(x0 + nx * r0, y0 + ny * r0, z0 + nz * r0);
+    buf.nrm.push(nx, ny, nz);
+    buf.col.push(tmpCol.r, tmpCol.g, tmpCol.b);
+    buf.pos.push(x1 + nx * r1, y1 + ny * r1, z1 + nz * r1);
+    buf.nrm.push(nx, ny, nz);
+    buf.col.push(tmpCol.r, tmpCol.g, tmpCol.b);
+  }
+  for (let i = 0; i < sides; i++) {
+    const a = baseV + i * 2;
+    const b = a + 1;
+    const c = a + 2;
+    const d = a + 3;
+    buf.idx.push(a, c, b, b, c, d);
+  }
+}
+
+function appendPalmFrond(
+  buf: MergeBuf,
+  ox: number, oy: number, oz: number,
+  yaw: number,
+  len: number,
+  arch: number,
+  colHex: number,
+): void {
+  const baseV = buf.pos.length / 3;
+  const dirX = Math.sin(yaw);
+  const dirZ = Math.cos(yaw);
+  const sideX = Math.cos(yaw);
+  const sideZ = -Math.sin(yaw);
+  const segs = 5;
+  tmpCol.setHex(colHex);
+
+  for (let i = 0; i <= segs; i++) {
+    const t = i / segs;
+    const dist = t * len;
+    // Graceful tropical arch: rises near crown, droops at tip!
+    const yOff = Math.sin(t * Math.PI * 0.78) * arch - t * t * arch * 0.72;
+    const w = Math.sin(Math.pow(t, 0.72) * Math.PI) * (len * 0.19) + (1 - t) * 0.08;
+    const droop = w * 0.34;
+    const cx = ox + dirX * dist;
+    const cy = oy + yOff;
+    const cz = oz + dirZ * dist;
+    const bright = 0.88 + 0.2 * Math.sin(t * Math.PI);
+    const cr = Math.min(1, tmpCol.r * bright);
+    const cg = Math.min(1, tmpCol.g * bright);
+    const cb = Math.min(1, tmpCol.b * bright);
+
+    // 3 vertices across each rib: left edge, raised center spine, right edge (gives crisp V-shaped tropical palm leaf!).
+    buf.pos.push(cx - sideX * w, cy - droop, cz - sideZ * w);
+    buf.nrm.push(-sideX * 0.35, 0.92, -sideZ * 0.35);
+    buf.col.push(cr * 0.9, cg * 0.92, cb * 0.9);
+
+    buf.pos.push(cx, cy + 0.06, cz);
+    buf.nrm.push(0, 1, 0);
+    buf.col.push(cr, cg, cb);
+
+    buf.pos.push(cx + sideX * w, cy - droop, cz + sideZ * w);
+    buf.nrm.push(sideX * 0.35, 0.92, sideZ * 0.35);
+    buf.col.push(cr * 0.9, cg * 0.92, cb * 0.9);
+  }
+  for (let i = 0; i < segs; i++) {
+    const r0 = baseV + i * 3;
+    const r1 = r0 + 3;
+    // Left half + right half (double-sided visual feel with top faces)
+    buf.idx.push(r0, r1, r0 + 1, r0 + 1, r1, r1 + 1);
+    buf.idx.push(r0 + 1, r1 + 1, r0 + 2, r0 + 2, r1 + 1, r1 + 2);
+    // Underside so fronds look full from below!
+    buf.idx.push(r0, r0 + 1, r1, r0 + 1, r1 + 1, r1);
+    buf.idx.push(r0 + 1, r0 + 2, r1 + 1, r0 + 2, r1 + 2, r1 + 1);
+  }
+}
+
+function appendCoconut(buf: MergeBuf, cx: number, cy: number, cz: number, r: number, colHex: number): void {
+  const baseV = buf.pos.length / 3;
+  tmpCol.setHex(colHex);
+  // Compact 6-vertex octahedron-like coconut cluster (super light!)
+  const pts: [number, number, number][] = [
+    [0, r, 0],
+    [r, 0, 0], [0, 0, r], [-r, 0, 0], [0, 0, -r],
+    [0, -r, 0],
+  ];
+  for (const [px, py, pz] of pts) {
+    buf.pos.push(cx + px, cy + py, cz + pz);
+    const l = Math.hypot(px, py, pz) || 1;
+    buf.nrm.push(px / l, py / l, pz / l);
+    buf.col.push(tmpCol.r, tmpCol.g, tmpCol.b);
+  }
+  const f = [
+    0, 2, 1, 0, 3, 2, 0, 4, 3, 0, 1, 4,
+    5, 1, 2, 5, 2, 3, 5, 3, 4, 5, 4, 1,
+  ];
+  for (const i of f) buf.idx.push(baseV + i);
+}
+
+/**
+ * Curved Indonesian coconut palms (Pohon Kelapa) lining the sunny sandy beaches of Pulau Botanica
+ * (South, West, East coastline) in ONE single batched draw call!
+ */
+export function buildCoastalPalms(
+  roads: readonly { x0: number; z0: number; x1: number; z1: number }[],
+  buildings: readonly { x: number; z: number; w: number; d: number }[],
+): THREE.Mesh {
+  const buf: MergeBuf = { pos: [], nrm: [], col: [], idx: [] };
+  const onRoad = (x: number, z: number): boolean =>
+    roads.some((r) => x > r.x0 - 2.6 && x < r.x1 + 2.6 && z > r.z0 - 2.6 && z < r.z1 + 2.6);
+  const onBld = (x: number, z: number): boolean =>
+    buildings.some((b) => Math.abs(x - b.x) < b.w / 2 + 2.8 && Math.abs(z - b.z) < b.d / 2 + 2.8);
+
+  const frondColors = [0x46a83a, 0x52b63f, 0x3b9936, 0x62bd44];
+  const trunkColors = [0x8b6745, 0x7c5b3c, 0x94704d];
+
+  for (let gx = -168; gx <= 168; gx += 12) {
+    for (let gz = -168; gz <= 168; gz += 12) {
+      const x = gx + (hash2(gx, gz) - 0.5) * 7.5;
+      const z = gz + (hash2(gx + 31, gz - 17) - 0.5) * 7.5;
+      const cd = islandCoastDist(x, z);
+      // Sunny coastal beach belt (around the rim of the island, away from northern mountain slopes & river estuary).
+      if (cd < -26 || cd > 2.5) continue;
+      if (mountainRimWeight(x, z) > 0.24) continue;
+      if (riverSample(x, z).dist < riverSample(x, z).halfW + 3.5) continue;
+      if (onRoad(x, z) || onBld(x, z)) continue;
+      const y0 = terrainHeight(x, z);
+      if (y0 < -0.15) continue;
+      // Organic clumping so beach palms grow in breezy coastal groves instead of a rigid grid.
+      if (hash2(gx * 3, gz * 5) > 0.62) continue;
+
+      const h = 7.2 + hash2(gx + 7, gz + 13) * 3.8;
+      // Lean gracefully toward the ocean!
+      const leanYaw = Math.atan2(x, z) + (hash2(gx - 9, gz + 3) - 0.5) * 1.1;
+      const leanAmt = 1.15 + hash2(gx + 19, gz - 23) * 1.35;
+      const ldx = Math.sin(leanYaw);
+      const ldz = Math.cos(leanYaw);
+      const segs = 6;
+      const tCol = trunkColors[Math.floor(hash2(gx + 5, gz + 11) * trunkColors.length)];
+
+      let px = x;
+      let py = y0 - 0.22;
+      let pz = z;
+      for (let s = 1; s <= segs; s++) {
+        const u = s / segs;
+        const nx = x + ldx * leanAmt * (u * u);
+        const ny = y0 - 0.22 + h * u;
+        const nz = z + ldz * leanAmt * (u * u);
+        const r0 = 0.34 * (1 - ((s - 1) / segs) * 0.56);
+        const r1 = 0.34 * (1 - u * 0.56);
+        appendTaperedSeg(buf, px, py, pz, r0, nx, ny, nz, r1, s % 2 === 0 ? tCol : 0x765537, 6);
+        px = nx; py = ny; pz = nz;
+      }
+
+      // Cluster of 3 coconuts right beneath the palm crown!
+      for (let c = 0; c < 3; c++) {
+        const ca = leanYaw + c * 2.1;
+        appendCoconut(buf, px + Math.cos(ca) * 0.24, py - 0.24, pz + Math.sin(ca) * 0.24, 0.2, c === 0 ? 0x6c4c28 : 0x628c2f);
+      }
+
+      // 8 arching tropical palm fronds radiating from the crown!
+      const fronds = 8;
+      const fBase = hash2(gx + 41, gz - 29) * Math.PI * 2;
+      for (let f = 0; f < fronds; f++) {
+        const fyaw = fBase + (f / fronds) * Math.PI * 2 + (hash2(gx + f, gz - f) - 0.5) * 0.22;
+        const flen = 2.9 + hash2(gx + f * 7, gz) * 1.1;
+        const arch = 1.05 + (f % 2) * 0.38;
+        const fCol = frondColors[(f + Math.floor(hash2(gx, gz + f) * 4)) % frondColors.length];
+        appendPalmFrond(buf, px, py, pz, fyaw, flen, arch, fCol);
+      }
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(buf.nrm, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
+  geo.setIndex(buf.idx);
+  geo.computeBoundingSphere();
+
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.82,
+    metalness: 0,
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'island-coastal-palms';
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
   mesh.frustumCulled = false;
   return mesh;
 }

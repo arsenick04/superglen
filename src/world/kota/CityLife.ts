@@ -909,17 +909,27 @@ export class CityLife {
       const s = Math.sin(a.yaw);
       const o = idx * 16;
       const m = this.meshes[k].instanceMatrix.array as Float32Array;
-      m[o] = a.sx * c;
+      // Smoothly shrink/vanish vehicles at the outer ends of roads so they exit cleanly into the distance instead of popping.
+      let edgeFade = 1;
+      if (a.kind < 3 && a.lane) {
+        const dEnd = Math.min(a.s - a.lane.a0, a.lane.a1 - a.s);
+        if (dEnd < 6) edgeFade = Math.max(0.01, dEnd / 6);
+      }
+      const bScale = a.kind === 2 ? 0.88 : 1;
+      const sx = a.sx * bScale * edgeFade;
+      const sy = a.sy * bScale * edgeFade;
+      const sz = a.sz * bScale * edgeFade;
+      m[o] = sx * c;
       m[o + 1] = 0;
-      m[o + 2] = -a.sx * s;
+      m[o + 2] = -sx * s;
       m[o + 3] = 0;
       m[o + 4] = 0;
-      m[o + 5] = a.sy;
+      m[o + 5] = sy;
       m[o + 6] = 0;
       m[o + 7] = 0;
-      m[o + 8] = a.sz * s;
+      m[o + 8] = sz * s;
       m[o + 9] = 0;
-      m[o + 10] = a.sz * c;
+      m[o + 10] = sz * c;
       m[o + 11] = 0;
       m[o + 12] = a.x;
       m[o + 13] = a.y;
@@ -930,7 +940,7 @@ export class CityLife {
       if (roll) roll.array[idx] = a.roll;
       mesh.setColorAt(idx, this.tc.setHex(a.color));
       n[k]++;
-      if (k === 1 || k === 2) this.crowd.add(a.variant, a.look, a.x, a.y, a.z, a.yaw, a.sy * RiderScale, this.crowd.row(a.variant, Clip.ride, 0), 0, 0);
+      if ((k === 1 || k === 2) && edgeFade > 0.2) this.crowd.add(a.variant, a.look, a.x, a.y - (k === 2 ? 0.08 : 0), a.z, a.yaw, a.sy * RiderScale * bScale * edgeFade, this.crowd.row(a.variant, Clip.ride, 0), 0, 0);
     }
     // Balls.
     const bm = this.ballMesh.instanceMatrix.array as Float32Array;
@@ -1002,13 +1012,13 @@ export class CityLife {
     if (bt && (a.x - bt.x) * (a.x - bt.x) + (a.z - bt.z) * (a.z - bt.z) < bt.stopR * bt.stopR) target = 0;
     if (a.leader >= 0) {
       const o = this.agents[a.leader];
-      const len = l.a1 - l.a0;
-      let gap = ((o.s - a.s) * l.dir) % len;
-      if (gap < 0) gap += len;
-      // Keep followGap for two 3.5 m cars; long buses ask for more room.
-      const follow = LifeConfig.followGap + Math.max(0, a.half + o.half - 3.5);
-      if (gap < follow + 6) target = Math.min(target, o.v + Math.max(0, gap - follow) * 0.8);
-      if (gap < follow) target = 0;
+      // Only follow a leader actually ahead on the same stretch (never wrap-brake against a frozen car at the opposite end of the island!).
+      const gap = (o.s - a.s) * l.dir;
+      if (gap > 0) {
+        const follow = LifeConfig.followGap + Math.max(0, a.half + o.half - 3.5);
+        if (gap < follow + 6) target = Math.min(target, o.v + Math.max(0, gap - follow) * 0.8);
+        if (gap < follow) target = 0;
+      }
     }
     const acc = target > a.v ? 3.5 : 9;
     a.v += Math.max(-acc * dt, Math.min(acc * dt, target - a.v));
