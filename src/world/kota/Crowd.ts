@@ -24,11 +24,11 @@ export const CrowdConfig = {
 } as const;
 
 /**
- * Cartoon proportions applied while baking (to match Glen): bigger head, shorter neck, wider torso, shorter legs and arms, rounder
- * hands, then everything scaled by `scale` (adults about 1.5 m = 1.25 x Glen). Bone scales act on the bind pose too, so the mesh is
- * deformed; the whole body is lowered by `legShort` of the hip height so the feet keep the ground.
+ * Natural stylized human proportions (The Sims 4 / Goat Simulator 3 / Spider-Man citizen feel):
+ * realistic limbs, neck, shoulders and head ratio (~1.65-1.72 m adults next to 1.2 m 5-year-old Glen),
+ * removing the old bobblehead/stubby-leg distortion.
  */
-export const Cartoon = { head: 1.7, neck: 0.6, torso: 1.15, legLen: 0.6, legThick: 1.2, armLen: 0.7, armThick: 1.15, hands: 1.3, scale: 1.0 } as const;
+export const Cartoon = { head: 1.05, neck: 1.0, torso: 1.0, legLen: 1.0, legThick: 1.0, armLen: 1.0, armThick: 1.0, hands: 1.0, scale: 0.96 } as const;
 
 export const Clip = { idle: 0, walk: 1, run: 2, wave: 3, ride: 4 } as const;
 /** The static seated riding pose (one baked frame, made from the idle pose by aiming bones, see `bake`): hands on the bars, feet on the pegs. */
@@ -50,12 +50,12 @@ export const VARIANTS = [
 ] as const;
 export const VARIANT_COUNT = VARIANTS.length;
 
-// ---- Palette (linear RGB triples; the zone tint of a person is four indices into it) ------------------------------------------
+// ---- Palette (linear RGB triples; modern everyday street fashion & natural skin/hair tones) -------------------------------------
 
-const SKIN = [0xf1c9a0, 0xe0ac7c, 0xc98f5e, 0xa8714a, 0x8a5a3a, 0xf6d8b8];
-const TOP = [0xff6b6b, 0x4dabf7, 0xffd23f, 0x51cf66, 0xff9f43, 0xb197fc, 0xf783ac, 0x38d9a9, 0xf4f1ea, 0x74c0fc];
-const BOTTOM = [0x3b5b92, 0x4a4f63, 0x6b4f3a, 0x2f7d6d, 0x7a5ab0, 0xc0562f, 0x5a6b8a];
-const HAIR = [0x2a1c16, 0x4d352c, 0x1b1b1f, 0x8a5a2b, 0xc9a35a, 0x6b3a2a];
+const SKIN = [0xf4cfb0, 0xe2b188, 0xc99268, 0xa8714a, 0x8a5838, 0xf8dec2];
+const TOP = [0xe86452, 0x2b6cb0, 0xe8b84b, 0x3b8a6b, 0xe07a47, 0x7c68b8, 0xd96b8c, 0x2a9d8f, 0xf2efe9, 0x4b7ea8];
+const BOTTOM = [0x2c4268, 0x363b47, 0x5c4738, 0x2d544c, 0x4d4a66, 0x7a5c43, 0x455a75];
+const HAIR = [0x221814, 0x452f24, 0x16161a, 0x734924, 0xb89052, 0x5c3022];
 export const PaletteBase = { skin: 0, top: SKIN.length, bottom: SKIN.length + TOP.length, hair: SKIN.length + TOP.length + BOTTOM.length } as const;
 const FIXED = SKIN.length + TOP.length + BOTTOM.length + HAIR.length;
 const PAL_SIZE = 64;
@@ -164,8 +164,8 @@ vColor = vec4(color, 1.0);
 `;
 
 function makeMaterial(texture: THREE.DataTexture): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.78, metalness: 0 });
-  m.customProgramCacheKey = () => 'crowd-skin';
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.62, metalness: 0.02, envMapIntensity: 0.95 });
+  m.customProgramCacheKey = () => 'crowd-skin-v2';
   m.onBeforeCompile = (sh) => {
     sh.uniforms.tBones = { value: texture };
     sh.uniforms.uPal = { value: palette };
@@ -174,6 +174,15 @@ function makeMaterial(texture: THREE.DataTexture): THREE.MeshStandardMaterial {
       .replace('#include <color_vertex>', GLSL_COLOR)
       .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\n' + GLSL_SKIN)
       .replace('#include <begin_vertex>', '#include <begin_vertex>\n' + GLSL_POS);
+    sh.fragmentShader = sh.fragmentShader.replace(
+      '#include <emissivemap_fragment>',
+      `#include <emissivemap_fragment>
+      {
+        float cRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 3.0);
+        float cUp = mix(0.4, 1.0, smoothstep(-0.2, 0.65, normal.y));
+        totalEmissiveRadiance += vec3(1.0, 0.94, 0.82) * (cRim * cUp * 0.24);
+      }`,
+    );
   };
   return m;
 }
@@ -203,6 +212,11 @@ export class CrowdModels {
     if (!res.ok) throw new Error(`${url}: ${res.status}`);
     const buf = await res.arrayBuffer();
     this.bytes = buf.byteLength;
+    try {
+      await MeshoptDecoder.ready;
+    } catch {
+      /* already ready */
+    }
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     const gltf = await loader.parseAsync(buf, `${base}models/residents/`);

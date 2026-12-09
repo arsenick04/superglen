@@ -19,12 +19,16 @@ const SPARK_GOLD = 0xffd23f;
  * Pooled and allocation free per frame; the ring's material is the same plain MeshBasicMaterial program as the other
  * rings, so no shader compiles in play (it is shown once for the pre-warm).
  */
-/** Option objects of the bursts, made once (a literal at the call site would allocate on every jump). */
 const AUTO_BURST = { gravity: 3, life: 0.6 };
 const GOOD_BURST = { gravity: 3, life: 0.9, up: 0.9 };
 const LION_BURST = { gravity: 1.5, life: 1.2, up: 0.5 };
 const KICK_BURST = { gravity: 3.5, life: 0.55, up: 0.6 };
+const LAND_DUST = { gravity: 1.6, life: 0.45, up: 0.55 };
 const DUST = 0xfff3d6;
+const STEP_DUST = 0xf4ebd4;
+
+/** Number of history segments in Superglen's glowing Barongsai flight / high-rhythm ribbon trail. */
+const RIBBON_SEGS = 16;
 
 export class RhythmFx {
   private readonly ring: THREE.Mesh;
@@ -32,6 +36,8 @@ export class RhythmFx {
   private ringState = -1;
   private clock = 0;
   private trailAcc = 0;
+  private stepAcc = 0;
+  private stepSide = 1;
   private warming = false;
   private readonly offs: (() => void)[] = [];
   private readonly feet = new THREE.Vector3();
@@ -39,6 +45,13 @@ export class RhythmFx {
   private readonly hint: THREE.Mesh;
   private readonly hintMat: THREE.MeshBasicMaterial;
   private hintShown = false;
+
+  // Pooled Barongsai gold-red ribbon trail (1 draw call, zero per-frame allocations).
+  private readonly ribbon: THREE.Mesh;
+  private readonly ribbonPos: Float32Array;
+  private readonly ribbonPts = new Float32Array(RIBBON_SEGS * 3);
+  private ribbonCount = 0;
+  private ribbonSampleAcc = 0;
 
   constructor(
     scene: THREE.Scene,
@@ -84,6 +97,50 @@ export class RhythmFx {
     this.hint.renderOrder = 7;
     scene.add(this.hint);
 
+    // Glowing Barongsai energy ribbon trail (pre-allocated triangle strip via indexed triangles).
+    const rGeo = new THREE.BufferGeometry();
+    this.ribbonPos = new Float32Array(RIBBON_SEGS * 2 * 3);
+    const rCol = new Float32Array(RIBBON_SEGS * 2 * 3);
+    const rIdx: number[] = [];
+    const cHead = new THREE.Color(0xff4a26);
+    const cMid = new THREE.Color(0xffd23f);
+    const cTmp = new THREE.Color();
+    for (let i = 0; i < RIBBON_SEGS; i++) {
+      const t = i / (RIBBON_SEGS - 1);
+      const fade = Math.pow(1 - t, 1.65);
+      cTmp.copy(cHead).lerp(cMid, Math.min(1, t * 1.4)).multiplyScalar(fade);
+      for (let s = 0; s < 2; s++) {
+        const o = (i * 2 + s) * 3;
+        rCol[o] = cTmp.r;
+        rCol[o + 1] = cTmp.g;
+        rCol[o + 2] = cTmp.b;
+      }
+      if (i < RIBBON_SEGS - 1) {
+        const a = i * 2;
+        const b = a + 1;
+        const c = a + 2;
+        const d = a + 3;
+        rIdx.push(a, b, c, b, d, c);
+      }
+    }
+    rGeo.setAttribute('position', new THREE.BufferAttribute(this.ribbonPos, 3).setUsage(THREE.DynamicDrawUsage));
+    rGeo.setAttribute('color', new THREE.BufferAttribute(rCol, 3));
+    rGeo.setIndex(rIdx);
+    const rMat = new THREE.MeshBasicMaterial({
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.72,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      fog: false,
+    });
+    this.ribbon = new THREE.Mesh(rGeo, rMat);
+    this.ribbon.visible = false;
+    this.ribbon.frustumCulled = false;
+    this.ribbon.renderOrder = 4;
+    scene.add(this.ribbon);
+
     const ev = player.events;
     this.offs.push(
       ev.on('rhythmJump', (e) => {
@@ -96,6 +153,12 @@ export class RhythmFx {
       }),
       ev.on('land', (e) => {
         if (e.impact >= Parkour.boingMinImpact) this.synth.boing();
+        if (e.impact >= 3.2) {
+          player.getFeetPosition(this.feet);
+          const count = Math.min(10, Math.round(3 + e.impact * 0.45));
+          const spread = Math.min(2.6, 1.1 + e.impact * 0.1);
+          this.sparkles.burst(this.feet.x, this.feet.y + 0.08, this.feet.z, count, spread, STEP_DUST, LAND_DUST);
+        }
       }),
       ev.on('wallKick', (e) => {
         const K = Parkour.wallKick;
@@ -138,9 +201,10 @@ export class RhythmFx {
       this.ring.position.set(0, -500, 0);
       this.ringMat.opacity = 0.5;
     }
+    this.ribbon.visible = on || this.ribbonCount >= 2;
   }
 
-  /** Per rendered frame: the landing ring and the air trail. */
+  /** Per rendered frame: landing ring, air trail, footstep dust puffs, and Barongsai flight ribbon. */
   update(dt: number): void {
     const p = this.player;
     const F = Parkour.fx;
@@ -183,6 +247,35 @@ export class RhythmFx {
       this.hint.visible = this.warming;
     }
 
+    // Soft cartoon footstep dust puffs while sprinting on foot (0 extra draw calls).
+    const hSpeed = Math.hypot(p.velocity.x, p.velocity.z);
+    if (p.grounded && !p.ride && !p.flying && hSpeed > 3.1 && dt > 0) {
+      this.stepAcc += dt * (2.6 + hSpeed * 0.45);
+      if (this.stepAcc >= 1) {
+        this.stepAcc -= 1;
+        this.stepSide = -this.stepSide;
+        p.getFeetPosition(this.feet);
+        const yaw = p.object.rotation.y;
+        const rx = Math.cos(yaw) * 0.14 * this.stepSide;
+        const rz = -Math.sin(yaw) * 0.14 * this.stepSide;
+        const bx = -Math.sin(yaw) * 0.22;
+        const bz = -Math.cos(yaw) * 0.22;
+        this.sparkles.spawn(
+          this.feet.x + rx + bx,
+          this.feet.y + 0.08,
+          this.feet.z + rz + bz,
+          bx * 1.1 + (Math.random() - 0.5) * 0.4,
+          0.55 + Math.random() * 0.35,
+          bz * 1.1 + (Math.random() - 0.5) * 0.4,
+          STEP_DUST,
+          0.32 + Math.random() * 0.12,
+          1.2,
+        );
+      }
+    } else {
+      this.stepAcc = Math.min(this.stepAcc, 0.5);
+    }
+
     // Air trail from level 2 up.
     const lvl = p.rhythmLevel;
     if (sg && lvl >= F.trailFromLevel && !p.grounded && !p.flying && dt > 0) {
@@ -195,11 +288,97 @@ export class RhythmFx {
         this.sparkles.spawn(v.x + Math.cos(a) * r, v.y - 0.35 + Math.random() * 0.5, v.z + Math.sin(a) * r, (Math.random() - 0.5) * 0.4, -0.3 - Math.random() * 0.6, (Math.random() - 0.5) * 0.4, Math.random() < 0.7 ? SPARK_GOLD : 0xfff3d6, 0.5 + Math.random() * 0.3, 0.5);
       }
     } else this.trailAcc = 0;
+
+    // Barongsai glowing ribbon trail while flying or soaring on Lompat Irama 2+.
+    const wantRibbon = sg && (p.flying || (!p.grounded && lvl >= 2));
+    if (wantRibbon && dt > 0) {
+      const v = p.visualPosition;
+      const yaw = p.object.rotation.y;
+      const hx = v.x - Math.sin(yaw) * 0.25;
+      const hy = v.y - 0.08;
+      const hz = v.z - Math.cos(yaw) * 0.25;
+      if (this.ribbonCount === 0) {
+        for (let i = 0; i < RIBBON_SEGS; i++) {
+          this.ribbonPts[i * 3] = hx;
+          this.ribbonPts[i * 3 + 1] = hy;
+          this.ribbonPts[i * 3 + 2] = hz;
+        }
+        this.ribbonCount = 2;
+      } else {
+        this.ribbonSampleAcc += dt;
+        const step = 0.022;
+        if (this.ribbonSampleAcc >= step) {
+          this.ribbonSampleAcc = Math.min(this.ribbonSampleAcc - step, step);
+          for (let i = RIBBON_SEGS - 1; i > 0; i--) {
+            this.ribbonPts[i * 3] = this.ribbonPts[(i - 1) * 3];
+            this.ribbonPts[i * 3 + 1] = this.ribbonPts[(i - 1) * 3 + 1];
+            this.ribbonPts[i * 3 + 2] = this.ribbonPts[(i - 1) * 3 + 2];
+          }
+          if (this.ribbonCount < RIBBON_SEGS) this.ribbonCount++;
+        }
+        this.ribbonPts[0] = hx;
+        this.ribbonPts[1] = hy;
+        this.ribbonPts[2] = hz;
+      }
+      // Build camera-facing ribbon strip without allocating vectors.
+      const camX = this.camera.position.x;
+      const camY = this.camera.position.y;
+      const camZ = this.camera.position.z;
+      const out = this.ribbonPos;
+      for (let i = 0; i < RIBBON_SEGS; i++) {
+        const px = this.ribbonPts[i * 3];
+        const py = this.ribbonPts[i * 3 + 1];
+        const pz = this.ribbonPts[i * 3 + 2];
+        const ni = i < RIBBON_SEGS - 1 ? i + 1 : i;
+        const pi = i > 0 ? i - 1 : i;
+        let tx = this.ribbonPts[pi * 3] - this.ribbonPts[ni * 3];
+        let ty = this.ribbonPts[pi * 3 + 1] - this.ribbonPts[ni * 3 + 1];
+        let tz = this.ribbonPts[pi * 3 + 2] - this.ribbonPts[ni * 3 + 2];
+        const tLen = Math.hypot(tx, ty, tz);
+        if (tLen < 1e-4) {
+          tx = Math.sin(yaw);
+          ty = 0;
+          tz = Math.cos(yaw);
+        } else {
+          tx /= tLen;
+          ty /= tLen;
+          tz /= tLen;
+        }
+        const vx = camX - px;
+        const vy = camY - py;
+        const vz = camZ - pz;
+        // Side = normalize(tangent x toCamera)
+        let sx = ty * vz - tz * vy;
+        let sy = tz * vx - tx * vz;
+        let sz = tx * vy - ty * vx;
+        const sLen = Math.hypot(sx, sy, sz) || 1;
+        const halfW = (p.flying ? 0.26 : 0.2) * (1 - i / (RIBBON_SEGS - 1));
+        sx = (sx / sLen) * halfW;
+        sy = (sy / sLen) * halfW;
+        sz = (sz / sLen) * halfW;
+        const o0 = i * 6;
+        out[o0] = px + sx;
+        out[o0 + 1] = py + sy;
+        out[o0 + 2] = pz + sz;
+        out[o0 + 3] = px - sx;
+        out[o0 + 4] = py - sy;
+        out[o0 + 5] = pz - sz;
+      }
+      (this.ribbon.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+      this.ribbon.visible = true;
+    } else if (this.ribbonCount > 0) {
+      this.ribbonCount = 0;
+      this.ribbonSampleAcc = 0;
+      this.ribbon.visible = this.warming;
+    }
   }
 
   dispose(): void {
     for (const o of this.offs) o();
     this.offs.length = 0;
+    this.ribbon.removeFromParent();
+    this.ribbon.geometry.dispose();
+    (this.ribbon.material as THREE.Material).dispose();
   }
 }
 
