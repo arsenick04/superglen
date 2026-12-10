@@ -86,6 +86,10 @@ interface Lane {
   main: boolean;
   /** Signalised crossings on this lane: position along the lane axis and the junction index. */
   stops: { pos: number; ix: number }[];
+  /** Opposite-direction legal lane on the other side of the same road (used for legal U-turns at local street ends). */
+  twin?: Lane;
+  /** Live list of vehicles currently travelling in this lane (used for exact collision-free following). */
+  vehicles: Agent[];
 }
 
 interface Agent {
@@ -287,11 +291,15 @@ export class CityLife {
     const modelRnd = rngFor(CITY.seed ^ 0xca75);
     const totalWeight = CAR_MODELS.reduce((t, m) => t + m.weight, 0);
 
-    // Vehicle lanes (left-hand traffic): both directions of every road line.
+    // Vehicle lanes (left-hand traffic): both directions of every road line, linked as opposite-direction twins.
     const lanes: Lane[] = [];
     for (const l of lines) {
       const off = l.main ? SIDE.main.off : SIDE.local.off;
-      for (const dir of [1, -1] as const) lanes.push({ ax: l.ax, c: l.ax === 'x' ? l.c - dir * off : l.c + dir * off, a0: l.a0, a1: l.a1, dir, main: l.main, stops: [] });
+      const pos: Lane = { ax: l.ax, c: l.ax === 'x' ? l.c - off : l.c + off, a0: l.a0, a1: l.a1, dir: 1, main: l.main, stops: [], vehicles: [] };
+      const neg: Lane = { ax: l.ax, c: l.ax === 'x' ? l.c + off : l.c - off, a0: l.a0, a1: l.a1, dir: -1, main: l.main, stops: [], vehicles: [] };
+      pos.twin = neg;
+      neg.twin = pos;
+      lanes.push(pos, neg);
     }
     this.lanes.push(...lanes);
     // Signalised crossings: every main x line meets every main z line (within both ranges).
@@ -346,6 +354,7 @@ export class CityLife {
       const list = byLane.get(lane) ?? [];
       list.push(this.agents.length);
       byLane.set(lane, list);
+      lane.vehicles.push(a);
       this.agents.push(a);
     };
     // Space vehicles of one lane at least `minGap` apart (retry the roll).
@@ -388,7 +397,7 @@ export class CityLife {
     const sideLanes: Lane[] = [];
     for (const l of lines) {
       const w = l.main ? SIDE.main.walk : SIDE.local.walk;
-      for (const side of [-1, 1] as const) sideLanes.push({ ax: l.ax, c: l.c + side * w, a0: l.a0 + 4, a1: l.a1 - 4, dir: side > 0 ? 1 : -1, main: l.main, stops: [] });
+      for (const side of [-1, 1] as const) sideLanes.push({ ax: l.ax, c: l.c + side * w, a0: l.a0 + 4, a1: l.a1 - 4, dir: side > 0 ? 1 : -1, main: l.main, stops: [], vehicles: [] });
     }
     for (let i = 0; i < LifeConfig.walkers; i++) {
       const a = this.blank(3);
@@ -673,7 +682,7 @@ export class CityLife {
   /** World position and yaw of a lane agent. */
   private lanePlace(a: Agent): void {
     const l = a.lane as Lane;
-    const rev = (a.kind === 3 && a.mode < 0) || (a.kind < 3 && !l.main && a.mode < 0);
+    const rev = a.kind === 3 && a.mode < 0;
     if (l.ax === 'x') {
       a.x = a.s;
       a.z = l.c + (a.kind === 3 ? a.jit : 0);
@@ -996,16 +1005,15 @@ export class CityLife {
     info.lifeStopped = this.stopped;
   }
 
-  /** Vehicle: cruise along the lane, brake for the vehicle ahead and for Glen standing (or crossing) in the lane. Never moves into Glen. */
+  /** Vehicle: cruise strictly in its legal lane direction (`l.dir`), brake for any vehicle ahead in the same lane and for Glen. Never wrong-way, never stacks! */
   private vehicle(a: Agent, dt: number, px: number, pz: number, onGround: boolean): void {
-    const l = a.lane as Lane;
-    const vDir = !l.main && a.mode < 0 ? -l.dir : l.dir;
+    let l = a.lane as Lane;
     let target = a.cruise;
     // Glen in front of me?
     if (onGround) {
       const along = l.ax === 'x' ? px : pz;
       const across = l.ax === 'x' ? pz : px;
-      const ahead = (along - a.s) * vDir;
+      const ahead = (along - a.s) * l.dir;
       const side = Math.abs(across - l.c);
       const stop = LifeConfig.carStopGap + Math.max(0, a.half - 1.75);
       if (!a.carrying && ahead > -1.5 && ahead < LifeConfig.brakeDist + stop && side < LifeConfig.laneHalf) {
@@ -1016,7 +1024,7 @@ export class CityLife {
     }
     // Traffic lights: brake for a red (or a yellow that can still be stopped for) before the stop line, never after passing it.
     for (const st of l.stops) {
-      const d = (st.pos - vDir * (CITY.main.road + LifeConfig.lights.stopLine) - a.s) * vDir - a.half;
+      const d = (st.pos - l.dir * (CITY.main.road + LifeConfig.lights.stopLine) - a.s) * l.dir - a.half;
       if (d < -0.3 || d > 70) continue;
       const state = this.signal(st.ix, l.ax);
       if (state === 0) continue;
@@ -1027,29 +1035,49 @@ export class CityLife {
     }
     const bt = this.battle;
     if (bt && (a.x - bt.x) * (a.x - bt.x) + (a.z - bt.z) * (a.z - bt.z) < bt.stopR * bt.stopR) target = 0;
-    if (a.leader >= 0 && l.main) {
-      const o = this.agents[a.leader];
-      // Only follow a leader actually ahead on the same stretch (never wrap-brake against a frozen car at the opposite end of the island!).
-      const gap = (o.s - a.s) * vDir;
-      if (gap > 0) {
-        const follow = LifeConfig.followGap + Math.max(0, a.half + o.half - 3.5);
-        if (gap < follow + 6) target = Math.min(target, o.v + Math.max(0, gap - follow) * 0.8);
+    // Dynamic spacing against ALL other vehicles currently in this lane (zero stacking or clipping on both main & local streets!).
+    const peers = l.vehicles;
+    for (let i = 0; i < peers.length; i++) {
+      const o = peers[i];
+      if (o === a) continue;
+      const gap = (o.s - a.s) * l.dir;
+      const follow = LifeConfig.followGap + Math.max(0, a.half + o.half - 3.5);
+      if (gap > -0.25 && gap < follow + 6) {
         if (gap < follow) target = 0;
+        else target = Math.min(target, o.v + (gap - follow) * 0.8);
       }
     }
     const acc = target > a.v ? 3.5 : 9;
     a.v += Math.max(-acc * dt, Math.min(acc * dt, target - a.v));
-    a.s += vDir * a.v * dt;
+    a.s += l.dir * a.v * dt;
     a.roll += a.v * dt;
     if (l.main) {
       if (l.dir > 0 && a.s > l.a1) a.s = l.a0;
       else if (l.dir < 0 && a.s < l.a0) a.s = l.a1;
-    } else if (vDir > 0 && a.s >= l.a1) {
-      a.s = l.a1;
-      a.mode = a.mode < 0 ? 1 : -1;
-    } else if (vDir < 0 && a.s <= l.a0) {
-      a.s = l.a0;
-      a.mode = a.mode < 0 ? 1 : -1;
+    } else if ((l.dir > 0 && a.s >= l.a1) || (l.dir < 0 && a.s <= l.a0)) {
+      const edgeS = l.dir > 0 ? l.a1 : l.a0;
+      a.s = edgeS;
+      const twin = l.twin;
+      if (twin) {
+        // Only U-turn onto the legal opposite-direction lane once that entry is clear (no stacking!).
+        let clear = true;
+        for (let i = 0; i < twin.vehicles.length; i++) {
+          if (Math.abs(twin.vehicles[i].s - edgeS) < 7.5) {
+            clear = false;
+            break;
+          }
+        }
+        if (clear) {
+          const idx = l.vehicles.indexOf(a);
+          if (idx >= 0) l.vehicles.splice(idx, 1);
+          twin.vehicles.push(a);
+          a.lane = twin;
+          l = twin;
+          a.s = edgeS + twin.dir * 0.4;
+        } else {
+          a.v = 0;
+        }
+      }
     }
     this.lanePlace(a);
     // Match rendered DrapedLayer road & crossing surface height (~+0.08..0.095 m above raw terrain) so bicycle & car tires sit cleanly ON TOP of the road!

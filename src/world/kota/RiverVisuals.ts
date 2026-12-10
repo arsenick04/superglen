@@ -14,7 +14,7 @@ import {
   type RiverBridge,
   type RiverDock,
 } from './CityRiver';
-import { rawTerrainHeight } from './CityTerrain';
+import { rawTerrainHeight, terrainHeight } from './CityTerrain';
 import { box, cyl, sph, merge, type Part } from './ColorMesh';
 
 // ---- 1. Animated GLSL Flowing River Ribbon (1 draw call) --------------------------------------------------------------------
@@ -286,15 +286,16 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
       }
     }
 
-    // Physical Rapier deck collider: top surface flush with visual draped deck (yMid + 0.068) so Glen's shoes never sink!
+    // Physical Rapier deck collider: top surface flush above visual draped deck so Glen's shoes NEVER sink on bridge ramps!
     const wx = b.x + lxm * cosY;
     const wz = b.z - lxm * sinY;
+    const deckTopY = Math.max(yMid, (y0 + y1) * 0.5) + 0.075;
     eTmp.set(rx, yaw, rz, 'XYZ');
     qTmp.setFromEuler(eTmp);
     const qObj = { x: qTmp.x, y: qTmp.y, z: qTmp.z, w: qTmp.w };
     physics.addFixedCuboid(
       { x: hyp / 2, y: deckThick / 2, z: b.width / 2 },
-      { x: wx, y: yMid + 0.068 - (deckThick / 2) * Math.cos(slope), z: wz },
+      { x: wx, y: deckTopY - (deckThick / 2) * Math.cos(slope), z: wz },
       qObj,
     );
     // Solid Rapier railing / parapet colliders along both sides of every bridge & flyover so Glen cannot walk through them (still easily jumpable!).
@@ -430,7 +431,6 @@ function buildUnderpassParts(u: CityUnderpass, parts: Part[], glowParts: Part[],
   const groundRef = rawTerrainHeight(u.x, u.z);
   const roofY = groundRef + 0.42; // walkable overhead garden bridge deck!
   const roofThick = 0.48;
-  const wallH = u.depth + 0.85;
 
   const addBox = (target: Part[], lx: number, ly: number, lz: number, sx: number, sy: number, sz: number, color: number): void => {
     const wx = u.x + lx * cosY + lz * sinY;
@@ -444,33 +444,52 @@ function buildUnderpassParts(u: CityUnderpass, parts: Part[], glowParts: Part[],
   const WARN_YELLOW = 0xffc928;
   const PARK_GRASS = 0x67bd5b;
 
-  // 1) Concrete retaining walls flanking both sides of the sunken trench + smooth safety parapets along ground level.
+  // 1) Concrete retaining walls flanking both sides of the sunken trench (underground walls continuous; ground-level guard parapets open cleanly at the central park bridge!).
+  const wingLen = Math.max(1, (u.span - 2 - u.roofSpan) * 0.5);
+  const wingCenter = u.roofSpan * 0.5 + wingLen * 0.5;
   for (const sd of [-1, 1]) {
     const lz = sd * (u.width * 0.5 + 0.45);
-    addBox(parts, 0, groundRef - u.depth * 0.45, lz, u.span - 2, wallH, 0.72, CONCRETE);
-    addBox(parts, 0, groundRef + 0.24, lz, u.span - 2, 0.24, 0.86, WALL_TRIM);
-    // Low guard wall along the trench rim so pedestrians above don't fall in!
-    addBox(parts, 0, groundRef + 0.65, sd * (u.width * 0.5 + 0.6), u.span - 4, 0.62, 0.26, WALL_TRIM);
-    // Static collider along both retaining walls + ground-level guard parapet so Glen never walks through the rim!
-    const wx = u.x + lz * sinY;
-    const wz = u.z + lz * cosY;
-    const colH = wallH + 0.65;
+    // Underground concrete tunnel wall (sits at/below ground level, NEVER blocking the overhead bridge entrance!)
+    const underH = u.depth + 0.4;
+    addBox(parts, 0, groundRef - underH * 0.5 + 0.05, lz, u.span - 2, underH, 0.72, CONCRETE);
+    const wxFull = u.x + lz * sinY;
+    const wzFull = u.z + lz * cosY;
     physics.addFixedCuboid(
-      { x: alongX ? (u.span - 2) * 0.5 : 0.44, y: colH * 0.5, z: alongX ? 0.44 : (u.span - 2) * 0.5 },
-      { x: wx, y: groundRef - u.depth * 0.45 + 0.32, z: wz },
+      { x: alongX ? (u.span - 2) * 0.5 : 0.42, y: underH * 0.5, z: alongX ? 0.42 : (u.span - 2) * 0.5 },
+      { x: wxFull, y: groundRef - underH * 0.5 + 0.05, z: wzFull },
     );
+    // Ground-level safety rim parapets ONLY along the two open-trench wings (leaving the central park bridge & Bank stairs 100% OPEN!).
+    for (const sx of [-1, 1]) {
+      const lxWing = sx * wingCenter;
+      addBox(parts, lxWing, groundRef + 0.16, lz, wingLen, 0.24, 0.86, WALL_TRIM);
+      addBox(parts, lxWing, groundRef + 0.56, sd * (u.width * 0.5 + 0.58), wingLen, 0.58, 0.26, WALL_TRIM);
+      const wxW = u.x + lxWing * cosY + lz * sinY;
+      const wzW = u.z - lxWing * sinY + lz * cosY;
+      physics.addFixedCuboid(
+        { x: alongX ? wingLen * 0.5 : 0.44, y: 0.44, z: alongX ? 0.44 : wingLen * 0.5 },
+        { x: wxW, y: groundRef + 0.44, z: wzW },
+      );
+    }
   }
 
   // 2) Covered tunnel roof slab & lush landscaped overhead pedestrian park bridge!
   addBox(parts, 0, roofY - roofThick * 0.5, 0, u.roofSpan, roofThick, u.width + 1.8, CONCRETE);
   // Crisp pedestrian walkway paving + twin lush green garden planter strips on the roof bridge!
-  addBox(parts, 0, roofY + 0.04, 0, u.roofSpan - 3.2, 0.1, u.width + 2.2, 0xeee1c4);
+  const walkW = u.roofSpan - 3.2;
+  addBox(parts, 0, roofY + 0.04, 0, walkW, 0.1, u.width + 2.0, 0xeee1c4);
   for (const sx of [-1, 1]) {
     const px = sx * (u.roofSpan * 0.5 - 0.85);
     addBox(parts, px, roofY + 0.26, 0, 1.5, 0.44, u.width + 1.6, WALL_TRIM);
     addBox(parts, px, roofY + 0.49, 0, 1.15, 0.12, u.width + 1.2, PARK_GRASS);
+    // Solid Rapier collider for each raised green planter strip so Glen stands cleanly on top instead of sinking waist-deep!
+    const pwx = u.x + px * cosY;
+    const pwz = u.z - px * sinY;
+    physics.addFixedCuboid(
+      { x: alongX ? 0.75 : (u.width + 1.6) * 0.5, y: 0.275, z: alongX ? (u.width + 1.6) * 0.5 : 0.75 },
+      { x: pwx, y: roofY + 0.275, z: pwz },
+    );
     // Cute rounded green shrubs lining the overhead park bridge!
-    for (let pz = -u.width * 0.4; pz <= u.width * 0.4; pz += 3.2) {
+    for (let pz = -u.width * 0.36; pz <= u.width * 0.36; pz += 3.2) {
       const wx = u.x + px * cosY + pz * sinY;
       const wz = u.z - px * sinY + pz * cosY;
       parts.push({ g: sph(0.55, 8, 6), c: 0x4ca640, p: [wx, roofY + 0.82, wz] });
@@ -478,7 +497,27 @@ function buildUnderpassParts(u: CityUnderpass, parts: Part[], glowParts: Part[],
     // Signature yellow-and-black striped safety portal clearance beams at both tunnel mouths!
     const mouthX = sx * (u.roofSpan * 0.5 + 0.08);
     for (let k = -3; k <= 3; k++) {
-      addBox(parts, mouthX, roofY - 0.28, k * 2.1, 0.22, 0.34, 1.05, k % 2 === 0 ? WARN_YELLOW : DARK_STRIPE);
+      addBox(parts, mouthX, roofY - 0.28, k * 1.9, 0.22, 0.34, 0.95, k % 2 === 0 ? WARN_YELLOW : DARK_STRIPE);
+    }
+  }
+
+  // 2b) Wide, inviting 3-step grand stone stairs on BOTH ends of the overhead park bridge (connecting directly to the Bank & Alun-Alun!).
+  const stepCount = 3;
+  const stepRun = 0.44;
+  const stepBaseZ = u.width * 0.5 + 0.9;
+  for (const sd of [-1, 1]) {
+    for (let st = 0; st < stepCount; st++) {
+      const frac = 1 - (st + 0.5) / stepCount;
+      const topY = groundRef + (roofY - groundRef) * frac + 0.04;
+      const h = Math.max(0.14, topY - (groundRef - 0.12));
+      const lz = sd * (stepBaseZ + (st + 0.5) * stepRun);
+      addBox(parts, 0, topY - h * 0.5, lz, walkW + 0.3, h, stepRun + 0.04, st % 2 === 0 ? 0xf2e8d0 : 0xe5d7b8);
+      const swx = u.x + lz * sinY;
+      const swz = u.z + lz * cosY;
+      physics.addFixedCuboid(
+        { x: alongX ? (walkW + 0.3) * 0.5 : (stepRun + 0.04) * 0.5, y: h * 0.5, z: alongX ? (stepRun + 0.04) * 0.5 : (walkW + 0.3) * 0.5 },
+        { x: swx, y: topY - h * 0.5, z: swz },
+      );
     }
   }
 
@@ -491,9 +530,36 @@ function buildUnderpassParts(u: CityUnderpass, parts: Part[], glowParts: Part[],
 
   // 4) Walkable static Rapier collider for the overhead pedestrian park bridge!
   physics.addFixedCuboid(
-    { x: alongX ? u.roofSpan * 0.5 : (u.width + 1.8) * 0.5, y: roofThick * 0.5, z: alongX ? (u.width + 1.8) * 0.5 : u.roofSpan * 0.5 },
-    { x: u.x, y: roofY - roofThick * 0.5, z: u.z },
+    { x: alongX ? u.roofSpan * 0.5 : (u.width + 2.0) * 0.5, y: roofThick * 0.5, z: alongX ? (u.width + 2.0) * 0.5 : u.roofSpan * 0.5 },
+    { x: u.x, y: roofY + 0.08 - roofThick * 0.5, z: u.z },
   );
+
+  // 5) Smooth sloped Rapier deck colliders along the sunken underpass road floor so Glen never sinks into the 2.5 m heightfield chord on ramps!
+  const rampSegs = 16;
+  const rLen = u.span / rampSegs;
+  const rThick = 0.36;
+  const eU = new THREE.Euler();
+  const qU = new THREE.Quaternion();
+  for (let i = 0; i < rampSegs; i++) {
+    const lx0 = -u.span * 0.5 + i * rLen;
+    const lx1 = lx0 + rLen;
+    const lxm = (lx0 + lx1) * 0.5;
+    const y0 = terrainHeight(u.x + lx0 * cosY, u.z - lx0 * sinY);
+    const y1 = terrainHeight(u.x + lx1 * cosY, u.z - lx1 * sinY);
+    const yMid = terrainHeight(u.x + lxm * cosY, u.z - lxm * sinY);
+    const sl = Math.atan2(y1 - y0, rLen);
+    const hyp = Math.hypot(rLen, y1 - y0) + 0.06;
+    const rx = alongX ? 0 : sl;
+    const rz = alongX ? sl : 0;
+    eU.set(rx, yaw, rz, 'XYZ');
+    qU.setFromEuler(eU);
+    const topY = Math.max(yMid, (y0 + y1) * 0.5) + 0.072;
+    physics.addFixedCuboid(
+      { x: hyp * 0.5, y: rThick * 0.5, z: (u.width - 0.3) * 0.5 },
+      { x: u.x + lxm * cosY, y: topY - (rThick * 0.5) * Math.cos(sl), z: u.z - lxm * sinY },
+      { x: qU.x, y: qU.y, z: qU.z, w: qU.w },
+    );
+  }
 }
 
 function buildDockParts(d: RiverDock, parts: Part[], glowParts: Part[], physics: LevelContext['physics']): void {
