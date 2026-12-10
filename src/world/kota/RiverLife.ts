@@ -9,12 +9,12 @@ import { groundY } from './CityTerrain';
  * ALIVE SUNGAI BOTANICA:
  *   1. 4 animated traditional wooden boats (Perahu Sampan) drifting gracefully along Sungai Botanica
  *      (passing smoothly right underneath the elevated flyovers & taller arched bridges!) with sleek
- *      GPU-skinned `Crowd` human rowers wearing woven bamboo caping hats, animated paddles, and wake rings.
- *   2. 6 peaceful `Crowd` citizens fishing along the riverbanks & Dermaga docks (seated naturally on
- *      wooden stools with curved bamboo fishing rods, thin lines, and gently bobbing red-and-white floats!).
+ *      animated standing `Crowd` sampan boatmen wearing woven bamboo caping hats, animated paddles, and wake rings.
+ *   2. 6 lively animated standing `Crowd` citizens fishing along the riverbanks & Dermaga docks (natural
+ *      breathing idle pose, friendly wave when Glen walks close, animated bamboo fishing rods held beside their
+ *      right hand with gentle fish-nibble tugs, dynamic lines, and bobbing red-and-white floats!).
  *
- * Lightweight & zero per-frame allocations: people share the city's sleek `Crowd` renderer (0 extra draw calls!),
- * props merge into 1 static mesh, 4 boat groups animate in-place, and 6 bobbing float spheres.
+ * Lightweight & zero per-frame allocations: people share the city's sleek `Crowd` renderer (0 extra draw calls!).
  */
 
 interface BoatSlot {
@@ -29,6 +29,7 @@ interface BoatSlot {
   phase: number;
   variant: number;
   look: number;
+  ct: number;
 }
 
 interface AnglerCrowdSlot {
@@ -36,14 +37,17 @@ interface AnglerCrowdSlot {
   y: number;
   z: number;
   yaw: number;
+  dir: number;
   variant: number;
   look: number;
-}
-
-interface FloatSlot {
-  mesh: THREE.Mesh;
-  baseY: number;
+  ct: number;
   phase: number;
+  rodGroup: THREE.Group;
+  lineMesh: THREE.Mesh;
+  tipLocalX: number;
+  tipLocalY: number;
+  waterY: number;
+  floatMesh: THREE.Mesh;
 }
 
 export interface RiverLifeHandle {
@@ -69,11 +73,11 @@ function makeBoatModel(hullHex: number): { group: THREE.Group; oar: THREE.Mesh }
     { g: box(0.78, 0.32, 0.74), c: hullHex, p: [0, 0.17, 1.7] },
     { g: box(0.78, 0.32, 0.74), c: hullHex, p: [0, 0.17, -1.7] },
     { g: box(1.1, 0.08, 2.85), c: 0x6b4423, p: [0, 0.32, 0] }, // dark rim gunwale
-    // Wooden bench seats
-    { g: box(0.98, 0.08, 0.36), c: 0xc9965c, p: [0, 0.28, -0.35] },
+    // Flat wooden floorboards & front bench seat
+    { g: box(0.96, 0.06, 2.15), c: 0xb88450, p: [0, 0.14, -0.05] },
     { g: box(0.98, 0.08, 0.36), c: 0xc9965c, p: [0, 0.28, 0.65] },
-    // Traditional Indonesian woven bamboo caping hat perched snugly on the full-scale adult Crowd rower's head!
-    { g: cyl(0.05, 0.34, 0.18, 12), c: 0xe6c473, p: [0, 1.34, -0.34] },
+    // Traditional Indonesian woven bamboo caping hat perched cleanly on the standing sampan boatman's head!
+    { g: cyl(0.05, 0.34, 0.16, 12), c: 0xe6c473, p: [0, 1.72, -0.34] },
     // Colorful woven basket / fruit cargo at the bow
     { g: cyl(0.24, 0.18, 0.28, 8), c: 0xd9a05b, p: [0, 0.44, 0.98] },
     { g: sph(0.12, 6, 5), c: 0xff9f43, p: [0.06, 0.6, 0.99] },
@@ -86,13 +90,13 @@ function makeBoatModel(hullHex: number): { group: THREE.Group; oar: THREE.Mesh }
   hullMesh.receiveShadow = true;
   group.add(hullMesh);
 
-  // Animated wooden paddle pivoting smoothly on the right side
+  // Long traditional Indonesian sampan rowing/punting oar pivoting gracefully at the boatman's right hand!
   const oarGeo = merge([
-    { g: cyl(0.028, 0.028, 1.45, 6), c: 0x8f5b34, p: [0, -0.45, 0] },
-    { g: box(0.18, 0.42, 0.04), c: 0xc9965c, p: [0, -1.12, 0] },
+    { g: cyl(0.026, 0.026, 2.05, 6), c: 0x8f5b34, p: [0, -0.62, 0] },
+    { g: box(0.18, 0.44, 0.04), c: 0xc9965c, p: [0, -1.55, 0] },
   ]);
   const oar = new THREE.Mesh(oarGeo, hullMat);
-  oar.position.set(0.56, 0.64, -0.12);
+  oar.position.set(0.42, 1.18, -0.24);
   group.add(oar);
 
   // Subtle white bow-wake ring hugging the water surface
@@ -111,7 +115,6 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
   const { root } = ctx;
   const boats: BoatSlot[] = [];
   const anglers: AnglerCrowdSlot[] = [];
-  const floats: FloatSlot[] = [];
   const disposables: { dispose(): void }[] = [];
   const rnd = makeSeededRand(70421);
 
@@ -147,19 +150,20 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
       phase: i * 1.7,
       variant: i % VARIANT_COUNT,
       look: randomLook(rnd),
+      ct: rnd(),
     });
   }
 
-  // ---- 2. 6 Peaceful Stylized Human Citizens Fishing (Warga Memancing) along banks & wooden docks! ----
+  // ---- 2. 6 Lively Standing Citizens Fishing (Warga Memancing) along banks & wooden docks! ----
   const anglerSpots: { x: number; z: number; faceX: number; hat: number; onDockY?: number }[] = [
-    // Seated on Dermaga Alun-Alun & Dermaga Metropolitan!
-    { x: 30.9, z: 12.6, faceX: 1, hat: 0xe6c473, onDockY: 0.14 },
-    { x: 3.4, z: 76.6, faceX: -1, hat: 0xf4d35e, onDockY: 0.32 },
-    // Seated peacefully along grassy riverbanks (clear of bridges & roads)
-    { x: riverCenterX(-18) - riverHalfWidth(-18) - 1.2, z: -18, faceX: 1, hat: 0xe6c473 },
-    { x: riverCenterX(24) + riverHalfWidth(24) + 1.2, z: 24, faceX: -1, hat: 0xf5e6c8 },
-    { x: riverCenterX(62) - riverHalfWidth(62) - 1.2, z: 62, faceX: 1, hat: 0xe6c473 },
-    { x: riverCenterX(112) + riverHalfWidth(112) + 1.2, z: 112, faceX: -1, hat: 0xffe082 },
+    // Standing naturally on Dermaga Alun-Alun & Dermaga Metropolitan!
+    { x: 30.8, z: 12.6, faceX: 1, hat: 0xe6c473, onDockY: 0.14 },
+    { x: 3.3, z: 76.6, faceX: -1, hat: 0xf4d35e, onDockY: 0.32 },
+    // Standing peacefully along grassy riverbanks (clear of bridges & roads)
+    { x: riverCenterX(-18) - riverHalfWidth(-18) - 1.3, z: -18, faceX: 1, hat: 0xe6c473 },
+    { x: riverCenterX(24) + riverHalfWidth(24) + 1.3, z: 24, faceX: -1, hat: 0xf5e6c8 },
+    { x: riverCenterX(62) - riverHalfWidth(62) - 1.3, z: 62, faceX: 1, hat: 0xe6c473 },
+    { x: riverCenterX(112) + riverHalfWidth(112) + 1.3, z: 112, faceX: -1, hat: 0xffe082 },
   ];
 
   const anglerParts: Part[] = [];
@@ -168,7 +172,17 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
     { g: sph(0.075, 8, 6), c: 0xffffff, p: [0, -0.02, 0] },
   ]);
   const floatMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.35 });
-  disposables.push(floatGeo, floatMat);
+  const rodMat = new THREE.MeshStandardMaterial({ color: 0xc29b48, roughness: 0.72 });
+  const lineMat = new THREE.MeshBasicMaterial({ color: 0xf4f9ff });
+  const rodGeo = cyl(0.014, 0.03, 3.25, 6);
+  // Orient rod from handle at origin (0,0,0) outward along +X/+Y (~24 deg upward arc)
+  rodGeo.translate(0, 1.625, 0);
+  rodGeo.rotateZ(-1.16);
+  const lineGeo = cyl(0.006, 0.006, 1, 4);
+  disposables.push(floatGeo, floatMat, rodMat, lineMat, rodGeo, lineGeo);
+
+  const tipLocalX = Math.sin(1.16) * 3.25;
+  const tipLocalY = Math.cos(1.16) * 3.25;
 
   for (let i = 0; i < anglerSpots.length; i++) {
     const sp = anglerSpots[i];
@@ -177,44 +191,50 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
     const wy = riverWaterY(sp.z);
     const yaw = dir > 0 ? Math.PI / 2 : -Math.PI / 2;
 
-    // Register sleek GPU-skinned full-size adult human citizen (scale 1.12 matching walking city adults!)
-    anglers.push({
-      x: sp.x + dir * 0.14,
-      y: y0 - 0.34,
-      z: sp.z,
-      yaw,
-      variant: (i + 2) % VARIANT_COUNT,
-      look: randomLook(rnd),
-    });
+    // Cute fish bucket + red tackle box resting neatly beside their feet (no awkward brown stool cube!)
+    anglerParts.push({ g: cyl(0.20, 0.16, 0.34, 8), c: 0x4dabf7, p: [sp.x - dir * 0.25, y0 + 0.17, sp.z + 0.56] });
+    anglerParts.push({ g: box(0.38, 0.22, 0.24), c: 0xd9534f, p: [sp.x - dir * 0.36, y0 + 0.11, sp.z - 0.52] });
+    // Traditional woven bamboo caping hat perched snugly on the standing fisherman's head!
+    anglerParts.push({ g: cyl(0.05, 0.34, 0.16, 12), c: sp.hat, p: [sp.x, y0 + 1.62, sp.z] });
 
-    // Wooden folding stool + woven fish bucket beside them + bamboo caping hat snugly on their head!
-    anglerParts.push({ g: box(0.48, 0.52, 0.48), c: 0x8f5b34, p: [sp.x, y0 + 0.26, sp.z] });
-    anglerParts.push({ g: cyl(0.20, 0.16, 0.32, 8), c: 0x4dabf7, p: [sp.x - dir * 0.24, y0 + 0.16, sp.z + 0.60] });
-    anglerParts.push({ g: cyl(0.05, 0.34, 0.18, 12), c: sp.hat, p: [sp.x + dir * 0.10, y0 + 1.54, sp.z] });
+    // Animated bamboo fishing rod pivoting smoothly from the angler's right hand (cleanly beside hip, never through torso!)
+    const handX = sp.x + dir * 0.22;
+    const handY = y0 + 0.96;
+    const handZ = sp.z + dir * 0.28;
+    const rodGroup = new THREE.Group();
+    rodGroup.position.set(handX, handY, handZ);
+    if (dir < 0) rodGroup.rotation.y = Math.PI;
+    const rodMesh = new THREE.Mesh(rodGeo, rodMat);
+    rodGroup.add(rodMesh);
+    root.add(rodGroup);
 
-    // Long slender bamboo fishing rod held in their hands extending gracefully over the water!
-    const rodLen = 3.3;
-    const tipX = sp.x + dir * 3.05;
-    const tipY = y0 + 1.92;
-    anglerParts.push({
-      g: cyl(0.018, 0.036, rodLen, 6),
-      c: 0xc29b48,
-      p: [sp.x + dir * 1.62, y0 + 1.40, sp.z],
-      r: [0, 0, -dir * 1.22],
-    });
-    // Thin vertical fishing line from rod tip down to water surface
-    const lineH = Math.max(0.4, tipY - wy);
-    anglerParts.push({
-      g: cyl(0.006, 0.006, lineH, 4),
-      c: 0xffffff,
-      p: [tipX, wy + lineH * 0.5, sp.z],
-    });
+    // Dynamic vertical fishing line connecting animated rod tip straight down to the bobbing float!
+    const lineMesh = new THREE.Mesh(lineGeo, lineMat);
+    root.add(lineMesh);
 
     // Animated bobbing red-and-white fishing float (pelampung) right on the water!
-    const fMesh = new THREE.Mesh(floatGeo, floatMat);
-    fMesh.position.set(tipX, wy + 0.02, sp.z);
-    root.add(fMesh);
-    floats.push({ mesh: fMesh, baseY: wy + 0.02, phase: i * 1.3 });
+    const floatMesh = new THREE.Mesh(floatGeo, floatMat);
+    const floatX = handX + dir * tipLocalX;
+    floatMesh.position.set(floatX, wy + 0.02, handZ);
+    root.add(floatMesh);
+
+    anglers.push({
+      x: sp.x,
+      y: y0,
+      z: sp.z,
+      yaw,
+      dir,
+      variant: (i + 2) % VARIANT_COUNT,
+      look: randomLook(rnd),
+      ct: rnd(),
+      phase: i * 1.37,
+      rodGroup,
+      lineMesh,
+      tipLocalX,
+      tipLocalY,
+      waterY: wy,
+      floatMesh,
+    });
   }
 
   const anglerGeo = merge(anglerParts);
@@ -231,7 +251,9 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
   return {
     update(dt: number) {
       t += dt;
-      // Gently glide all 4 wooden sampans along the winding river centerline & draw their sleek Crowd rowers!
+      const pp = ctx.player.visualPosition;
+
+      // 1) Gently glide all 4 wooden sampans along the winding river centerline & animate standing boatmen!
       for (let i = 0; i < boats.length; i++) {
         const b = boats[i];
         b.z += b.dir * b.speed * dt;
@@ -248,39 +270,61 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
         const bob = Math.sin(t * 2.4 + b.phase) * 0.035;
         const bx = cx + b.latOff;
         b.group.position.set(bx, wy + bob, b.z);
-        // Align boat cleanly along the winding river tangent in its direction of travel!
         const yaw = Math.atan2(slope * b.dir, b.dir);
         b.group.rotation.set(Math.sin(t * 1.9 + b.phase) * 0.025, yaw, Math.cos(t * 2.1 + b.phase) * 0.03);
-        // Smooth gentle rowing motion!
-        const stroke = Math.sin(t * 3.1 + b.phase);
-        b.oar.rotation.set(stroke * 0.42, 0, -0.32 + Math.cos(t * 3.1 + b.phase) * 0.16);
-        // Place full-size adult seated Crowd human rower right on the sampan's rear wooden bench!
-        const rx = bx - Math.sin(yaw) * 0.18;
-        const rz = b.z - Math.cos(yaw) * 0.18;
-        crowd.add(b.variant, b.look, rx, wy + bob - 0.46, rz, yaw, 1.08, crowd.row(b.variant, Clip.ride, 0), 0, 0);
+        const stroke = Math.sin(t * 2.6 + b.phase);
+        b.oar.rotation.set(stroke * 0.38, 0, -0.26 + Math.cos(t * 2.6 + b.phase) * 0.14);
+
+        b.ct += dt * crowd.natural(b.variant, Clip.idle);
+        if (b.ct >= 1) b.ct -= Math.floor(b.ct);
+        const rx = bx - Math.sin(yaw) * 0.34;
+        const rz = b.z - Math.cos(yaw) * 0.34;
+        crowd.add(b.variant, b.look, rx, wy + bob + 0.16, rz, yaw, 1.06, crowd.row(b.variant, Clip.idle, b.ct), 0, 0);
       }
-      // Draw all 6 full-size adult seated Crowd human anglers along docks & riverbanks!
+
+      // 2) Animate all 6 standing fishermen (natural breathing/shifting idle + friendly wave when Glen walks close + swaying rod & fish nibbles!).
       for (let i = 0; i < anglers.length; i++) {
         const a = anglers[i];
-        crowd.add(a.variant, a.look, a.x, a.y, a.z, a.yaw, 1.12, crowd.row(a.variant, Clip.ride, 0), 0, 0);
-      }
-      // Bob fishing floats on the river ripples (occasional cute fish nibble dip!)
-      for (let i = 0; i < floats.length; i++) {
-        const f = floats[i];
-        const nibble = Math.sin(t * 1.1 + f.phase) > 0.88 ? -0.09 * Math.abs(Math.sin(t * 12 + f.phase)) : 0;
-        f.mesh.position.y = f.baseY + Math.sin(t * 3.2 + f.phase) * 0.025 + nibble;
+        const dx = pp.x - a.x;
+        const dz = pp.z - a.z;
+        const nearGlen = dx * dx + dz * dz < 64; // within 8 m -> friendly wave!
+        const clip = nearGlen ? Clip.wave : Clip.idle;
+        a.ct += dt * crowd.natural(a.variant, clip);
+        if (a.ct >= 1) a.ct -= Math.floor(a.ct);
+        const swayYaw = a.yaw + Math.sin(t * 0.75 + a.phase) * 0.1;
+        crowd.add(a.variant, a.look, a.x, a.y, a.z, swayYaw, 1.08, crowd.row(a.variant, clip, a.ct), 0, 0);
+
+        // Gentle fishing rod breathing sway + periodic cute fish-nibble dip!
+        const nibbleCycle = (t * 0.35 + a.phase) % 1;
+        const nibble = nibbleCycle < 0.18 ? Math.sin((nibbleCycle / 0.18) * Math.PI * 3) * 0.065 : 0;
+        const pitch = Math.sin(t * 1.45 + a.phase) * 0.045 + nibble;
+        a.rodGroup.rotation.z = pitch;
+        a.rodGroup.rotation.y = (a.dir < 0 ? Math.PI : 0) + Math.sin(t * 0.7 + a.phase) * 0.05;
+
+        // Keep fishing line & bobbing float perfectly locked beneath the animated rod tip!
+        const cP = Math.cos(pitch);
+        const sP = Math.sin(pitch);
+        const rxTip = a.tipLocalX * cP - a.tipLocalY * sP;
+        const ryTip = a.tipLocalX * sP + a.tipLocalY * cP;
+        const tipX = a.rodGroup.position.x + a.dir * rxTip;
+        const tipY = a.rodGroup.position.y + ryTip;
+        const tipZ = a.rodGroup.position.z;
+        const floatY = a.waterY + 0.02 + Math.sin(t * 3.2 + a.phase) * 0.03 - Math.abs(nibble) * 0.9;
+        a.floatMesh.position.set(tipX, floatY, tipZ);
+        const lineH = Math.max(0.2, tipY - floatY);
+        a.lineMesh.position.set(tipX, floatY + lineH * 0.5, tipZ);
+        a.lineMesh.scale.set(1, lineH, 1);
       }
     },
     dispose() {
       for (const b of boats) root.remove(b.group);
-      for (const f of floats) root.remove(f.mesh);
-      root.remove(anglerMesh);
-      const seen = new Set<object>();
-      for (const d of disposables) {
-        if (seen.has(d)) continue;
-        seen.add(d);
-        d.dispose();
+      for (const a of anglers) {
+        root.remove(a.rodGroup);
+        root.remove(a.lineMesh);
+        root.remove(a.floatMesh);
       }
+      root.remove(anglerMesh);
+      for (const d of disposables) d.dispose();
     },
   };
 }

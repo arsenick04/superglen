@@ -291,33 +291,69 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
     const wz = b.z - lxm * sinY;
     eTmp.set(rx, yaw, rz, 'XYZ');
     qTmp.setFromEuler(eTmp);
+    const qObj = { x: qTmp.x, y: qTmp.y, z: qTmp.z, w: qTmp.w };
     physics.addFixedCuboid(
       { x: hyp / 2, y: deckThick / 2, z: b.width / 2 },
       { x: wx, y: yMid + 0.068 - (deckThick / 2) * Math.cos(slope), z: wz },
-      { x: qTmp.x, y: qTmp.y, z: qTmp.z, w: qTmp.w },
+      qObj,
     );
+    // Solid Rapier railing / parapet colliders along both sides of every bridge & flyover so Glen cannot walk through them (still easily jumpable!).
+    const railH = isFly ? 0.88 : 0.84;
+    const railLat = b.width / 2 - 0.04;
+    for (const sd of [-1, 1]) {
+      const rwx = b.x + lxm * cosY + sd * railLat * sinY;
+      const rwz = b.z - lxm * sinY + sd * railLat * cosY;
+      physics.addFixedCuboid(
+        { x: hyp / 2, y: railH / 2, z: 0.16 },
+        { x: rwx, y: yMid + railH / 2, z: rwz },
+        qObj,
+      );
+    }
   }
 
   // 2) Tall sculpted concrete viaduct piers planted deep into riverbanks & bed (leaving wide boat/swimming channel in center!).
   // Use the lowest deck underside across the pier's footprint so horizontal pier tops NEVER poke through sloping ramps!
   const pierOffsets = isFly ? [-b.span * 0.32, -b.span * 0.17, b.span * 0.17, b.span * 0.32] : [-b.span * 0.28, b.span * 0.28];
+  const pierRot = { x: 0, y: Math.sin(yaw / 2), z: 0, w: Math.cos(yaw / 2) };
   for (const px of pierOffsets) {
     const pyTop = Math.min(deckAt(px - 0.9), deckAt(px + 0.9)) - deckThick - 0.08;
     const pierBottom = -2.8;
     const pierH = Math.max(0.6, pyTop - pierBottom);
     const pierMidY = pierBottom + pierH * 0.5;
     if (isFly) {
-      // Modern twin cylindrical concrete flyover columns + flared pier cap cross-beam!
+      // Modern twin cylindrical concrete flyover columns + flared pier cap cross-beam (with solid Rapier colliders!).
       for (const sd of [-1, 1]) {
-        addCyl(parts, px, pierMidY, sd * (b.width * 0.28), 0.72, pierH, pierCol);
-        addBox(parts, px, pyTop - 0.24, sd * (b.width * 0.28), 1.65, 0.48, 1.65, trimCol);
+        const lz = sd * (b.width * 0.28);
+        addCyl(parts, px, pierMidY, lz, 0.72, pierH, pierCol);
+        addBox(parts, px, pyTop - 0.24, lz, 1.65, 0.48, 1.65, trimCol);
+        physics.addFixedCuboid(
+          { x: 0.72, y: pierH / 2, z: 0.72 },
+          { x: b.x + px * cosY + lz * sinY, y: pierMidY, z: b.z - px * sinY + lz * cosY },
+          pierRot,
+        );
       }
       addBox(parts, px, pyTop - 0.34, 0, 1.25, 0.66, b.width - 1.2, pierCol);
+      physics.addFixedCuboid(
+        { x: 0.63, y: 0.33, z: (b.width - 1.2) / 2 },
+        { x: b.x + px * cosY, y: pyTop - 0.34, z: b.z - px * sinY },
+        pierRot,
+      );
     } else {
       for (const sd of [-1, 1]) {
-        addBox(parts, px, pierMidY, sd * (b.width * 0.34), 1.25, pierH, 1.25, pierCol);
+        const lz = sd * (b.width * 0.34);
+        addBox(parts, px, pierMidY, lz, 1.25, pierH, 1.25, pierCol);
+        physics.addFixedCuboid(
+          { x: 0.63, y: pierH / 2, z: 0.63 },
+          { x: b.x + px * cosY + lz * sinY, y: pierMidY, z: b.z - px * sinY + lz * cosY },
+          pierRot,
+        );
       }
       addBox(parts, px, pyTop - 0.28, 0, 1.05, 0.52, b.width - 0.6, pierCol);
+      physics.addFixedCuboid(
+        { x: 0.53, y: 0.26, z: (b.width - 0.6) / 2 },
+        { x: b.x + px * cosY, y: pyTop - 0.28, z: b.z - px * sinY },
+        pierRot,
+      );
     }
   }
 
@@ -415,12 +451,13 @@ function buildUnderpassParts(u: CityUnderpass, parts: Part[], glowParts: Part[],
     addBox(parts, 0, groundRef + 0.24, lz, u.span - 2, 0.24, 0.86, WALL_TRIM);
     // Low guard wall along the trench rim so pedestrians above don't fall in!
     addBox(parts, 0, groundRef + 0.65, sd * (u.width * 0.5 + 0.6), u.span - 4, 0.62, 0.26, WALL_TRIM);
-    // Static collider along both retaining walls
+    // Static collider along both retaining walls + ground-level guard parapet so Glen never walks through the rim!
     const wx = u.x + lz * sinY;
     const wz = u.z + lz * cosY;
+    const colH = wallH + 0.65;
     physics.addFixedCuboid(
-      { x: alongX ? (u.span - 2) * 0.5 : 0.4, y: wallH * 0.5, z: alongX ? 0.4 : (u.span - 2) * 0.5 },
-      { x: wx, y: groundRef - u.depth * 0.45, z: wz },
+      { x: alongX ? (u.span - 2) * 0.5 : 0.44, y: colH * 0.5, z: alongX ? 0.44 : (u.span - 2) * 0.5 },
+      { x: wx, y: groundRef - u.depth * 0.45 + 0.32, z: wz },
     );
   }
 

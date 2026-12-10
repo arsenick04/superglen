@@ -302,24 +302,37 @@ export function generatePlaces(L: CityLayout, k: PlacesKit): CityPlaces {
   bikes.push({ id: 'bike-alun', x: plazaBike.x, y: r2(groundY(plazaBike.x, plazaBike.z)), z: plazaBike.z, yaw: Math.PI / 2 });
   const eastBike = findFree(64, -18, 1.0, 6);
   bikes.push({ id: 'bike-pasar', x: eastBike.x, y: r2(groundY(eastBike.x, eastBike.z)), z: eastBike.z, yaw: 0 });
-  // More bikes, a few in every district (always on free ground away from buildings, trees, lamps and benches; never on a street).
-  const near = (x: number, z: number): boolean => bikes.some((b) => Math.hypot(b.x - x, b.z - z) < 12);
-  const extra = (id: string, x: number, z: number, yaw: number): void => {
-    const p = findFree(x, z, 1.6, 8);
-    if (free(p.x, p.z, 1.6) && !near(p.x, p.z)) bikes.push({ id, x: p.x, y: r2(groundY(p.x, p.z)), z: p.z, yaw });
+  // More bikes, plenty in every district (especially right outside Little Avery School! Always on free dry ground).
+  const near = (x: number, z: number, minD = 9): boolean => bikes.some((b) => Math.hypot(b.x - x, b.z - z) < minD);
+  const extra = (id: string, x: number, z: number, yaw: number, minD = 9): void => {
+    const p = findFree(x, z, 1.3, 8);
+    if (free(p.x, p.z, 1.3) && !near(p.x, p.z, minD)) bikes.push({ id, x: p.x, y: r2(groundY(p.x, p.z)), z: p.z, yaw });
   };
   const schoolB = L.buildings.find((b) => b.kind === 'school');
-  if (schoolB) extra('bike-sekolah', schoolB.x + schoolB.w / 2 + 5, schoolB.z + schoolB.d / 2 + 4, 0.8);
+  if (schoolB) {
+    // Dedicated Little Avery School bike rack right outside the front yard (2 bikes side-by-side + 1 at the side yard)!
+    extra('bike-sekolah-depan1', schoolB.x - 4.8, schoolB.z + schoolB.d / 2 + 2.8, 0.3, 4);
+    extra('bike-sekolah-depan2', schoolB.x + 4.8, schoolB.z + schoolB.d / 2 + 2.8, -0.3, 4);
+    extra('bike-sekolah', schoolB.x + schoolB.w / 2 + 4.5, schoolB.z + schoolB.d / 2 + 3.5, 0.8, 6);
+  }
+  // Right inside Little Avery School Campus Gate so Glen can hop on immediately!
+  extra('bike-sekolah-gerbang', -4.2, -64, 0.2, 6);
   extra('bike-sekolah2', -95, -90, 2.2);
+  extra('bike-sekolah3', 24, -84, 1.4);
   parks.forEach((pk, n) => extra(`bike-taman${n}`, pk.x + 7, pk.z + 3, 1.2 + n));
   extra('bike-alun2', 14, -14, 3.9);
+  extra('bike-alun-timur', 23, 8, 1.5);
   extra('bike-pasar2', 100, 40, 1.9);
   extra('bike-pasar3', 105, -42, 0.4);
-  extra('bike-bank', 0, 82, 2.6);
+  extra('bike-pasar-utama', 76, 66, 2.5);
+  extra('bike-bank', -22, 66, 2.6);
+  extra('bike-rs', 24, 66, 0.7);
   extra('bike-bank2', 30, 105, 5.1);
   extra('bike-rumah2', -82, -30, 4.2);
+  extra('bike-rumah-timur', -64, 24, 1.2);
   extra('bike-rumah3', -100, 62, 1.0);
   extra('bike-rumah4', -62, 100, 2.9);
+  extra('bike-sawah', -112, 82, 0.5);
   // A small discovery: one bike behind the old building on the hill top (the building's door faces south; this is its north side).
   {
     const ob = L.buildings.find((b) => b.kind === 'oldBarongsai');
