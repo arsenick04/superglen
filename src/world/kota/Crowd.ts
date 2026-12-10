@@ -107,6 +107,8 @@ interface GenderBake {
   /** Ground speed (m/s) of the walk and run clips at scale 1. */
   walkSpeed: number;
   runSpeed: number;
+  /** Minimum rest-pose vertex Y of the reference mesh used to compute clip lifts. */
+  refMinY: number;
 }
 
 const GLSL_COMMON = `
@@ -195,6 +197,8 @@ export class CrowdModels {
   /** Geometry per variant (shared attributes; the Crowds add their own instance attributes on a wrapper geometry). */
   readonly sources: THREE.BufferGeometry[] = [];
   readonly gender: GenderBake[] = [];
+  /** Per-variant vertical offset (m, at scale 1) normalizing sole height differences across variants of the same skeleton. */
+  readonly variantLift: number[] = [];
 
   load(): Promise<void> {
     if (this.loading) return this.loading;
@@ -227,10 +231,11 @@ export class CrowdModels {
     });
     const bakes: GenderBake[] = [];
     for (let g = 0; g < 2; g++) {
-      const first = meshes.get(VARIANTS.find((v) => v.gender === g)!.name);
-      if (!first) throw new Error('residents.glb: missing variant');
-      bakes.push(this.bake(gltf, first, g === 0 ? 'm_' : 'f_', speeds));
+      const groupMeshes = VARIANTS.filter((v) => v.gender === g).map((v) => meshes.get(v.name)).filter((m): m is THREE.SkinnedMesh => !!m);
+      if (groupMeshes.length === 0) throw new Error('residents.glb: missing variant');
+      bakes.push(this.bake(gltf, groupMeshes, g === 0 ? 'm_' : 'f_', speeds));
     }
+    this.variantLift.length = 0;
     for (const v of VARIANTS) {
       const mesh = meshes.get(v.name);
       if (!mesh) throw new Error(`residents.glb: missing ${v.name}`);
@@ -244,13 +249,23 @@ export class CrowdModels {
       g.setAttribute('aWeights', src.getAttribute('skinWeight'));
       g.setAttribute('aZone', src.getAttribute('_zone'));
       this.sources.push(g);
+      // Compensate per-variant rest-pose sole differences (e.g. male_shirt minY=0 vs male_casual minY=0.049) so EVERY variant sits flush on ground!
+      const posAttr = src.getAttribute('position');
+      let minY = Infinity;
+      for (let i = 0; i < posAttr.count; i++) {
+        const py = posAttr.getY(i);
+        if (py < minY) minY = py;
+      }
+      const baseMinY = bakes[v.gender].refMinY;
+      this.variantLift.push(Number.isFinite(minY) ? (baseMinY - minY) * Cartoon.scale : 0);
     }
     this.gender.push(...bakes);
     this.ready = true;
   }
 
   /** Bake all clips of one skeleton: row = clip frame, three texels per bone (the first three rows of its skin matrix). */
-  bake(gltf: { animations: THREE.AnimationClip[]; scene: THREE.Group }, repMesh: THREE.SkinnedMesh, pfx: string, speeds: Record<string, number>): GenderBake {
+  bake(gltf: { animations: THREE.AnimationClip[]; scene: THREE.Group }, groupMeshes: THREE.SkinnedMesh[], pfx: string, speeds: Record<string, number>): GenderBake {
+    const repMesh = groupMeshes[0];
     const sk = repMesh.skeleton;
     const bones = sk.bones;
     const bindP = bones.map((b) => b.position.clone());
@@ -312,14 +327,16 @@ export class CrowdModels {
     const jntAttr = repMesh.geometry.getAttribute('skinIndex');
     const wgtAttr = repMesh.geometry.getAttribute('skinWeight');
     const footVerts: number[] = [];
+    let refMinY = 0;
     if (posAttr && jntAttr && wgtAttr) {
       let minRestY = Infinity;
       for (let i = 0; i < posAttr.count; i++) {
         const y = posAttr.getY(i);
         if (y < minRestY) minRestY = y;
       }
+      refMinY = Number.isFinite(minRestY) ? minRestY : 0;
       for (let i = 0; i < posAttr.count; i++) {
-        if (posAttr.getY(i) <= minRestY + 0.25) footVerts.push(i);
+        if (posAttr.getY(i) <= minRestY + 0.28) footVerts.push(i);
       }
     }
     const rowMinFootY = (row: number): number => {
@@ -373,8 +390,8 @@ export class CrowdModels {
       }
       scene.updateMatrixWorld(true);
     };
-    // Sidewalk top sits at ~0.02 m: lift each clip uniformly by the exact lowest foot-sole vertex so shoes never clip into the ground.
-    const GROUND_Y = 0.025;
+    // Lift each clip uniformly so the lowest foot-sole vertex sits crisply at +3.2 cm above ground plane (zero clipping even on zebra crossings!).
+    const GROUND_Y = 0.032;
     clips.forEach((c, ci) => {
       if (!c) return;
       let clipMinY = Infinity;
@@ -448,7 +465,7 @@ export class CrowdModels {
     texture.needsUpdate = true;
     const gk = pfx === 'm_' ? 'm' : 'f';
     const stride = Cartoon.legLen * Cartoon.scale;
-    return { texture, material: makeMaterial(texture), row0, frames, dur, walkSpeed: (speeds[`${gk}_walk`] || 1.4) * stride, runSpeed: (speeds[`${gk}_run`] || 3) * stride };
+    return { texture, material: makeMaterial(texture), row0, frames, dur, walkSpeed: (speeds[`${gk}_walk`] || 1.4) * stride, runSpeed: (speeds[`${gk}_run`] || 3) * stride, refMinY };
   }
 }
 
@@ -557,7 +574,7 @@ export class Crowd {
     m[o + 10] = c;
     m[o + 11] = 0;
     m[o + 12] = x;
-    m[o + 13] = y;
+    m[o + 13] = y + (crowdModels.variantLift[variant] ?? 0) * scale;
     m[o + 14] = z;
     m[o + 15] = 1;
     const p = this.poses[variant].array as Float32Array;

@@ -1128,7 +1128,9 @@ export class CityLife {
     }
     // `lanePlace` reads `mode` as the facing: > 0 follows the lane direction.
     this.lanePlace(a);
-    a.y = roadGroundY(a.x, a.z) + 0.006;
+    const sx = Math.sin(a.yaw) * 0.34;
+    const sz = Math.cos(a.yaw) * 0.34;
+    a.y = Math.max(roadGroundY(a.x, a.z), roadGroundY(a.x + sx, a.z + sz), roadGroundY(a.x - sx, a.z - sz)) + 0.008;
     a.want = a.v < 0.12 ? Clip.idle : Clip.walk;
     a.spd = a.v;
   }

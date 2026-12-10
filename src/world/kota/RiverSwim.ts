@@ -2,7 +2,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { Quality } from '../../core/Quality';
 import type { LevelContext } from '../Level';
-import { ICON_DOWN, ICON_UP } from '../minigames/beach/BeachDive';
+import { ICON_UP } from '../minigames/beach/BeachDive';
 import '../minigames/beach/beach.css';
 import { CITY, CITY_LAYOUT } from './CityData';
 import {
@@ -18,32 +18,43 @@ import { groundY } from './CityTerrain';
 
 const GLEN_SWIM_SPEED = 3.8;
 const SUPER_SWIM_SPEED = 4.9;
-const UNDER_SCALE = 0.85;
-const CURRENT_SPEED = 0.52; // gentle, fun downstream flow
-const VERT_SPEED = 2.3;
-const SINK = 0.32;
-const BLEND = 0.45;
+const CURRENT_SPEED = 0.45; // gentle, fun downstream flow
+const BLEND = 0.42;
 const FEET_OFFSET = 0.55;
-const MIN_SY = -0.62; // shallow clear river dive
-const CLIMB_TIME = 0.48;
+const WADE_OUT_TIME = 0.56;
+/** Half-submerged river depth: head, shoulders & stroking arms above water while torso & kicking legs sit genuinely underwater! */
+const SINK_IDLE = 0.72;
+const SINK_SWIM = 0.66;
 
 const smooth01 = (v: number): number => {
   const t = Math.min(1, Math.max(0, v));
   return t * t * (3 - 2 * t);
 };
 
+interface RippleSlot {
+  mesh: THREE.Mesh;
+  mat: THREE.MeshBasicMaterial;
+  t: number;
+  dur: number;
+  baseScale: number;
+  maxScale: number;
+  maxAlpha: number;
+}
+
 /**
- * Free-roaming river swimming for Glen & Superglen along the entire winding Sungai Botanica.
- * Reuses the exact `Player.setExternalPose` + `setExternalSwim` prone freestyle animation from Pantai & Zoo:
- *   - Walk or jump off any bank, bridge, or wooden swimming dock -> splash into the river & swim!
- *   - Gentle downstream current, arm-stroke spray, expanding ripples, shallow dive (`Shift` / `C` / touch `Selam`).
- *   - Kid-safe (never drowns): push toward either bank/dock OR press `Spasi` / `Naik` to hop effortlessly back onto dry land.
+ * Natural surface river swimming for Glen & Superglen along the entire winding Sungai Botanica:
+ *   - Pure surface swimming (no awkward shallow-river diving — ocean diving stays special at Pantai Botanica!).
+ *   - Genuine half-submerged posture: upright water-treading when still, sleek 52° head-up freestyle when moving,
+ *     with torso & kicking legs visibly submerged beneath the translucent turquoise river surface!
+ *   - Soft dark-teal underwater shadow disc beneath Glen + continuous pool of 6 expanding white swimming ripple rings
+ *     & arm-stroke / kicking-foot spray.
+ *   - Natural wading/walking exit onto any riverbank or wooden dock (zero weird frog-jump!).
  */
 export class RiverSwim {
   swimming = false;
   climbing = false;
   sx = 0;
-  sy = 0; // relative to local riverWaterY(sz)
+  sy = 0; // small buoyancy bob relative to riverWaterY(sz)
   sz = 0;
   yaw = 0;
 
@@ -51,102 +62,81 @@ export class RiverSwim {
   private vy = 0;
   private vz = 0;
   private swimK = 0;
-  private diveK = 0;
+  private moveK = 0; // 0 = upright treading water, 1 = forward half-submerged swimming
   private clock = 0;
   private bobT = 0;
   private armIdx = 0;
-  private bubbleT = 0;
+  private kickIdx = 0;
+  private rippleT = 0;
   private reenterT = 0;
   private snap = false;
-  private diveHeld = false;
-  private keyDive = false;
-  private tapT = 0;
-  private lastUnder = false;
   private hintT = 0;
-  private readonly climb = { t: 0, x0: 0, z0: 0, f0: 0, x1: 0, z1: 0, y1: 0, yaw0: 0, yaw1: 0 };
+  private readonly wade = { t: 0, x0: 0, z0: 0, f0: 0, x1: 0, z1: 0, y1: 0, yaw0: 0, yaw1: 0 };
 
   private readonly root: HTMLDivElement;
-  private readonly btn: HTMLButtonElement;
   private readonly hintEl: HTMLDivElement;
   private jumpOrig: { el: HTMLElement; html: string; bg: string } | null = null;
-  private readonly ring: THREE.Mesh;
-  private ringT = 9;
-  private ringY = 0;
+  private readonly ripples: RippleSlot[] = [];
+  private nextRipple = 0;
+  private readonly swimShadow: THREE.Mesh;
+  private readonly swimShadowMat: THREE.MeshBasicMaterial;
   private readonly probeRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 });
 
   constructor(
     private readonly ctx: LevelContext,
     private readonly isBusy: () => boolean,
   ) {
-    const rGeo = new THREE.RingGeometry(0.32, 0.5, 28);
+    // Pool of 6 reusable expanding concentric water ripple rings right on the river surface!
+    const rGeo = new THREE.RingGeometry(0.32, 0.44, 28);
     rGeo.rotateX(-Math.PI / 2);
-    const rMat = new THREE.MeshBasicMaterial({
-      color: 0xffffff,
+    for (let i = 0; i < 6; i++) {
+      const mat = new THREE.MeshBasicMaterial({
+        color: 0xf4feff,
+        transparent: true,
+        opacity: 0,
+        depthWrite: false,
+        side: THREE.DoubleSide,
+      });
+      const mesh = new THREE.Mesh(rGeo, mat);
+      mesh.visible = false;
+      mesh.renderOrder = 3;
+      ctx.root.add(mesh);
+      this.ripples.push({ mesh, mat, t: 9, dur: 1, baseScale: 0.4, maxScale: 2.0, maxAlpha: 0.65 });
+    }
+
+    // Soft translucent underwater shadow silhouette visible beneath Glen through the clear turquoise river!
+    const shGeo = new THREE.CircleGeometry(0.56, 20);
+    shGeo.rotateX(-Math.PI / 2);
+    this.swimShadowMat = new THREE.MeshBasicMaterial({
+      color: 0x073447,
       transparent: true,
-      opacity: 0,
+      opacity: 0.34,
       depthWrite: false,
-      side: THREE.DoubleSide,
     });
-    this.ring = new THREE.Mesh(rGeo, rMat);
-    this.ring.visible = false;
-    this.ring.renderOrder = 4;
-    ctx.root.add(this.ring);
+    this.swimShadow = new THREE.Mesh(shGeo, this.swimShadowMat);
+    this.swimShadow.visible = false;
+    this.swimShadow.renderOrder = 1; // renders UNDER the translucent river water surface (renderOrder=2)!
+    ctx.root.add(this.swimShadow);
 
     const root = document.createElement('div');
     root.className = Quality.isTouch ? 'sg-dive touch' : 'sg-dive';
-    root.innerHTML =
-      `<button type="button" class="sg-dive-btn" aria-label="Selam"><span class="tc-button-visual" style="background:#0ea5e9">${ICON_DOWN}</span></button>` +
-      '<div class="sg-dive-hint"></div>';
+    root.innerHTML = '<div class="sg-dive-hint"></div>';
     ctx.ui.appendChild(root);
     this.root = root;
-    this.btn = root.querySelector('.sg-dive-btn') as HTMLButtonElement;
     this.hintEl = root.querySelector('.sg-dive-hint') as HTMLDivElement;
-    this.hintEl.textContent = Quality.isTouch ? 'Berenang di Sungai — Tekan Naik di tepi' : 'Berenang • Shift: Selam • Spasi: Naik ke tepi';
-
-    const down = (e: Event): void => {
-      e.preventDefault();
-      e.stopPropagation();
-      this.diveHeld = true;
-      this.tapT = 0.65;
-      this.btn.classList.add('held');
-      try {
-        const pe = e as PointerEvent;
-        (pe.target as Element | null)?.setPointerCapture(pe.pointerId);
-      } catch {
-        /* capture optional */
-      }
-    };
-    const up = (e: Event): void => {
-      e.stopPropagation();
-      this.diveHeld = false;
-      this.btn.classList.remove('held');
-    };
-    this.btn.addEventListener('pointerdown', down);
-    this.btn.addEventListener('pointerup', up);
-    this.btn.addEventListener('pointercancel', up);
-    this.btn.addEventListener('lostpointercapture', up);
-    for (const ev of ['mousedown', 'touchstart', 'contextmenu'] as const) {
-      this.btn.addEventListener(ev, (e) => {
-        e.stopPropagation();
-        e.preventDefault();
-      });
-    }
-
-    const onKey = (e: KeyboardEvent): void => {
-      if (e.code === 'ShiftLeft' || e.code === 'ShiftRight' || e.code === 'KeyC') {
-        this.keyDive = e.type === 'keydown';
-      }
-    };
-    window.addEventListener('keydown', onKey);
-    window.addEventListener('keyup', onKey);
+    this.hintEl.textContent = Quality.isTouch ? 'Berenang di Sungai — Arahkan ke tepi untuk keluar' : 'Berenang di Sungai • Arahkan ke tepi untuk naik';
 
     ctx.onDispose(() => {
-      window.removeEventListener('keydown', onKey);
-      window.removeEventListener('keyup', onKey);
       this.restoreJumpBtn();
       this.root.remove();
       rGeo.dispose();
-      rMat.dispose();
+      for (const rp of this.ripples) {
+        ctx.root.remove(rp.mesh);
+        rp.mat.dispose();
+      }
+      ctx.root.remove(this.swimShadow);
+      shGeo.dispose();
+      this.swimShadowMat.dispose();
       if (this.swimming || this.climbing) ctx.player.clearExternalPose();
     });
   }
@@ -172,15 +162,25 @@ export class RiverSwim {
     this.jumpOrig = null;
   }
 
+  private spawnRipple(x: number, y: number, z: number, baseScale = 0.42, maxScale = 2.0, dur = 1.05, maxAlpha = 0.6): void {
+    const rp = this.ripples[this.nextRipple];
+    this.nextRipple = (this.nextRipple + 1) % this.ripples.length;
+    rp.mesh.position.set(x, y + 0.03, z);
+    rp.mesh.scale.set(baseScale, 1, baseScale);
+    rp.mesh.visible = true;
+    rp.t = 0;
+    rp.dur = dur;
+    rp.baseScale = baseScale;
+    rp.maxScale = maxScale;
+    rp.maxAlpha = maxAlpha;
+    rp.mat.opacity = maxAlpha;
+  }
+
   private showSplash(x: number, y: number, z: number, big = true): void {
-    this.ring.position.set(x, y + 0.04, z);
-    this.ringY = y + 0.04;
-    this.ring.scale.set(0.4, 1, 0.4);
-    this.ring.visible = true;
-    this.ringT = 0;
-    this.ctx.fx.sparkles.burst(x, y + 0.12, z, big ? 16 : 8, big ? 2.4 : 1.5, 0xe8fdff, {
-      life: 0.55,
-      up: big ? 2.5 : 1.6,
+    this.spawnRipple(x, y, z, 0.45, big ? 2.8 : 1.9, big ? 1.1 : 0.85, big ? 0.72 : 0.55);
+    this.ctx.fx.sparkles.burst(x, y + 0.1, z, big ? 16 : 8, big ? 2.2 : 1.3, 0xe8fdff, {
+      life: 0.5,
+      up: big ? 2.2 : 1.3,
       gravity: 5.5,
     });
   }
@@ -191,16 +191,16 @@ export class RiverSwim {
     this.climbing = false;
     this.sx = x;
     this.sz = z;
-    this.sy = Math.max(MIN_SY * 0.5, Math.min(0, pl.position.y - FEET_OFFSET - waterY));
-    this.vx = pl.velocity.x * 0.65;
-    this.vz = pl.velocity.z * 0.65;
-    this.vy = Math.max(-2.2, Math.min(0, pl.verticalVelocity * 0.25));
+    this.sy = 0;
+    this.vx = pl.velocity.x * 0.6;
+    this.vz = pl.velocity.z * 0.6;
+    this.vy = 0;
     this.yaw = pl.facing;
-    this.swimK = 0.15;
-    this.diveK = 0;
-    this.lastUnder = false;
+    this.swimK = 0.2;
+    this.moveK = Math.hypot(this.vx, this.vz) > 0.6 ? 0.6 : 0;
+    this.rippleT = 0.15;
     this.snap = true;
-    this.hintT = 5.5;
+    this.hintT = 5.0;
     this.root.classList.add('show');
     this.hintEl.classList.add('show');
     this.setJumpIcon(true);
@@ -208,33 +208,33 @@ export class RiverSwim {
     this.ctx.sfx.land(0.45);
   }
 
-  private startClimb(tx: number, tz: number, ty: number, targetYaw: number): void {
+  /** Smooth natural wading/walking out of the river onto the bank or dock (zero awkward frog-jump!). */
+  private startWadeOut(tx: number, tz: number, ty: number, targetYaw: number): void {
     const wy = riverWaterY(this.sz);
+    const sink = SINK_IDLE + (SINK_SWIM - SINK_IDLE) * this.moveK;
     this.swimming = false;
     this.climbing = true;
-    this.climb.t = 0;
-    this.climb.x0 = this.sx;
-    this.climb.z0 = this.sz;
-    this.climb.f0 = wy + this.sy - SINK * smooth01(this.swimK);
-    this.climb.x1 = tx;
-    this.climb.z1 = tz;
-    this.climb.y1 = ty;
-    this.climb.yaw0 = this.yaw;
-    this.climb.yaw1 = targetYaw;
+    this.wade.t = 0;
+    this.wade.x0 = this.sx;
+    this.wade.z0 = this.sz;
+    this.wade.f0 = wy + this.sy - sink * smooth01(this.swimK);
+    this.wade.x1 = tx;
+    this.wade.z1 = tz;
+    this.wade.y1 = ty;
+    this.wade.yaw0 = this.yaw;
+    this.wade.yaw1 = targetYaw;
     this.root.classList.remove('show');
     this.hintEl.classList.remove('show');
     this.setJumpIcon(false);
-    this.showSplash(this.sx, wy, this.sz, false);
-    this.ctx.sfx.jump(false);
+    this.spawnRipple(this.sx, wy, this.sz, 0.45, 1.8, 0.8, 0.5);
+    this.ctx.sfx.land(0.22);
   }
 
   private exitTo(x: number, y: number, z: number, yaw: number): void {
     this.swimming = false;
     this.climbing = false;
     this.reenterT = 0.65;
-    this.diveHeld = false;
-    this.keyDive = false;
-    this.tapT = 0;
+    this.swimShadow.visible = false;
     this.root.classList.remove('show');
     this.hintEl.classList.remove('show');
     this.setJumpIcon(false);
@@ -249,6 +249,7 @@ export class RiverSwim {
     this.swimming = false;
     this.climbing = false;
     this.reenterT = 0.6;
+    this.swimShadow.visible = false;
     this.root.classList.remove('show');
     this.hintEl.classList.remove('show');
     this.setJumpIcon(false);
@@ -267,7 +268,7 @@ export class RiverSwim {
     }
 
     if (this.climbing) {
-      this.stepClimb(dt);
+      this.stepWadeOut(dt);
       return;
     }
 
@@ -284,12 +285,14 @@ export class RiverSwim {
         for (const d of RIVER_DOCKS) {
           if (Math.abs(pos.x - d.x) <= d.length / 2 + 0.2 && Math.abs(pos.z - d.z) <= d.width / 2 + 0.2 && feetY >= d.deckY - 0.3) return;
         }
+        // Also don't trigger while standing solidly on top of a wooden sampan boat!
+        if (pl.grounded && feetY >= rv.waterY + 0.22) return;
         this.enter(pos.x, pos.z, rv.waterY);
       }
       return;
     }
 
-    // ---- Active swimming in Sungai Botanica ----
+    // ---- Active surface swimming in Sungai Botanica ----
     this.bobT += dt;
     if (this.hintT > 0) {
       this.hintT -= dt;
@@ -317,10 +320,7 @@ export class RiverSwim {
       }
     }
 
-    const goDown = ctl && (this.diveHeld || this.keyDive || this.tapT > 0);
-    const goUp = ctl && inp.isDown('jump') && !goDown;
-    const jumpPressed = ctl && inp.wasPressed('jump') && !goDown;
-    if (this.tapT > 0) this.tapT = Math.max(0, this.tapT - dt);
+    const jumpPressed = ctl && inp.wasPressed('jump');
 
     // Superglen can burst straight into flight from the water by pressing Fly!
     if (ctl && pl.mode === 'superglen' && pl.flight.enabled && inp.wasPressed('flight')) {
@@ -333,17 +333,17 @@ export class RiverSwim {
 
     this.swimK += Math.max(-dt / BLEND, Math.min(dt / BLEND, 1 - this.swimK));
     const k = smooth01(this.swimK);
-    const under = this.sy < -0.28;
     const baseSp = pl.mode === 'superglen' ? SUPER_SWIM_SPEED : GLEN_SWIM_SPEED;
-    const sp = baseSp * (under ? UNDER_SCALE : 1) * amt;
+    const sp = baseSp * amt;
 
     const rv = riverSample(this.sx, this.sz);
     // Gentle downstream drift along the winding river tangent!
     const targetVx = wx * sp + rv.flowX * CURRENT_SPEED;
     const targetVz = wz * sp + rv.flowZ * CURRENT_SPEED;
-    const kk = 1 - Math.exp(-dt * (amt > 0 ? 5.2 : 2.8));
+    const kk = 1 - Math.exp(-dt * (amt > 0 ? 5.2 : 3.0));
     this.vx += (targetVx - this.vx) * kk;
     this.vz += (targetVz - this.vz) * kk;
+
     // Collide horizontally with solid bridge piers & kinematic boat hulls while swimming (3 shoulder rays so Glen never clips corners!)
     const stepX = this.vx * dt;
     const stepZ = this.vz * dt;
@@ -354,7 +354,7 @@ export class RiverSwim {
       const px = -uz;
       const pz = ux;
       const r = this.probeRay;
-      r.origin.y = rv.waterY + this.sy + 0.14;
+      r.origin.y = rv.waterY + 0.14;
       r.dir.x = ux;
       r.dir.y = 0;
       r.dir.z = uz;
@@ -386,22 +386,8 @@ export class RiverSwim {
       if (this.vz > 0) this.vz = 0;
     }
 
-    // Vertical buoyancy & shallow dive.
-    let vyT = 0;
-    if (goDown) vyT = -VERT_SPEED;
-    else if (goUp) vyT = VERT_SPEED;
-    else if (this.sy < -0.04) vyT = 0.85;
-    this.vy += (vyT - this.vy) * (1 - Math.exp(-dt * (goDown || goUp ? 6 : 2.5)));
-    this.sy += this.vy * dt;
-    const surf = Math.sin(this.bobT * 2.2) * 0.018;
-    if (this.sy > surf) {
-      this.sy = surf;
-      if (this.vy > 0) this.vy = 0;
-    }
-    if (this.sy < MIN_SY) {
-      this.sy = MIN_SY;
-      if (this.vy < 0) this.vy = 0;
-    }
+    // Gentle organic water buoyancy bobbing (pure surface swimming, no diving).
+    this.sy = Math.sin(this.bobT * 2.5) * 0.028;
 
     // Re-sample river geometry at updated position.
     const rv2 = riverSample(this.sx, this.sz);
@@ -412,8 +398,8 @@ export class RiverSwim {
     const bnx = bankSide * invCos;
     const bnz = -bankSide * slope * invCos;
 
-    // 1) Easy exit onto a wooden swimming dock when near it and pushing toward it or pressing Jump!
-    if (this.sy > -0.26 && (amt > 0 || goUp)) {
+    // 1) Easy natural walk-out onto a wooden swimming dock when near it!
+    if (amt > 0 || jumpPressed) {
       for (const d of RIVER_DOCKS) {
         const ddx = d.x - this.sx;
         const ddz = d.z - this.sz;
@@ -421,17 +407,17 @@ export class RiverSwim {
         if (dist < 4.2) {
           const pushToward = (wx * ddx + wz * ddz) / (dist || 1);
           if (pushToward > 0.32 || jumpPressed) {
-            this.startClimb(d.x, d.z, d.deckY, Math.atan2(ddx, ddz));
+            this.startWadeOut(d.x, d.z, d.deckY, Math.atan2(ddx, ddz));
             return;
           }
         }
       }
     }
 
-    // 2) Easy & SAFE exit onto EITHER riverbank! Validates landing clearance against buildings, podiums, and Rapier colliders so Glen is NEVER flung!
+    // 2) Natural walk-out onto EITHER riverbank! Validates clearance against buildings, podiums, and Rapier colliders!
     const nearBank = rv2.dist > rv2.halfW - 1.15;
     const pushOut = wx * bnx + wz * bnz;
-    if (this.sy > -0.26 && ((nearBank && pushOut > 0.24) || (jumpPressed && rv2.dist > rv2.halfW - 2.8))) {
+    if ((nearBank && pushOut > 0.24) || (jumpPressed && rv2.dist > rv2.halfW - 2.8)) {
       const cx = riverCenterX(this.sz);
       const dists = [rv2.halfW + 1.85, rv2.halfW + 2.55, rv2.halfW + 3.25];
       const slides = [0, 1.8, -1.8];
@@ -444,21 +430,14 @@ export class RiverSwim {
           if (inRiverChannel(tx, tz, 0.25)) continue;
           const ty = groundY(tx, tz);
           if (this.isClimbSpotClear(tx, tz, ty)) {
-            this.startClimb(tx, tz, ty, Math.atan2(bnx, bnz));
+            this.startWadeOut(tx, tz, ty, Math.atan2(bnx, bnz));
             return;
           }
         }
       }
     }
 
-    // 3) Mid-river Jump press: cheerful upward splash-hop toward nearest bank or forward!
-    if (jumpPressed && this.sy > -0.2) {
-      this.vy = 1.6;
-      this.showSplash(this.sx, rv2.waterY, this.sz, false);
-      this.ctx.sfx.land(0.25);
-    }
-
-    // Soft containment inside river channel walls (prevents clipping underwater into steep banks).
+    // Soft containment inside river channel walls.
     const maxLat = rv2.halfW - 0.35;
     if (rv2.dist > maxLat) {
       const excess = rv2.dist - maxLat;
@@ -468,60 +447,90 @@ export class RiverSwim {
 
     // Smooth yaw facing swim velocity.
     const hs = Math.hypot(this.vx, this.vz);
-    if (hs > 0.45) {
+    if (hs > 0.5) {
       const want = Math.atan2(this.vx, this.vz);
       let d = want - this.yaw;
       d = Math.atan2(Math.sin(d), Math.cos(d));
-      this.yaw += d * (1 - Math.exp(-dt * 9));
+      this.yaw += d * (1 - Math.exp(-dt * 8.5));
     }
 
-    const diveT = this.sy < -0.28 && (this.vy < -0.35 || hs < 0.5) ? 1 : 0;
-    this.diveK += (diveT - this.diveK) * (1 - Math.exp(-dt * 6));
-    this.clock += dt * (0.35 + 0.78 * Math.min(1, hs / baseSp)) * (under ? 0.8 : 1.05);
-    const roll = Math.sin(this.clock * Math.PI * 2 + 0.6) * 0.18;
+    // Smoothly blend between upright water-treading (moveK=0) and natural half-submerged head-up freestyle (moveK=1)!
+    const wantMove = amt > 0.1 && hs > 0.55 ? 1 : 0;
+    this.moveK += (wantMove - this.moveK) * (1 - Math.exp(-dt * 5.5));
+    const mk = smooth01(this.moveK);
+
+    // Drive lively freestyle arm strokes & flutter kicks when swimming, gentle treading cadence when idle.
+    this.clock += dt * (0.45 + 0.95 * Math.min(1, hs / baseSp));
+    const roll = Math.sin(this.clock * Math.PI * 2 + 0.6) * (0.06 + 0.16 * mk);
+
+    // Pitch: Player.ts computes extPitch = extSwim * (1.42 + 0.42 * extDive).
+    // Passing diveParam = -2.4 (idle upright treading -> ~23 deg) to -0.95 (forward half-submerged swim -> ~58 deg) keeps Glen genuinely half-submerged!
+    const diveParam = -2.4 + (-0.95 - -2.4) * mk;
+    const sink = SINK_IDLE + (SINK_SWIM - SINK_IDLE) * mk;
 
     const wy = riverWaterY(this.sz);
-    pl.setExternalPose(this.sx, wy + this.sy - SINK * k, this.sz, this.yaw, hs, true, this.vy, 0, this.snap, false, 0);
-    pl.setExternalSwim(k, this.diveK, this.clock, roll);
+    pl.setExternalPose(this.sx, wy + this.sy - sink * k, this.sz, this.yaw, hs, true, this.vy, 0, this.snap, false, 0);
+    pl.setExternalSwim(k, diveParam, this.clock, roll);
     this.snap = false;
 
-    // Arm-stroke spray & underwater bubbles.
+    // Position soft dark-teal underwater shadow right beneath Glen under the translucent river surface!
+    this.swimShadow.visible = true;
+    this.swimShadow.position.set(this.sx, wy - 0.16, this.sz);
+    this.swimShadow.rotation.y = this.yaw;
+    this.swimShadow.scale.set(0.85 + 0.1 * mk, 1, 0.95 + 0.55 * mk);
+    this.swimShadowMat.opacity = 0.34 * k;
+
+    // Continuous concentric water ripple rings reacting to swimming movement & idle water-treading!
+    this.rippleT -= dt;
+    if (this.rippleT <= 0) {
+      const isMoving = mk > 0.35;
+      this.rippleT = isMoving ? 0.28 : 0.78;
+      const fxDir = Math.sin(this.yaw);
+      const fzDir = Math.cos(this.yaw);
+      // Spawn ripple around Glen's chest/shoulders (plus trailing behind his kicking feet when moving!)
+      this.spawnRipple(
+        this.sx + fxDir * (isMoving ? 0.22 : 0),
+        wy,
+        this.sz + fzDir * (isMoving ? 0.22 : 0),
+        isMoving ? 0.36 : 0.42,
+        isMoving ? 2.15 : 1.55,
+        isMoving ? 0.95 : 1.25,
+        isMoving ? 0.62 : 0.42,
+      );
+    }
+
+    // Crisp white water spray from alternating arm strokes & trailing kicking feet!
     const fx = ctx.fx.sparkles;
-    if (!under && k > 0.6) {
-      const idx = Math.floor(this.clock * 2);
-      if (idx !== this.armIdx) {
-        this.armIdx = idx;
-        if (hs > 0.45) {
-          const side = idx % 2 === 0 ? -0.28 : 0.28;
-          fx.burst(
-            this.sx + Math.sin(this.yaw) * 0.7 + Math.cos(this.yaw) * side,
-            wy + 0.08,
-            this.sz + Math.cos(this.yaw) * 0.7 - Math.sin(this.yaw) * side,
-            4,
-            1.1,
-            0xf2feff,
-            { life: 0.4, up: 1.4, gravity: 4 },
-          );
-        }
+    if (k > 0.55 && mk > 0.25) {
+      const fxDir = Math.sin(this.yaw);
+      const fzDir = Math.cos(this.yaw);
+      const aIdx = Math.floor(this.clock * 2);
+      if (aIdx !== this.armIdx) {
+        this.armIdx = aIdx;
+        const side = aIdx % 2 === 0 ? -0.32 : 0.32;
+        fx.burst(
+          this.sx + fxDir * 0.52 + fzDir * side,
+          wy + 0.06,
+          this.sz + fzDir * 0.52 - fxDir * side,
+          6,
+          1.25,
+          0xf2feff,
+          { life: 0.42, up: 1.5, gravity: 4.5 },
+        );
       }
-    }
-    this.bubbleT -= dt;
-    if (under && this.bubbleT <= 0) {
-      this.bubbleT = 0.26 + Math.random() * 0.2;
-      fx.burst(this.sx + Math.sin(this.yaw) * 0.45, wy + this.sy + 0.35, this.sz + Math.cos(this.yaw) * 0.45, 2, 0.36, 0xc5f6fa, {
-        life: 0.85,
-        up: 1.4,
-        gravity: -1.8,
-      });
-    }
-    if (under !== this.lastUnder) {
-      this.lastUnder = under;
-      fx.burst(this.sx, wy + 0.1, this.sz, under ? 12 : 16, under ? 1.8 : 2.4, 0xe8fdff, {
-        life: 0.5,
-        up: under ? 1.6 : 2.2,
-        gravity: 5,
-      });
-      if (!under) ctx.sfx.land(0.3);
+      const kIdx = Math.floor(this.clock * 4);
+      if (kIdx !== this.kickIdx) {
+        this.kickIdx = kIdx;
+        fx.burst(
+          this.sx - fxDir * 0.62,
+          wy + 0.04,
+          this.sz - fzDir * 0.62,
+          3,
+          0.95,
+          0xe8fdff,
+          { life: 0.34, up: 0.9, gravity: 4.2 },
+        );
+      }
     }
   }
 
@@ -536,7 +545,6 @@ export class RiverSwim {
     const world = this.ctx.physics.world;
     const plCol = this.ctx.player.collider;
     const r = this.probeRay;
-    // Verify no solid roof/podium sits right above target groundY
     r.origin.x = tx;
     r.origin.y = ty + 2.4;
     r.origin.z = tz;
@@ -548,7 +556,6 @@ export class RiverSwim {
       const hitY = ty + 2.4 - downHit.timeOfImpact;
       if (hitY > ty + 0.55) return false;
     }
-    // Check 4 cardinal directions at waist & chest height so Glen's capsule never overlaps a wall/pier/fence
     const dirs: readonly [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
     for (const hOff of [0.55, 1.05]) {
       r.origin.y = ty + hOff;
@@ -565,35 +572,55 @@ export class RiverSwim {
     return true;
   }
 
-  private stepClimb(dt: number): void {
-    const c = this.climb;
+  /** Smooth natural wade-out walk from the river edge straight onto dry ground (no weird jumping!). */
+  private stepWadeOut(dt: number): void {
+    const c = this.wade;
     c.t += dt;
-    const u = Math.min(1, c.t / CLIMB_TIME);
+    const u = Math.min(1, c.t / WADE_OUT_TIME);
     const e = u * u * (3 - 2 * u);
-    this.swimK = Math.max(0, this.swimK - dt / BLEND);
+    // Stand upright immediately during the first 45% so Glen smoothly transitions from wading to normal walking!
+    this.swimK = Math.max(0, 1 - u / 0.45);
     const k = smooth01(this.swimK);
     this.sx = c.x0 + (c.x1 - c.x0) * e;
     this.sz = c.z0 + (c.z1 - c.z0) * e;
-    const feet = c.f0 + (c.y1 - c.f0) * e + Math.sin(Math.PI * e) * 0.65;
+    // Follow real ground elevation smoothly up the sloping riverbank (ZERO jump arc!)
+    const linY = c.f0 + (c.y1 - c.f0) * e;
+    const feet = Math.max(linY, groundY(this.sx, this.sz));
     let d = c.yaw1 - c.yaw0;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     this.yaw = c.yaw0 + d * e;
-    this.diveK += (0 - this.diveK) * (1 - Math.exp(-dt * 6));
-    this.clock += dt * 0.5;
-    this.ctx.player.setExternalPose(this.sx, feet, this.sz, this.yaw, 1.2 * (1 - e), u < 0.92, 0, 0, false, false, 0);
-    this.ctx.player.setExternalSwim(k, this.diveK, this.clock, 0);
+    this.clock += dt * 0.4;
+
+    // Fade underwater shadow out smoothly as Glen walks onto dry land
+    if (u < 0.55) {
+      const wy = riverWaterY(this.sz);
+      this.swimShadow.visible = true;
+      this.swimShadow.position.set(this.sx, wy - 0.16, this.sz);
+      this.swimShadowMat.opacity = 0.34 * (1 - u / 0.55);
+    } else {
+      this.swimShadow.visible = false;
+    }
+
+    // Play normal walking animation (`airborne = false`, `speed = 2.6`) as Glen wades out naturally!
+    this.ctx.player.setExternalPose(this.sx, feet, this.sz, this.yaw, 2.6, false, 0, 0, false, false, 0);
+    this.ctx.player.setExternalSwim(k, -2.2, this.clock, 0);
     if (u >= 1) this.exitTo(c.x1, c.y1, c.z1, c.yaw1);
   }
 
   update(dt: number): void {
-    if (this.ringT <= 1) {
-      this.ringT += dt / 0.85;
-      const u = Math.min(1, this.ringT);
-      const sc = 0.4 + u * 2.4;
-      this.ring.position.y = this.ringY;
-      this.ring.scale.set(sc, 1, sc);
-      (this.ring.material as THREE.MeshBasicMaterial).opacity = 0.72 * (1 - u);
-      if (u >= 1) this.ring.visible = false;
+    for (let i = 0; i < this.ripples.length; i++) {
+      const rp = this.ripples[i];
+      if (!rp.mesh.visible) continue;
+      rp.t += dt / rp.dur;
+      if (rp.t >= 1) {
+        rp.mesh.visible = false;
+        continue;
+      }
+      const u = rp.t;
+      const easeOut = 1 - (1 - u) * (1 - u);
+      const sc = rp.baseScale + (rp.maxScale - rp.baseScale) * easeOut;
+      rp.mesh.scale.set(sc, 1, sc);
+      rp.mat.opacity = rp.maxAlpha * (1 - u) * (1 - u);
     }
   }
 }
