@@ -344,22 +344,32 @@ export class RiverSwim {
     const kk = 1 - Math.exp(-dt * (amt > 0 ? 5.2 : 2.8));
     this.vx += (targetVx - this.vx) * kk;
     this.vz += (targetVz - this.vz) * kk;
-    // Collide horizontally with solid bridge piers / concrete walls while swimming so Glen never swims through piers!
+    // Collide horizontally with solid bridge piers & kinematic boat hulls while swimming (3 shoulder rays so Glen never clips corners!)
     const stepX = this.vx * dt;
     const stepZ = this.vz * dt;
     const stepLen = Math.hypot(stepX, stepZ);
     if (stepLen > 1e-4) {
+      const ux = stepX / stepLen;
+      const uz = stepZ / stepLen;
+      const px = -uz;
+      const pz = ux;
       const r = this.probeRay;
-      r.origin.x = this.sx;
-      r.origin.y = rv.waterY + this.sy + 0.15;
-      r.origin.z = this.sz;
-      r.dir.x = stepX / stepLen;
+      r.origin.y = rv.waterY + this.sy + 0.14;
+      r.dir.x = ux;
       r.dir.y = 0;
-      r.dir.z = stepZ / stepLen;
-      const hit = ctx.physics.world.castRay(r, stepLen + 0.55, true, undefined, undefined, pl.collider);
-      if (hit !== null) {
-        this.vx *= -0.15;
-        this.vz *= -0.15;
+      r.dir.z = uz;
+      let blocked = false;
+      for (const side of [0, -0.32, 0.32]) {
+        r.origin.x = this.sx + px * side;
+        r.origin.z = this.sz + pz * side;
+        if (ctx.physics.world.castRay(r, stepLen + 0.58, true, undefined, undefined, pl.collider) !== null) {
+          blocked = true;
+          break;
+        }
+      }
+      if (blocked) {
+        this.vx *= -0.2;
+        this.vz *= -0.2;
       } else {
         this.sx += stepX;
         this.sz += stepZ;

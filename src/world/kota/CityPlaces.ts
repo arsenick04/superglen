@@ -425,10 +425,10 @@ export function generatePlaces(L: CityLayout, k: PlacesKit): CityPlaces {
     const bank = bigOf('bank');
     const hosp = bigOf('hospital');
     const fb = frontOf(bank, 4.5);
-    const fh = frontOf(hosp, 4.5);
     void fb;
     person('pos', 'Pak Pos', { x: 88, z: 2 }, 0x1e9e92, 0x333333, 'surat'); // Pasar; the hospital is about 90 m away
-    person('ani', 'Dokter Ani', { x: fh.x - 4, z: fh.z }, 0xffffff, 0x3a2a22, 'bola');
+    // Dry Rumah Sakit courtyard beside the hospital building (100% clear of Flyover Metropolitan & Sungai Botanica!)
+    person('ani', 'Dokter Ani', { x: hosp.x + hosp.w / 2 + 2.6, z: hosp.z + 1.5 }, 0xffffff, 0x3a2a22, 'bola');
     missions.push({ id: 'surat', giver: 'pos', icon: 'letter', kind: 'deliver', items: [], deliverTo: 'ani', returns: false, offer: 'Tolong antar surat ke dokter.', remind: 'Surat untuk Dokter Ani.', done: 'Suratnya sampai! Terima kasih!', reward: 8 });
     const ct = towerOf('coin');
     const ball = findFree(ct.x - 10, ct.z + 6, 1.2, 8);
@@ -492,13 +492,11 @@ export function generatePlaces(L: CityLayout, k: PlacesKit): CityPlaces {
     addSign(`p${qx}_${qz}`, c);
   }
 
-  // ---- Healing: a food stall on the Pasar plaza (next to the kiosks, off the rat streets) and the doctor at the hospital door ----
+  // ---- Healing: a food stall on the Pasar plaza (next to the kiosks, off the rat streets) and the doctor at the dry hospital courtyard ----
   const stallAt = findFree(pc.x + 6, pc.z + 10, 2.2, 14);
   const stall = { x: stallAt.x, z: stallAt.z, yaw: r2(Math.atan2(pc.x - stallAt.x, pc.z - stallAt.z)) };
-  const hf = frontOf(hosp, 4.2);
-  const [hfx, hfz] = FACE[hosp.face];
-  const docAt = findFree(hf.x - hfz * 2.6, hf.z + hfx * 2.6, 1.0, 6);
-  const doctor = { x: docAt.x, z: docAt.z, yaw: r2(Math.atan2(hfx, hfz)) };
+  const docAt = findFree(hosp.x + hosp.w / 2 + 2.6, hosp.z - 2.2, 1.0, 6);
+  const doctor = { x: docAt.x, z: docAt.z, yaw: r2(-Math.PI / 2) };
 
   // ---- Toko Mainan: the plaza ruko nearest to (4, north row) becomes the toy shop; the keeper stands in front of its door ----
   const shopB = L.buildings.filter((b) => b.district === 'alun' && b.kind === 'ruko' && b.face === 0 && b.z < 0).sort((a, b) => Math.abs(a.x - 4.2) - Math.abs(b.x - 4.2))[0] ?? L.buildings[0];
