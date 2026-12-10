@@ -17,9 +17,9 @@ export const PeopleConfig = {
   showRadius: 90,
   faceRadius: 9,
   /** A mission item is taken inside this horizontal radius and from `below` under to `above` over the player's feet (m). */
-  takeRadius: 1.3,
+  takeRadius: 1.65,
   below: 2.0,
-  above: 0.7,
+  above: 1.65,
   /** Arrival radius of the bike race target (m). */
   rideRadius: 3.2,
   /** The Ya / Tidak choice ignores input for this long after it opens (s). */

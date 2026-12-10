@@ -381,8 +381,8 @@ export function generatePlaces(L: CityLayout, k: PlacesKit): CityPlaces {
       const [ci, cj] = cellOf(b.x, b.z);
       return ci === 1 && cj === 0;
     }).sort((a, b) => a.z - b.z || a.x - b.x);
-    const front = kiosks.map((b) => findFree(frontOf(b, 2.9).x, frontOf(b, 2.9).z, 0.9, 3));
-    const items = spots(5, front).map((p) => ({ x: p.x, y: r2(groundY(p.x, p.z) + 0.8), z: p.z }));
+    const front = kiosks.map((b) => findFree(frontOf(b, 3.35).x, frontOf(b, 3.35).z, 1.1, 4));
+    const items = spots(5, front).map((p) => ({ x: p.x, y: r2(groundY(p.x, p.z) + 0.58), z: p.z }));
     person('joko', 'Pak Joko', { x: home.x - 4, z: home.z + 4 }, 0xf0a020, 0x222222, 'apel');
     missions.push({ id: 'apel', giver: 'joko', icon: 'apple', kind: 'collect', items, returns: true, offer: 'Aku mau 5 apel dari pasar.', remind: 'Ambil apel di pasar, ya.', done: 'Apel segar! Terima kasih!', reward: 8 });
   }
