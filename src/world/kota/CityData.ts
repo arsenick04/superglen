@@ -1117,7 +1117,22 @@ export function generateCity(seed: number = CITY.seed): CityLayout {
   // Drop props that ended up inside a building, a road, a river channel, a bridge deck, or a hill slope.
   const inBuilding = (x: number, z: number, m: number): boolean =>
     g.L.buildings.some((b) => rectDist([b.x - b.w / 2, b.x + b.w / 2, b.z - b.d / 2, b.z + b.d / 2], x, z) < m || b.pieces.some((p) => rectDist([p.x - p.w / 2, p.x + p.w / 2, p.z - p.d / 2, p.z + p.d / 2], x, z) < m) || (b.tower !== undefined && Math.abs(x - b.x) < 6.8 && Math.abs(z - b.z) < 6.8));
-  const onRoad = (x: number, z: number): boolean => g.L.roads.some((r) => x > r.x0 + 1.2 && x < r.x1 - 1.2 && z > r.z0 + 1.2 && z < r.z1 - 1.2 && (r.x1 - r.x0 > r.z1 - r.z0 ? Math.abs(z - (r.z0 + r.z1) / 2) < (r.main ? CITY.main.road : CITY.local.road) + 0.2 : Math.abs(x - (r.x0 + r.x1) / 2) < (r.main ? CITY.main.road : CITY.local.road) + 0.2));
+  const joinExt = CITY.main.half - CITY.main.road;
+  const nearMainEdge = (v: number): boolean =>
+    Math.abs(Math.abs(v) - (50 - CITY.main.half)) < 1.2 || Math.abs(Math.abs(v) - (50 + CITY.main.half)) < 1.2;
+  const onRoad = (x: number, z: number): boolean =>
+    g.L.roads.some((r) => {
+      const alongX = r.x1 - r.x0 > r.z1 - r.z0;
+      const roadHalf = (r.main ? CITY.main.road : CITY.local.road) + 0.55;
+      if (alongX) {
+        const rx0 = !r.main && nearMainEdge(r.x0) ? r.x0 - joinExt - 0.6 : r.x0 - 0.4;
+        const rx1 = !r.main && nearMainEdge(r.x1) ? r.x1 + joinExt + 0.6 : r.x1 + 0.4;
+        return x >= rx0 && x <= rx1 && Math.abs(z - (r.z0 + r.z1) / 2) < roadHalf;
+      }
+      const rz0 = !r.main && nearMainEdge(r.z0) ? r.z0 - joinExt - 0.6 : r.z0 - 0.4;
+      const rz1 = !r.main && nearMainEdge(r.z1) ? r.z1 + joinExt + 0.6 : r.z1 + 0.4;
+      return z >= rz0 && z <= rz1 && Math.abs(x - (r.x0 + r.x1) / 2) < roadHalf;
+    });
   const inPond = (x: number, z: number): boolean => g.L.ponds.some((p) => Math.abs(x - p.x) < p.r + 1.5 && Math.abs(z - p.z) < p.r + 1.5);
   const inRiverOrBridge = (x: number, z: number): boolean =>
     inRiverChannel(x, z, 2.0) || onRiverBridge(x, z, 1.4) || inUnderpass(x, z, 2.0) || inWorshipSite(x, z, 1.4) || inSawahZone(x, z, 1.2);
@@ -1126,8 +1141,8 @@ export function generateCity(seed: number = CITY.seed): CityLayout {
   const onOldPath = (x: number, z: number): boolean => Math.abs(x - OLD_PATH_X) < 3 && z > -62 && z < -42;
   g.L.trees = g.L.trees.filter((t) => !onOldPath(t.x, t.z) && !inBuilding(t.x, t.z, 1.2) && !onRoad(t.x, t.z) && !inPond(t.x, t.z) && !inRiverOrBridge(t.x, t.z) && (t.base > 0 || !onHillSlope(t.x, t.z) || !t.solid));
   g.L.lamps = g.L.lamps.filter((l) => !inBuilding(l.x, l.z, 0.8) && !onRoad(l.x, l.z) && !inPond(l.x, l.z) && !inRiverOrBridge(l.x, l.z));
-  g.L.benches = g.L.benches.filter((b) => !inBuilding(b.x, b.z, 1.5) && !inPond(b.x, b.z) && !inRiverOrBridge(b.x, b.z));
-  g.L.banners = g.L.banners.filter((bn) => !inRiverChannel(bn.x, bn.z, 1.8));
+  g.L.benches = g.L.benches.filter((b) => !inBuilding(b.x, b.z, 1.5) && !onRoad(b.x, b.z) && !inPond(b.x, b.z) && !inRiverOrBridge(b.x, b.z));
+  g.L.banners = g.L.banners.filter((bn) => !onRoad(bn.x, bn.z) && !inRiverChannel(bn.x, bn.z, 1.8));
   // Ground every tree on the undulating terrain (and on Bukit Lab's slope where higher); hill-slope trees stay soft.
   for (const t of g.L.trees) {
     let onHill = t.base > 0;
