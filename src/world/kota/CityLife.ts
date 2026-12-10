@@ -673,14 +673,15 @@ export class CityLife {
   /** World position and yaw of a lane agent. */
   private lanePlace(a: Agent): void {
     const l = a.lane as Lane;
+    const rev = (a.kind === 3 && a.mode < 0) || (a.kind < 3 && !l.main && a.mode < 0);
     if (l.ax === 'x') {
       a.x = a.s;
       a.z = l.c + (a.kind === 3 ? a.jit : 0);
-      a.yaw = l.dir > 0 === (a.kind !== 3 || a.mode > 0) ? Math.PI / 2 : -Math.PI / 2;
+      a.yaw = (l.dir > 0) !== rev ? Math.PI / 2 : -Math.PI / 2;
     } else {
       a.x = l.c + (a.kind === 3 ? a.jit : 0);
       a.z = a.s;
-      a.yaw = l.dir > 0 === (a.kind !== 3 || a.mode > 0) ? 0 : Math.PI;
+      a.yaw = (l.dir > 0) !== rev ? 0 : Math.PI;
     }
   }
 
@@ -919,9 +920,9 @@ export class CityLife {
       const s = Math.sin(a.yaw);
       const o = idx * 16;
       const m = this.meshes[k].instanceMatrix.array as Float32Array;
-      // Smoothly shrink/vanish vehicles at the outer ends of roads so they exit cleanly into the distance instead of popping.
+      // Smoothly shrink/vanish vehicles ONLY at the outer island perimeter ends of main avenues (never at inner-city local street junctions!).
       let edgeFade = 1;
-      if (a.kind < 3 && a.lane) {
+      if (a.kind < 3 && a.lane && a.lane.main) {
         const dEnd = Math.min(a.s - a.lane.a0, a.lane.a1 - a.s);
         if (dEnd < 6) edgeFade = Math.max(0.01, dEnd / 6);
       }
@@ -998,12 +999,13 @@ export class CityLife {
   /** Vehicle: cruise along the lane, brake for the vehicle ahead and for Glen standing (or crossing) in the lane. Never moves into Glen. */
   private vehicle(a: Agent, dt: number, px: number, pz: number, onGround: boolean): void {
     const l = a.lane as Lane;
+    const vDir = !l.main && a.mode < 0 ? -l.dir : l.dir;
     let target = a.cruise;
     // Glen in front of me?
     if (onGround) {
       const along = l.ax === 'x' ? px : pz;
       const across = l.ax === 'x' ? pz : px;
-      const ahead = (along - a.s) * l.dir;
+      const ahead = (along - a.s) * vDir;
       const side = Math.abs(across - l.c);
       const stop = LifeConfig.carStopGap + Math.max(0, a.half - 1.75);
       if (!a.carrying && ahead > -1.5 && ahead < LifeConfig.brakeDist + stop && side < LifeConfig.laneHalf) {
@@ -1014,7 +1016,7 @@ export class CityLife {
     }
     // Traffic lights: brake for a red (or a yellow that can still be stopped for) before the stop line, never after passing it.
     for (const st of l.stops) {
-      const d = (st.pos - l.dir * (CITY.main.road + LifeConfig.lights.stopLine) - a.s) * l.dir - a.half;
+      const d = (st.pos - vDir * (CITY.main.road + LifeConfig.lights.stopLine) - a.s) * vDir - a.half;
       if (d < -0.3 || d > 70) continue;
       const state = this.signal(st.ix, l.ax);
       if (state === 0) continue;
@@ -1025,10 +1027,10 @@ export class CityLife {
     }
     const bt = this.battle;
     if (bt && (a.x - bt.x) * (a.x - bt.x) + (a.z - bt.z) * (a.z - bt.z) < bt.stopR * bt.stopR) target = 0;
-    if (a.leader >= 0) {
+    if (a.leader >= 0 && l.main) {
       const o = this.agents[a.leader];
       // Only follow a leader actually ahead on the same stretch (never wrap-brake against a frozen car at the opposite end of the island!).
-      const gap = (o.s - a.s) * l.dir;
+      const gap = (o.s - a.s) * vDir;
       if (gap > 0) {
         const follow = LifeConfig.followGap + Math.max(0, a.half + o.half - 3.5);
         if (gap < follow + 6) target = Math.min(target, o.v + Math.max(0, gap - follow) * 0.8);
@@ -1037,10 +1039,18 @@ export class CityLife {
     }
     const acc = target > a.v ? 3.5 : 9;
     a.v += Math.max(-acc * dt, Math.min(acc * dt, target - a.v));
-    a.s += l.dir * a.v * dt;
+    a.s += vDir * a.v * dt;
     a.roll += a.v * dt;
-    if (l.dir > 0 && a.s > l.a1) a.s = l.a0;
-    else if (l.dir < 0 && a.s < l.a0) a.s = l.a1;
+    if (l.main) {
+      if (l.dir > 0 && a.s > l.a1) a.s = l.a0;
+      else if (l.dir < 0 && a.s < l.a0) a.s = l.a1;
+    } else if (vDir > 0 && a.s >= l.a1) {
+      a.s = l.a1;
+      a.mode = a.mode < 0 ? 1 : -1;
+    } else if (vDir < 0 && a.s <= l.a0) {
+      a.s = l.a0;
+      a.mode = a.mode < 0 ? 1 : -1;
+    }
     this.lanePlace(a);
     // Match rendered DrapedLayer road & crossing surface height (~+0.08..0.095 m above raw terrain) so bicycle & car tires sit cleanly ON TOP of the road!
     a.y = roadGroundY(a.x, a.z) + (a.kind === 2 ? 0.095 : 0.08);

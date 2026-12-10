@@ -1,12 +1,14 @@
+import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import { Quality } from '../../core/Quality';
 import type { LevelContext } from '../Level';
 import { ICON_DOWN, ICON_UP } from '../minigames/beach/BeachDive';
 import '../minigames/beach/beach.css';
-import { CITY } from './CityData';
+import { CITY, CITY_LAYOUT } from './CityData';
 import {
   RIVER_DOCKS,
   bridgeDeckY,
+  inRiverChannel,
   riverCenterX,
   riverSample,
   riverSlopeDXDZ,
@@ -70,6 +72,7 @@ export class RiverSwim {
   private readonly ring: THREE.Mesh;
   private ringT = 9;
   private ringY = 0;
+  private readonly probeRay = new RAPIER.Ray({ x: 0, y: 0, z: 0 }, { x: 1, y: 0, z: 0 });
 
   constructor(
     private readonly ctx: LevelContext,
@@ -341,8 +344,27 @@ export class RiverSwim {
     const kk = 1 - Math.exp(-dt * (amt > 0 ? 5.2 : 2.8));
     this.vx += (targetVx - this.vx) * kk;
     this.vz += (targetVz - this.vz) * kk;
-    this.sx += this.vx * dt;
-    this.sz += this.vz * dt;
+    // Collide horizontally with solid bridge piers / concrete walls while swimming so Glen never swims through piers!
+    const stepX = this.vx * dt;
+    const stepZ = this.vz * dt;
+    const stepLen = Math.hypot(stepX, stepZ);
+    if (stepLen > 1e-4) {
+      const r = this.probeRay;
+      r.origin.x = this.sx;
+      r.origin.y = rv.waterY + this.sy + 0.15;
+      r.origin.z = this.sz;
+      r.dir.x = stepX / stepLen;
+      r.dir.y = 0;
+      r.dir.z = stepZ / stepLen;
+      const hit = ctx.physics.world.castRay(r, stepLen + 0.55, true, undefined, undefined, pl.collider);
+      if (hit !== null) {
+        this.vx *= -0.15;
+        this.vz *= -0.15;
+      } else {
+        this.sx += stepX;
+        this.sz += stepZ;
+      }
+    }
 
     // Keep inside playable north-south island limits.
     const zLim = CITY.playHalf - 3;
@@ -396,16 +418,27 @@ export class RiverSwim {
       }
     }
 
-    // 2) Easy exit onto EITHER riverbank! Push toward shore near the edge OR press Jump/Naik near the bank.
+    // 2) Easy & SAFE exit onto EITHER riverbank! Validates landing clearance against buildings, podiums, and Rapier colliders so Glen is NEVER flung!
     const nearBank = rv2.dist > rv2.halfW - 1.15;
     const pushOut = wx * bnx + wz * bnz;
     if (this.sy > -0.26 && ((nearBank && pushOut > 0.24) || (jumpPressed && rv2.dist > rv2.halfW - 2.8))) {
       const cx = riverCenterX(this.sz);
-      const landDist = rv2.halfW + 3.2;
-      const tx = cx + bnx * landDist;
-      const tz = this.sz + bnz * landDist;
-      this.startClimb(tx, tz, groundY(tx, tz), Math.atan2(bnx, bnz));
-      return;
+      const dists = [rv2.halfW + 1.85, rv2.halfW + 2.55, rv2.halfW + 3.25];
+      const slides = [0, 1.8, -1.8];
+      for (const slide of slides) {
+        const tz0 = this.sz + slide;
+        const cx0 = slide === 0 ? cx : riverCenterX(tz0);
+        for (const landDist of dists) {
+          const tx = cx0 + bnx * landDist;
+          const tz = tz0 + bnz * landDist;
+          if (inRiverChannel(tx, tz, 0.25)) continue;
+          const ty = groundY(tx, tz);
+          if (this.isClimbSpotClear(tx, tz, ty)) {
+            this.startClimb(tx, tz, ty, Math.atan2(bnx, bnz));
+            return;
+          }
+        }
+      }
     }
 
     // 3) Mid-river Jump press: cheerful upward splash-hop toward nearest bank or forward!
@@ -480,6 +513,46 @@ export class RiverSwim {
       });
       if (!under) ctx.sfx.land(0.3);
     }
+  }
+
+  /** Check that (tx, ty, tz) is open dry ground free of buildings, tower podiums, piers, fences, or walls. */
+  private isClimbSpotClear(tx: number, tz: number, ty: number): boolean {
+    if (Math.abs(tx) > CITY.playHalf - 3 || Math.abs(tz) > CITY.playHalf - 3) return false;
+    for (const b of CITY_LAYOUT.buildings) {
+      const hw = (b.kind === 'tower' ? Math.max(b.w, 12.6) : b.w) / 2 + 1.1;
+      const hd = (b.kind === 'tower' ? Math.max(b.d, 12.6) : b.d) / 2 + 1.1;
+      if (Math.abs(tx - b.x) < hw && Math.abs(tz - b.z) < hd) return false;
+    }
+    const world = this.ctx.physics.world;
+    const plCol = this.ctx.player.collider;
+    const r = this.probeRay;
+    // Verify no solid roof/podium sits right above target groundY
+    r.origin.x = tx;
+    r.origin.y = ty + 2.4;
+    r.origin.z = tz;
+    r.dir.x = 0;
+    r.dir.y = -1;
+    r.dir.z = 0;
+    const downHit = world.castRay(r, 3.2, true, undefined, undefined, plCol);
+    if (downHit !== null) {
+      const hitY = ty + 2.4 - downHit.timeOfImpact;
+      if (hitY > ty + 0.55) return false;
+    }
+    // Check 4 cardinal directions at waist & chest height so Glen's capsule never overlaps a wall/pier/fence
+    const dirs: readonly [number, number][] = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    for (const hOff of [0.55, 1.05]) {
+      r.origin.y = ty + hOff;
+      for (const [dx, dz] of dirs) {
+        r.origin.x = tx;
+        r.origin.z = tz;
+        r.dir.x = dx;
+        r.dir.y = 0;
+        r.dir.z = dz;
+        const hit = world.castRay(r, 0.72, true, undefined, undefined, plCol);
+        if (hit !== null) return false;
+      }
+    }
+    return true;
   }
 
   private stepClimb(dt: number): void {

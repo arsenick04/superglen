@@ -580,12 +580,17 @@ class Gen {
 
   landmarkBlock(district: DistrictId, bx: Rect, style: TowerStyle, round: boolean, face: Facing): CityBuilding {
     const [x0, x1, z0, z1] = bx;
-    const cx = (x0 + x1) / 2;
-    const cz = (z0 + z1) / 2;
+    // Menara Lampion sits in Pasar NW block whose NW corner borders Sungai Botanica; nestle its plaza cleanly SE inside the block!
+    const cx = style === 'pagoda' ? x1 - 9.5 : (x0 + x1) / 2;
+    const cz = style === 'pagoda' ? z1 - 10.5 : (z0 + z1) / 2;
+    const bxMid = (x0 + x1) / 2;
+    const bzMid = (z0 + z1) / 2;
     this.L.ground.push({ x0: cx - 9, z0: cz - 9, x1: cx + 9, z1: cz + 9, kind: 'plaza', color: 0xefe3c8 });
     const b = this.tower(district, cx, cz, face, style, round);
-    // Trees in the corners (soft when close: the gate rule decides).
-    for (const [qx, qz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) this.tree(cx + qx * ((x1 - x0) / 2 - 3), cz + qz * ((z1 - z0) / 2 - 3));
+    // Trees in the block corners (soft when close: the gate rule decides).
+    for (const [qx, qz] of [[-1, -1], [1, -1], [-1, 1], [1, 1]] as const) {
+      this.tree(bxMid + qx * ((x1 - x0) / 2 - 3), bzMid + qz * ((z1 - z0) / 2 - 3));
+    }
     return b;
   }
 
@@ -960,10 +965,10 @@ function bukit(g: Gen): void {
     const nz = (bx2 - ax) / len;
     for (const s of [-1, 1]) g.L.fences.push({ x0: ax + nx * s * 2, z0: az + nz * s * 2, x1: bx2 + nx * s * 2, z1: bz2 + nz * s * 2, base0: ya, base1: yb, broken: (k + (s > 0 ? 1 : 0)) % 2 === 0 });
   }
-  // Farm houses near the edges (houses: easy roofs; west house shifted slightly west to clear Sungai Botanica's bank).
-  g.house('bukit', 62.5, -118, 2);
+  // Farm houses near the edges (houses: easy roofs; west house shifted west to give its awning generous dry clearance from Sungai Botanica).
+  g.house('bukit', 60.5, -118, 2);
   g.house('bukit', 122, -66, 1);
-  g.L.ground.push({ x0: 54, z0: -128, x1: 68, z1: -108, kind: 'field', color: 0xb5d96a });
+  g.L.ground.push({ x0: 54, z0: -128, x1: 64.5, z1: -108, kind: 'field', color: 0xb5d96a });
   g.L.pois.push({ id: 'labHint', name: 'Gedung Barongsai Tua', x: ob.x, z: ob.z, radius: 14 });
 }
 
