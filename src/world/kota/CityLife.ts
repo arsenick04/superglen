@@ -730,7 +730,7 @@ export class CityLife {
     this.t += d;
     this.updateLights();
     const p = this.ctx.player.position;
-    const onGround = p.y < 2.3;
+    const onGround = Math.abs(p.y - 0.55 - roadGroundY(p.x, p.z)) < 1.6;
     const simR = LifeConfig.simRadius * Quality.crowdRadius;
     const sim2 = simR * simR;
     const maxSim = Math.round(LifeConfig.maxSim * Quality.crowdSim);
@@ -959,8 +959,9 @@ export class CityLife {
       m[o + 9] = -sz * sx_;
       m[o + 10] = sz * cy * cx;
       m[o + 11] = 0;
+      const vy = Math.max(a.y, (yF + yB) * 0.5 + (a.kind === 2 ? 0.012 : 0.008));
       m[o + 12] = a.x;
-      m[o + 13] = Math.max(a.y, (yF + yB) * 0.5 + (a.kind === 2 ? 0.012 : 0.008));
+      m[o + 13] = vy;
       m[o + 14] = a.z;
       m[o + 15] = 1;
       const mesh = this.meshes[k];
@@ -968,11 +969,11 @@ export class CityLife {
       if (roll) roll.array[idx] = a.roll;
       mesh.setColorAt(idx, this.tc.setHex(a.color));
       n[k]++;
-      // Keep bicycle & scooter riders at natural full adult human scale (~1.02, matching walkers!) seated cleanly on the saddle!
+      // Keep bicycle & scooter riders at natural full adult human scale (~1.02, matching walkers!) locked cleanly to the pitched saddle!
       if ((k === 1 || k === 2) && edgeFade > 0.2) {
         const riderScale = a.sy * 1.02 * edgeFade;
         const seatDrop = k === 2 ? 0.24 : 0.14;
-        this.crowd.add(a.variant, a.look, a.x, a.y - seatDrop, a.z, a.yaw, riderScale, this.crowd.row(a.variant, Clip.ride, 0), 0, 0);
+        this.crowd.add(a.variant, a.look, a.x, vy - seatDrop, a.z, a.yaw, riderScale, this.crowd.row(a.variant, Clip.ride, 0), 0, 0);
       }
     }
     // Balls.
@@ -1060,8 +1061,21 @@ export class CityLife {
     a.s += l.dir * a.v * dt;
     a.roll += a.v * dt;
     if (l.main) {
-      if (l.dir > 0 && a.s > l.a1) a.s = l.a0;
-      else if (l.dir < 0 && a.s < l.a0) a.s = l.a1;
+      if ((l.dir > 0 && a.s > l.a1) || (l.dir < 0 && a.s < l.a0)) {
+        const entry = l.dir > 0 ? l.a0 : l.a1;
+        let clear = true;
+        for (let i = 0; i < peers.length; i++) {
+          if (peers[i] !== a && Math.abs(peers[i].s - entry) < 9) {
+            clear = false;
+            break;
+          }
+        }
+        if (clear) a.s = entry;
+        else {
+          a.s = l.dir > 0 ? l.a1 : l.a0;
+          a.v = 0;
+        }
+      }
     } else if ((l.dir > 0 && a.s >= l.a1) || (l.dir < 0 && a.s <= l.a0)) {
       const edgeS = l.dir > 0 ? l.a1 : l.a0;
       a.s = edgeS;

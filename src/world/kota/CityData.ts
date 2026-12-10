@@ -561,9 +561,11 @@ class Gen {
     const cx = (x0 + x1) / 2;
     const cz = (z0 + z1) / 2;
     this.L.ground.push({ x0: x0 + 1, z0: z0 + 1, x1: x1 - 1, z1: z1 - 1, kind: 'grass', color: 0x7fd36a });
-    // Cross paths.
-    this.L.ground.push({ x0: cx - 1.2, z0: z0 + 1, x1: cx + 1.2, z1: z1 - 1, kind: 'sand' });
-    this.L.ground.push({ x0: x0 + 1, z0: cz - 1.2, x1: x1 - 1, z1: cz + 1.2, kind: 'sand' });
+    // 4 non-overlapping sand cross-path arms meeting cleanly around the central flowerbed (zero z-fighting!).
+    this.L.ground.push({ x0: cx - 1.2, z0: z0 + 1, x1: cx + 1.2, z1: cz - 2, kind: 'sand' });
+    this.L.ground.push({ x0: cx - 1.2, z0: cz + 2, x1: cx + 1.2, z1: z1 - 1, kind: 'sand' });
+    this.L.ground.push({ x0: x0 + 1, z0: cz - 1.2, x1: cx - 2, z1: cz + 1.2, kind: 'sand' });
+    this.L.ground.push({ x0: cx + 2, z0: cz - 1.2, x1: x1 - 1, z1: cz + 1.2, kind: 'sand' });
     if (opts.pond !== false) this.L.ponds.push({ x: r2(cx + (x1 - x0) * 0.22), z: r2(cz - (z1 - z0) * 0.22), r: 3.5 });
     for (const [qx, qz] of [[-1, -1], [1, 1], [-1, 1]] as const) {
       const px = cx + qx * (x1 - x0) * 0.25;
@@ -894,8 +896,11 @@ function alunAlun(g: Gen): void {
   const [x0, x1, z0, z1] = cellZone(0, 0);
   g.L.ground.push({ x0, z0, x1, z1, kind: 'grass', color: 0x8fd67a });
   g.L.ground.push({ x0: -22, z0: -22, x1: 22, z1: 22, kind: 'plaza', color: 0xf3dfb0 });
-  g.L.ground.push({ x0: -3, z0: z0, x1: 3, z1: z1, kind: 'paving' });
-  g.L.ground.push({ x0: x0, z0: -3, x1: x1, z1: 3, kind: 'paving' });
+  // 4 non-overlapping paving arms radiating cleanly from the central Alun-Alun plaza (zero z-fighting!)
+  g.L.ground.push({ x0: -3, z0: z0, x1: 3, z1: -22, kind: 'paving' });
+  g.L.ground.push({ x0: -3, z0: 22, x1: 3, z1: z1, kind: 'paving' });
+  g.L.ground.push({ x0: x0, z0: -3, x1: -22, z1: 3, kind: 'paving' });
+  g.L.ground.push({ x0: 22, z0: -3, x1: x1, z1: 3, kind: 'paving' });
   g.tower('alun', 0, 0, 0, 'clock', false);
   g.L.ground.push({ x0: -9, z0: -9, x1: 9, z1: 9, kind: 'plaza', color: 0xf2b632 });
   // Shops facing the plaza (north and south edges).
@@ -965,10 +970,10 @@ function bukit(g: Gen): void {
     const nz = (bx2 - ax) / len;
     for (const s of [-1, 1]) g.L.fences.push({ x0: ax + nx * s * 2, z0: az + nz * s * 2, x1: bx2 + nx * s * 2, z1: bz2 + nz * s * 2, base0: ya, base1: yb, broken: (k + (s > 0 ? 1 : 0)) % 2 === 0 });
   }
-  // Farm houses near the edges (houses: easy roofs; west house shifted west to give its awning generous dry clearance from Sungai Botanica).
-  g.house('bukit', 60.5, -118, 2);
+  // Farm houses near the edges (west house & field cleanly between highway x=58 and Sungai Botanica!).
+  g.house('bukit', 61.5, -118, 2);
   g.house('bukit', 122, -66, 1);
-  g.L.ground.push({ x0: 54, z0: -128, x1: 64.5, z1: -108, kind: 'field', color: 0xb5d96a });
+  g.L.ground.push({ x0: 58.6, z0: -128, x1: 65.5, z1: -108, kind: 'field', color: 0xb5d96a });
   g.L.pois.push({ id: 'labHint', name: 'Gedung Barongsai Tua', x: ob.x, z: ob.z, radius: 14 });
 }
 

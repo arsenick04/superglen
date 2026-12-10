@@ -224,6 +224,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
       const py = groundY(px, z);
       pushGeo(lit, cyl1, METRO_STEEL, px, py + 0.55, z, 0.16, 1.1, 0.16);
       pushGeo(glass, box1, 0xa8e6ff, px, py + 1.15, z, 0.22, 0.22, 0.22);
+      ctx.physics.addFixedCuboid({ x: 0.14, y: 0.6, z: 0.14 }, { x: px, y: py + 0.6, z });
     }
   }
 
@@ -247,13 +248,14 @@ export function mountRegionalScenery(ctx: LevelContext): void {
   // 3. PASAR TRADISIONAL BOTANICA (Festive colorful market canopies, bunting flags & Gapura Pasar archways!)
   // =========================================================================================================================
   const BUNTING_COLS = [0xe8453c, 0xf59f00, 0x2ec4b6, 0x4dabf7, 0xffd23f, 0x51cf66];
-  // Welcoming Gapura Pasar archways at Pasar West entrances (x = 61, z = 0 & z = 93)
+  // Welcoming Gapura Pasar archways at Pasar West entrances (x = 61, z = 0 & z = 93) with solid pillar colliders!
   for (const gz of [0, 93]) {
     const gx = 61;
     const gy = groundY(gx, gz);
     for (const sd of [-1, 1]) {
       pushGeo(lit, box1, 0xc86446, gx, gy + 2.3, gz + sd * 5.2, 0.72, 4.6, 0.72);
       pushGeo(lit, cone4, 0xd9432f, gx, gy + 5.15, gz + sd * 5.2, 1.35, 1.1, 1.35);
+      ctx.physics.addFixedCuboid({ x: 0.38, y: 2.3, z: 0.38 }, { x: gx, y: gy + 2.3, z: gz + sd * 5.2 });
     }
     pushGeo(lit, box1, 0xf2b632, gx, gy + 4.45, gz, 0.48, 0.62, 11.2);
     pushGeo(lit, box1, 0xd9432f, gx, gy + 4.82, gz, 0.56, 0.24, 11.6);
@@ -296,7 +298,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
   const schoolDisposables: { dispose(): void }[] = [];
   const schoolBld = CITY_LAYOUT.buildings.find((b) => b.kind === 'school');
   if (schoolBld) {
-    // Tall white flagpole with Indonesian Merah-Putih flag neatly inside the green front school courtyard (off the sidewalk!).
+    // Tall white flagpole with Indonesian Merah-Putih flag neatly inside the green front school courtyard (solid pedestal!).
     const fx = schoolBld.x - 9.4;
     const fz = schoolBld.z + schoolBld.d / 2 + 1.5;
     const fy = groundY(fx, fz);
@@ -304,13 +306,15 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     pushGeo(lit, cyl1, 0xf8fafc, fx, fy + 4.4, fz, 0.1, 8.2, 0.1);
     pushGeo(lit, box1, 0xe8453c, fx + 0.85, fy + 7.95, fz, 1.65, 0.52, 0.08); // Merah
     pushGeo(lit, box1, 0xffffff, fx + 0.85, fy + 7.43, fz, 1.65, 0.52, 0.08); // Putih
-    // Welcoming Blue-and-White School Gate pillars framing the ACTUAL campus entrance street (x = 0, z = -60.5)!
+    ctx.physics.addFixedCuboid({ x: 0.65, y: 0.25, z: 0.65 }, { x: fx, y: fy + 0.25, z: fz });
+    // Welcoming Blue-and-White School Gate pillars framing the ACTUAL campus entrance street (x = 0, z = -60.5) with solid colliders!
     const gx = 0;
     const gz = -60.5;
     const gy = groundY(gx, gz);
     for (const sd of [-1, 1]) {
       pushGeo(lit, box1, 0xf5f8fc, gx + sd * 5.6, gy + 1.85, gz, 0.82, 3.7, 0.82);
       pushGeo(lit, box1, 0x2f7fd1, gx + sd * 5.6, gy + 3.85, gz, 1.0, 0.34, 1.0);
+      ctx.physics.addFixedCuboid({ x: 0.42, y: 1.9, z: 0.42 }, { x: gx + sd * 5.6, y: gy + 1.9, z: gz });
     }
     pushGeo(lit, box1, 0x2f7fd1, gx, gy + 3.65, gz, 11.8, 0.45, 0.45);
 
@@ -373,6 +377,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     for (const sd of [-1, 1]) {
       pushGeo(lit, box1, 0xd8cbb8, gx, gy + 1.8, gz + sd * 5.2, 0.78, 3.6, 0.78);
       pushGeo(lit, box1, WOOD, gx, gy + 3.9, gz + sd * 5.2, 0.92, 0.8, 0.92);
+      ctx.physics.addFixedCuboid({ x: 0.42, y: 2.1, z: 0.42 }, { x: gx, y: gy + 2.1, z: gz + sd * 5.2 });
     }
     // Warm timber pergola beam overhead welcoming residents into the Bandung hillside neighborhood!
     pushGeo(lit, box1, WOOD, gx, gy + 4.35, gz, 0.55, 0.36, 11.4);

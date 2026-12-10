@@ -1,3 +1,4 @@
+import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { LevelContext } from '../Level';
 import { box, cyl, merge, sph, type Part } from './ColorMesh';
@@ -9,7 +10,8 @@ import { groundY } from './CityTerrain';
  * ALIVE SUNGAI BOTANICA:
  *   1. 4 animated traditional wooden boats (Perahu Sampan) drifting gracefully along Sungai Botanica
  *      (passing smoothly right underneath the elevated flyovers & taller arched bridges!) with sleek
- *      animated standing `Crowd` sampan boatmen wearing woven bamboo caping hats, animated paddles, and wake rings.
+ *      animated standing `Crowd` sampan boatmen wearing woven bamboo caping hats, animated paddles,
+ *      wake rings, and solid kinematic Rapier hull colliders (so Glen can land/ride on them and never clips through!).
  *   2. 6 lively animated standing `Crowd` citizens fishing along the riverbanks & Dermaga docks (natural
  *      breathing idle pose, friendly wave when Glen walks close, animated bamboo fishing rods held beside their
  *      right hand with gentle fish-nibble tugs, dynamic lines, and bobbing red-and-white floats!).
@@ -20,9 +22,12 @@ import { groundY } from './CityTerrain';
 interface BoatSlot {
   group: THREE.Group;
   oar: THREE.Mesh;
+  body: RAPIER.RigidBody;
   zMin: number;
   zMax: number;
   z: number;
+  prevX: number;
+  prevZ: number;
   dir: 1 | -1;
   speed: number;
   latOff: number;
@@ -112,13 +117,13 @@ function makeBoatModel(hullHex: number): { group: THREE.Group; oar: THREE.Mesh }
 }
 
 export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle {
-  const { root } = ctx;
+  const { root, physics } = ctx;
   const boats: BoatSlot[] = [];
   const anglers: AnglerCrowdSlot[] = [];
   const disposables: { dispose(): void }[] = [];
   const rnd = makeSeededRand(70421);
 
-  // ---- 1. 4 Drifting Wooden Boats along Sungai Botanica (gliding smoothly under our tall flyovers & bridges!) ----
+  // ---- 1. 4 Drifting Wooden Boats along Sungai Botanica (solid kinematic hull colliders so Glen can stand/ride on them & never clips through!) ----
   const boatDefs: [number, number, number, 1 | -1, number, number, number][] = [
     // [zMin, zMax, startZ, dir, speed, latOff, hullHex]
     [-92, -8, -42, 1, 1.65, -1.2, 0x9c6638],
@@ -126,6 +131,9 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
     [24, 98, 66, -1, 1.55, -1.1, 0x8c5930],
     [62, 134, 108, -1, 1.4, 1.2, 0xa66d3c],
   ];
+
+  const boatPos = { x: 0, y: 0, z: 0 };
+  const boatRot = { x: 0, y: 0, z: 0, w: 1 };
 
   for (let i = 0; i < boatDefs.length; i++) {
     const [zMin, zMax, startZ, dir, speed, latOff, hull] = boatDefs[i];
@@ -138,12 +146,24 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
         if (o.material instanceof THREE.Material) disposables.push(o.material);
       }
     });
+    const initX = riverCenterX(startZ) + latOff;
+    const initY = riverWaterY(startZ) + 0.14;
+    const body = physics.world.createRigidBody(
+      RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(initX, initY, startZ),
+    );
+    physics.track(body);
+    // Solid boat hull collider: matches full sampan hull width (1.16 m), deck height (0.34 m), and length (3.9 m)!
+    physics.world.createCollider(RAPIER.ColliderDesc.cuboid(0.58, 0.22, 1.95), body);
+
     boats.push({
       group,
       oar,
+      body,
       zMin,
       zMax,
       z: startZ,
+      prevX: initX,
+      prevZ: startZ,
       dir,
       speed,
       latOff,
@@ -252,8 +272,10 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
     update(dt: number) {
       t += dt;
       const pp = ctx.player.visualPosition;
+      const pl = ctx.player;
+      const pPos = pl.position;
 
-      // 1) Gently glide all 4 wooden sampans along the winding river centerline & animate standing boatmen!
+      // 1) Gently glide all 4 wooden sampans along the winding river centerline, sync solid Rapier hull colliders & animate boatmen!
       for (let i = 0; i < boats.length; i++) {
         const b = boats[i];
         b.z += b.dir * b.speed * dt;
@@ -272,6 +294,25 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
         b.group.position.set(bx, wy + bob, b.z);
         const yaw = Math.atan2(slope * b.dir, b.dir);
         b.group.rotation.set(Math.sin(t * 1.9 + b.phase) * 0.025, yaw, Math.cos(t * 2.1 + b.phase) * 0.03);
+
+        // Update solid kinematic Rapier collider so Glen can land/ride on the boat and never walks or swims through it!
+        boatPos.x = bx;
+        boatPos.y = wy + bob + 0.14;
+        boatPos.z = b.z;
+        boatRot.y = Math.sin(yaw * 0.5);
+        boatRot.w = Math.cos(yaw * 0.5);
+        b.body.setNextKinematicTranslation(boatPos);
+        b.body.setNextKinematicRotation(boatRot);
+
+        // If Glen is standing on top of the drifting sampan deck, carry him smoothly along with the boat!
+        const dmx = bx - b.prevX;
+        const dmz = b.z - b.prevZ;
+        if (pl.grounded && Math.abs(pPos.x - bx) < 0.85 && Math.abs(pPos.z - b.z) < 2.1 && Math.abs(pPos.y - 0.55 - (wy + bob + 0.36)) < 0.25) {
+          pl.carry(dmx, dmz);
+        }
+        b.prevX = bx;
+        b.prevZ = b.z;
+
         const stroke = Math.sin(t * 2.6 + b.phase);
         b.oar.rotation.set(stroke * 0.38, 0, -0.26 + Math.cos(t * 2.6 + b.phase) * 0.14);
 
@@ -317,7 +358,10 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
       }
     },
     dispose() {
-      for (const b of boats) root.remove(b.group);
+      for (const b of boats) {
+        root.remove(b.group);
+        physics.removeBody(b.body);
+      }
       for (const a of anglers) {
         root.remove(a.rodGroup);
         root.remove(a.lineMesh);

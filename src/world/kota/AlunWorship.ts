@@ -149,8 +149,9 @@ export function mountAlunWorship(ctx: LevelContext): void {
         P.add(glow, box1, 0xfff0b8, -3.84, 2.25, wz, 0.08, 1.6, 0.95);
         P.add(glow, box1, 0xfff0b8, 3.84, 2.25, wz, 0.08, 1.6, 0.95);
       }
-      // Static Rapier collider
-      ctx.physics.addFixedCuboid({ x: 4.5, y: 2.3, z: 4.5 }, { x: s.x, y: y0 + 2.3, z: s.z });
+      // Static Rapier collider (rotated cleanly to match s.yaw!)
+      const rotM = { x: 0, y: Math.sin(s.yaw / 2), z: 0, w: Math.cos(s.yaw / 2) };
+      ctx.physics.addFixedCuboid({ x: 4.5, y: 2.3, z: 4.5 }, { x: s.x, y: y0 + 2.3, z: s.z }, rotM);
     } else if (s.id === 'gereja') {
       // ---- 2. GEREJA BOTANICA (SW Alun-Alun — Bandung Heritage White Church) ----
       const SLATE = 0x4a6fa5;
@@ -184,7 +185,8 @@ export function mountAlunWorship(ctx: LevelContext): void {
         P.add(glow, box1, 0x9fe0ff, -3.64, 2.55, wz, 0.08, 2.05, 0.82);
         P.add(glow, box1, 0x9fe0ff, 3.64, 2.55, wz, 0.08, 2.05, 0.82);
       }
-      ctx.physics.addFixedCuboid({ x: 4.1, y: 2.4, z: 5.0 }, { x: s.x, y: y0 + 2.4, z: s.z });
+      const rotG = { x: 0, y: Math.sin(s.yaw / 2), z: 0, w: Math.cos(s.yaw / 2) };
+      ctx.physics.addFixedCuboid({ x: 4.1, y: 2.4, z: 5.0 }, { x: s.x, y: y0 + 2.4, z: s.z }, rotG);
     } else if (s.id === 'wihara') {
       // ---- 3. WIHARA DAMAI (NE Alun-Alun — Red & Gold Pagoda Pavilion) ----
       const CRIMSON = 0xc92a2a;
@@ -217,7 +219,8 @@ export function mountAlunWorship(ctx: LevelContext): void {
         P.add(glow, sph1, 0xff5a36, lx, 3.15, 3.65, 0.45, 0.56, 0.45);
         P.add(lit, box1, GOLD, lx, 3.46, 3.65, 0.22, 0.08, 0.22);
       }
-      ctx.physics.addFixedCuboid({ x: 4.1, y: 2.2, z: 3.9 }, { x: s.x, y: y0 + 2.2, z: s.z });
+      const rotW = { x: 0, y: Math.sin(s.yaw / 2), z: 0, w: Math.cos(s.yaw / 2) };
+      ctx.physics.addFixedCuboid({ x: 4.1, y: 2.2, z: 3.9 }, { x: s.x, y: y0 + 2.2, z: s.z }, rotW);
     } else {
       // ---- 4. PURA TAMAN BOTANICA (SE Alun-Alun — Nusantara Balinese Candi Bentar & Meru) ----
       const TERRA = 0xc86446;
@@ -252,7 +255,8 @@ export function mountAlunWorship(ctx: LevelContext): void {
         P.add(lit, cyl1, GOLD, sd * 2.6, 1.9, 0.9, 0.08, 2.8, 0.08);
         P.add(glow, cone4, 0xffd43b, sd * 2.6, 3.35, 0.9, 1.1, 0.45, 1.1);
       }
-      ctx.physics.addFixedCuboid({ x: 3.9, y: 1.8, z: 3.7 }, { x: s.x, y: y0 + 1.8, z: s.z });
+      const rotP = { x: 0, y: Math.sin(s.yaw / 2), z: 0, w: Math.cos(s.yaw / 2) };
+      ctx.physics.addFixedCuboid({ x: 3.9, y: 1.8, z: 3.7 }, { x: s.x, y: y0 + 1.8, z: s.z }, rotP);
     }
   }
 
