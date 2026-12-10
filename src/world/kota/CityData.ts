@@ -637,7 +637,7 @@ class Gen {
     this.L.chapter1 = {
       // Facing east (+x) along the school street.
       start: { x: sx, y: r2(groundY(sx, sz)), z: r2(sz), yaw: Math.PI / 2 },
-      route: [[0, -93], [50, -93], [50, -50], [OLD_PATH_X, -50], [OLD_PATH_X, -62], [OLD_PATH_X, -76], [90, -82], [100, -88], [door.x, r2(door.z + 2.4)]],
+      route: [[0, -93], [50, -93], [50, -50], [OLD_PATH_X, -50], [OLD_PATH_X, -62], [OLD_PATH_X, -76], [99, -82], [100.5, -88], [door.x, r2(door.z + 2.4)]],
       seeIndex: 3,
       fenceIndex: 7,
       bar,
@@ -948,8 +948,8 @@ function bukit(g: Gen): void {
     g.tree(x + (g.rng() - 0.5) * 2.5, z + (g.rng() - 0.5) * 2.5, 1.4 + g.rng() * 0.6, 'pine', 0, true, true);
   }
   for (let z = z0 + 3; z < z1 - 14; z += 5.5) for (let x = x0 + 1; x < x0 + 14; x += 5.5) g.tree(x + (g.rng() - 0.5) * 2.5, z + (g.rng() - 0.5) * 2.5, 1.4 + g.rng() * 0.6, 'pine', 0, true, true);
-  // The old path: from the avenue corner up to the door, fenced on both sides (old, some posts broken).
-  const path: [number, number][] = [[OLD_PATH_X, z1 + 2], [OLD_PATH_X, -78], [90, -82], [100, -88], [ob.x - 1.5, hill.z + hill.rTop - 1]];
+  // The old path: from the avenue east of Flyover Bukit straight up Bukit Barongsai to the door, firmly fenced on both sides!
+  const path: [number, number][] = [[OLD_PATH_X, z1 + 2], [OLD_PATH_X, -76], [99, -82], [100.5, -88], [ob.x - 1.5, hill.z + hill.rTop - 1]];
   for (let k = 1; k < path.length; k++) {
     const [ax, az] = path[k - 1];
     const [bx2, bz2] = path[k];
@@ -967,8 +967,8 @@ function bukit(g: Gen): void {
   g.L.pois.push({ id: 'labHint', name: 'Gedung Barongsai Tua', x: ob.x, z: ob.z, radius: 14 });
 }
 
-/** x of the straight first piece of the old fenced path up to the hill (from the avenue corner northward). */
-export const OLD_PATH_X = 78;
+/** x of the straight first piece of the old fenced path up to the hill (dry hillside 25 m east of Sungai Botanica!). */
+export const OLD_PATH_X = 98;
 
 /** Top radius / bottom radius of every hill (the drawn frustum template uses the same ratio and 14 sides). */
 export const HILL_TOP = 0.45;
