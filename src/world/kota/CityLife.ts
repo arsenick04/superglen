@@ -186,7 +186,7 @@ function rngFor(seed: number): () => number {
   };
 }
 
-/** Straight stretches of road (centre line, along-range), clipped away from the hill corner and the edge of the play area. */
+/** Straight stretches of road (centre line, along-range), letting main highways run cleanly across every flyover to the island rim. */
 function roadLines(): { ax: 'x' | 'z'; c: number; a0: number; a1: number; main: boolean }[] {
   const out: { ax: 'x' | 'z'; c: number; a0: number; a1: number; main: boolean }[] = [];
   const lim = CITY.playHalf - 6;
@@ -195,8 +195,9 @@ function roadLines(): { ax: 'x' | 'z'; c: number; a0: number; a1: number; main: 
     const c = alongX ? (r.z0 + r.z1) / 2 : (r.x0 + r.x1) / 2;
     let a0 = Math.max(-lim, alongX ? r.x0 : r.z0);
     let a1 = Math.min(lim, alongX ? r.x1 : r.z1);
-    if (alongX && c < -42) a1 = Math.min(a1, 42);
-    if (!alongX && c > 42) a0 = Math.max(a0, -42);
+    // Keep Bukit Lab forest cell (x > 42, z < -42) free of local traffic while letting BOTH main highways cross their flyovers!
+    if (!r.main && alongX && c < -42) a1 = Math.min(a1, 42);
+    if (!r.main && !alongX && c > 42) a0 = Math.max(a0, -42);
     if (a1 - a0 < 30) continue;
     out.push({ ax: alongX ? 'x' : 'z', c, a0, a1, main: r.main });
   }
@@ -914,8 +915,8 @@ export class CityLife {
       if (ex * ex + ez * ez > show2) continue;
       const cz0 = this.clearZone;
       if (cz0 && (a.x - cz0.x) * (a.x - cz0.x) + (a.z - cz0.z) * (a.z - cz0.z) < cz0.r * cz0.r) continue;
-      this.sphere.center.set(a.x, 0.8, a.z);
-      this.sphere.radius = 2.2;
+      this.sphere.center.set(a.x, a.y + 0.8, a.z);
+      this.sphere.radius = 2.6;
       if (!this.frustum.intersectsSphere(this.sphere)) continue;
       const k = a.kind === 4 ? 3 : a.kind === 0 && a.model > 0 ? 4 + a.model : a.kind;
       if (k === 3) {
@@ -925,34 +926,41 @@ export class CityLife {
       }
       const idx = n[k];
       if (idx >= (this.meshes[k].instanceMatrix.count)) continue;
-      const c = Math.cos(a.yaw);
-      const s = Math.sin(a.yaw);
+      const cy = Math.cos(a.yaw);
+      const sy_ = Math.sin(a.yaw);
       const o = idx * 16;
       const m = this.meshes[k].instanceMatrix.array as Float32Array;
-      // Smoothly shrink/vanish vehicles ONLY at the outer island perimeter ends of main avenues (never at inner-city local street junctions!).
+      // Smoothly shrink/vanish vehicles ONLY at the true outer island rim (|s| > 126 m), NEVER on bridges/flyovers or inside town!
       let edgeFade = 1;
-      if (a.kind < 3 && a.lane && a.lane.main) {
+      if (a.kind < 3 && a.lane && a.lane.main && Math.abs(a.s) > CITY.playHalf - 12) {
         const dEnd = Math.min(a.s - a.lane.a0, a.lane.a1 - a.s);
         if (dEnd < 6) edgeFade = Math.max(0.01, dEnd / 6);
       }
+      // Pitch vehicles cleanly along flyover & underpass ramps (R_y(yaw) * R_x(rx) * S) so noses/wheels never stab into sloped decks!
+      const probe = a.kind === 0 ? 1.35 : 0.75;
+      const yF = roadGroundY(a.x + sy_ * probe, a.z + cy * probe);
+      const yB = roadGroundY(a.x - sy_ * probe, a.z - cy * probe);
+      const rx = -Math.atan2(yF - yB, probe * 2);
+      const cx = Math.cos(rx);
+      const sx_ = Math.sin(rx);
       const bScale = a.kind === 2 ? 0.96 : 1;
       const sx = a.sx * bScale * edgeFade;
       const sy = a.sy * bScale * edgeFade;
       const sz = a.sz * bScale * edgeFade;
-      m[o] = sx * c;
+      m[o] = sx * cy;
       m[o + 1] = 0;
-      m[o + 2] = -sx * s;
+      m[o + 2] = -sx * sy_;
       m[o + 3] = 0;
-      m[o + 4] = 0;
-      m[o + 5] = sy;
-      m[o + 6] = 0;
+      m[o + 4] = sy * sy_ * sx_;
+      m[o + 5] = sy * cx;
+      m[o + 6] = sy * cy * sx_;
       m[o + 7] = 0;
-      m[o + 8] = sz * s;
-      m[o + 9] = 0;
-      m[o + 10] = sz * c;
+      m[o + 8] = sz * sy_ * cx;
+      m[o + 9] = -sz * sx_;
+      m[o + 10] = sz * cy * cx;
       m[o + 11] = 0;
       m[o + 12] = a.x;
-      m[o + 13] = a.y;
+      m[o + 13] = Math.max(a.y, (yF + yB) * 0.5 + (a.kind === 2 ? 0.012 : 0.008));
       m[o + 14] = a.z;
       m[o + 15] = 1;
       const mesh = this.meshes[k];
@@ -1080,8 +1088,8 @@ export class CityLife {
       }
     }
     this.lanePlace(a);
-    // Match rendered DrapedLayer road & crossing surface height (~+0.08..0.095 m above raw terrain) so bicycle & car tires sit cleanly ON TOP of the road!
-    a.y = roadGroundY(a.x, a.z) + (a.kind === 2 ? 0.095 : 0.08);
+    // Match tightened DrapedLayer road surface (+0.005 m) so bicycle, scooter & car tires sit flush ON TOP of the road!
+    a.y = roadGroundY(a.x, a.z) + (a.kind === 2 ? 0.012 : 0.008);
   }
 
   /** Walker: strolls along the sidewalk and turns round at the ends; waits when Glen is right in front. */
@@ -1106,7 +1114,7 @@ export class CityLife {
     }
     // `lanePlace` reads `mode` as the facing: > 0 follows the lane direction.
     this.lanePlace(a);
-    a.y = roadGroundY(a.x, a.z) + 0.06;
+    a.y = roadGroundY(a.x, a.z) + 0.006;
     a.want = a.v < 0.12 ? Clip.idle : Clip.walk;
     a.spd = a.v;
   }

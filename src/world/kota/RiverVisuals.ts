@@ -286,10 +286,10 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
       }
     }
 
-    // Physical Rapier deck collider: top surface flush above visual draped deck so Glen's shoes NEVER sink on bridge ramps!
+    // Physical Rapier deck collider: top surface flush with visual draped deck so Glen's shoes ride cleanly on top of bridge ramps!
     const wx = b.x + lxm * cosY;
     const wz = b.z - lxm * sinY;
-    const deckTopY = Math.max(yMid, (y0 + y1) * 0.5) + 0.075;
+    const deckTopY = Math.max(yMid, (y0 + y1) * 0.5) + 0.008;
     eTmp.set(rx, yaw, rz, 'XYZ');
     qTmp.setFromEuler(eTmp);
     const qObj = { x: qTmp.x, y: qTmp.y, z: qTmp.z, w: qTmp.w };
@@ -553,7 +553,7 @@ function buildUnderpassParts(u: CityUnderpass, parts: Part[], glowParts: Part[],
     const rz = alongX ? sl : 0;
     eU.set(rx, yaw, rz, 'XYZ');
     qU.setFromEuler(eU);
-    const topY = Math.max(yMid, (y0 + y1) * 0.5) + 0.072;
+    const topY = Math.max(yMid, (y0 + y1) * 0.5) + 0.008;
     physics.addFixedCuboid(
       { x: hyp * 0.5, y: rThick * 0.5, z: (u.width - 0.3) * 0.5 },
       { x: u.x + lxm * cosY, y: topY - (rThick * 0.5) * Math.cos(sl), z: u.z - lxm * sinY },

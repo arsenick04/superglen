@@ -58,10 +58,10 @@ const STONE = 0xe8d9b5;
  * FLAT_BIAS_UNITS per level (each level is its own mesh/material, see ChunkStreamer), so ground tints, plazas, sidewalks, asphalt and
  * markings never z-fight at any distance, without lifting them off the collider.
  */
-const FLAT_STEP = 0.015;
-const FLAT_Y0 = 0.042;
-/** Depth bias per flat level (polygonOffset units; the real layering, the small height steps only keep planes apart). */
-export const FLAT_BIAS_UNITS = 5;
+const FLAT_STEP = 0.0025;
+const FLAT_Y0 = 0.0;
+/** Depth bias per flat level (polygonOffset units; the real layering, the tiny height steps only keep planes apart without swallowing Glen's soles). */
+export const FLAT_BIAS_UNITS = 7;
 /** Height of the dirt path quads above the collider surface (just over the z-fight tolerance of the ground layers, under the 2 cm target). */
 const PATH_LIFT = 0.016;
 const FLAT_CLASS: Record<GroundKind, number> = { grass: 1, field: 2, flowers: 3, sand: 4, dirt: 5, plaza: 6, paving: 7, water: 8 };

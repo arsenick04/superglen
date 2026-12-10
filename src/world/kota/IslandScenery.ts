@@ -96,7 +96,7 @@ export function buildIslandTerrainMesh(mat: THREE.Material): THREE.Mesh {
       const [nx, ny, nz] = terrainNormal(x, z);
       const i3 = idx * 3;
       pos[i3] = x;
-      pos[i3 + 1] = y;
+      pos[i3 + 1] = y - 0.01;
       pos[i3 + 2] = z;
       nrm[i3] = nx;
       nrm[i3 + 1] = ny;
