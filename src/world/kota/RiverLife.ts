@@ -153,8 +153,8 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
   // ---- 2. 6 Peaceful Stylized Human Citizens Fishing (Warga Memancing) along banks & wooden docks! ----
   const anglerSpots: { x: number; z: number; faceX: number; hat: number; onDockY?: number }[] = [
     // Seated on Dermaga Alun-Alun & Dermaga Metropolitan!
-    { x: 28.8, z: 12.6, faceX: 1, hat: 0xe6c473, onDockY: 0.14 },
-    { x: 4.5, z: 76.6, faceX: -1, hat: 0xf4d35e, onDockY: 0.32 },
+    { x: 30.9, z: 12.6, faceX: 1, hat: 0xe6c473, onDockY: 0.14 },
+    { x: 3.4, z: 76.6, faceX: -1, hat: 0xf4d35e, onDockY: 0.32 },
     // Seated peacefully along grassy riverbanks (clear of bridges & roads)
     { x: riverCenterX(-18) - riverHalfWidth(-18) - 1.2, z: -18, faceX: 1, hat: 0xe6c473 },
     { x: riverCenterX(24) + riverHalfWidth(24) + 1.2, z: 24, faceX: -1, hat: 0xf5e6c8 },

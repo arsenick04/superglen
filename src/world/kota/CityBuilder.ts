@@ -8,7 +8,7 @@ import { envModels } from './EnvModels';
 import { dressedBody, dressOf, type Dress } from './CityDressing';
 import { cityModels } from './CityModels';
 import { GREEN_PLAN, hasCityTree, natureReady, natureSize, type NatureId } from './CityNature';
-import { CHUNKS, CITY, FACE_VEC, chunkIndex, districtById, hillSurfaceY, treePlatforms, isEdgeHill, type CityBuilding, type CityLayout, type CityPiece, type GroundKind, type Solid } from './CityData';
+import { CHUNKS, CITY, FACE_VEC, OLD_PATH_X, chunkIndex, districtById, hillSurfaceY, treePlatforms, isEdgeHill, type CityBuilding, type CityLayout, type CityPiece, type GroundKind, type Solid } from './CityData';
 import { DrapedLayer } from './IslandScenery';
 import { inSawahZone, inWorshipSite } from './CityLandmarks';
 import { inRiverChannel, inUnderpass, onRiverBridge, RIVER_DOCKS, riverCenterX, riverHalfWidth } from './CityRiver';
@@ -1019,13 +1019,15 @@ function drawProps(B: Builder, L: CityLayout): void {
       const z = f.z0 + (f.z1 - f.z0) * u;
       const y = f.base0 + (f.base1 - f.base0) * u;
       const ch = B.at(x, z);
-      const tilt = f.broken && k % 3 === 1 ? 0.5 : 0;
-      ch.deco.boxNB([0.12, 1.1, 0.12], [x, y + 0.5, z], 0xe0b078, [tilt, yaw, 0], T.wood);
-      if (k < n && !(f.broken && k % 2 === 0)) {
+      const tilt = f.broken && k % 4 === 2 ? 0.14 : 0;
+      ch.deco.boxNB([0.14, 1.12, 0.14], [x, y + 0.56, z], 0xd9a870, [tilt, yaw, 0], T.wood);
+      if (k < n) {
         const x2 = f.x0 + (f.x1 - f.x0) * ((k + 0.5) / n);
         const z2 = f.z0 + (f.z1 - f.z0) * ((k + 0.5) / n);
         const y2 = f.base0 + (f.base1 - f.base0) * ((k + 0.5) / n);
-        ch.deco.boxNB([0.06, 0.1, len / n], [x2, y2 + 0.8, z2], 0xf0c48c, [0, yaw, 0], T.wood);
+        const segLen = len / n + 0.04;
+        ch.deco.boxNB([0.07, 0.11, segLen], [x2, y2 + 0.86, z2], 0xebb97f, [0, yaw, 0], T.wood);
+        ch.deco.boxNB([0.07, 0.10, segLen], [x2, y2 + 0.44, z2], 0xdfad72, [0, yaw, 0], T.wood);
       }
     }
   }
@@ -1164,7 +1166,7 @@ function scatterGreen(B: Builder, L: CityLayout): void {
           const tx = alongX ? a + (sd > 0 ? 6 : 0) : c + sd * off;
           const tz = alongX ? c + sd * off : a + (sd > 0 ? 6 : 0);
           if (Math.abs(tx) < 32 && Math.abs(tz) < 32) continue; // keep Alun-Alun central sightlines open
-          if (Math.abs(tx - 78) < 4.5 && tz > -64 && tz < -40) continue; // keep Chapter 1 path opening clear
+          if (Math.abs(tx - OLD_PATH_X) < 5.0 && tz > -64 && tz < -40) continue; // keep Chapter 1 path opening clear
           if (islandCoastDist(tx, tz) > -26 && mountainRimWeight(tx, tz) < 0.24) continue; // let Coconut Palms frame the beaches!
           if (onRoad(tx, tz, 1.2) || onHill(tx, tz) || inRiverChannel(tx, tz, 2.8) || onRiverBridge(tx, tz, 4.2) || inUnderpass(tx, tz, 4.2)) continue;
           const tallH = 7.8 + hsh(tx, tz, 41) * 3.4;

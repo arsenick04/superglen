@@ -138,7 +138,7 @@ function buildRiverRibbon(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
     // Perpendicular unit vector pointing east across the river channel.
     const px = inv;
     const pz = -slope * inv;
-    const halfW = riverHalfWidth(z) * 1.24; // tuck slightly into sloping banks so zero gap shows
+    const halfW = riverHalfWidth(z) * 1.08; // tucked cleanly inside the firm carved riverbanks (zero water spill!)
     const wy = riverWaterY(z);
 
     for (let c = 0; c <= cols; c++) {

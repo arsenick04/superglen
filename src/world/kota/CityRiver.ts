@@ -16,19 +16,22 @@ export const RIVER_SEA_LEVEL = -0.55;
 
 /** Control points [x, z] monotonically increasing in z from NE mountain spring to South ocean estuary. */
 export const RIVER_PTS: readonly (readonly [number, number])[] = [
-  [76, -185],  // Hulu pegunungan Utara-Timur
-  [75, -142],  // Hutan pinus Bukit utara
-  [74, -112],  // Timur rumah kebun bukit, barat Bukit Lab (102, -102)
-  [74, -76],   // Hutan Bukit Barongsai (barat jalur lama x = 78)
-  [74, -50],   // Flyover 1: Jalan Utara (z = -50, 24 m timur persimpangan (50, -50)!)
-  [68, -36],   // Lengkung timur yang menjauhi persimpangan (50, -50) agar persimpangan 100% kering
-  [50, -24],   // Flyover 2: Jalan Timur (x = 50, tepat di tengah Flyover Taman Timur!)
-  [32.5, -12], // Taman Timur Alun-Alun (bersih dari trotoar jalan x=42)
-  [32.5, 0],   // Jembatan 3: Jembatan Lengkung Alun-Alun
-  [32.5, 20],  // Dermaga Berenang Alun-Alun
-  [27, 36],    // Belokan selatan Alun-Alun menuju Flyover Metropolitan (jauh dari trotoar x=42 & z=42)
-  [17, 50],    // Flyover 4: Jalan Selatan Metropolitan (z = +50, tepat di tengah Flyover Metropolitan!)
-  [2, 68],     // Kanal Metropolitan (tepat antara Bank x<=-13 & RS x>=+13)
+  [73, -185],  // Hulu pegunungan Utara-Timur
+  [73, -142],  // Hutan pinus Bukit utara
+  [72, -118],  // Timur rumah kebun bukit (62.5)
+  [69.5, -102],// Lembah barat Bukit Lab (102, -102, r=25 -> x>=77; margin > 7.5 m!)
+  [70, -76],   // Lembah barat jalur Barongsai (x=98 -> 28 m jauhnya!)
+  [73, -50],   // Flyover 1: Jalan Utara (z = -50)
+  [67, -36],   // Lengkung timur menjauhi persimpangan (50, -50)
+  [50, -24],   // Flyover 2: Jalan Timur (x = 50)
+  [34.2, -12], // Taman Timur Alun-Alun (bersih dari Wihara x<=24 & trotoar x=42)
+  [34.2, 0],   // Jembatan 3: Jembatan Lengkung Alun-Alun
+  [34.2, 20],  // Dermaga Berenang Alun-Alun
+  [31.5, 39],  // Lurus di timur alun-ruko-12 (x<=24.5) & jauh dari trotoar x=42
+  [16, 50],    // Flyover 4: melintas rapi tepat di bawah Flyover Metropolitan (x=-3..38)!
+  [3.5, 60],   // Bersih dari sudut barat-laut RS (x>=13) & di dalam span Flyover Metropolitan!
+  [0, 68],     // Kanal Metropolitan (tepat tengah antara Bank x<=-13 & RS x>=+13!)
+  [0, 74],     // Dermaga Metropolitan
   [-2, 93],    // Jembatan 5: Jalan Lokal Metropolitan (z = +93)
   [-5.5, 120], // Antara Menara Koin & ruko Metropolitan
   [-15, 150],  // Muara melebar menuju pantai selatan
@@ -67,13 +70,13 @@ export function riverSlopeDXDZ(z: number): number {
   return (riverCenterX(z + e) - riverCenterX(z - e)) / (2 * e);
 }
 
-/** Half-width (m) of the water surface at world Z (narrower in mountain foothills, wider at ocean delta). */
+/** Half-width (m) of the water surface at world Z (crisp mountain stream in north hills, firm urban river in city, estuary only past coast). */
 export function riverHalfWidth(z: number): number {
-  const upper = 4.2;
-  const city = 5.0;
-  const estuary = 10.5;
-  if (z < -45) return upper + (city - upper) * smoothstep(-140, -45, z);
-  if (z > 125) return city + (estuary - city) * smoothstep(125, 178, z);
+  const upper = 3.5;
+  const city = 4.2;
+  const estuary = 8.5;
+  if (z < -50) return upper + (city - upper) * smoothstep(-130, -50, z);
+  if (z > 130) return city + (estuary - city) * smoothstep(130, 178, z);
   return city;
 }
 
@@ -116,36 +119,36 @@ export function riverSample(x: number, z: number): RiverSample {
 }
 
 /** True when (x, z) lies inside the river channel + bank margin (for skipping trees, coins, props, grass). */
-export function inRiverChannel(x: number, z: number, margin = 2.4): boolean {
+export function inRiverChannel(x: number, z: number, margin = 2.0): boolean {
   if (z < -186 || z > 186) return false;
   const cx = riverCenterX(z);
-  if (Math.abs(x - cx) > 22 + margin) return false;
+  if (Math.abs(x - cx) > 20 + margin) return false;
   const slope = riverSlopeDXDZ(z);
   const dist = Math.abs(x - cx) / Math.hypot(1, slope);
   return dist < riverHalfWidth(z) + margin;
 }
 
 /**
- * Compute target terrain height after carving the U-shaped riverbed & gentle sloping banks into `baseY`.
+ * Compute target terrain height after carving the U-shaped riverbed & firm sculpted banks into `baseY`.
  * Inside the water channel (`dist < halfW`), bed drops smoothly to `waterY - 1.55 m` so Glen & Superglen can swim freely!
- * Along the banks (`halfW .. halfW + 4.8`), terrain smoothly blends back up to `baseY`.
+ * Along the firm banks (`halfW .. halfW + 2.2`), terrain rises cleanly back up to `baseY` — NEVER spilling into surrounding hills or buildings!
  */
 export function applyRiverCarve(x: number, z: number, baseY: number): number {
   if (z < -188 || z > 188) return baseY;
   const cx = riverCenterX(z);
-  if (Math.abs(x - cx) > 28) return baseY;
+  if (Math.abs(x - cx) > 24) return baseY;
   const slope = riverSlopeDXDZ(z);
   const dist = Math.abs(x - cx) / Math.hypot(1, slope);
   const halfW = riverHalfWidth(z);
-  const bankOuter = halfW + 5.2;
+  const bankOuter = halfW + 2.2;
   if (dist >= bankOuter) return baseY;
 
   const wy = riverWaterY(z);
   const bedCenter = wy - 1.55;
-  // Smooth U-shaped underwater channel with gentle wadeable edges near the bank.
+  // Smooth U-shaped underwater channel with firm sculpted banks.
   const u = clamp01(dist / halfW);
-  const channelY = bedCenter + (wy - 0.18 - bedCenter) * (u * u * u);
-  const bankBlend = smoothstep(halfW - 0.4, bankOuter, dist);
+  const channelY = bedCenter + (wy - 0.16 - bedCenter) * (u * u * u);
+  const bankBlend = smoothstep(halfW - 0.35, bankOuter, dist);
   const carved = channelY * (1 - bankBlend) + baseY * bankBlend;
   return Math.min(baseY, carved);
 }
@@ -202,10 +205,10 @@ export const RIVER_BRIDGES: readonly RiverBridge[] = [
     id: 'bridge-alun',
     name: 'Jembatan Alun-Alun',
     style: 'alun',
-    x: 32.5,
+    x: 34.2,
     z: 0,
     axis: 'x',
-    span: 18,
+    span: 16,
     width: 7.4,
     crownY: 2.2,
   },
@@ -214,10 +217,10 @@ export const RIVER_BRIDGES: readonly RiverBridge[] = [
     name: 'Flyover Metropolitan',
     style: 'metro',
     flyover: true,
-    x: 17,
+    x: 17.5,
     z: 50,
     axis: 'x',
-    span: 36,
+    span: 44,
     width: 16.4,
     crownY: 3.85,
   },
@@ -228,7 +231,7 @@ export const RIVER_BRIDGES: readonly RiverBridge[] = [
     x: -2,
     z: 93,
     axis: 'x',
-    span: 26,
+    span: 24,
     width: 12.4,
     crownY: 2.75,
   },
@@ -251,7 +254,7 @@ export const RIVER_DOCKS: readonly RiverDock[] = [
   {
     id: 'dock-alun',
     name: 'Dermaga Alun-Alun',
-    x: 26.8,
+    x: 29.1,
     z: 11,
     side: -1,
     width: 5.4,
@@ -261,7 +264,7 @@ export const RIVER_DOCKS: readonly RiverDock[] = [
   {
     id: 'dock-metro',
     name: 'Dermaga Metropolitan',
-    x: 6.4,
+    x: 5.2,
     z: 75,
     side: 1,
     width: 5.4,

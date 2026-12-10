@@ -381,6 +381,32 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     }
   }
 
+  // =========================================================================================================================
+  // 6. SOLID WOODEN FENCE COLLIDERS (Barongsai hillside trail fences are real solid barriers — never walk-through!)
+  // =========================================================================================================================
+  const fQuat = new THREE.Quaternion();
+  const fEuler = new THREE.Euler();
+  for (const f of CITY_LAYOUT.fences) {
+    const dx = f.x1 - f.x0;
+    const dz = f.z1 - f.z0;
+    const dy = f.base1 - f.base0;
+    const horiz = Math.hypot(dx, dz);
+    if (horiz < 0.2) continue;
+    const len3 = Math.hypot(horiz, dy);
+    const yaw = Math.atan2(dx, dz);
+    const pitch = -Math.atan2(dy, horiz);
+    fEuler.set(pitch, yaw, 0, 'YXZ');
+    fQuat.setFromEuler(fEuler);
+    const mx = (f.x0 + f.x1) * 0.5;
+    const mz = (f.z0 + f.z1) * 0.5;
+    const my = (f.base0 + f.base1) * 0.5 + 0.55;
+    ctx.physics.addFixedCuboid(
+      { x: 0.16, y: 0.56, z: len3 * 0.5 },
+      { x: mx, y: my, z: mz },
+      { x: fQuat.x, y: fQuat.y, z: fQuat.z, w: fQuat.w },
+    );
+  }
+
   box1.dispose();
   cyl1.dispose();
   cone4.dispose();
