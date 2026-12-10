@@ -551,6 +551,7 @@ export class Game {
       muteUrl: this.muteUrl,
       musicVolume: () => this.save.data.settings.musicVol,
       sfxVolume: () => this.save.data.settings.sfxVol,
+      isSuperglen: () => this.player.mode === 'superglen',
     });
     this.synth.setVolume(this.save.data.settings.sfxVol);
     startGate.onStart(() => this.audio.unlock());
@@ -593,17 +594,19 @@ export class Game {
       this.audio.setCinematicMuted(playing);
       this.synth.setCinematicMuted(playing);
       if (!playing) {
-        // iOS may suspend Web Audio while an HTML video owns the audio session.
+        // iOS may suspend or interrupt Web Audio while an HTML video owns the audio session.
         this.synth.unlock();
         this.audio.unlock();
       }
     });
-    window.addEventListener('pointerdown', () => {
-      if (this.synth.audioContext?.state === 'suspended') {
+    const resumeAudioOnGesture = (): void => {
+      if (this.synth.audioContext && this.synth.audioContext.state !== 'running') {
         this.synth.unlock();
         this.audio.unlock();
       }
-    }, { capture: true, passive: true });
+    };
+    window.addEventListener('pointerdown', resumeAudioOnGesture, { capture: true, passive: true });
+    window.addEventListener('touchend', resumeAudioOnGesture, { capture: true, passive: true });
     if (ui) this.hud = new Hud(ui, this.renderer.canvas);
     this.quiz = new QuizEngine({
       save: this.save,
@@ -785,25 +788,31 @@ export class Game {
     // Voice lines: the clip starts with the line and the bubble waits for it; advancing a line stops it.
     this.dialog.onLineStart((id, speaker, lineText) => {
       this.sfx.blip();
-      if (!id) return;
+      const speakFallback = (): void => {
+        if (!lineText || this.muteUrl || !this.save.data.settings.sound || document.hidden || !('speechSynthesis' in window)) return;
+        window.speechSynthesis.cancel();
+        const spoken = new SpeechSynthesisUtterance(lineText);
+        spoken.lang = 'id-ID';
+        spoken.rate = 0.95;
+        spoken.pitch = speaker === 'glen' ? 1.25 : speaker === 'aara' ? 1.12 : 1.04;
+        const indonesian = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith('id'));
+        if (indonesian) spoken.voice = indonesian;
+        spoken.onend = () => this.audio.setExternalVoiceActive(false);
+        spoken.onerror = () => this.audio.setExternalVoiceActive(false);
+        this.dialog.setLineDuration(this.dialog.lineElapsed + Math.max(3, lineText.length / 12));
+        this.audio.setExternalVoiceActive(true);
+        window.speechSynthesis.speak(spoken);
+      };
+      if (!id) {
+        speakFallback();
+        return;
+      }
       const voiceId = this.dialog.currentLine?.voiceId ?? id;
       void this.audio.playVoice(voiceId).then((r) => {
         if (this.dialog.currentLine?.id !== id) return;
         // The clip has just started: keep the bubble for its whole length (plus a tail) from now.
         if (r.played) this.dialog.setLineDuration(this.dialog.lineElapsed + r.duration + AudioConfig.tail);
-        else if (!this.muteUrl && this.save.data.settings.sound && !document.hidden && 'speechSynthesis' in window) {
-          // Keep every story line audible when its packaged MP3 is missing or cannot play.
-          window.speechSynthesis.cancel();
-          const spoken = new SpeechSynthesisUtterance(lineText);
-          spoken.lang = 'id-ID';
-          spoken.rate = 0.95;
-          spoken.pitch = speaker === 'glen' ? 1.25 : speaker === 'aara' ? 1.12 : 1;
-          const indonesian = window.speechSynthesis.getVoices().find((voice) => voice.lang.toLowerCase().startsWith('id'));
-          if (indonesian) spoken.voice = indonesian;
-          this.dialog.setLineDuration(this.dialog.lineElapsed + Math.max(3, lineText.length / 12));
-          this.audio.setExternalVoiceActive(true);
-          window.speechSynthesis.speak(spoken);
-        }
+        else speakFallback();
       });
     });
     this.dialog.onLineEnd(() => {

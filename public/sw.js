@@ -48,6 +48,21 @@ self.addEventListener('fetch', (event) => {
     return;
   }
 
+  if (url.pathname.endsWith('/audio/index.json') || url.pathname.endsWith('/audio/music/tracks.json')) {
+    event.respondWith(
+      fetch(req)
+        .then((res) => {
+          if (res.ok && res.type === 'basic') {
+            const copy = res.clone();
+            caches.open(CACHE).then((c) => c.put(req, copy)).catch(() => undefined);
+          }
+          return res;
+        })
+        .catch(() => caches.match(req)),
+    );
+    return;
+  }
+
   if (!CACHEABLE.test(url.pathname)) return;
   event.respondWith(
     caches.match(req).then((hit) => {

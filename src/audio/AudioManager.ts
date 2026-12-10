@@ -62,6 +62,8 @@ export interface AudioOptions {
   /** Settings panel sliders (0..1, default 1): scale the music and sfx lanes. The on/off switches still win (off = 0). */
   musicVolume?: () => number;
   sfxVolume?: () => number;
+  /** True when the player is transformed into Superglen (used to resolve `_sg` / `_g` voice clip variants). */
+  isSuperglen?: () => boolean;
 }
 
 /** One streamed music track: an HTMLAudioElement (never decoded into memory) routed through its own gain node. */
@@ -105,7 +107,8 @@ export class AudioManager {
 
   // ---- Availability ----
   private readonly available = new Set<string>();
-  private readonly ready: Promise<void>;
+  private indexLoaded = false;
+  private ready: Promise<void>;
   private readonly missing = new Set<string>();
   private readonly failed = new Set<string>();
   /** Test hook: ids that must behave as missing even if the manifest lists them (survives a load still in flight). */
@@ -170,15 +173,13 @@ export class AudioManager {
         this.hidden = document.hidden;
         this.syncRunning();
       });
-      // iOS may leave the context 'suspended' / 'interrupted' after a call or a lock: the next touch wakes it.
-      document.addEventListener(
-        'pointerdown',
-        () => {
-          if (this.ctx && this.ctx.state !== 'running') this.syncRunning();
-          this.kickMusic(); // a play() the browser refused earlier succeeds inside a gesture
-        },
-        { capture: true, passive: true },
-      );
+      // iOS may leave the context 'suspended' / 'interrupted' after a video, call, or lock: the next touch wakes it.
+      const wake = (): void => {
+        if (this.ctx && this.ctx.state !== 'running') this.syncRunning();
+        this.kickMusic(); // a play() the browser refused earlier succeeds inside a gesture
+      };
+      document.addEventListener('pointerdown', wake, { capture: true, passive: true });
+      document.addEventListener('touchend', wake, { capture: true, passive: true });
     } catch {
       // no document (never in the browser)
     }
@@ -287,15 +288,32 @@ export class AudioManager {
       const res = await fetch(`${this.base}audio/index.json`, { cache: 'no-cache' });
       if (!res.ok) return;
       const list = (await res.json()) as unknown;
-      if (Array.isArray(list)) for (const id of list) if (typeof id === 'string') this.available.add(id);
+      if (Array.isArray(list)) {
+        for (const id of list) if (typeof id === 'string') this.available.add(id);
+        this.indexLoaded = true;
+      }
     } catch {
-      // No manifest (e.g. another server): behave as if there were no audio files.
+      // No manifest yet (transient mobile hiccup or test server): retried lazily on load().
     }
+  }
+
+  /** Resolve `id` against the loaded manifest, automatically falling back to `_sg` / `_g` when only mode variants exist. */
+  private resolveClipId(id: string): string | null {
+    if (this.hiddenIds.has(id)) return null;
+    if (this.injected.has(id)) return id;
+    if (this.available.has(id)) return id;
+    if (!id.endsWith('_g') && !id.endsWith('_sg')) {
+      const first = this.opts.isSuperglen?.() ? `${id}_sg` : `${id}_g`;
+      const second = first.endsWith('_sg') ? `${id}_g` : `${id}_sg`;
+      if (!this.hiddenIds.has(first) && (this.injected.has(first) || this.available.has(first))) return first;
+      if (!this.hiddenIds.has(second) && (this.injected.has(second) || this.available.has(second))) return second;
+    }
+    return null;
   }
 
   /** Is there a file (or a test clip) for this voice / sfx id? False until the manifest has loaded. */
   hasFile(id: string): boolean {
-    return this.injected.has(id) || (this.available.has(id) && !this.hiddenIds.has(id));
+    return this.resolveClipId(id) !== null;
   }
 
   private noteMissing(id: string): void {
@@ -322,17 +340,29 @@ export class AudioManager {
       return hit;
     }
     await this.ready;
-    const inj2 = this.injected.get(id);
-    if (inj2) return inj2;
-    if (!this.available.has(id)) {
+    // If the initial manifest fetch failed due to a transient mobile network blip, retry once before giving up.
+    if (!this.indexLoaded && this.available.size === 0) {
+      this.ready = this.loadIndex();
+      await this.ready;
+    }
+    const resolved = this.resolveClipId(id);
+    if (!resolved) {
       if (logMissing) this.noteMissing(id);
       return null;
     }
-    if (this.failed.has(id)) return null;
-    let p = this.loading.get(id);
+    const inj2 = this.injected.get(resolved);
+    if (inj2) return inj2;
+    const hit2 = this.cache.get(resolved);
+    if (hit2) {
+      this.cache.delete(resolved);
+      this.cache.set(resolved, hit2);
+      return hit2;
+    }
+    if (this.failed.has(resolved)) return null;
+    let p = this.loading.get(resolved);
     if (!p) {
-      p = this.fetchDecode(`${this.base}audio/${id}.mp3`, id).finally(() => this.loading.delete(id));
-      this.loading.set(id, p);
+      p = this.fetchDecode(`${this.base}audio/${resolved}.mp3`, resolved).finally(() => this.loading.delete(resolved));
+      this.loading.set(resolved, p);
     }
     return p;
   }
@@ -341,10 +371,12 @@ export class AudioManager {
     try {
       const ctx = this.ctx;
       if (!ctx) return null;
-      // 'no-cache' = always revalidate: clip file names stay the same when a voice is re-recorded, so a cached copy would
-      // keep playing the old voice.
-      const res = await fetch(url, { cache: 'no-cache' });
-      if (!res.ok) throw new Error(`HTTP ${res.status}`);
+      // Default cache lets browser & versioned PWA service worker serve MP3 clips immediately without mobile stalls.
+      const res = await fetch(url, { cache: 'default' });
+      if (!res.ok) {
+        if (res.status === 404 || res.status === 410) this.failed.add(id);
+        throw new Error(`HTTP ${res.status}`);
+      }
       const buf = await ctx.decodeAudioData(await res.arrayBuffer());
       this.maxBufferSeconds = Math.max(this.maxBufferSeconds, buf.duration);
       this.cache.set(id, buf);
@@ -352,7 +384,7 @@ export class AudioManager {
       this.evict();
       return buf;
     } catch (err) {
-      this.failed.add(id);
+      // Never permanently blacklist transient network or iOS-interrupted decodeAudioData errors so retries succeed!
       console.warn(`[audio] could not load "${id}":`, err instanceof Error ? err.message : err);
       return null;
     }
@@ -392,7 +424,8 @@ export class AudioManager {
           break;
         }
         const id = this.preloadQueue.shift() as string;
-        if (this.available.has(id) && !this.cache.has(id)) await this.load(id, false);
+        const resolved = this.resolveClipId(id);
+        if (resolved && !this.cache.has(resolved)) await this.load(resolved, false);
       }
     } catch {
       // ignore
@@ -415,9 +448,16 @@ export class AudioManager {
     this.endVoiceSource();
     if (!id || !this.ctx || !this.voiceGain || this.silent) return NOT_PLAYED;
     try {
+      // iOS Safari may leave AudioContext 'suspended' or 'interrupted' after cinematics or backgrounding.
+      if (this.ctx.state !== 'running' && !this.hidden && !(this.gamePaused && this.followPause)) {
+        await this.ctx.resume().catch(() => undefined);
+      }
       const buf = await this.load(id, true);
       // Stopped or replaced while loading: do not play late.
       if (token !== this.voiceToken || !buf || !this.ctx || !this.voiceGain || this.silent) return NOT_PLAYED;
+      if (this.ctx.state !== 'running' && !this.hidden && !(this.gamePaused && this.followPause)) {
+        await this.ctx.resume().catch(() => undefined);
+      }
       const src = this.ctx.createBufferSource();
       src.buffer = buf;
       src.connect(this.voiceGain);
@@ -435,9 +475,9 @@ export class AudioManager {
         this.endVoiceSource();
         this.applyGains(false);
       };
-      src.start();
       this.voiceActive = true;
-      this.applyGains(false);
+      this.applyGains(true);
+      src.start();
       return { played: true, duration: buf.duration, ended };
     } catch {
       return NOT_PLAYED;
@@ -486,6 +526,9 @@ export class AudioManager {
   async playSfx(id: string): Promise<VoiceResult> {
     if (!id || !this.ctx || !this.sfxGain || this.silent) return NOT_PLAYED;
     try {
+      if (this.ctx.state !== 'running' && !this.hidden && !(this.gamePaused && this.followPause)) {
+        await this.ctx.resume().catch(() => undefined);
+      }
       const buf = await this.load(id, true);
       if (!buf || !this.ctx || !this.sfxGain || this.silent) return NOT_PLAYED;
       if (this.sfxSrcs.size >= AudioConfig.maxSfx) return NOT_PLAYED;
@@ -527,12 +570,20 @@ export class AudioManager {
   // Gains
   // ---------------------------------------------------------------------------------------------------------------
 
-  private setParam(p: AudioParam, v: number, tc: number): void {
+  private setParam(p: AudioParam, v: number, tc: number, instant = false): void {
     const ctx = this.ctx;
     const q = p as unknown as ParamLike;
     try {
-      if (ctx && typeof q.setTargetAtTime === 'function') q.setTargetAtTime(v, ctx.currentTime, tc);
-      else q.value = v;
+      if (ctx && instant) {
+        const t = ctx.currentTime;
+        q.cancelScheduledValues?.(t);
+        if (typeof q.setValueAtTime === 'function') q.setValueAtTime(v, t);
+        q.value = v;
+      } else if (ctx && typeof q.setTargetAtTime === 'function') {
+        q.setTargetAtTime(v, ctx.currentTime, tc);
+      } else {
+        q.value = v;
+      }
     } catch {
       // ignore
     }
@@ -564,13 +615,13 @@ export class AudioManager {
     this.lane.music = this.musicSilent ? 0 : V.music * this.vol(this.opts.musicVolume) * (voiceTalking ? AudioConfig.duckFactor : 1);
     if (!this.master || !this.voiceGain || !this.sfxGain || !this.musicGain) return;
     const fast = 0.02;
-    this.setParam(this.master.gain, V.master, fast);
-    this.setParam(this.voiceGain.gain, this.lane.voice, fast);
-    this.setParam(this.sfxGain.gain, this.lane.sfx, fast);
+    this.setParam(this.master.gain, V.master, fast, instant);
+    this.setParam(this.voiceGain.gain, this.lane.voice, fast, instant);
+    this.setParam(this.sfxGain.gain, this.lane.sfx, fast, instant);
     const down = voiceTalking;
     if (this.current && !this.current.node) this.fallbackVolume(this.current);
     for (const f of this.fading) if (!f.node) this.fallbackVolume(f);
-    this.setParam(this.musicGain.gain, this.lane.music, instant ? 0.001 : down ? AudioConfig.duckDownTime : AudioConfig.duckUpTime);
+    this.setParam(this.musicGain.gain, this.lane.music, instant ? 0.001 : down ? AudioConfig.duckDownTime : AudioConfig.duckUpTime, instant);
   }
 
   /** The music is quieter right now because a voice clip plays. */

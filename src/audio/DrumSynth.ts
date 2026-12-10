@@ -60,7 +60,7 @@ export class DrumSynth {
         this.master = master;
         this.noise = buf;
       }
-      if (this.ctx.state === 'suspended') void this.ctx.resume().catch(() => undefined);
+      if (this.ctx.state !== 'running') void this.ctx.resume().catch(() => undefined);
     } catch {
       this.ctx = null;
       this.master = null;

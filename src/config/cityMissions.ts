@@ -6,9 +6,9 @@
  * `gateFor`: the chapter whose story hook waits for this mission ("bantu warga dulu"). One required mission per gap, at most;
  *            missions without `gateFor` are optional extras.
  */
-export type CityChapterId = 'bab2' | 'bab3' | 'bab4' | 'bab5' | 'bab6' | 'bab7' | 'bab8' | 'bab9' | 'bab10' | 'bab11' | 'bab12' | 'bab13';
+export type CityChapterId = 'bab2' | 'bab3' | 'bab4' | 'bab5' | 'bab6' | 'bab7' | 'bab8' | 'ending' | 'bab9' | 'bab10' | 'bab11' | 'bab12' | 'bab13';
 
-/** Chapters whose hook waits for a mission. */
+/** Chapters whose hook waits for a mission (only during calm story intermissions, never during urgent alarms). */
 export type GatedChapter = 'bab3' | 'bab4' | 'bab5' | 'bab6' | 'bab7' | 'bab8' | 'bab9' | 'bab10';
 
 export interface CityMissionPlanEntry {
@@ -18,14 +18,19 @@ export interface CityMissionPlanEntry {
 }
 
 export const CITY_MISSION_PLAN: readonly CityMissionPlanEntry[] = [
-  { id: 'kucing', after: 'bab2', gateFor: 'bab3' }, // tutorial: the first time the city opens (Chapter 3, the market, waits)
-  { id: 'apel', after: 'bab3', gateFor: 'bab4' }, // market theme, right after the market chapter
-  { id: 'bunga', after: 'bab4', gateFor: 'bab5' }, // easy collect, school field
-  { id: 'surat', after: 'bab5', gateFor: 'bab6' }, // first delivery
-  { id: 'balon', after: 'bab6', gateFor: 'bab7' }, // roofs: Superglen is comfortable climbing by now
-  { id: 'lonceng', after: 'bab7', gateFor: 'bab8' }, // the tower
-  { id: 'balap', after: 'bab8', gateFor: 'bab9' }, // bike race, before the Cheetah race chapter
-  { id: 'bola', after: 'bab9', gateFor: 'bab10' }, // Dokter Ani's ball
+  // Ch 2 -> Ch 3: NO gate! The Lab alarm just rang because Curut Cemberut is attacking Pasar right now.
+  // After Ch 3 (Pasar is safe again!): Pak Joko's market apples fit right in; Bu Sari's lost cat also opens as optional.
+  { id: 'apel', after: 'bab3', gateFor: 'bab4' }, // Pasar baru aman -> bantu Pak Joko ambil 5 apel di kios Pasar
+  { id: 'kucing', after: 'bab3' }, // opsional setelah Pasar aman (tidak memblokir alarm Pasar!)
+  // Ch 4 -> Ch 5: NO gate! Glen & Aara just found the giant Ular Melar skin and immediately head to Nino's Lab.
+  // After Ch 5 (Ular Melar tamed & school field is safe again!): Pak Pos's letter + optional school-field flowers!
+  { id: 'surat', after: 'bab5', gateFor: 'bab6' }, // kota tenang setelah Ular Melar -> antar surat ke Dokter Ani
+  { id: 'bunga', after: 'bab5' }, // opsional di Lapangan Sekolah (baru aman setelah Ular Melar pulang ke hutan!)
+  // Calm intermissions after Ch 6, Ch 7, and Part 1 Ending:
+  { id: 'balon', after: 'bab6', gateFor: 'bab7' }, // sore tenang setelah Tikus Rakus -> ambil 3 balon di atap
+  { id: 'lonceng', after: 'bab7', gateFor: 'bab8' }, // setelah Elang Belang jinak -> bunyikan lonceng menara
+  { id: 'balap', after: 'ending', gateFor: 'bab9' }, // pemanasan balap sepeda sebelum balap lari lawan Cheetah Lincah
+  { id: 'bola', after: 'bab9' }, // opsional bantu Dokter Ani di Part 2
 ];
 
 /** Nino's lines when the child must help a resident first, and when it is done. Ids are in audio/dialog.json. */
