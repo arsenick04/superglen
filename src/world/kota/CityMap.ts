@@ -106,8 +106,8 @@ function buildMarks(): Mark[] {
  * decluttered rounded pill labels (collision-avoided), and Part 2 adventure gateways.
  */
 export class CityMap implements MapSource {
-  /** Slightly wider than playable city half (150 m) so the organic coastline & surrounding tropical ocean frame the island on both full map and minimap while keeping player/goal markers pixel-accurate. */
-  readonly half = CITY.half + 18;
+  /** Wider than the town grid so the organic sandy beaches & shallow swimming sea frame the island on both full map and minimap. */
+  readonly half = CITY.half + 32;
   version = 0;
   private readonly marks = buildMarks();
   private readonly secretPos = ((): { x: number; z: number } => {
@@ -547,6 +547,7 @@ export class CityMap implements MapSource {
       if (this.beach) placePill('Pantai Botanica', X(this.beach.x), Z(this.beach.z), '#0c8599', R * 1.05);
       if (sec) placePill('Lab Nino', X(sec.x), Z(sec.z), '#e69500', R * 1.08);
       if (shopSpot) placePill('Toko Mainan', X(shopSpot.x), Z(shopSpot.z), '#8e4fd8', R * 0.92);
+      placePill('Pantai Selatan', X(24), Z(154), '#0ea5e9', R * 0.9);
 
       for (const m of this.marks) {
         if (!m.name || !LABELLED.has(m.glyph)) continue;

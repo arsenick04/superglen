@@ -180,7 +180,7 @@ html.touch-ui.game-started .touch-layer {
   box-sizing: border-box;
   border-radius: 50%;
   border: 0;
-  opacity: 0.9;
+  opacity: 0.84;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -189,20 +189,20 @@ html.touch-ui.game-started .touch-layer {
   pointer-events: none; /* the layer does the hit testing */
 }
 .tc-button-visual {
-  width: 82%;
-  height: 82%;
+  width: 72%;
+  height: 72%;
   border-radius: 50%;
-  border: 4px solid rgba(255, 255, 255, 0.9);
+  border: 3px solid rgba(255, 255, 255, 0.9);
   box-sizing: border-box;
   display: flex;
   align-items: center;
   justify-content: center;
-  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.26);
+  box-shadow: 0 3px 9px rgba(0, 0, 0, 0.24);
   transition: transform 0.06s, filter 0.06s;
 }
 .tc-button svg {
-  width: 62%;
-  height: 62%;
+  width: 58%;
+  height: 58%;
   filter: drop-shadow(0 2px 2px rgba(0, 0, 0, 0.25));
 }
 .tc-button.pressed {

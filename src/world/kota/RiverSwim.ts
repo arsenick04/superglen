@@ -12,19 +12,42 @@ import {
   riverCenterX,
   riverSample,
   riverSlopeDXDZ,
-  riverWaterY,
 } from './CityRiver';
-import { groundY } from './CityTerrain';
+import {
+  SEA_LEVEL,
+  groundY,
+  islandCoastDist,
+  mountainRimWeight,
+  terrainHeight,
+} from './CityTerrain';
 
 const GLEN_SWIM_SPEED = 3.8;
 const SUPER_SWIM_SPEED = 4.9;
-const CURRENT_SPEED = 0.45; // gentle, fun downstream flow
+const CURRENT_SPEED = 0.45; // gentle, fun downstream flow inside the river
 const BLEND = 0.42;
 const FEET_OFFSET = 0.55;
 const WADE_OUT_TIME = 0.56;
-/** Half-submerged river depth: head, shoulders & stroking arms above water while torso & kicking legs sit genuinely underwater! */
-const SINK_IDLE = 0.72;
-const SINK_SWIM = 0.66;
+/**
+ * Half-submerged depth relative to Player.ts (`spinGroup.worldY = feetY + 1.10`):
+ * `SINK = 1.20..1.22` places Glen's hips at `waterY - 0.11 m` so chest/shoulders/head break the surface while shorts & kicking legs sit genuinely underwater!
+ */
+const SINK_IDLE = 1.20;
+const SINK_SWIM = 1.22;
+/** Playable coastal ocean outer limits (West/East/South beaches + ~18 m shallow swimming reef, North mountain rim stays inland). */
+const OCEAN_MIN_X = -173;
+const OCEAN_MAX_X = 173;
+const OCEAN_MIN_Z = -CITY.playHalf + 3;
+const OCEAN_MAX_Z = 177;
+
+function inCoastalOcean(x: number, z: number): boolean {
+  if (mountainRimWeight(x, z) >= 0.35) return false;
+  if (islandCoastDist(x, z) <= -4) return false;
+  return terrainHeight(x, z) <= SEA_LEVEL - 0.14;
+}
+
+function onBeachPier(x: number, z: number): boolean {
+  return Math.abs(x - 24) <= 1.6 && z >= 149.8 && z <= 164.2;
+}
 
 const smooth01 = (v: number): number => {
   const t = Math.min(1, Math.max(0, v));
@@ -42,19 +65,19 @@ interface RippleSlot {
 }
 
 /**
- * Natural surface river swimming for Glen & Superglen along the entire winding Sungai Botanica:
- *   - Pure surface swimming (no awkward shallow-river diving — ocean diving stays special at Pantai Botanica!).
- *   - Genuine half-submerged posture: upright water-treading when still, sleek 52° head-up freestyle when moving,
- *     with torso & kicking legs visibly submerged beneath the translucent turquoise river surface!
- *   - Soft dark-teal underwater shadow disc beneath Glen + continuous pool of 6 expanding white swimming ripple rings
- *     & arm-stroke / kicking-foot spray.
- *   - Natural wading/walking exit onto any riverbank or wooden dock (zero weird frog-jump!).
+ * Natural surface swimming for Glen & Superglen across both winding Sungai Botanica AND the sunny shallow coastal sea
+ * framing Pulau Botanica (West, South & East sandy beaches!):
+ *   - Pure surface swimming (deep ocean diving stays special at Chapter 11 Pantai Botanica!).
+ *   - Genuine half-submerged posture: upright water-treading when still, head-up freestyle when moving,
+ *     with torso & kicking legs visibly submerged beneath translucent water!
+ *   - Soft underwater shadow + expanding concentric white ripple rings + arm/kick spray.
+ *   - Natural wading/walking exit onto any riverbank, wooden dock, beach pier, or golden sandy beach (zero weird frog-jump!).
  */
 export class RiverSwim {
   swimming = false;
   climbing = false;
   sx = 0;
-  sy = 0; // small buoyancy bob relative to riverWaterY(sz)
+  sy = 0; // small buoyancy bob relative to water surface
   sz = 0;
   yaw = 0;
 
@@ -86,7 +109,7 @@ export class RiverSwim {
     private readonly ctx: LevelContext,
     private readonly isBusy: () => boolean,
   ) {
-    // Pool of 6 reusable expanding concentric water ripple rings right on the river surface!
+    // Pool of 6 reusable expanding concentric water ripple rings right on the water surface!
     const rGeo = new THREE.RingGeometry(0.32, 0.44, 28);
     rGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < 6; i++) {
@@ -104,7 +127,7 @@ export class RiverSwim {
       this.ripples.push({ mesh, mat, t: 9, dur: 1, baseScale: 0.4, maxScale: 2.0, maxAlpha: 0.65 });
     }
 
-    // Soft translucent underwater shadow silhouette visible beneath Glen through the clear turquoise river!
+    // Soft translucent underwater shadow silhouette visible beneath Glen through the clear turquoise water!
     const shGeo = new THREE.CircleGeometry(0.56, 20);
     shGeo.rotateX(-Math.PI / 2);
     this.swimShadowMat = new THREE.MeshBasicMaterial({
@@ -115,7 +138,7 @@ export class RiverSwim {
     });
     this.swimShadow = new THREE.Mesh(shGeo, this.swimShadowMat);
     this.swimShadow.visible = false;
-    this.swimShadow.renderOrder = 1; // renders UNDER the translucent river water surface (renderOrder=2)!
+    this.swimShadow.renderOrder = 1; // renders UNDER both translucent river & coastal ocean water surfaces (renderOrder=2)!
     ctx.root.add(this.swimShadow);
 
     const root = document.createElement('div');
@@ -124,7 +147,7 @@ export class RiverSwim {
     ctx.ui.appendChild(root);
     this.root = root;
     this.hintEl = root.querySelector('.sg-dive-hint') as HTMLDivElement;
-    this.hintEl.textContent = Quality.isTouch ? 'Berenang di Sungai — Arahkan ke tepi untuk keluar' : 'Berenang di Sungai • Arahkan ke tepi untuk naik';
+    this.hintEl.textContent = Quality.isTouch ? 'Berenang — Arahkan ke pantai atau tepi untuk naik' : 'Berenang • Arahkan ke pantai atau tepi untuk naik';
 
     ctx.onDispose(() => {
       this.restoreJumpBtn();
@@ -208,9 +231,14 @@ export class RiverSwim {
     this.ctx.sfx.land(0.45);
   }
 
-  /** Smooth natural wading/walking out of the river onto the bank or dock (zero awkward frog-jump!). */
+  private waterYAt(x: number, z: number): number {
+    const rv = riverSample(x, z);
+    return rv.dist < rv.halfW + 1.5 && z < 158 ? rv.waterY : Math.max(SEA_LEVEL, rv.waterY);
+  }
+
+  /** Smooth natural wading/walking out of river or sea onto the bank, beach sand, or pier (zero awkward frog-jump!). */
   private startWadeOut(tx: number, tz: number, ty: number, targetYaw: number): void {
-    const wy = riverWaterY(this.sz);
+    const wy = this.waterYAt(this.sx, this.sz);
     const sink = SINK_IDLE + (SINK_SWIM - SINK_IDLE) * this.moveK;
     this.swimming = false;
     this.climbing = true;
@@ -277,22 +305,25 @@ export class RiverSwim {
       const pos = pl.position;
       const feetY = pos.y - FEET_OFFSET;
       const rv = riverSample(pos.x, pos.z);
-      if (rv.dist < rv.halfW - 0.12 && feetY <= rv.waterY + 0.04) {
+      const inRiv = rv.dist < rv.halfW - 0.12 && feetY <= rv.waterY + 0.04;
+      const inSea = !inRiv && inCoastalOcean(pos.x, pos.z) && feetY <= SEA_LEVEL + 0.04;
+      if (inRiv || inSea) {
         // Don't trigger while standing on a bridge deck above the river!
         const bDeck = bridgeDeckY(pos.x, pos.z, 0.3);
         if (bDeck !== null && feetY > bDeck - 0.55) return;
-        // Also don't trigger while standing on top of a wooden dock deck!
+        // Don't trigger while standing on a wooden river dock or the South Beach pier!
         for (const d of RIVER_DOCKS) {
           if (Math.abs(pos.x - d.x) <= d.length / 2 + 0.2 && Math.abs(pos.z - d.z) <= d.width / 2 + 0.2 && feetY >= d.deckY - 0.3) return;
         }
+        if (onBeachPier(pos.x, pos.z) && feetY >= 0.05) return;
         // Also don't trigger while standing solidly on top of a wooden sampan boat!
-        if (pl.grounded && feetY >= rv.waterY + 0.22) return;
-        this.enter(pos.x, pos.z, rv.waterY);
+        if (pl.grounded && feetY >= (inRiv ? rv.waterY : SEA_LEVEL) + 0.22) return;
+        this.enter(pos.x, pos.z, inRiv ? rv.waterY : SEA_LEVEL);
       }
       return;
     }
 
-    // ---- Active surface swimming in Sungai Botanica ----
+    // ---- Active surface swimming in Sungai Botanica & coastal ocean ----
     this.bobT += dt;
     if (this.hintT > 0) {
       this.hintT -= dt;
@@ -324,7 +355,7 @@ export class RiverSwim {
 
     // Superglen can burst straight into flight from the water by pressing Fly!
     if (ctl && pl.mode === 'superglen' && pl.flight.enabled && inp.wasPressed('flight')) {
-      const wy = riverWaterY(this.sz);
+      const wy = this.waterYAt(this.sx, this.sz);
       this.showSplash(this.sx, wy, this.sz, true);
       this.exitTo(this.sx, wy + 1.0, this.sz, this.yaw);
       pl.flight.autoLaunch(5.5);
@@ -337,24 +368,27 @@ export class RiverSwim {
     const sp = baseSp * amt;
 
     const rv = riverSample(this.sx, this.sz);
-    // Gentle downstream drift along the winding river tangent!
-    const targetVx = wx * sp + rv.flowX * CURRENT_SPEED;
-    const targetVz = wz * sp + rv.flowZ * CURRENT_SPEED;
+    const inOceanNow = inCoastalOcean(this.sx, this.sz);
+    // Gentle downstream drift in the river; calm gentle surf in the open sea.
+    const flowMul = inOceanNow ? 0 : CURRENT_SPEED;
+    const targetVx = wx * sp + rv.flowX * flowMul;
+    const targetVz = wz * sp + rv.flowZ * flowMul;
     const kk = 1 - Math.exp(-dt * (amt > 0 ? 5.2 : 3.0));
     this.vx += (targetVx - this.vx) * kk;
     this.vz += (targetVz - this.vz) * kk;
 
-    // Collide horizontally with solid bridge piers & kinematic boat hulls while swimming (3 shoulder rays so Glen never clips corners!)
+    // Collide horizontally with solid bridge piers, beach pier pilings & kinematic boat hulls while swimming!
     const stepX = this.vx * dt;
     const stepZ = this.vz * dt;
     const stepLen = Math.hypot(stepX, stepZ);
+    const curWy = this.waterYAt(this.sx, this.sz);
     if (stepLen > 1e-4) {
       const ux = stepX / stepLen;
       const uz = stepZ / stepLen;
       const px = -uz;
       const pz = ux;
       const r = this.probeRay;
-      r.origin.y = rv.waterY + 0.14;
+      r.origin.y = curWy + 0.14;
       r.dir.x = ux;
       r.dir.y = 0;
       r.dir.z = uz;
@@ -376,29 +410,26 @@ export class RiverSwim {
       }
     }
 
-    // Keep inside playable north-south island limits.
-    const zLim = CITY.playHalf - 3;
-    if (this.sz < -zLim) {
-      this.sz = -zLim;
+    // Keep inside expanded island coastal boundaries (South/West/East shallow sea + North foothills).
+    if (this.sx < OCEAN_MIN_X) {
+      this.sx = OCEAN_MIN_X;
+      if (this.vx < 0) this.vx = 0;
+    } else if (this.sx > OCEAN_MAX_X) {
+      this.sx = OCEAN_MAX_X;
+      if (this.vx > 0) this.vx = 0;
+    }
+    if (this.sz < OCEAN_MIN_Z) {
+      this.sz = OCEAN_MIN_Z;
       if (this.vz < 0) this.vz = 0;
-    } else if (this.sz > zLim) {
-      this.sz = zLim;
+    } else if (this.sz > OCEAN_MAX_Z) {
+      this.sz = OCEAN_MAX_Z;
       if (this.vz > 0) this.vz = 0;
     }
 
     // Gentle organic water buoyancy bobbing (pure surface swimming, no diving).
     this.sy = Math.sin(this.bobT * 2.5) * 0.028;
 
-    // Re-sample river geometry at updated position.
-    const rv2 = riverSample(this.sx, this.sz);
-    const slope = riverSlopeDXDZ(this.sz);
-    const invCos = 1 / Math.hypot(1, slope);
-    // Outward normal pointing toward the nearest bank (east = +1, west = -1).
-    const bankSide = rv2.signed >= 0 ? 1 : -1;
-    const bnx = bankSide * invCos;
-    const bnz = -bankSide * slope * invCos;
-
-    // 1) Easy natural walk-out onto a wooden swimming dock when near it!
+    // 1) Easy natural walk-out onto a wooden river dock or the South Beach pier when near it!
     if (amt > 0 || jumpPressed) {
       for (const d of RIVER_DOCKS) {
         const ddx = d.x - this.sx;
@@ -412,37 +443,89 @@ export class RiverSwim {
           }
         }
       }
-    }
-
-    // 2) Natural walk-out onto EITHER riverbank! Validates clearance against buildings, podiums, and Rapier colliders!
-    const nearBank = rv2.dist > rv2.halfW - 1.15;
-    const pushOut = wx * bnx + wz * bnz;
-    if ((nearBank && pushOut > 0.24) || (jumpPressed && rv2.dist > rv2.halfW - 2.8)) {
-      const cx = riverCenterX(this.sz);
-      const dists = [rv2.halfW + 1.85, rv2.halfW + 2.55, rv2.halfW + 3.25];
-      const slides = [0, 1.8, -1.8];
-      for (const slide of slides) {
-        const tz0 = this.sz + slide;
-        const cx0 = slide === 0 ? cx : riverCenterX(tz0);
-        for (const landDist of dists) {
-          const tx = cx0 + bnx * landDist;
-          const tz = tz0 + bnz * landDist;
-          if (inRiverChannel(tx, tz, 0.25)) continue;
-          const ty = groundY(tx, tz);
-          if (this.isClimbSpotClear(tx, tz, ty)) {
-            this.startWadeOut(tx, tz, ty, Math.atan2(bnx, bnz));
-            return;
-          }
+      if (Math.abs(this.sx - 24) < 3.4 && this.sz >= 149.5 && this.sz <= 165.5) {
+        const ddx = 24 - this.sx;
+        const clampedZ = Math.max(151.0, Math.min(163.0, this.sz));
+        const ddz = clampedZ - this.sz;
+        const dist = Math.hypot(ddx, ddz);
+        const pushToward = dist > 0.1 ? (wx * ddx + wz * ddz) / dist : 1;
+        if (pushToward > 0.32 || jumpPressed) {
+          this.startWadeOut(24, clampedZ, 0.36, Math.atan2(ddx, ddz));
+          return;
         }
       }
     }
 
-    // Soft containment inside river channel walls.
-    const maxLat = rv2.halfW - 0.35;
-    if (rv2.dist > maxLat) {
-      const excess = rv2.dist - maxLat;
-      this.sx -= bnx * excess;
-      this.sz -= bnz * excess;
+    // 2) Re-sample river & coastline after movement: handle beach exit OR river-bank exit!
+    const rv2 = riverSample(this.sx, this.sz);
+    const inOpenSea = inCoastalOcean(this.sx, this.sz) || this.sz >= 156;
+    const slope = riverSlopeDXDZ(this.sz);
+    const invCos = 1 / Math.hypot(1, slope);
+    const bankSide = rv2.signed >= 0 ? 1 : -1;
+    const bnx = bankSide * invCos;
+    const bnz = -bankSide * slope * invCos;
+
+    if (inOpenSea) {
+      // Natural sandy-beach walk-out when swimming onto shallow coastal sand (e.g. terrainHeight > SEA_LEVEL - 0.24)
+      const seaFloor = terrainHeight(this.sx, this.sz);
+      const nearShore = seaFloor > SEA_LEVEL - 0.28 || islandCoastDist(this.sx, this.sz) < -0.5;
+      if ((nearShore && amt > 0) || (jumpPressed && seaFloor > SEA_LEVEL - 0.6)) {
+        // Inward vector toward island interior (-pos direction normalized, or push direction when already shallow)
+        const rad = Math.hypot(this.sx, this.sz) || 1;
+        const inx = -this.sx / rad;
+        const inz = -this.sz / rad;
+        const candDirs: readonly [number, number][] = amt > 0.1 ? [[wx, wz], [inx, inz]] : [[inx, inz]];
+        for (const [cxDir, czDir] of candDirs) {
+          for (const d of [1.4, 2.2, 3.2]) {
+            const tx = this.sx + cxDir * d;
+            const tz = this.sz + czDir * d;
+            if (inRiverChannel(tx, tz, 0.2)) continue;
+            if (terrainHeight(tx, tz) >= SEA_LEVEL + 0.08) {
+              const ty = groundY(tx, tz);
+              if (this.isClimbSpotClear(tx, tz, ty)) {
+                this.startWadeOut(tx, tz, ty, Math.atan2(cxDir, czDir));
+                return;
+              }
+            }
+          }
+        }
+      }
+      // Keep away from steep northern mountain rocks if drifting north-east along the east coast
+      if (mountainRimWeight(this.sx, this.sz) > 0.32 && this.sz < -25) {
+        this.sz = -25;
+        if (this.vz < 0) this.vz = 0;
+      }
+    } else {
+      // Upstream river: natural walk-out onto EITHER riverbank!
+      const nearBank = rv2.dist > rv2.halfW - 1.15;
+      const pushOut = wx * bnx + wz * bnz;
+      if ((nearBank && pushOut > 0.24) || (jumpPressed && rv2.dist > rv2.halfW - 2.8)) {
+        const cx = riverCenterX(this.sz);
+        const dists = [rv2.halfW + 1.85, rv2.halfW + 2.55, rv2.halfW + 3.25];
+        const slides = [0, 1.8, -1.8];
+        for (const slide of slides) {
+          const tz0 = this.sz + slide;
+          const cx0 = slide === 0 ? cx : riverCenterX(tz0);
+          for (const landDist of dists) {
+            const tx = cx0 + bnx * landDist;
+            const tz = tz0 + bnz * landDist;
+            if (inRiverChannel(tx, tz, 0.25)) continue;
+            const ty = groundY(tx, tz);
+            if (this.isClimbSpotClear(tx, tz, ty)) {
+              this.startWadeOut(tx, tz, ty, Math.atan2(bnx, bnz));
+              return;
+            }
+          }
+        }
+      }
+
+      // Soft containment inside river channel walls (opens naturally once entering South coastal sea!).
+      const maxLat = rv2.halfW - 0.35;
+      if (rv2.dist > maxLat && !inCoastalOcean(this.sx, this.sz)) {
+        const excess = rv2.dist - maxLat;
+        this.sx -= bnx * excess;
+        this.sz -= bnz * excess;
+      }
     }
 
     // Smooth yaw facing swim velocity.
@@ -464,16 +547,16 @@ export class RiverSwim {
     const roll = Math.sin(this.clock * Math.PI * 2 + 0.6) * (0.06 + 0.16 * mk);
 
     // Pitch: Player.ts computes extPitch = extSwim * (1.42 + 0.42 * extDive).
-    // Passing diveParam = -2.4 (idle upright treading -> ~23 deg) to -0.95 (forward half-submerged swim -> ~58 deg) keeps Glen genuinely half-submerged!
-    const diveParam = -2.4 + (-0.95 - -2.4) * mk;
+    // Passing diveParam = -2.4 (idle upright treading -> ~23 deg) to -1.75 (head-up swim -> ~39 deg) keeps torso & kicking legs submerged!
+    const diveParam = -2.4 + (-1.75 - -2.4) * mk;
     const sink = SINK_IDLE + (SINK_SWIM - SINK_IDLE) * mk;
 
-    const wy = riverWaterY(this.sz);
+    const wy = this.waterYAt(this.sx, this.sz);
     pl.setExternalPose(this.sx, wy + this.sy - sink * k, this.sz, this.yaw, hs, true, this.vy, 0, this.snap, false, 0);
     pl.setExternalSwim(k, diveParam, this.clock, roll);
     this.snap = false;
 
-    // Position soft dark-teal underwater shadow right beneath Glen under the translucent river surface!
+    // Position soft dark-teal underwater shadow right beneath Glen under the translucent water surface!
     this.swimShadow.visible = true;
     this.swimShadow.position.set(this.sx, wy - 0.16, this.sz);
     this.swimShadow.rotation.y = this.yaw;
@@ -487,7 +570,6 @@ export class RiverSwim {
       this.rippleT = isMoving ? 0.28 : 0.78;
       const fxDir = Math.sin(this.yaw);
       const fzDir = Math.cos(this.yaw);
-      // Spawn ripple around Glen's chest/shoulders (plus trailing behind his kicking feet when moving!)
       this.spawnRipple(
         this.sx + fxDir * (isMoving ? 0.22 : 0),
         wy,
@@ -536,7 +618,7 @@ export class RiverSwim {
 
   /** Check that (tx, ty, tz) is open dry ground free of buildings, tower podiums, piers, fences, or walls. */
   private isClimbSpotClear(tx: number, tz: number, ty: number): boolean {
-    if (Math.abs(tx) > CITY.playHalf - 3 || Math.abs(tz) > CITY.playHalf - 3) return false;
+    if (tx < OCEAN_MIN_X || tx > OCEAN_MAX_X || tz < OCEAN_MIN_Z || tz > OCEAN_MAX_Z) return false;
     for (const b of CITY_LAYOUT.buildings) {
       const hw = (b.kind === 'tower' ? Math.max(b.w, 12.6) : b.w) / 2 + 1.1;
       const hd = (b.kind === 'tower' ? Math.max(b.d, 12.6) : b.d) / 2 + 1.1;
@@ -572,7 +654,7 @@ export class RiverSwim {
     return true;
   }
 
-  /** Smooth natural wade-out walk from the river edge straight onto dry ground (no weird jumping!). */
+  /** Smooth natural wade-out walk from the river/sea edge straight onto dry ground (no weird jumping!). */
   private stepWadeOut(dt: number): void {
     const c = this.wade;
     c.t += dt;
@@ -583,7 +665,7 @@ export class RiverSwim {
     const k = smooth01(this.swimK);
     this.sx = c.x0 + (c.x1 - c.x0) * e;
     this.sz = c.z0 + (c.z1 - c.z0) * e;
-    // Follow real ground elevation smoothly up the sloping riverbank (ZERO jump arc!)
+    // Follow real ground elevation smoothly up the sloping riverbank/beach (ZERO jump arc!)
     const linY = c.f0 + (c.y1 - c.f0) * e;
     const feet = Math.max(linY, groundY(this.sx, this.sz));
     let d = c.yaw1 - c.yaw0;
@@ -593,7 +675,7 @@ export class RiverSwim {
 
     // Fade underwater shadow out smoothly as Glen walks onto dry land
     if (u < 0.55) {
-      const wy = riverWaterY(this.sz);
+      const wy = this.waterYAt(this.sx, this.sz);
       this.swimShadow.visible = true;
       this.swimShadow.position.set(this.sx, wy - 0.16, this.sz);
       this.swimShadowMat.opacity = 0.34 * (1 - u / 0.55);

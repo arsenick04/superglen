@@ -365,7 +365,9 @@ void main() {
   float haze = smoothstep(280.0, 780.0, dist);
   water = mix(water, uSky, haze * 0.88);
 
-  gl_FragColor = vec4(water, 0.96);
+  // Translucent shallow turquoise reef near shore so the golden seabed, submerged swimmer legs & underwater shadow remain visible!
+  float alpha = mix(0.70, 0.94, deep);
+  gl_FragColor = vec4(water, alpha);
 }
 `;
 
@@ -395,7 +397,7 @@ export function buildOcean(): OceanHandle {
     vertexShader: OCEAN_VERT,
     fragmentShader: OCEAN_FRAG,
     transparent: true,
-    depthWrite: true,
+    depthWrite: false,
     uniforms: {
       uTime: { value: 0 },
       uShallow: { value: new THREE.Color(0x28c7d4) },
@@ -408,7 +410,7 @@ export function buildOcean(): OceanHandle {
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'island-ocean';
   mesh.position.y = SEA_LEVEL;
-  mesh.renderOrder = 0;
+  mesh.renderOrder = 2;
   mesh.frustumCulled = false;
 
   return {

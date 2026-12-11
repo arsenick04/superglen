@@ -235,7 +235,8 @@ export class KotaLevel implements Level {
     }
     else if (!sandbox && !bab1) this.spawn = { ...CITY_LAYOUT.chapter1.start };
     const P = CITY.playHalf;
-    const box = { minX: -P, maxX: P, minZ: -P, maxZ: P, margin: CITY.boundsMargin, push: CITY.boundsPush };
+    // Allow players to explore all the way onto the sandy beaches & shallow coastal waters (South/West/East) while keeping North mountain ridges bounded.
+    const box = { minX: -176, maxX: 176, minZ: -P, maxZ: 180, margin: 10, push: CITY.boundsPush };
     ctx.player.flight.maxFlyHeight = CITY.flyHeight;
     ctx.player.flight.bounds = box;
     ctx.player.flight.groundBounds = box;

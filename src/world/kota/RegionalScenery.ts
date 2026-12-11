@@ -412,6 +412,50 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     );
   }
 
+  // =========================================================================================================================
+  // 7. PANTAI SELATAN BOTANICA (Walkable coastal wooden pier over shallow surf + colorful beach umbrellas on the golden sand!)
+  // =========================================================================================================================
+  {
+    const pierX = 24;
+    const pierZ0 = 150.5;
+    const pierZ1 = 164.0;
+    const pierMidZ = (pierZ0 + pierZ1) * 0.5;
+    const pierLen = pierZ1 - pierZ0;
+    const deckY = 0.28;
+    // Wooden deck planks + side stringers over the shallow turquoise surf
+    pushGeo(lit, box1, 0xb87b4b, pierX, deckY, pierMidZ, 2.8, 0.16, pierLen);
+    pushGeo(lit, box1, 0x8f5b34, pierX - 1.32, deckY + 0.06, pierMidZ, 0.16, 0.18, pierLen);
+    pushGeo(lit, box1, 0x8f5b34, pierX + 1.32, deckY + 0.06, pierMidZ, 0.16, 0.18, pierLen);
+    // Walkable Rapier collider for the pier deck + gentle sand entry step
+    ctx.physics.addFixedCuboid({ x: 1.4, y: 0.25, z: pierLen * 0.5 }, { x: pierX, y: deckY - 0.17, z: pierMidZ });
+    pushGeo(lit, box1, 0xa86f42, pierX, deckY - 0.18, pierZ0 - 0.55, 2.7, 0.22, 1.1);
+    ctx.physics.addFixedCuboid({ x: 1.35, y: 0.2, z: 0.55 }, { x: pierX, y: deckY - 0.25, z: pierZ0 - 0.55 });
+    // Timber support pilings + mooring bollards at the ocean end
+    for (let pz = pierZ0 + 0.8; pz <= pierZ1 - 0.4; pz += 3.2) {
+      const end = pz > pierZ1 - 2.0;
+      for (const sd of [-1.22, 1.22]) {
+        pushGeo(lit, cyl1, 0x6b4528, pierX + sd, deckY - 0.45, pz, 0.22, 2.2, 0.22);
+        if (end) pushGeo(lit, cyl1, 0x7a5032, pierX + sd, deckY + 0.48, pz, 0.24, 0.85, 0.24);
+      }
+    }
+    // Two colorful sunny beach umbrellas & loungers resting naturally on the golden sand!
+    const beachSpots: [number, number, number][] = [
+      [17.5, 149.5, 0xe8453c],
+      [-52.0, 149.0, 0x0ea5e9],
+    ];
+    for (const [ux, uz, uCol] of beachSpots) {
+      const uy = groundY(ux, uz);
+      // Umbrella pole & alternating festive canopy
+      pushGeo(lit, cyl1, 0xf2e2c4, ux, uy + 1.25, uz, 0.09, 2.5, 0.09);
+      pushGeo(lit, cone8, uCol, ux, uy + 2.45, uz, 2.8, 0.72, 2.8);
+      pushGeo(lit, cone4, 0xfff8e7, ux, uy + 2.47, uz, 2.75, 0.72, 2.75);
+      // Cozy wooden beach lounger beside the shade
+      pushGeo(lit, box1, 0xd4a373, ux + 1.2, uy + 0.16, uz + 0.3, 0.9, 0.14, 1.85);
+      pushGeo(lit, box1, 0xfff8e7, ux + 1.2, uy + 0.26, uz + 0.25, 0.74, 0.08, 1.55);
+      pushGeo(lit, box1, 0xffd15c, ux + 1.2, uy + 0.42, uz - 0.45, 0.74, 0.1, 0.55, -0.45, 0, 0);
+    }
+  }
+
   box1.dispose();
   cyl1.dispose();
   cone4.dispose();

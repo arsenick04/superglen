@@ -1,8 +1,8 @@
 /* Camera zoom buttons (touch only). Far right edge, in a pair right under the star button; hidden while a full dialog bubble is up. */
 .zoom-col {
   position: absolute;
-  top: calc(env(safe-area-inset-top) + 100px);
-  right: calc(env(safe-area-inset-right) + 4px);
+  top: calc(env(safe-area-inset-top) + 92px);
+  right: calc(env(safe-area-inset-right) + 8px);
   display: none;
   flex-direction: row;
   gap: 4px;
@@ -12,14 +12,14 @@ html.touch-ui.game-started .zoom-col {
   display: flex;
 }
 .zoom-btn {
-  width: 48px;
-  height: 48px;
-  padding: 8px;
+  width: 40px;
+  height: 40px;
+  padding: 6px;
   box-sizing: border-box;
   border-radius: 50%;
-  border: 3px solid rgba(255, 255, 255, 0.85);
-  background: rgba(40, 60, 110, 0.5);
-  opacity: 0.6;
+  border: 2.5px solid rgba(255, 255, 255, 0.85);
+  background: rgba(40, 60, 110, 0.48);
+  opacity: 0.62;
   pointer-events: auto;
   touch-action: none;
   -webkit-user-select: none;
@@ -45,8 +45,8 @@ html.touch-ui:has(.dlg:not([hidden]):not(.compact)) .zoom-col {
 @media (max-height: 359px) {
   .zoom-col {
     top: calc(env(safe-area-inset-top) + 8px);
-    right: calc(env(safe-area-inset-right) + 106px);
-    width: 48px;
+    right: calc(env(safe-area-inset-right) + 98px);
+    width: 40px;
     flex-direction: column;
   }
 }

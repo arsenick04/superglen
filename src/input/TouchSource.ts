@@ -21,9 +21,9 @@ export const TouchConfig = {
   /** Pitch drag is weaker than yaw so the view does not flip by accident. */
   pitchFactor: 0.6,
   /** A touch this close (px) to a button still counts as pressing it. */
-  buttonHitMargin: 10,
+  buttonHitMargin: 4,
   /** A finger must leave the button by this much (px) before it releases. */
-  buttonReleaseMargin: 14,
+  buttonReleaseMargin: 10,
 } as const;
 
 const ACTION_KEYS: readonly Action[] = ['jump', 'flight', 'laser', 'shield', 'interact', 'transform'];

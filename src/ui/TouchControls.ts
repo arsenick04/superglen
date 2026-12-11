@@ -77,49 +77,49 @@ const JOYSTICK_ZONE = 0.45;
 const isShort = (m: ViewMetrics): boolean => m.h < SHORT_HEIGHT;
 const clamp = (v: number, lo: number, hi: number): number => Math.max(lo, Math.min(hi, v));
 
-/** Jump is the biggest hit target; its visible disc is smaller (CSS). */
+/** Jump is the biggest hit target; its visible disc is compact (CSS). */
 function jumpSize(m: ViewMetrics): number {
-  return isShort(m) ? Math.round(clamp(m.h * 0.34, 88, 100)) : 104;
+  return isShort(m) ? 84 : 88;
 }
 
-/** Horizontal gap between the buttons of the short bottom row; shrinks (down to 10) when width is tight. */
+/** Horizontal gap between the buttons of the short bottom row; shrinks (down to 6) when width is tight. */
 function shortGap(m: ViewMetrics, buttons: number): number {
   const free = m.w * (1 - JOYSTICK_ZONE) - m.insetRight - 4;
   const used = SHORT_MARGIN + jumpSize(m) + (buttons - 1) * MIN_BUTTON;
-  return clamp((free - used) / buttons, 10, 24);
+  return clamp((free - used) / buttons, 6, 14);
 }
-const SHORT_MARGIN = 16;
-const SHORT_BOTTOM = 12;
-const SHORT_RAISE = 28;
+const SHORT_MARGIN = 10;
+const SHORT_BOTTOM = 10;
+const SHORT_RAISE = 18;
 
-/** Transform star: top-right corner on its own (top margin differs per arrangement). */
+/** Transform star: tucked neatly into top-right corner. */
 function transformPlacement(m: ViewMetrics): Placement {
   return isShort(m)
-    ? { size: MIN_BUTTON, right: 20, bottom: 0, top: 8 }
-    : { size: 84, right: 20, bottom: 0, top: 12 };
+    ? { size: MIN_BUTTON, right: 12, bottom: 0, top: 6 }
+    : { size: MIN_BUTTON, right: 12, bottom: 0, top: 8 };
 }
 
 function jumpPlacement(m: ViewMetrics): Placement {
   return isShort(m)
     ? { size: jumpSize(m), right: SHORT_MARGIN, bottom: SHORT_BOTTOM }
-    : { size: 104, right: 24, bottom: 24 };
+    : { size: 88, right: 14, bottom: 14 };
 }
 
 function interactPlacement(m: ViewMetrics): Placement {
-  if (!isShort(m)) return { size: 88, right: 148, bottom: 66 };
+  if (!isShort(m)) return { size: MIN_BUTTON, right: 108, bottom: 16 };
   const g = shortGap(m, 2);
-  return { size: MIN_BUTTON, right: SHORT_MARGIN + jumpSize(m) + g, bottom: SHORT_BOTTOM + 16 };
+  return { size: MIN_BUTTON, right: SHORT_MARGIN + jumpSize(m) + g, bottom: SHORT_BOTTOM + 4 };
 }
 
 function laserPlacement(m: ViewMetrics): Placement {
-  if (!isShort(m)) return { size: 88, right: 150, bottom: 30 };
+  if (!isShort(m)) return { size: MIN_BUTTON, right: 108, bottom: 16 };
   const g = shortGap(m, 3);
   return { size: MIN_BUTTON, right: SHORT_MARGIN + jumpSize(m) + g, bottom: SHORT_BOTTOM };
 }
 
-/** Tall: above jump. Short: raised and further left, so the three form a gentle arc along the bottom-right. */
+/** Tall: cleanly above jump along the right edge. Short: compact corner arc. */
 function shieldPlacement(m: ViewMetrics): Placement {
-  if (!isShort(m)) return { size: 88, right: 32, bottom: 150 };
+  if (!isShort(m)) return { size: MIN_BUTTON, right: 16, bottom: 106 };
   const g = shortGap(m, 3);
   return {
     size: MIN_BUTTON,
@@ -128,46 +128,43 @@ function shieldPlacement(m: ViewMetrics): Placement {
   };
 }
 
-/** Glen mode: Lompat (big, bottom-right) and Bicara/Ambil (to its left). Jump must stay first. */
+/** Glen mode: Lompat (bottom-right) and Bicara/Ambil tucked right beside it. Jump must stay first. */
 export const GLEN_BUTTONS: readonly TouchButtonDef[] = [
-  { action: 'jump', icon: JUMP_ICON, color: '#ff9f1c', size: 104, right: 24, bottom: 24, place: jumpPlacement },
-  { action: 'interact', icon: INTERACT_ICON, color: '#e8453c', size: 88, right: 148, bottom: 66, place: interactPlacement },
-  { action: 'transform', icon: STAR_ICON, color: '#6c5ce7', size: 84, right: 20, bottom: 0, top: 12, place: transformPlacement },
+  { action: 'jump', icon: JUMP_ICON, color: '#ff9f1c', size: 88, right: 14, bottom: 14, place: jumpPlacement },
+  { action: 'interact', icon: INTERACT_ICON, color: '#e8453c', size: 80, right: 108, bottom: 16, place: interactPlacement },
+  { action: 'transform', icon: STAR_ICON, color: '#6c5ce7', size: 80, right: 12, bottom: 0, top: 8, place: transformPlacement },
 ];
 
 /**
- * Superglen mode: Lompat Barongsai (largest, gold, in the corner), Laser to its left and Perisai above it
- * (tall) or raised further left (short), forming an arc around the thumb.
+ * Superglen mode: compact corner cluster hugging the bottom-right edge so center-screen camera rotation is unobstructed.
  */
 export const SUPERGLEN_BUTTONS: readonly TouchButtonDef[] = [
-  { action: 'jump', icon: BARONGSAI_ICON, color: '#f2b705', size: 104, right: 24, bottom: 24, place: jumpPlacement },
-  { action: 'laser', icon: LASER_ICON, color: '#e8453c', size: 88, right: 150, bottom: 30, place: laserPlacement },
-  { action: 'shield', icon: SHIELD_ICON, color: '#1fa8b8', size: 88, right: 32, bottom: 150, place: shieldPlacement },
-  { action: 'transform', icon: STAR_ICON, color: '#6c5ce7', size: 84, right: 20, bottom: 0, top: 12, place: transformPlacement },
+  { action: 'jump', icon: BARONGSAI_ICON, color: '#f2b705', size: 88, right: 14, bottom: 14, place: jumpPlacement },
+  { action: 'laser', icon: LASER_ICON, color: '#e8453c', size: 80, right: 108, bottom: 16, place: laserPlacement },
+  { action: 'shield', icon: SHIELD_ICON, color: '#1fa8b8', size: 80, right: 16, bottom: 106, place: shieldPlacement },
+  { action: 'transform', icon: STAR_ICON, color: '#6c5ce7', size: 80, right: 12, bottom: 0, top: 8, place: transformPlacement },
 ];
 
 // ---- Story layouts (every level except the test area) ----------------------------------------------
-// Superglen story set: Lompat Barongsai in the corner, Bicara/Ambil always next to it (same spot as in Glen
-// mode), Perisai above/left and Laser above Bicara. Skills that are not unlocked yet are simply left out, so
-// the remaining buttons never move. Short layout uses ONE gap for all three, so the columns cannot collide.
+// Compact 2-column corner layout along the far right edge (`right <= 188 px`) leaving middle-right wide open for camera look!
 
 function storyInteractPlacement(m: ViewMetrics): Placement {
   if (!isShort(m)) return interactPlacement(m);
-  return { size: MIN_BUTTON, right: SHORT_MARGIN + jumpSize(m) + shortGap(m, 3), bottom: SHORT_BOTTOM + 8 };
+  return { size: MIN_BUTTON, right: SHORT_MARGIN + jumpSize(m) + shortGap(m, 3), bottom: SHORT_BOTTOM + 4 };
 }
 
-/** Laser in the story set: tall = above Bicara; short = stacked on top of Bicara. */
+/** Laser in the story set: tall = above Bicara; short = stacked directly above Bicara. */
 function storyLaserPlacement(m: ViewMetrics): Placement {
-  if (!isShort(m)) return { size: 88, right: 150, bottom: 166 };
+  if (!isShort(m)) return { size: MIN_BUTTON, right: 106, bottom: 102 };
   const i = storyInteractPlacement(m);
   return { size: MIN_BUTTON, right: i.right, bottom: i.bottom + MIN_BUTTON + 4 };
 }
 
-const STORY_INTERACT: TouchButtonDef = { action: 'interact', icon: INTERACT_ICON, color: '#e8453c', size: 88, right: 148, bottom: 66, place: storyInteractPlacement };
-const STORY_LASER: TouchButtonDef = { action: 'laser', icon: LASER_ICON, color: '#e8453c', size: 88, right: 150, bottom: 166, place: storyLaserPlacement };
+const STORY_INTERACT: TouchButtonDef = { action: 'interact', icon: INTERACT_ICON, color: '#e8453c', size: 80, right: 108, bottom: 16, place: storyInteractPlacement };
+const STORY_LASER: TouchButtonDef = { action: 'laser', icon: LASER_ICON, color: '#e8453c', size: 80, right: 106, bottom: 102, place: storyLaserPlacement };
 const STORY_HOSE: TouchButtonDef = { ...STORY_LASER, icon: HOSE_ICON, color: '#2f8fe0' };
-const STORY_SHIELD: TouchButtonDef = { action: 'shield', icon: SHIELD_ICON, color: '#1fa8b8', size: 88, right: 32, bottom: 150, place: shieldPlacement };
-const STORY_FLIGHT: TouchButtonDef = { action: 'flight', icon: FLIGHT_ICON, color: '#438bfa', size: 84, right: 242, bottom: 28, place: (m) => isShort(m) ? { size: MIN_BUTTON, right: 20, bottom: 0, top: 96 } : { size: 84, right: 246, bottom: 42 } };
+const STORY_SHIELD: TouchButtonDef = { action: 'shield', icon: SHIELD_ICON, color: '#1fa8b8', size: 80, right: 16, bottom: 106, place: shieldPlacement };
+const STORY_FLIGHT: TouchButtonDef = { action: 'flight', icon: FLIGHT_ICON, color: '#438bfa', size: 80, right: 16, bottom: 192, place: (m) => isShort(m) ? { size: MIN_BUTTON, right: 12, bottom: 0, top: 90 } : { size: MIN_BUTTON, right: 16, bottom: 192 } };
 const GLEN_JUMP = GLEN_BUTTONS[0];
 const SUPERGLEN_JUMP = SUPERGLEN_BUTTONS[0];
 const TRANSFORM = GLEN_BUTTONS[2];

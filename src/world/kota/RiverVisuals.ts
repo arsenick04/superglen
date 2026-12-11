@@ -106,8 +106,9 @@ void main() {
   float edgeFoam = smoothstep(0.78, 0.98, across + (foamNoise - 0.5) * 0.14);
   water = mix(water, vec3(0.95, 0.99, 1.0), edgeFoam * 0.56);
 
-  // Semi-transparent near banks so sandy pebble riverbed shows through naturally!
-  float alpha = mix(0.86, 0.68, bankT);
+  // Semi-transparent near banks so sandy pebble riverbed shows through, and melt seamlessly into coastal ocean at z=152..168!
+  float estuaryFade = 1.0 - smoothstep(152.0, 168.0, vWorld.z);
+  float alpha = mix(0.86, 0.68, bankT) * estuaryFade;
   gl_FragColor = vec4(water, alpha);
 }
 `;
