@@ -3,11 +3,12 @@ import { CityDressing } from './CityDressing';
 import { CityNature } from './CityNature';
 import { applySky } from './Sky';
 import { nightBackground, sunsetBackground, StarField } from './NightSky';
-import { NIGHT, SUNSET } from '../../config/sky';
+import { DAY, NIGHT, SUNSET } from '../../config/sky';
 import { WorldAtmosphere } from '../../fx/WorldAtmosphere';
 import type { Level, LevelContext } from '../Level';
 import { makeMaterials } from '../bab1/Batch';
 import { makeCityMaterial } from './CityMaterial';
+import { groundShade } from './GroundShade';
 import { Quality, onQualityChange } from '../../core/Quality';
 import { ShadowFollower } from '../../core/ShadowSnap';
 import { CITY, CITY_LAYOUT, FACE_VEC, KOTA_REACH, districtAt } from './CityData';
@@ -157,7 +158,8 @@ export class KotaLevel implements Level {
   private riverLife: RiverLifeHandle | null = null;
   private riverSwim: RiverSwim | null = null;
   private follower: ShadowFollower | null = null;
-  private readonly sunOffset = new THREE.Vector3(30, 45, 18);
+  private readonly sunOffset = new THREE.Vector3(...DAY.sunOffset);
+  private groundShadeMap?: THREE.DataTexture;
   private glimmer!: THREE.Mesh;
   private glimmerMat!: THREE.MeshBasicMaterial;
   private t = 0;
@@ -257,19 +259,15 @@ export class KotaLevel implements Level {
     // Physical fog distances keep the same colour on touch and desktop; draw distance can still follow the preset.
     // Start the atmospheric perspective before the skyline: distant blocks
     // recede while the player and nearby NPCs remain crisp.
-    scene.fog = new THREE.Fog(0x96d4ff, 155 * Quality.fogScale, 420 * Quality.fogScale);
-    const hemi = new THREE.HemisphereLight(0xd9efff, 0xe2d6ae, 1.18);
+    scene.fog = new THREE.Fog(DAY.fog, DAY.near * Quality.fogScale, DAY.far * Quality.fogScale);
+    const hemi = new THREE.HemisphereLight(DAY.hemiSky, DAY.hemiGround, 1.36);
     this.hemi = hemi;
     root.add(hemi);
-    this.sun = new THREE.DirectionalLight(0xffe5ba, 2.55); // warm sunlit key light
-    // L18: HDRI sky + image-based light (Sky.ts). The hemisphere fill steps back (the sky light does its job), the sun warms up,
-    // the fog takes the horizon colour of the picture.
+    this.sun = new THREE.DirectionalLight(DAY.lightColor, DAY.lightIntensity);
+    // Keep a stronger fallback fill on devices without the environment map.
     applySky(scene, () => {
-      hemi.intensity = 1.06;
-      hemi.groundColor.setHex(0xe3d7b0); // warm bounce light from the ground
-      this.sun.intensity = 2.35;
-      this.sun.color.setHex(0xfff0d4);
-      (scene.fog as THREE.Fog).color.setHex(0x96d4ff);
+      hemi.intensity = DAY.hemiIntensity;
+      scene.environmentIntensity = 0.41;
     });
     this.atmo = new WorldAtmosphere(ctx, 'kota', { fountains: CITY_LAYOUT.ponds.map((p) => ({ ...p, y: groundY(p.x, p.z) })) });
     // Pulau Botanica surroundings: animated tropical ocean + sculpted layered mountains & offshore islets (2 draw calls total).
@@ -333,7 +331,11 @@ export class KotaLevel implements Level {
     mats.glow.polygonOffsetUnits = -8;
     // Terrain-draped road/ground levels: layered cleanly by depth bias above the subdivided island terrain.
     const flatCount = Math.max(BUILT.flatLayers.length, BUILT.drapedLayers.length);
-    const flatMats = Array.from({ length: flatCount }, (_, lv) => (lv === 0 ? this.cityLit : makeCityMaterial([-1.25 * lv, -lv * FLAT_BIAS_UNITS])));
+    const shade = Quality.cheapMaterials ? undefined : groundShade(CITY_LAYOUT, this.sunOffset);
+    this.groundShadeMap = shade;
+    if (shade) ctx.onDispose(() => { shade.dispose(); this.groundShadeMap = undefined; });
+    const flatMats = Array.from({ length: flatCount }, (_, lv) =>
+      makeCityMaterial(lv === 0 ? undefined : [-1.25 * lv, -lv * FLAT_BIAS_UNITS], shade));
     applyStreamQuality();
     ctx.onDispose(onQualityChange(applyStreamQuality));
     this.streamer = new ChunkStreamer(BUILT, physics, root, this.cityLit, mats.glow, this.cityDeco, flatMats);
@@ -597,7 +599,11 @@ export class KotaLevel implements Level {
     const bg = nightBackground();
     scene.background = bg;
     this.ctx.onDispose(() => bg.dispose());
-    if (scene.fog instanceof THREE.Fog) scene.fog.color.setHex(NIGHT.fog);
+    if (scene.fog instanceof THREE.Fog) {
+      scene.fog.color.setHex(NIGHT.fog);
+      scene.fog.near = 155 * Quality.fogScale;
+      scene.fog.far = 420 * Quality.fogScale;
+    }
     scene.environmentIntensity = NIGHT.envIntensity;
     this.hemi.color.setHex(NIGHT.hemiSky);
     this.hemi.groundColor.setHex(NIGHT.hemiGround);
@@ -605,6 +611,9 @@ export class KotaLevel implements Level {
     this.sun.color.setHex(NIGHT.moonColor);
     this.sun.intensity = NIGHT.moonIntensity;
     this.sunOffset.set(...NIGHT.sunOffset);
+    // Chapter 6 can switch to night without a level reload.
+    if (this.groundShadeMap) groundShade(CITY_LAYOUT, this.sunOffset, this.groundShadeMap);
+    if (this.follower) this.follower = new ShadowFollower(this.sun, this.sunOffset, Quality.shadowArea, Quality.shadowMapSize);
     this.fitShadowBias();
     // One warm light pool that travels with the player (a street lamp glow); no shadows.
     if (!this.stars) {
@@ -665,8 +674,8 @@ export class KotaLevel implements Level {
     this.ctx.onDispose(() => bg.dispose());
     if (scene.fog instanceof THREE.Fog) {
       scene.fog.color.setHex(SUNSET.fog);
-      scene.fog.near *= 1.18;
-      scene.fog.far *= 1.08;
+      scene.fog.near = SUNSET.near * Quality.fogScale;
+      scene.fog.far = SUNSET.far * Quality.fogScale;
     }
     scene.environmentIntensity = SUNSET.envIntensity;
     this.hemi.color.setHex(SUNSET.hemiSky);
@@ -1024,7 +1033,7 @@ export class KotaLevel implements Level {
     this.trees.update(p.x, p.z); T = PF('trees', T);
     this.atmo.update(dt, p.x, p.y, p.z);
     this.ocean?.update(dt);
-    this.skySun?.update(dt, p, this.sunOffset, this.ctx.cameraRig.camera);
+    this.skySun?.update(dt, this.sunOffset, this.ctx.cameraRig.camera);
     this.river?.update(dt);
     this.riverSwim?.update(dt);
     if (this.follower) this.follower.follow(p);

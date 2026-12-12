@@ -113,9 +113,9 @@ export class ChunkStreamer {
         this.farMeshes.push(m);
       }
     }
-    this.terrainMesh = buildIslandTerrainMesh(lit);
+    this.terrainMesh = buildIslandTerrainMesh(flatMats[0] ?? lit);
     root.add(this.terrainMesh);
-    this.flatMesh = bakeStatic(city.flat, lit, false, true);
+    this.flatMesh = bakeStatic(city.flat, flatMats[0] ?? lit, false, true);
     if (this.flatMesh) root.add(this.flatMesh);
     city.flatLayers.forEach((r, lv) => {
       const m = lv > 0 ? bakeStatic(r, flatMats[lv] ?? lit, false, true) : null;

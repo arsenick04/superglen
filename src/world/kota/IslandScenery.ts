@@ -992,7 +992,7 @@ void main() {
 
 export interface SkySunHandle {
   mesh: THREE.Mesh;
-  update(dt: number, anchor: THREE.Vector3, sunOffset: THREE.Vector3, camera: THREE.Camera): void;
+  update(dt: number, sunOffset: THREE.Vector3, camera: THREE.Camera): void;
   setMood(mode: 'day' | 'sunset' | 'night'): void;
   dispose(): void;
 }
@@ -1020,28 +1020,15 @@ export function buildSkySun(): SkySunHandle {
 
   return {
     mesh,
-    update(dt: number, anchor: THREE.Vector3, sunOffset: THREE.Vector3, camera: THREE.Camera) {
+    update(dt: number, sunOffset: THREE.Vector3, camera: THREE.Camera) {
       mat.uniforms.uTime.value += dt;
-      // Place radiant sun in the visible upper sky along the directional light azimuth so kids clearly see the sun & rays!
-      const hLen = Math.hypot(sunOffset.x, sunOffset.z) || 1;
-      const sx = sunOffset.x / hLen;
-      const sz = sunOffset.z / hLen;
-      const elev = Math.min(0.48, Math.max(0.24, sunOffset.y / (sunOffset.length() || 1) * 0.55));
-      const horiz = Math.sqrt(Math.max(0.1, 1 - elev * elev));
-      mesh.position.set(
-        anchor.x + sx * horiz * 340,
-        anchor.y + elev * 340,
-        anchor.z + sz * horiz * 340,
-      );
+      // Same direction as the key light and the baked halo, even while the camera orbits.
+      mesh.position.copy(sunOffset).setLength(340).add(camera.position);
       mesh.quaternion.copy(camera.quaternion);
     },
     setMood(mode: 'day' | 'sunset' | 'night') {
-      if (mode === 'night') {
-        mat.uniforms.uCoreColor.value.setHex(0xedf4ff);
-        mat.uniforms.uGlowColor.value.setHex(0x8bb6f0);
-        mat.uniforms.uRayStrength.value = 0.14;
-        mesh.scale.setScalar(0.62);
-      } else if (mode === 'sunset') {
+      mesh.visible = mode !== 'night'; // the moon is already in the night sky
+      if (mode === 'sunset') {
         mat.uniforms.uCoreColor.value.setHex(0xfff1c4);
         mat.uniforms.uGlowColor.value.setHex(0xff8c3a);
         mat.uniforms.uRayStrength.value = 0.62;

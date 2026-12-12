@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { ATLAS_PX, ATLAS_TILES } from './CityAtlas';
 import { Quality } from '../../core/Quality';
+import { SHADE_SPAN } from './GroundShade';
 
 /**
  * The lit material of the city: MeshStandardMaterial with vertex colours, multiplied by one shared texture atlas
@@ -57,7 +58,7 @@ const NT = ATLAS_TILES.length;
  * crate straps ...). Negative = nearer. It is the safety net behind the real 2-3 cm separations of CityBuilder: slope-scaled, so it
  * also holds at grazing angles, and in depth-buffer units, so it grows with the distance like the depth resolution does.
  */
-export function makeCityMaterial(offset?: readonly [number, number]): THREE.MeshStandardMaterial {
+export function makeCityMaterial(offset?: readonly [number, number], shade?: THREE.DataTexture): THREE.MeshStandardMaterial {
   loadAtlas();
   // 'TV ringan': Lambert (no PBR) with the same atlas injection (the shader chunks used below exist in both materials).
   const cheap = Quality.cheapMaterials;
@@ -110,6 +111,20 @@ varying vec2 vAo;`,
   diffuseColor.rgb *= skyLift * mix(vec3(1.0), groundAo, 1.0 - smoothstep(0.4, 0.7, vAo.y));
 }`,
       );
+    if (shade) {
+      shader.uniforms.uGroundShade = { value: shade };
+      shader.vertexShader = 'varying vec2 vShadeUv;\n' + shader.vertexShader.replace(
+        '#include <begin_vertex>',
+        `#include <begin_vertex>
+        vShadeUv = position.xz / ${SHADE_SPAN.toFixed(1)} + 0.5;`,
+      );
+      shader.fragmentShader = 'uniform sampler2D uGroundShade;\nvarying vec2 vShadeUv;\n' + shader.fragmentShader.replace(
+        '#include <map_fragment>',
+        `#include <map_fragment>
+        float shade = texture2D(uGroundShade, vShadeUv).r;
+        diffuseColor.rgb *= 1.0 - vec3(0.88, 0.74, 0.48) * shade;`,
+      );
+    }
     if (!cheap) {
       // Smart per-surface PBR: windows reflect the sky, zinc roofs catch metallic glints, roads & signs get subtle sheen.
       shader.fragmentShader = shader.fragmentShader
@@ -138,6 +153,6 @@ varying vec2 vAo;`,
         );
     }
   };
-  m.customProgramCacheKey = () => (cheap ? 'city-atlas-v4-lambert' : 'city-atlas-v4-pbr');
+  m.customProgramCacheKey = () => `city-atlas-v5-${cheap ? 'lambert' : 'pbr'}-${shade ? 'ground' : 'prop'}`;
   return m;
 }

@@ -1,4 +1,11 @@
-/** Night and sunset look of the city sky and light (all numbers in one place). Colours are hex, directions are world vectors. */
+/** City lighting. Offsets point towards the visible sun or moon. */
+export const DAY = {
+  sunOffset: [38, 34, 23] as const,
+  fog: 0xb6dff7, near: 10, far: 274,
+  hemiSky: 0xc2dfff, hemiGround: 0xf2c8ac, hemiIntensity: 0.88,
+  lightColor: 0xffebcc, lightIntensity: 2.62,
+};
+
 export const NIGHT = {
   // Readable moonlit blue (not navy-black): bright ambient so a child can see the street.
   skyTop: [0.07, 0.12, 0.30], skyHorizon: [0.30, 0.42, 0.68],
@@ -15,12 +22,11 @@ export const NIGHT = {
 export const SUNSET = {
   // Sun and warm band sit in the WEST (-x). East (+x) is purple-blue.
   sunOffset: [-58, 14, 6] as const,
-  skyTop: [0.20, 0.27, 0.58], skyEast: [0.36, 0.30, 0.60],
-  bandInner: [1.0, 0.62, 0.30], bandOuter: [0.96, 0.42, 0.50],
-  bandWidth: 0.34, // fraction of the sky circle (u) the warm glow spreads over
-  sunRadius: 0.032, sunColor: [1.0, 0.93, 0.70],
-  fog: 0xd9906f,
-  hemiSky: 0x9fa8d8, hemiGround: 0x7a5648, hemiIntensity: 0.85,
-  envIntensity: 0.5,
-  lightColor: 0xff9e55, lightIntensity: 2.1,
+  skyTop: [0.18, 0.25, 0.60], skyEast: [0.94, 0.64, 0.69],
+  bandInner: [1.0, 0.80, 0.47], bandOuter: [1.0, 0.50, 0.49],
+  bandWidth: 0.38,
+  fog: 0xe4a3a0, near: 6, far: 252,
+  hemiSky: 0xbabaff, hemiGround: 0xf39b78, hemiIntensity: 0.9,
+  envIntensity: 0.29,
+  lightColor: 0xffaa61, lightIntensity: 3.15,
 };

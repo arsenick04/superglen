@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { Quality } from '../../core/Quality';
+import { DAY } from '../../config/sky';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 
 /**
@@ -12,6 +13,7 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 let hdr: THREE.DataTexture | null = null;
 let env: THREE.Texture | null = null;
 let back: THREE.Texture | null = null;
+let cityBack: THREE.Texture | null = null;
 let loading: Promise<void> | null = null;
 let R: THREE.WebGLRenderer | null = null;
 
@@ -36,13 +38,13 @@ export function preloadSky(timeoutMs = 12000): Promise<void> {
 }
 
 /** A vibrant Nintendo-style procedural equirectangular sky: azure zenith, luminous horizon, warm sun halo, and shaded cumulus clouds. */
-function blueBackground(): THREE.Texture {
-  if (back) return back;
+function blueBackground(city: boolean): THREE.Texture {
+  const cached = city ? cityBack : back;
+  if (cached) return cached;
   const w = 1024, h = 512;
   const data = new Uint8Array(w * h * 4);
-  // Directional sun direction normalized (matches KotaLevel sunOffset ~ (0.57, 0.73, 0.36)).
-  const sLen = Math.hypot(0.57, 0.73, 0.36);
-  const sx = 0.57 / sLen, sy = 0.73 / sLen, sz = 0.36 / sLen;
+  const sun = city ? new THREE.Vector3(...DAY.sunOffset) : new THREE.Vector3(0.57, 0.73, 0.36);
+  const { x: sx, y: sy, z: sz } = sun.normalize();
   const clouds: [number, number, number][] = [
     [0.08, 0.67, 1.05],
     [0.24, 0.74, 0.85],
@@ -65,28 +67,23 @@ function blueBackground(): THREE.Texture {
     const cosPhi = Math.cos(phi);
     const dy = Math.sin(phi);
     const elevation = Math.max(0, dy);
-    const t = Math.pow(elevation, 0.52);
-    const horizonGlow = Math.pow(1 - elevation, 3.2);
+    const t = Math.pow(elevation, city ? 0.65 : 0.52);
+    const horizonGlow = Math.pow(1 - elevation, city ? 6 : 3.2);
+    const red = city ? 0.35 - 0.27 * t + horizonGlow * 0.36 : 0.32 - 0.27 * t + horizonGlow * 0.08;
+    const green = city ? 0.79 - 0.40 * t + horizonGlow * 0.09 : 0.74 - 0.38 * t + horizonGlow * 0.04;
+    const blue = city ? 0.98 - 0.12 * t : 0.99 - 0.09 * t;
     for (let x = 0; x < w; x++) {
       const u = (x + 0.5) / w;
       const theta = (u - 0.5) * Math.PI * 2;
       const dx = cosPhi * Math.cos(theta);
       const dz = cosPhi * Math.sin(theta);
       const sunDot = Math.max(0, dx * sx + dy * sy + dz * sz);
-      // Warm atmospheric sun scatter + crisp glowing solar disc.
-      const sunHalo = Math.pow(sunDot, 10) * 0.34 + Math.pow(sunDot, 90) * 0.55;
-      const sunDisc = THREE.MathUtils.smoothstep(sunDot, 0.9965, 0.9992);
-
-      // Base sky: rich Nintendo tropical sky blue right from the horizon up into deep cerulean zenith.
-      const horizonLift = horizonGlow * 0.08;
-      let r = THREE.MathUtils.lerp(0.32, 0.05, t) + horizonLift;
-      let g = THREE.MathUtils.lerp(0.74, 0.36, t) + horizonLift * 0.5;
-      let b = THREE.MathUtils.lerp(0.99, 0.90, t);
-
-      // Blend warm sunlit glow cleanly around the sun without washing out the rest of the sky.
-      r = Math.min(1, r + sunHalo * 0.65 + sunDisc * 0.65);
-      g = Math.min(1, g + sunHalo * 0.48 + sunDisc * 0.60);
-      b = Math.min(1, b + sunHalo * 0.12 + sunDisc * 0.35);
+      // Only the city has an animated sun. Other levels keep their baked disc.
+      const sunHalo = Math.pow(sunDot, 10) * 0.34 + Math.pow(sunDot, 90) * (city ? 0.4 : 0.55);
+      const disc = city ? 0 : THREE.MathUtils.smoothstep(sunDot, 0.9965, 0.9992);
+      let r = Math.min(1, red + sunHalo * 0.65 + disc * 0.65);
+      let g = Math.min(1, green + sunHalo * 0.48 + disc * 0.6);
+      let b = Math.min(1, blue + sunHalo * 0.12 + disc * 0.35);
 
       // Painterly shaded cumulus clouds (sunlit warm-white tops + soft periwinkle undersides).
       let cloud = 0;
@@ -134,7 +131,8 @@ function blueBackground(): THREE.Texture {
   tex.colorSpace = THREE.SRGBColorSpace;
   tex.magFilter = tex.minFilter = THREE.LinearFilter;
   tex.needsUpdate = true;
-  back = tex;
+  if (city) cityBack = tex;
+  else back = tex;
   return tex;
 }
 
@@ -149,7 +147,7 @@ export function applySky(scene: THREE.Scene, onApplied: () => void): void {
     scene.background = new THREE.Color(0x5ab8ff); // simple sky: a vivid blue colour, no environment map (PMREM); the lights keep their full strength
     return;
   }
-  scene.background = blueBackground();
+  scene.background = blueBackground(scene.userData.cityDaylight === true);
   scene.backgroundIntensity = 1;
   if (!env && hdr && R) {
     const pm = new THREE.PMREMGenerator(R);
