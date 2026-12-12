@@ -9,13 +9,11 @@ import {
   RIVER_DOCKS,
   bridgeDeckY,
   inRiverChannel,
-  riverCenterX,
+  onRiverBridge,
   riverSample,
-  riverSlopeDXDZ,
 } from './CityRiver';
 import {
   SEA_LEVEL,
-  groundY,
   islandCoastDist,
   mountainRimWeight,
   terrainHeight,
@@ -440,7 +438,7 @@ export class RiverSwim {
 
   private waterYAt(x: number, z: number): number {
     const rv = riverSample(x, z);
-    return rv.dist < rv.halfW + 1.5 && z < 158 ? rv.waterY : Math.max(SEA_LEVEL, rv.waterY);
+    return rv.dist < rv.halfW + 1.5 && z < 158 ? rv.waterY : SEA_LEVEL;
   }
 
   /** Smooth natural wading/walking out of river or sea onto the bank, beach sand, or pier (zero awkward frog-jump!). */
@@ -592,7 +590,9 @@ export class RiverSwim {
     this.swimK += Math.max(-dt / BLEND, Math.min(dt / BLEND, 1 - this.swimK));
     const k = smooth01(this.swimK);
     const rv = riverSample(this.sx, this.sz);
-    const inOceanNow = inCoastalOcean(this.sx, this.sz) || this.sz >= 156;
+    // Stay in sea mode through the shallows. The depth threshold is for initial entry only.
+    const inOceanNow = this.sz >= 156 || inCoastalOcean(this.sx, this.sz) ||
+      (this.inSea && !rv.inWater);
     this.inSea = inOceanNow;
     if (inOceanNow !== this.lastHintSea) {
       this.updateHint(inOceanNow);
@@ -676,7 +676,7 @@ export class RiverSwim {
     // ---- Vertical motion: Coastal Ocean Diving (Shift/C/Selam) & Ascent (Space/Naik) + Gentle Buoyancy ----
     const wyAfter = this.waterYAt(this.sx, this.sz);
     const seaFloor = terrainHeight(this.sx, this.sz);
-    const inOpenSea = inCoastalOcean(this.sx, this.sz) || this.sz >= 156;
+    const inOpenSea = inOceanNow || this.sz >= 156;
     const canDiveHere = inOpenSea && seaFloor <= SEA_LEVEL - 0.95;
 
     if (canDiveHere) {
@@ -711,63 +711,25 @@ export class RiverSwim {
       if (!submergedNow) this.ctx.sfx.land(0.32);
     }
 
-    // 1) Easy natural walk-out onto a wooden river dock or the South Beach pier when at surface!
     const nearSurface = this.sy > -0.42;
-    if (nearSurface && (amt > 0 || jumpPressed)) {
+    if (nearSurface && (amt > 0 || jumpPressed) && !onRiverBridge(this.sx, this.sz, 0.65)) {
+      // Approach the closest deck edge. Never pull swimmers to the centre or up through a deck.
       for (const d of RIVER_DOCKS) {
-        const ddx = d.x - this.sx;
-        const ddz = d.z - this.sz;
-        const dist = Math.hypot(ddx, ddz);
-        if (dist < 4.2) {
-          const pushToward = (wx * ddx + wz * ddz) / (dist || 1);
-          if (pushToward > 0.32 || jumpPressed) {
-            this.startWadeOut(d.x, d.z, d.deckY, Math.atan2(ddx, ddz));
-            return;
-          }
-        }
+        if (this.tryDeck(d.x, d.z, d.length / 2, d.width / 2, d.deckY, wx, wz, jumpPressed)) return;
       }
-      if (Math.abs(this.sx - 24) < 3.4 && this.sz >= 149.5 && this.sz <= 165.5) {
-        const ddx = 24 - this.sx;
-        const clampedZ = Math.max(151.0, Math.min(163.0, this.sz));
-        const ddz = clampedZ - this.sz;
-        const dist = Math.hypot(ddx, ddz);
-        const pushToward = dist > 0.1 ? (wx * ddx + wz * ddz) / dist : 1;
-        if (pushToward > 0.32 || jumpPressed) {
-          this.startWadeOut(24, clampedZ, 0.36, Math.atan2(ddx, ddz));
-          return;
-        }
-      }
+      if (this.tryDeck(24, 157, 1.6, 7.2, 0.36, wx, wz, jumpPressed)) return;
     }
 
-    // 2) Re-sample river & coastline after movement: handle beach exit OR river-bank exit!
-    const rv2 = riverSample(this.sx, this.sz);
-    const slope = riverSlopeDXDZ(this.sz);
-    const invCos = 1 / Math.hypot(1, slope);
-    const bankSide = rv2.signed >= 0 ? 1 : -1;
-    const bnx = bankSide * invCos;
-    const bnz = -bankSide * slope * invCos;
-
     if (inOpenSea) {
-      // Natural sandy-beach walk-out when swimming onto shallow coastal sand
-      const nearShore = seaFloor > SEA_LEVEL - 0.28 || islandCoastDist(this.sx, this.sz) < -0.5;
-      if (nearSurface && ((nearShore && amt > 0) || (jumpPressed && seaFloor > SEA_LEVEL - 0.6))) {
-        const rad = Math.hypot(this.sx, this.sz) || 1;
-        const inx = -this.sx / rad;
-        const inz = -this.sz / rad;
-        const candDirs: readonly [number, number][] = amt > 0.1 ? [[wx, wz], [inx, inz]] : [[inx, inz]];
-        for (const [cxDir, czDir] of candDirs) {
-          for (const d of [1.4, 2.2, 3.2]) {
-            const tx = this.sx + cxDir * d;
-            const tz = this.sz + czDir * d;
-            if (inRiverChannel(tx, tz, 0.2)) continue;
-            if (terrainHeight(tx, tz) >= SEA_LEVEL + 0.08) {
-              const ty = groundY(tx, tz);
-              if (this.isClimbSpotClear(tx, tz, ty)) {
-                this.startWadeOut(tx, tz, ty, Math.atan2(cxDir, czDir));
-                return;
-              }
-            }
-          }
+      // Only walk out along the player's input. The old inward fallback reversed sea entry.
+      if (nearSurface && amt > 0 && seaFloor > SEA_LEVEL - 0.28) {
+        const tx = this.sx + wx * 1.65;
+        const tz = this.sz + wz * 1.65;
+        const ty = terrainHeight(tx, tz);
+        if (ty >= SEA_LEVEL + 0.06 && ty > seaFloor && islandCoastDist(tx, tz) < cd - 0.20 &&
+            !inRiverChannel(tx, tz, 0.2) && this.clearExit(tx, tz, ty)) {
+          this.startWadeOut(tx, tz, ty, Math.atan2(wx, wz));
+          return;
         }
       }
       // Keep smoothly south of the rocky NE/NW coastal cliff boulders
@@ -776,26 +738,22 @@ export class RiverSwim {
         if (this.vz < 0) this.vz = 0;
       }
     } else {
-      // Upstream river: natural walk-out onto EITHER riverbank!
-      const nearBank = rv2.dist > rv2.halfW - 1.15;
+      // One landing just beyond this bank, along its local normal. No lateral or far retries.
+      const rv2 = riverSample(this.sx, this.sz);
+      const side = rv2.signed >= 0 ? 1 : -1;
+      const bnx = side * rv2.flowZ;
+      const bnz = -side * rv2.flowX;
+      const gap = rv2.halfW - rv2.dist;
       const pushOut = wx * bnx + wz * bnz;
-      if ((nearBank && pushOut > 0.24) || (jumpPressed && rv2.dist > rv2.halfW - 2.8)) {
-        const cx = riverCenterX(this.sz);
-        const dists = [rv2.halfW + 1.85, rv2.halfW + 2.55, rv2.halfW + 3.25];
-        const slides = [0, 1.8, -1.8];
-        for (const slide of slides) {
-          const tz0 = this.sz + slide;
-          const cx0 = slide === 0 ? cx : riverCenterX(tz0);
-          for (const landDist of dists) {
-            const tx = cx0 + bnx * landDist;
-            const tz = tz0 + bnz * landDist;
-            if (inRiverChannel(tx, tz, 0.25)) continue;
-            const ty = groundY(tx, tz);
-            if (this.isClimbSpotClear(tx, tz, ty)) {
-              this.startWadeOut(tx, tz, ty, Math.atan2(bnx, bnz));
-              return;
-            }
-          }
+      if (nearSurface && gap < 0.85 && (pushOut > 0.24 || (jumpPressed && amt === 0))) {
+        const step = gap + 1.18;
+        const tx = this.sx + bnx * step;
+        const tz = this.sz + bnz * step;
+        const ty = terrainHeight(tx, tz);
+        if (!inRiverChannel(tx, tz, 0.25) && ty >= rv2.waterY + 0.02 &&
+            ty < rv2.waterY + 0.65 && this.clearExit(tx, tz, ty)) {
+          this.startWadeOut(tx, tz, ty, Math.atan2(bnx, bnz));
+          return;
         }
       }
 
@@ -933,17 +891,51 @@ export class RiverSwim {
     }
   }
 
-  /** Check that (tx, ty, tz) is open dry ground free of buildings, tower podiums, piers, fences, or walls. */
-  private isClimbSpotClear(tx: number, tz: number, ty: number): boolean {
+  private tryDeck(x: number, z: number, hw: number, hd: number, y: number,
+                  wx: number, wz: number, jump: boolean): boolean {
+    const dx = this.sx - x, dz = this.sz - z;
+    if (Math.abs(dx) > hw + 1 || Math.abs(dz) > hd + 1 ||
+        (Math.abs(dx) < hw && Math.abs(dz) < hd)) return false;
+    const tx = x + Math.max(-hw + 0.52, Math.min(hw - 0.52, dx));
+    const tz = z + Math.max(-hd + 0.52, Math.min(hd - 0.52, dz));
+    const ax = tx - this.sx, az = tz - this.sz;
+    const distance = Math.hypot(ax, az);
+    if (distance > 1.55 || (!(jump && !wx && !wz) && wx * ax + wz * az < distance * 0.45)) return false;
+    if (!this.clearExit(tx, tz, y)) return false;
+    this.startWadeOut(tx, tz, y, Math.atan2(ax, az));
+    return true;
+  }
+
+  private clearExit(tx: number, tz: number, ty: number): boolean {
     if (tx < -HARD_EDGE || tx > HARD_EDGE || tz < RIVER_NORTH_LIMIT || tz > HARD_EDGE) return false;
-    for (const b of CITY_LAYOUT.buildings) {
-      const hw = (b.kind === 'tower' ? Math.max(b.w, 12.6) : b.w) / 2 + 1.1;
-      const hd = (b.kind === 'tower' ? Math.max(b.d, 12.6) : b.d) / 2 + 1.1;
-      if (Math.abs(tx - b.x) < hw && Math.abs(tz - b.z) < hd) return false;
+    // Leave room to finish the stride and turn around beside a facade.
+    const clearance = this.inSea ? 1.55 : 3.4;
+    // A clear endpoint alone is insufficient if a wall or a bridge crosses the path.
+    for (let i = 0; i <= 3; i++) {
+      const x = this.sx + (tx - this.sx) * i / 3;
+      const z = this.sz + (tz - this.sz) * i / 3;
+      if (onRiverBridge(x, z, 0.65)) return false;
+      for (const b of CITY_LAYOUT.buildings) {
+        const hw = (b.kind === 'tower' ? Math.max(b.w, 12.6) : b.w) / 2 + clearance;
+        const hd = (b.kind === 'tower' ? Math.max(b.d, 12.6) : b.d) / 2 + clearance;
+        if (Math.abs(x - b.x) < hw && Math.abs(z - b.z) < hd) return false;
+      }
     }
     const world = this.ctx.physics.world;
     const plCol = this.ctx.player.collider;
     const r = this.probeRay;
+    const dx = tx - this.sx, dz = tz - this.sz;
+    const length = Math.hypot(dx, dz);
+    if (length < 0.01) return false;
+    r.dir.x = dx / length;
+    r.dir.y = 0;
+    r.dir.z = dz / length;
+    r.origin.y = ty + 0.48;
+    for (let side = -1; side <= 1; side++) {
+      r.origin.x = this.sx - r.dir.z * side * 0.32;
+      r.origin.z = this.sz + r.dir.x * side * 0.32;
+      if (world.castRay(r, length, true, undefined, undefined, plCol)) return false;
+    }
     r.origin.x = tx;
     r.origin.y = ty + 2.4;
     r.origin.z = tz;
@@ -983,8 +975,7 @@ export class RiverSwim {
     this.sx = c.x0 + (c.x1 - c.x0) * e;
     this.sz = c.z0 + (c.z1 - c.z0) * e;
     // Follow real ground elevation smoothly up the sloping riverbank/beach (ZERO jump arc!)
-    const linY = c.f0 + (c.y1 - c.f0) * e;
-    const feet = Math.max(linY, groundY(this.sx, this.sz));
+    const feet = c.f0 + (c.y1 - c.f0) * e;
     let d = c.yaw1 - c.yaw0;
     d = Math.atan2(Math.sin(d), Math.cos(d));
     this.yaw = c.yaw0 + d * e;
