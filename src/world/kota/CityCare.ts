@@ -10,7 +10,7 @@ import { box, cone, cyl, merge, sph, type Part } from './ColorMesh';
 import { personGeo } from './CityPeople';
 import { Clip, type Crowd, type PoseState, crowdColor, drawPose, newPose, packLook, stepPose } from './Crowd';
 import { CITY_LAYOUT } from './CityData';
-import { groundY } from './CityTerrain';
+import { charGroundY, groundY } from './CityTerrain';
 
 type CareKind = 'stall' | 'rs';
 
@@ -244,7 +244,7 @@ export class CityCare {
     const d2 = (p.x - C.x) ** 2 + (p.z - C.z) ** 2;
     if (d2 > 90 * 90) return;
     stepPose(this.crowd, 7, this.doctorPose, d2 < 36 ? Clip.wave : Clip.idle, dt);
-    drawPose(this.crowd, 7, this.doctorLook, C.x, groundY(C.x, C.z), C.z, C.yaw, 0.98, this.doctorPose);
+    drawPose(this.crowd, 7, this.doctorLook, C.x, charGroundY(C.x, C.z), C.z, C.yaw, 0.98, this.doctorPose);
   }
 
   fixedUpdate(): void {

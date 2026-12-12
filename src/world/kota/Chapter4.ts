@@ -8,6 +8,7 @@ import { ClueProps } from './ClueProps';
 import { AARA, AARA_QUESTIONS, BAB4_LINES as L, CLUE_ARRIVE, CLUE_HELP_AFTER, CLUE_PAPER0, CLUE_PRAISE, CLUES, PARK, TRACK } from './Bab4Data';
 import { enemyModels } from './EnemyModels';
 import { camoBallGeo } from './SnakeBoss';
+import { groundY } from './CityTerrain';
 
 /** What the level gives Chapter 4 (so this file does not need to know the level class). */
 export interface Chapter4Hooks {
@@ -196,7 +197,7 @@ export class Chapter4 {
       this.stage(AARA.stage, 7);
       const a = this.aara as AaraActor;
       a.setLevel(0);
-      cameraRig.setFraming(this.tmp.set((AARA.pos.x + AARA.stage.x) / 2, 1.2, AARA.pos.z), { weight: 0.55, distance: 3 });
+      cameraRig.setFraming(this.tmp.set((AARA.pos.x + AARA.stage.x) / 2, groundY(AARA.pos.x, AARA.pos.z) + 1.2, AARA.pos.z), { weight: 0.55, distance: 3 });
       await ctx.game.playCinematic('aara-meet');
       ctx.game.setControlsEnabled(false);
       const after = [L.aaraBenar1, L.aaraBenar2, L.aaraBenar3];
@@ -238,7 +239,7 @@ export class Chapter4 {
 
   private pointToSchool(): void {
     this.hooks.setGoal({ x: AARA.pos.x, z: AARA.pos.z });
-    this.ctx.objectives.set(this.tmp.set(AARA.pos.x, 0, AARA.pos.z));
+    this.ctx.objectives.set(this.tmp.set(AARA.pos.x, groundY(AARA.pos.x, AARA.pos.z), AARA.pos.z));
   }
 
   /** The park step: Aara waits at the park gate (she ran ahead), the beam and the star lead to the park / the current board. */
@@ -253,7 +254,7 @@ export class Chapter4 {
       ctx.onDispose(() => this.props?.dispose());
       const target = new THREE.Vector3();
       ctx.interactions.add({
-        position: () => target.set(this.props!.paperAt.x, 0.9, this.props!.paperAt.z),
+        position: () => target.set(this.props!.paperAt.x, this.props!.paperAt.y + 0.9, this.props!.paperAt.z),
         radius: 2.6,
         icon: 'hand',
         promptHeight: 1.9,
@@ -278,7 +279,7 @@ export class Chapter4 {
     this.idle = 0;
     this.props!.hideBeacon();
     this.props!.showPaper(sp.x, sp.z);
-    this.ctx.objectives.set(this.tmp.set(sp.x, 0, sp.z));
+    this.ctx.objectives.set(this.tmp.set(sp.x, groundY(sp.x, sp.z), sp.z));
     this.ctx.game.debugInfo.ch4Phase = 'paper';
   }
 
@@ -289,7 +290,7 @@ export class Chapter4 {
     this.idle = 0;
     this.props!.hidePaper();
     this.props!.showBeacon(c.glow.x, c.glow.z);
-    this.ctx.objectives.set(this.tmp.set(c.spot.x, 0, c.spot.z));
+    this.ctx.objectives.set(this.tmp.set(c.spot.x, groundY(c.spot.x, c.spot.z), c.spot.z));
     this.ctx.game.debugInfo.ch4Phase = 'place';
   }
 
@@ -328,7 +329,7 @@ export class Chapter4 {
       ctx.game.debugInfo.ch4Clue = this.clue;
       ctx.sfx.bling();
       const sp = this.props!.paperAt;
-      ctx.fx.sparkles.burst(sp.x, 1.3, sp.z, 20, 3, 0xffe27a, { gravity: 1.5, life: 1, up: 0.8 });
+      ctx.fx.sparkles.burst(sp.x, sp.y + 1.3, sp.z, 20, 3, 0xffe27a, { gravity: 1.5, life: 1, up: 0.8 });
       this.startPlace();
       this.reading = false;
       await dialog.say(CLUE_PRAISE[i]);
@@ -339,9 +340,10 @@ export class Chapter4 {
   private arrivedAtPlace(): void {
     const { ctx } = this;
     const c = CLUES[this.clue - 1];
+    const gy = groundY(c.glow.x, c.glow.z);
     ctx.sfx.bling();
-    ctx.fx.sparkles.burst(c.glow.x, 0.6, c.glow.z, 28, 3.5, 0xffe27a, { gravity: 1.2, life: 1.1, up: 0.9 });
-    ctx.fx.flashes.spawn(c.glow.x, 0.8, c.glow.z, 2.4, 0.7, 0xffe27a);
+    ctx.fx.sparkles.burst(c.glow.x, gy + 0.6, c.glow.z, 28, 3.5, 0xffe27a, { gravity: 1.2, life: 1.1, up: 0.9 });
+    ctx.fx.flashes.spawn(c.glow.x, gy + 0.8, c.glow.z, 2.4, 0.7, 0xffe27a);
     this.props!.hideBeacon();
     ctx.objectives.clear();
     if (this.clue >= CLUES.length) {
@@ -354,13 +356,16 @@ export class Chapter4 {
     void ctx.dialog.say(L.aaraLagi);
   }
 
-  /** A pale, flattened copy of Ular Melar: textured owner head plus its camo body, lying empty on the grass. */
+  /** A pale, flattened copy of Ular Melar: textured owner head plus its camo body, hugging the rolling park lawn. */
   private makeSkin(): { group: THREE.Group; dispose: () => void } {
+    const baseY = groundY(TRACK.pos.x, TRACK.pos.z);
+    const cosY = Math.cos(TRACK.yaw);
+    const sinY = Math.sin(TRACK.yaw);
     const group = new THREE.Group();
-    group.position.set(TRACK.pos.x, 0, TRACK.pos.z);
+    group.position.set(TRACK.pos.x, baseY, TRACK.pos.z);
     group.rotation.y = TRACK.yaw;
     const bodyGeo = camoBallGeo();
-    const bodyMat = new THREE.MeshLambertMaterial({ vertexColors: true, transparent: true, opacity: 0.68, depthWrite: false });
+    const bodyMat = new THREE.MeshLambertMaterial({ color: 0xeaf2cf, vertexColors: true, transparent: true, opacity: 0.86, depthWrite: false });
     const n = 18;
     const body = new THREE.InstancedMesh(bodyGeo, bodyMat, n);
     const m = new THREE.Matrix4();
@@ -369,14 +374,20 @@ export class Chapter4 {
     const s = new THREE.Vector3();
     for (let i = 0; i < n; i++) {
       const t = i / (n - 1);
-      const radius = 0.72 * (0.45 + 0.55 * t);
-      p.set(Math.sin(t * Math.PI * 3) * 0.72, 0.055, (t - 0.5) * (TRACK.length - 1));
-      s.set(radius, 0.075, 0.78);
+      const radius = 0.74 * (0.45 + 0.55 * t);
+      const lx = Math.sin(t * Math.PI * 3) * 0.72;
+      const lz = (t - 0.5) * (TRACK.length - 1);
+      const wx = TRACK.pos.x + lx * cosY + lz * sinY;
+      const wz = TRACK.pos.z - lx * sinY + lz * cosY;
+      const ly = groundY(wx, wz) - baseY + 0.085;
+      p.set(lx, ly, lz);
+      s.set(radius, 0.11, 0.8);
       body.setMatrixAt(i, m.compose(p, q, s));
     }
     body.instanceMatrix.needsUpdate = true;
     body.castShadow = false;
     body.receiveShadow = false;
+    body.renderOrder = 1;
     group.add(body);
 
     const headGeo = enemyModels.geometry('ular_melar_head', 1.45, true);
@@ -385,16 +396,21 @@ export class Chapter4 {
       const source = enemyModels.material('ular_melar_head');
       headMat = source?.clone() ?? bodyMat.clone();
       if (headMat instanceof THREE.MeshStandardMaterial) {
-        headMat.color.set(0xdde6bd);
+        headMat.color.set(0xe3ecc6);
         headMat.transparent = true;
-        headMat.opacity = 0.72;
+        headMat.opacity = 0.88;
         headMat.depthWrite = false;
       }
       const head = new THREE.Mesh(headGeo, headMat);
-      head.position.set(0.12, 0.075, TRACK.length * 0.5 - 0.1);
-      head.scale.set(1.05, 0.09, 1.12);
+      const hlx = 0.12;
+      const hlz = TRACK.length * 0.5 - 0.1;
+      const hwx = TRACK.pos.x + hlx * cosY + hlz * sinY;
+      const hwz = TRACK.pos.z - hlx * sinY + hlz * cosY;
+      head.position.set(hlx, groundY(hwx, hwz) - baseY + 0.10, hlz);
+      head.scale.set(1.08, 0.12, 1.15);
       head.castShadow = false;
       head.receiveShadow = false;
+      head.renderOrder = 1;
       group.add(head);
     }
     return {
@@ -436,9 +452,10 @@ export class Chapter4 {
         skin.group.removeFromParent();
         skin.dispose();
       });
-      cameraRig.setFraming(this.tmp.set(TRACK.pos.x, 0.6, TRACK.pos.z), { weight: 0.45, distance: 4 });
+      const ty = groundY(TRACK.pos.x, TRACK.pos.z);
+      cameraRig.setFraming(this.tmp.set(TRACK.pos.x, ty + 0.6, TRACK.pos.z), { weight: 0.45, distance: 4 });
       ctx.sfx.bling();
-      fx.sparkles.burst(TRACK.pos.x, 0.5, TRACK.pos.z, 18, 2.6, 0xdfeccd, { gravity: 0.8, life: 1, up: 0.6 });
+      fx.sparkles.burst(TRACK.pos.x, ty + 0.5, TRACK.pos.z, 18, 2.6, 0xdfeccd, { gravity: 0.8, life: 1, up: 0.6 });
       await seq.tween(0.7, (t) => skin.group.scale.setScalar(0.01 + 0.99 * t));
       await dialog.say(L.aaraKulit, { lockControls: true });
       await dialog.say(L.glenKulit, { lockControls: true });
@@ -481,7 +498,7 @@ export class Chapter4 {
     // The beam shows when the target is not close (it would stand in the child's face).
     if (++this.beamTick % 20 === 0) {
       if (d < 4.5 && this.ctx.objectives.active) this.ctx.objectives.clear();
-      else if (d >= 7 && !this.ctx.objectives.active && !this.reading) this.ctx.objectives.set(this.tmp.set(tgt.x, 0, tgt.z));
+      else if (d >= 7 && !this.ctx.objectives.active && !this.reading) this.ctx.objectives.set(this.tmp.set(tgt.x, groundY(tgt.x, tgt.z), tgt.z));
     }
     if (this.reading || this.ctx.dialog.active) {
       this.idle = 0;

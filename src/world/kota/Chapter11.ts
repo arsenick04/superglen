@@ -4,10 +4,11 @@ import type { LevelContext } from '../Level';
 import { makeMaterials } from '../bab1/Batch';
 import { travel } from '../progress';
 import { AaraActor } from './Aara';
+import { roadGroundY } from './CityTerrain';
 
 /** South Road gateway position leading out of Kota Botanica into Map 3: Pantai Botanica. */
 export const BEACH_GATE_POS = { x: 0, z: 104 } as const;
-export const BEACH_RETURN_SPOT = { x: 0, y: 0, z: 98.5, yaw: Math.PI } as const;
+export const BEACH_RETURN_SPOT = { x: 0, y: roadGroundY(0, 98.5), z: 98.5, yaw: Math.PI } as const;
 
 const AARA_POS = { x: 12.0, z: 22.0, yaw: -2.5 } as const;
 const SHELL_CLUES: readonly { x: number; z: number; hint: string }[] = [
@@ -75,7 +76,8 @@ export class BeachCityGate {
 
   constructor(ctx: LevelContext, isEnabled: () => boolean) {
     const g = new THREE.Group();
-    g.position.set(BEACH_GATE_POS.x, 0, BEACH_GATE_POS.z);
+    const gy = roadGroundY(BEACH_GATE_POS.x, BEACH_GATE_POS.z);
+    g.position.set(BEACH_GATE_POS.x, gy, BEACH_GATE_POS.z);
 
     const pillarGeo = this.track(new THREE.CylinderGeometry(0.24, 0.3, 4.9, 12));
     const ropeGeo = this.track(new THREE.TorusGeometry(0.3, 0.055, 8, 16));
@@ -148,7 +150,7 @@ export class BeachCityGate {
     ctx.root.add(g);
 
     ctx.interactions.add({
-      position: new THREE.Vector3(BEACH_GATE_POS.x, 0.6, BEACH_GATE_POS.z - 1.8),
+      position: new THREE.Vector3(BEACH_GATE_POS.x, gy + 0.6, BEACH_GATE_POS.z - 1.8),
       radius: 3.4,
       icon: 'hand',
       promptHeight: 2.0,
@@ -157,7 +159,7 @@ export class BeachCityGate {
         if (this.entering) return;
         this.entering = true;
         ctx.sfx.coin();
-        ctx.fx.sparkles.burst(BEACH_GATE_POS.x, 1.2, BEACH_GATE_POS.z - 1.5, 24, 2.5, 0x00f5d4, { life: 0.7, up: 2.5, gravity: 2 });
+        ctx.fx.sparkles.burst(BEACH_GATE_POS.x, gy + 1.2, BEACH_GATE_POS.z - 1.5, 24, 2.5, 0x00f5d4, { life: 0.7, up: 2.5, gravity: 2 });
         void travel(ctx.game, 'pantai', 'beachFromKota');
       },
     });
@@ -225,7 +227,7 @@ export class Chapter11 {
     for (let i = 0; i < SHELL_CLUES.length; i++) {
       const c = SHELL_CLUES[i];
       const g = new THREE.Group();
-      g.position.set(c.x, 0.05, c.z);
+      g.position.set(c.x, roadGroundY(c.x, c.z) + 0.05, c.z);
       const s = new THREE.Mesh(shellGeo, shellMat);
       s.position.y = 0.42;
       const ring = new THREE.Mesh(ringGeo, ringMat);
@@ -236,7 +238,7 @@ export class Chapter11 {
     }
 
     ctx.interactions.add({
-      position: new THREE.Vector3(AARA_POS.x, 0.9, AARA_POS.z),
+      position: new THREE.Vector3(AARA_POS.x, roadGroundY(AARA_POS.x, AARA_POS.z) + 0.9, AARA_POS.z),
       radius: 3.0,
       icon: 'talk',
       promptHeight: 2.0,

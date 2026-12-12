@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import { box, cone, cyl, merge } from './ColorMesh';
+import { groundY } from './CityTerrain';
 
 /** The clue board: a wooden post, a cream board in a red frame with three "written" lines, a gold star on top (one merged mesh). */
 function paperGeo(): THREE.BufferGeometry {
@@ -22,6 +23,7 @@ export class ClueProps {
   readonly paper: THREE.Mesh;
   readonly beacon: THREE.Mesh;
   private readonly beaconMat: THREE.MeshBasicMaterial;
+  private beaconBaseY = 0;
   private t = 0;
   private spark = 0;
   /** The board's ground position (the mesh bobs a little above it). */
@@ -41,8 +43,9 @@ export class ClueProps {
   }
 
   showPaper(x: number, z: number): void {
-    this.paperAt.set(x, 0, z);
-    this.paper.position.set(x, 0, z);
+    const gy = groundY(x, z);
+    this.paperAt.set(x, gy, z);
+    this.paper.position.set(x, gy, z);
     this.paper.visible = true;
   }
 
@@ -51,7 +54,9 @@ export class ClueProps {
   }
 
   showBeacon(x: number, z: number): void {
-    this.beacon.position.set(x, 3.5, z);
+    const gy = groundY(x, z);
+    this.beaconBaseY = gy;
+    this.beacon.position.set(x, gy + 3.5, z);
     this.beacon.visible = true;
   }
 
@@ -63,7 +68,7 @@ export class ClueProps {
   update(dt: number, px: number, pz: number, sparkle: (x: number, y: number, z: number) => void): void {
     this.t += dt;
     if (this.paper.visible) {
-      this.paper.position.y = Math.sin(this.t * 2.4) * 0.05;
+      this.paper.position.y = this.paperAt.y + Math.sin(this.t * 2.4) * 0.05;
       this.paper.rotation.y = Math.atan2(px - this.paperAt.x, pz - this.paperAt.z);
     }
     if (this.beacon.visible) {
@@ -72,7 +77,7 @@ export class ClueProps {
       this.spark += dt;
       if (this.spark > 0.35) {
         this.spark = 0;
-        sparkle(this.beacon.position.x, 0.4, this.beacon.position.z);
+        sparkle(this.beacon.position.x, this.beaconBaseY + 0.4, this.beacon.position.z);
       }
     }
   }

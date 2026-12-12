@@ -4,7 +4,7 @@ import type { BikeSystem } from './Bike';
 import type { CityMission, CityResident, ItemIcon, MissionItem } from './CityPlaces';
 import { box, cone, cyl, merge, sph, type Part } from './ColorMesh';
 import { Clip, type Crowd, type PoseState, bottomColorIndex, crowdColor, drawPose, newPose, packLook, skinColorIndex, stepPose } from './Crowd';
-import { groundY } from './CityTerrain';
+import { charGroundY, groundY } from './CityTerrain';
 
 const SKIN = 0xf1c9a0;
 const FEET = 0.55;
@@ -656,7 +656,7 @@ export class CityPeople {
       const show = d2 < PeopleConfig.showRadius * PeopleConfig.showRadius;
       if (p.mesh) p.mesh.visible = show;
       if (!show) continue;
-      const gy = groundY(p.data.x, p.data.z);
+      const gy = charGroundY(p.data.x, p.data.z);
       if (p.mesh) {
         const s = Math.sin(this.t * 2.2 + p.phase);
         p.mesh.position.y = gy + Math.abs(s) * 0.035;

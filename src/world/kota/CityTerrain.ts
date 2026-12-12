@@ -152,6 +152,24 @@ export function roadGroundY(x: number, z: number): number {
   return applyUnderpassCarve(x, z, applyRiverCarve(x, z, raw));
 }
 
+/**
+ * Slope-safe standing surface Y for characters, NPCs, Aara & street props on Pulau Botanica:
+ * samples `roadGroundY` across a 0.34 m stance footprint (+1.2 cm road/sidewalk margin) so feet never clip
+ * into sloped asphalt, draped paving, bridge decks, or road underpasses.
+ */
+export function charGroundY(x: number, z: number): number {
+  const r = 0.34;
+  return (
+    Math.max(
+      roadGroundY(x, z),
+      roadGroundY(x + r, z),
+      roadGroundY(x - r, z),
+      roadGroundY(x, z + r),
+      roadGroundY(x, z - r),
+    ) + 0.012
+  );
+}
+
 /** Surface normal of `terrainHeight` at `(x, z)` via central differences. */
 export function terrainNormal(x: number, z: number): [number, number, number] {
   const e = 0.75;
