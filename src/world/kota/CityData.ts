@@ -196,6 +196,11 @@ export interface CityTree {
   far?: boolean;
 }
 
+/** Leave the school entrance clear in both the visual and physical layouts. */
+export function showCityTree(t: CityTree): boolean {
+  return t.solid || Math.abs(t.x + 24) >= 8 || t.z <= -101 || t.z >= -96.5;
+}
+
 /** Horizontal branches and the crown landing pad share their bounds with the streamed colliders. */
 export function treePlatforms(t: CityTree): { center: [number, number, number]; size: [number, number, number] }[] {
   if (!t.solid || t.kind !== 'round' || t.far) return [];
@@ -723,10 +728,15 @@ class Gen {
     const L = this.L;
     for (let i = 0; i < L.trees.length; i++) {
       const t = L.trees[i];
-      if (!t.solid) continue;
-      const r = 0.2 * t.s;
+      if (!showCityTree(t)) continue;
+      const r = (t.kind === 'pine' ? 0.19 : 0.25) * t.s;
       const platforms = treePlatforms(t);
-      const h = platforms.length ? platforms[4].center[1] + platforms[4].size[1] / 2 - t.base - 0.35 : 1.5 * t.s;
+      const h = platforms.length ? platforms[4].center[1] + platforms[4].size[1] / 2 - t.base - 0.35 : (t.kind === 'pine' ? 3.6 : 3.1) * t.s;
+      if (!t.solid) {
+        this.solid({ id: `trunk${i}`, shape: 'cyl', c: [t.x, t.base + h / 2 - 0.15, t.z],
+          s: [r * 2, h + 0.3, r * 2] }, t.x, t.z);
+        continue;
+      }
       this.solid({ id: `tree${i}`, shape: 'cyl', c: [t.x, t.base + h / 2, t.z], s: [r * 2, h, r * 2], foothold: { id: `tree${i}`, kind: 'tree', center: [t.x, t.base + h / 2, t.z], size: [r * 2, h, r * 2], round: true } }, t.x, t.z);
       platforms.forEach(({ center, size }, j) => {
         const id = `tree${i}-branch${j}`;

@@ -7,12 +7,12 @@ import { ATLAS_TILES, T } from './CityAtlas';
 import { envModels } from './EnvModels';
 import { dressedBody, dressOf, type Dress } from './CityDressing';
 import { cityModels } from './CityModels';
-import { GREEN_PLAN, hasCityTree, natureReady, natureSize, type NatureId } from './CityNature';
-import { CHUNKS, CITY, FACE_VEC, OLD_PATH_X, chunkIndex, districtById, hillSurfaceY, treePlatforms, isEdgeHill, type CityBuilding, type CityLayout, type CityPiece, type GroundKind, type Solid } from './CityData';
+import { GREEN_PLAN, hasCityTree, natureAsset, natureReady, natureSize, type NatureId, type NaturePut } from './CityNature';
+import { CHUNKS, CITY, FACE_VEC, OLD_PATH_X, chunkIndex, districtById, hillSurfaceY, showCityTree, treePlatforms, isEdgeHill, type CityBuilding, type CityLayout, type CityPiece, type GroundKind, type Solid } from './CityData';
 import { DrapedLayer } from './IslandScenery';
 import { inSawahZone, inWorshipSite } from './CityLandmarks';
 import { inRiverChannel, inUnderpass, onRiverBridge, RIVER_DOCKS, riverCenterX, riverHalfWidth } from './CityRiver';
-import { groundY, islandCoastDist, mountainRimWeight, roadGroundY, terrainHeight } from './CityTerrain';
+import { groundY, islandCoastDist, mountainRimWeight, roadGroundY, terrainHeight, TERRAIN_HALF } from './CityTerrain';
 
 /**
  * Turns the city data (CityData.ts) into geometry recipes and collider lists:
@@ -107,7 +107,12 @@ class Builder {
       const cz = Math.floor(i / n);
       const x0 = -CITY.half + cx * CITY.chunk;
       const z0 = -CITY.half + cz * CITY.chunk;
-      this.chunks.push({ index: i, rect: [x0, x0 + CITY.chunk, z0, z0 + CITY.chunk], lit: new Recipe(), deco: new Recipe(), glow: new Recipe(), solids: [] });
+      // chunkIndex assigns the outer beaches to the last land cells, too.
+      const rect: ChunkRecipes['rect'] = [
+        cx === 0 ? -TERRAIN_HALF : x0, cx === n - 1 ? TERRAIN_HALF : x0 + CITY.chunk,
+        cz === 0 ? -TERRAIN_HALF : z0, cz === n - 1 ? TERRAIN_HALF : z0 + CITY.chunk,
+      ];
+      this.chunks.push({ index: i, rect, lit: new Recipe(), deco: new Recipe(), glow: new Recipe(), solids: [] });
     }
   }
 
@@ -875,7 +880,7 @@ function drawProps(B: Builder, L: CityLayout): void {
   const lampK = cityModels.template('road_light-curved');
   for (const t of L.trees) {
     // Keep Little Avery School front entrance & signboard view unobstructed from sidewalk trees!
-    if (!t.solid && Math.abs(t.x + 24) < 8 && t.z > -101 && t.z < -96.5) continue;
+    if (!showCityTree(t)) continue;
     const ch = B.at(t.x, t.z);
     const s = t.s;
     const hv = hsh(t.x, t.z, 2);
@@ -1097,7 +1102,7 @@ function scatterGreen(B: Builder, L: CityLayout): void {
     if (!a) return;
     const sink = id === 'tree_a' || id === 'pine_a' ? 0.24 : 0.05;
     const y = (yOverride ?? terrainHeight(x, z)) - sink;
-    GREEN_PLAN.push({
+    const plant: NaturePut = {
       id,
       x,
       y,
@@ -1106,7 +1111,29 @@ function scatterGreen(B: Builder, L: CityLayout): void {
       s: (size * (0.88 + hsh(x, z, k + 11) * 0.24)) / a.y,
       tint: tints[Math.floor(h * 97) % tints.length],
       w: widthScale,
-    });
+    };
+    GREEN_PLAN.push(plant);
+    if (id !== 'tree_a' && id !== 'pine_a' && id !== 'rock') return;
+    const chunk = chunkIndex(x, z);
+    const solids = B.chunks[chunk].solids;
+    const width = plant.s * (plant.w ?? 1);
+    const height = plant.s * a.y;
+    const name = `nature-${id}-${GREEN_PLAN.length}`;
+    if (id === 'rock') {
+      // Same rotation and non-uniform scale as the rendered MegaKit instance.
+      const pos = natureAsset(id)!.geometry.getAttribute('position');
+      const co = Math.cos(plant.yaw) * width, si = Math.sin(plant.yaw) * width;
+      const hull: number[] = [];
+      for (let i = 0; i < pos.count; i++) {
+        const u = pos.getX(i), v = pos.getZ(i);
+        hull.push(x + co * u + si * v, y + plant.s * pos.getY(i), z - si * u + co * v);
+      }
+      solids.push({ id: name, chunk, shape: 'hull', hull, c: [x, y + height / 2, z], s: [a.x * width, height, a.z * width] });
+    } else {
+      const diameter = width * (id === 'pine_a' ? 0.43 : 0.79);
+      const trunk = height * 0.62;
+      solids.push({ id: name, chunk, shape: 'cyl', c: [x, y + trunk / 2, z], s: [diameter, trunk, diameter] });
+    }
   };
   const BUSH_TINT = [0xffffff, 0xf0ffd8, 0xe4ffd0];
   const GRASS_TINT = [0xffffff, 0xf2ffd6, 0xe6ffc8];
@@ -1196,6 +1223,8 @@ function scatterGreen(B: Builder, L: CityLayout): void {
           green(kind, jx, jz, pineH, 55, kind === 'pine_a' ? TALL_PINE_TINT : TALL_LEAF_TINT, true, y - 0.2, kind === 'pine_a' ? 0.88 : 0.82);
         } else if (cd > -4 && cd < 10 && y > -0.25 && y < 1.2 && hsh(jx, jz, 56) < 0.28) {
           // Natural weathered boulders along sandy island coves & headlands.
+          // Leave a clear strip of sand at the ends of the east-west central street.
+          if (Math.abs(jx) > 128 && Math.abs(jz) < 5) continue;
           green('rock', jx, jz, 1.1 + hsh(jx, jz, 57) * 1.4, 58, [0xebe5d8, 0xdcd6c8], true, y - 0.12, 1.35);
         }
       }
@@ -1674,10 +1703,18 @@ function drawFoundation(B: Builder, b: CityBuilding): void {
   const w = Math.max(1, bw - 0.22);
   const d = Math.max(1, bd - 0.22);
   const depth = Math.min(2.2, drop + 0.55);
-  B.far.boxNB([w, depth, d], [bx, b.base - depth / 2 - 0.02, bz], 0xd5cfc2);
+  const size: Solid['s'] = [w, depth, d];
+  const center: Solid['c'] = [bx, b.base - depth / 2 - 0.02, bz];
+  B.far.boxNB(size, center, 0xd5cfc2);
+  // Only add a footing where the existing building skirt does not already enclose it.
+  const skirt = b.base > 0.02 ? 1.6 : 0;
+  if (depth + 0.02 > skirt || Math.abs(bx - b.x) + w / 2 > b.w / 2 || Math.abs(bz - b.z) + d / 2 > b.d / 2) {
+    const chunk = chunkIndex(bx, bz);
+    B.chunks[chunk].solids.push({ id: b.id + ':foundation', chunk, shape: 'box', c: center, s: size });
+  }
 }
 
-export function buildCity(L: CityLayout): BuiltCity {
+export function buildCity(L: CityLayout, coast: readonly Solid[] = []): BuiltCity {
   const B = new Builder();
   envModels.cityBuilt = true;
   drawGround(B, L);
@@ -1698,6 +1735,7 @@ export function buildCity(L: CityLayout): BuiltCity {
     for (const p of b.pieces) drawPiece(B, b, p);
   }
   drawProps(B, L);
+  for (const s of coast) B.chunks[s.chunk].solids.push(s);
   for (const s of L.solids) {
     if (s.global) B.globalSolids.push(s);
     else B.chunks[s.chunk].solids.push(s);

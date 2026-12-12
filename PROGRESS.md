@@ -2,6 +2,12 @@
 
 ## Laporan Codex
 
+### Tabrakan lingkungan Botanica — 12 Desember 2026
+
+Batang pohon dan cemara di kota, kelapa pantai, batu dan fondasi terbuka mengikuti pemuatan fisika per wilayah. Dua bagian per kelapa mengikuti lengkungan batang. Batu memakai selubung cembung dari model. Rumput dan bunga tetap bisa dilalui. Tanaman dekat Glen mendapat prioritas saat jumlah objek dibatasi.
+
+Simulasi memeriksa 623 bentuk fisik baru pada seluruh wilayah. Satu batu besar yang menutup akses pantai barat dihilangkan dari jalur. Perjalanan dari x −150, z 0 ke laut dan kembali ke pasir berhasil tanpa lompatan. Build, reach dan kuis lulus. Uji FPS ponsel asli masih diperlukan.
+
 ### Gerakan Glen — 12 Desember 2026
 
 [Langkah, lari, pengereman dan lompatan](docs/c2/glen-motion.jpg)
