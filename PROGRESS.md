@@ -2,6 +2,25 @@
 
 ## Laporan Codex
 
+### Audit pencahayaan Botanica — 12 Desember 2026
+
+Patokan produksi `2eeff19`. Jalankan `npm run build`, lalu `npm run preview -- --host 127.0.0.1`. Di terminal kedua jalankan
+`C2_URL=http://127.0.0.1:4173/ C2_PHASE=before-day C2_STUDY=day node scripts/city-look-shots.cjs`.
+Gunakan `C2_STUDY=sunset` dan nama fase lain untuk sore. PNG dan JSON berada di `/tmp/c2-shots/<fase>`.
+Kamera tetap, HUD disembunyikan, simulasi dijeda dan dimajukan sampai pemuatan area stabil.
+
+| Sudut siang | Sentuh 844×390 Low, panggilan / segitiga | Desktop 1280×720 High, panggilan / segitiga |
+|---|---:|---:|
+| Rumah Glen | 251 / 578870 | 263 / 1543421 |
+| Little Avery | 83 / 618254 | 85 / 1423032 |
+| Alun-alun | 588 / 619805 | 589 / 1569300 |
+| Menara dari timur | 339 / 581517 | 365 / 1584210 |
+
+Satu frame per sudut dari renderer.info, termasuk bayangan. Keramaian bergerak sehingga angka dapat bervariasi.
+SwiftShader mengukur beban geometri dan jumlah panggilan, bukan FPS perangkat. JS awal 2481,41 kB gzip.
+Prioritas berikutnya adalah mengurangi objek kecil yang digambar di alun-alun dan geometri yang selalu aktif.
+Build, jangkauan, kuis, render siang kedua ukuran dan sore sentuh lulus. Permainan penuh diuji pemilik.
+
 ### Pembuka Chapter 8 — Hutan Botanica (21 November 2026): siap diuji
 
 - Setelah Elang Belang dijinakkan dan Glen pulang untuk berganti hari, pagi berikutnya membuka area baru `forest-training`: Hutan Botanica.
