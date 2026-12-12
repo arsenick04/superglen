@@ -36,7 +36,10 @@ export const PlayerConfig = {
   /** Speed gained per second while the stick/keys are held (reaches full speed in ~0.13 s). */
   acceleration: 38,
   /** Speed lost per second when input is released (stops in ~0.1 s, no "ice skating"). */
-  deceleration: 50,
+  deceleration: 56,
+  /** Brake harder for a deliberate reversal, while keeping fine stick adjustments gentle. */
+  reverseBrake: 68,
+  pivotSpeed: 19,
   /** Multiplier on acceleration/deceleration while airborne. Generous so a child can steer onto a pole. */
   airControl: 0.75,
   /** Max yaw turn rate of the body toward the movement direction (rad/s). ~2 turns per second. */

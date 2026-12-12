@@ -241,7 +241,7 @@ export class Player {
   private glowing = false;
   private glenFig!: Avatar;
   private superFig!: Avatar;
-  private figState = { speed: 0, airborne: false, vy: 0, flying: false, riding: false, shield: false, tuck: false, power: 0, swimming: false, swimPhase: 0 };
+  private figState = { speed: 0, airborne: false, vy: 0, flying: false, riding: false, shield: false, tuck: false, power: 0, swimming: false, swimWeight: 0, swimPhase: 0 };
   private shadow!: THREE.Mesh;
   private shadowMat!: THREE.MeshBasicMaterial;
   private aura!: THREE.Mesh;
@@ -254,6 +254,7 @@ export class Player {
   private turnBank = 0;
   private runLean = 0;
   private lastVisualYaw = Math.PI;
+  private lastStrideSpeed = 0;
   /** 0..1 sitting/crouching look (the story lowers the body for the lunch scene). Visual only. */
   crouch = 0;
   private pop = 0;
@@ -502,7 +503,6 @@ export class Player {
     this.extFlying = false;
     this.extAura = 0;
     this.extSwim = this.extDive = this.extRoll = 0;
-    this.extSwim = 0;
     this.extDive = 0;
     this.extRoll = 0;
   }
@@ -557,6 +557,11 @@ export class Player {
       // Soft world edge on foot (only levels that set one, e.g. the open city).
       if (this.flight.groundBounds) this.flight.limitVelocity(this.currPos.x, this.currPos.z, this.targetVel, this.flight.groundBounds);
       this.flight.limitArena(this.currPos.x, this.currPos.z, this.targetVel);
+      if (this.grounded && hasInput && !this.ride && this.knockTime <= 0) {
+        const along = this.velocity.dot(this.wishDir);
+        if (along < 0) rate = C.reverseBrake;
+        else if (along > this.targetVel.length()) rate = C.deceleration;
+      }
       if (!this.grounded) rate *= C.airControl;
       // Just after a wall kick the push must carry: no stick = no braking, a stick against it is weak.
       if (!this.grounded && this.kickLock > 0) rate = hasInput ? rate * Parkour.wallKick.steerScale : 0;
@@ -585,7 +590,9 @@ export class Player {
     } else if (hasInput) {
       const targetYaw = Math.atan2(this.wishDir.x, this.wishDir.z);
       const d = angleDelta(this.facing, targetYaw);
-      const step = (this.ride ? this.ride.turnSpeed : C.turnSpeed) * dt;
+      const pivot = this.grounded && !this.ride && !flyingNow
+        ? THREE.MathUtils.smoothstep(Math.abs(d), 0.8, 2.4) : 0;
+      const step = (this.ride ? this.ride.turnSpeed : C.turnSpeed + (C.pivotSpeed - C.turnSpeed) * pivot) * dt;
       this.facing += Math.abs(d) <= step ? d : Math.sign(d) * step;
     }
 
@@ -1040,7 +1047,9 @@ export class Player {
     if (this.teleported) this.teleported = false;
     else this.landTime = this.simTime;
     this.idleTimer = 0;
-    if (impact > 3) this.avatar.land(Math.hypot(this.velocity.x, this.velocity.z));
+    if (impact > Parkour.fx.landSoft && !this.ride) {
+      this.avatar.land(impact, Math.hypot(this.velocity.x, this.velocity.z));
+    }
     this.landedFromFlight = this.flewThisAir;
     this.flewThisAir = false;
     this.flight.clearAfterFlight();
@@ -1313,7 +1322,12 @@ export class Player {
       const canLean = !this.externalDrive && !isFly && !this.mantle.active && this.extSwim < 0.1;
       const spdFrac = Math.min(1, hSpeed / 5.5);
       const bankTarget = canLean && hSpeed > 1.2 ? THREE.MathUtils.clamp(-dYaw * 0.045 * spdFrac, -0.22, 0.22) : 0;
-      const leanTarget = canLean && this.grounded && hSpeed > 1.8 && !this.ride ? 0.085 * spdFrac : 0;
+      // Weight shifts forward on push-off and back under braking. Sample actual
+      // velocity so a wall, a turn or a partial stick release all settle naturally.
+      const accel = (hSpeed - this.lastStrideSpeed) / Math.max(dt, 1 / 120);
+      this.lastStrideSpeed = hSpeed;
+      const leanTarget = canLean && this.grounded && !this.ride
+        ? 0.085 * spdFrac + THREE.MathUtils.clamp(accel * 0.0038, -0.17, 0.10) : 0;
       const kTilt = 1 - Math.exp(-Math.min(dt, 0.05) * 10);
       this.turnBank += (bankTarget - this.turnBank) * kTilt;
       this.runLean += (leanTarget - this.runLean) * kTilt;
@@ -1324,7 +1338,8 @@ export class Player {
       fs.vy = this.verticalVelocity;
       fs.flying = isFly;
       fs.riding = this.rideLift > 0.01;
-      fs.swimming = this.extSwim > 0.5;
+      fs.swimming = this.extSwim > 0;
+      fs.swimWeight = this.extSwim;
       fs.swimPhase = this.extSwimPhase;
       fs.shield = this.skills.shield.up;
       fs.tuck = this.spinning;
@@ -1406,6 +1421,7 @@ export class Player {
     this.squashVel = 0;
     this.turnBank = 0;
     this.runLean = 0;
+    this.lastStrideSpeed = 0;
     this.lastVisualYaw = this.facing;
     this.crouch = 0;
     this.peakFeetY = y - CENTER_TO_FEET;
