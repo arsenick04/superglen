@@ -31,12 +31,14 @@ const BLEND = 0.42;
 const FEET_OFFSET = 0.55;
 const WADE_OUT_TIME = 0.56;
 /**
- * Half-submerged depth relative to Player.ts (`spinGroup.worldY = feetY + 1.10`):
- * `SINK = 1.18..1.20` places Glen's hips just below `waterY` so chest/shoulders/head break the surface while shorts & kicking legs sit genuinely underwater!
+ * True half-submerged floating depth relative to Player.ts (`spinGroup.worldY = feetY + 0.57`):
+ *   - `SINK_IDLE = 0.61` -> `spinGroup.worldY = waterY - 0.04`: horizontal buoyant float with head, shoulders & upper back above water while chest, belly & kicking legs stay underwater!
+ *   - `SINK_SWIM = 0.58` -> `spinGroup.worldY = waterY - 0.01`: classic horizontal freestyle gliding right on the waterline!
+ *   - `SINK_UNDER = 0.57` -> `spinGroup.worldY = waterY + this.sy` while diving underwater.
  */
-const SINK_IDLE = 1.18;
-const SINK_SWIM = 1.20;
-const SINK_UNDER = 0.44;
+const SINK_IDLE = 0.61;
+const SINK_SWIM = 0.58;
+const SINK_UNDER = 0.57;
 /** Stop swimming cleanly right inside the visible red-and-white coastal buoy rope (`SWIM_BUOY_COAST_DIST = 17.5`) and North river log boom (`NORTH_FENCE_Z = -138.5`). */
 const SWIM_MAX_COAST_DIST = SWIM_BUOY_COAST_DIST - 1.15;
 const RIVER_NORTH_LIMIT = NORTH_FENCE_Z + 1.3;
@@ -57,7 +59,7 @@ const smooth01 = (v: number): number => {
   return t * t * (3 - 2 * t);
 };
 
-/** Feathered radial underwater shadow texture (no ugly hard circular disc edge!). */
+/** Ultra-soft feathered underwater caustic shadow (delicate diffused tint, never a harsh circular blob!). */
 function makeSoftShadowTexture(): THREE.CanvasTexture {
   const size = 64;
   const c = document.createElement('canvas');
@@ -65,11 +67,11 @@ function makeSoftShadowTexture(): THREE.CanvasTexture {
   c.height = size;
   const g = c.getContext('2d')!;
   const half = size / 2;
-  const grad = g.createRadialGradient(half, half, 2, half, half, half);
-  grad.addColorStop(0.0, 'rgba(4, 42, 62, 0.44)');
-  grad.addColorStop(0.38, 'rgba(6, 54, 76, 0.24)');
-  grad.addColorStop(0.72, 'rgba(8, 66, 92, 0.06)');
-  grad.addColorStop(1.0, 'rgba(8, 66, 92, 0.0)');
+  const grad = g.createRadialGradient(half, half, 1, half, half, half);
+  grad.addColorStop(0.0, 'rgba(6, 48, 68, 0.24)');
+  grad.addColorStop(0.35, 'rgba(8, 58, 80, 0.12)');
+  grad.addColorStop(0.70, 'rgba(10, 68, 92, 0.03)');
+  grad.addColorStop(1.0, 'rgba(10, 68, 92, 0.0)');
   g.fillStyle = grad;
   g.fillRect(0, 0, size, size);
   const tex = new THREE.CanvasTexture(c);
@@ -812,31 +814,33 @@ export class RiverSwim {
     const wantTilt = submergedNow && this.vy < -0.4 ? 0.72 : submergedNow && this.vy > 0.4 ? -0.35 : 0;
     this.diveTilt += (wantTilt - this.diveTilt) * (1 - Math.exp(-dt * 6.0));
 
-    // Lively freestyle strokes & flutter kicks (slower graceful strokes underwater!).
-    this.clock += dt * (0.42 + 0.92 * Math.min(1, hs / baseSp)) * (1 - 0.22 * uk);
-    const roll = Math.sin(this.clock * Math.PI * 2 + 0.6) * (0.06 + 0.16 * Math.max(mk, uk));
+    // Lively freestyle strokes & flutter kicks (relaxed buoyant tread when idle, crisp glide when moving, graceful strokes underwater!).
+    this.bobT += dt;
+    this.clock += dt * (0.30 + 1.02 * Math.min(1, hs / baseSp)) * (1 - 0.22 * uk);
+    const roll = Math.sin(this.clock * Math.PI * 2 + 0.6) * (0.05 + 0.16 * Math.max(mk, uk));
 
-    // Pitch & vertical offset:
-    //   Surface (uk=0): diveParam = -2.4 (upright) .. -1.75 (half-submerged swim), sink = 1.18..1.20
-    //   Underwater (uk=1): diveParam = 0.05 + diveTilt (streamlined horizontal/angled diving!), sink = 0.44
-    const surfaceDive = -2.4 + (-1.75 - -2.4) * mk;
-    const underDive = 0.05 + this.diveTilt;
+    // Pitch & vertical offset (relative to spinGroup.worldY = feetY + 0.57):
+    //   Surface (uk=0): horizontal buoyant floating (diveParam = -0.56 idle ~68 deg .. -0.14 moving ~78 deg!)
+    //   Underwater (uk=1): streamlined horizontal/angled diving (diveParam = 0.08 + diveTilt)
+    const surfaceDive = -0.56 + (-0.14 - -0.56) * mk;
+    const underDive = 0.08 + this.diveTilt;
     const diveParam = surfaceDive + (underDive - surfaceDive) * uk;
     const surfaceSink = SINK_IDLE + (SINK_SWIM - SINK_IDLE) * mk;
     const sink = surfaceSink + (SINK_UNDER - surfaceSink) * uk;
+    const surfBob = Math.sin(this.bobT * 2.3) * 0.028 * (1 - uk) * k;
 
-    pl.setExternalPose(this.sx, wyAfter + this.sy - sink * k, this.sz, this.yaw, hs, true, this.vy, 0, this.snap, false, 0);
+    pl.setExternalPose(this.sx, wyAfter + this.sy + surfBob - sink * k, this.sz, this.yaw, hs, true, this.vy, 0, this.snap, false, 0);
     pl.setExternalSwim(k, diveParam, this.clock, roll);
     this.snap = false;
 
-    // Soft feathered underwater shadow right beneath Glen (fades out cleanly as Glen dives toward the seabed!)
+    // Delicate elongated underwater caustic tint beneath horizontal body (fades cleanly as Glen dives!)
     const shadowVis = 1 - smooth01((-this.sy - 0.2) / 1.1);
     if (shadowVis > 0.03) {
       this.swimShadow.visible = true;
       this.swimShadow.position.set(this.sx, wyAfter - 0.16, this.sz);
       this.swimShadow.rotation.y = this.yaw;
-      this.swimShadow.scale.set(0.75 + 0.15 * mk, 1, 0.8 + 0.45 * mk);
-      this.swimShadowMat.opacity = 0.48 * k * shadowVis;
+      this.swimShadow.scale.set(0.64 + 0.10 * mk, 1, 1.02 + 0.34 * mk);
+      this.swimShadowMat.opacity = 0.32 * k * shadowVis;
     } else {
       this.swimShadow.visible = false;
     }
