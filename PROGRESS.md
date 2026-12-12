@@ -2,6 +2,14 @@
 
 ## Laporan Codex
 
+### Gerakan dan efek pertarungan — 12 Desember 2026
+
+[Perisai aktif, tangkisan, peringatan waktu dan reaksi benturan](docs/c2/battle-feedback.jpg)
+
+Glen sedikit mencondongkan badan saat menembak dan bereaksi mengikuti arah benturan. Kilau perisai menyebar dari titik kontak. Tepi biru turun dan beralih ke jingga pada 0,8 detik terakhir dari durasi tiga detik. Kamera mendekat sebentar setelah tangkisan di pertarungan bos, dengan jeda 0,8 detik dan mengikuti pengaturan pengurangan guncangan. Kekuatan dan waktu serang tetap.
+
+Build, reach, kuis dan simulasi terarah Low lulus. Sudut pandang kembali dari 53,1° ke 55°. Pengujian seluruh pertarungan di perangkat asli belum dilakukan.
+
 ### Tabrakan lingkungan Botanica — 12 Desember 2026
 
 Batang pohon dan cemara di kota, kelapa pantai, batu dan fondasi terbuka mengikuti pemuatan fisika per wilayah. Dua bagian per kelapa mengikuti lengkungan batang. Batu memakai selubung cembung dari model. Rumput dan bunga tetap bisa dilalui. Tanaman dekat Glen mendapat prioritas saat jumlah objek dibatasi.

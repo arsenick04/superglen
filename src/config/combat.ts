@@ -4,6 +4,13 @@
  * (a soft fade and a rest at the Rumah Sakit with full hearts, nothing lost).
  */
 export const Combat = {
+  // Visual only. The capsule, damage, invulnerability and weapon timings stay independent.
+  feedback: {
+    shotTilt: 0.13, shotTime: 0.22,
+    hitTilt: 0.23, hitTime: 0.34,
+    blockZoom: 1.9, blockTime: 0.28, blockGap: 0.8,
+    rippleTime: 0.42, warningTime: 0.8,
+  },
   /** Chapter 8 part 2: putting out the forest fire with water hoses (nothing hurts; every fire can be put out). */
   firefight: {
     /**
