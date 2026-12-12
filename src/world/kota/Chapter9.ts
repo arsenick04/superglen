@@ -3,12 +3,13 @@ import { startGate } from '../../core/StartGate';
 import type { LevelContext } from '../Level';
 import { travel } from '../progress';
 import { AaraActor } from './Aara';
+import { roadGroundY } from './CityTerrain';
 
 /** Grand East Road gateway out of Kota Botanica leading to Padang Savana. */
 export const SAVANA_GATE_SPOT = { x: 104, z: 0 } as const;
 
 /** Feet spot just inside Kota Botanica when returning from Padang Savana. */
-export const SAVANA_RETURN_SPOT = { x: 98.5, y: 0, z: 0, yaw: -Math.PI / 2 } as const;
+export const SAVANA_RETURN_SPOT = { x: 98.5, y: roadGroundY(98.5, 0), z: 0, yaw: -Math.PI / 2 } as const;
 
 const AARA_SPOT = { x: 8, z: 18 } as const;
 const CLUE_SPOTS: readonly { x: number; z: number; hint: string }[] = [
@@ -80,7 +81,8 @@ export class SavanaCityGate {
 
   constructor(ctx: LevelContext, isEnabled: () => boolean) {
     const g = new THREE.Group();
-    g.position.set(SAVANA_GATE_SPOT.x, 0, SAVANA_GATE_SPOT.z);
+    const gy = roadGroundY(SAVANA_GATE_SPOT.x, SAVANA_GATE_SPOT.z);
+    g.position.set(SAVANA_GATE_SPOT.x, gy, SAVANA_GATE_SPOT.z);
     g.rotation.y = -Math.PI / 2;
     ctx.root.add(g);
 
@@ -162,7 +164,7 @@ export class SavanaCityGate {
     this.ring.position.set(0, 0.06, 0);
     g.add(this.ring);
 
-    const interactPos = new THREE.Vector3(SAVANA_GATE_SPOT.x - 1.2, 0.6, SAVANA_GATE_SPOT.z);
+    const interactPos = new THREE.Vector3(SAVANA_GATE_SPOT.x - 1.2, gy + 0.6, SAVANA_GATE_SPOT.z);
     ctx.interactions.add({
       position: interactPos,
       radius: 4.0,
@@ -173,7 +175,7 @@ export class SavanaCityGate {
         if (this.leaving) return;
         this.leaving = true;
         ctx.sfx.coin();
-        ctx.fx.sparkles.burst(interactPos.x, 1.0, interactPos.z, 24, 2.8, 0xffd166, { life: 0.7, up: 2.5, gravity: 2 });
+        ctx.fx.sparkles.burst(interactPos.x, gy + 1.0, interactPos.z, 24, 2.8, 0xffd166, { life: 0.7, up: 2.5, gravity: 2 });
         void travel(ctx.game, 'savana', 'savanaFromKota');
       },
     });
@@ -233,7 +235,7 @@ export class Chapter9 {
       ctx.root.add(this.aara.group);
 
       ctx.interactions.add({
-        position: new THREE.Vector3(AARA_SPOT.x, 0.7, AARA_SPOT.z),
+        position: new THREE.Vector3(AARA_SPOT.x, roadGroundY(AARA_SPOT.x, AARA_SPOT.z) + 0.7, AARA_SPOT.z),
         radius: 3.0,
         icon: 'talk',
         promptHeight: 2.0,
@@ -252,8 +254,9 @@ export class Chapter9 {
 
     for (let i = 0; i < CLUE_SPOTS.length; i++) {
       const c = CLUE_SPOTS[i];
+      const cy = roadGroundY(c.x, c.z);
       const g = new THREE.Group();
-      g.position.set(c.x, 0.04, c.z);
+      g.position.set(c.x, cy + 0.04, c.z);
       g.rotation.y = Math.PI / 2; // paw toes point East (+X)
 
       const ring = new THREE.Mesh(discGeo, discMat);
@@ -271,7 +274,7 @@ export class Chapter9 {
       const idx = i;
       ctx.interactions.addZone({
         shape: 'sphere',
-        center: new THREE.Vector3(c.x, 0.8, c.z),
+        center: new THREE.Vector3(c.x, cy + 0.8, c.z),
         radius: 3.4,
         once: false,
         onEnter: () => {

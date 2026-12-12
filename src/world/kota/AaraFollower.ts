@@ -2,6 +2,7 @@ import type * as THREE from 'three';
 import type { Player } from '../../player/Player';
 import type { AaraActor } from './Aara';
 import { FOLLOW } from './Bab5Data';
+import { charGroundY } from './CityTerrain';
 
 const FEET = 0.55;
 /** One walked spot of the child (feet). */
@@ -35,10 +36,12 @@ export class AaraFollower {
     const f = this.player.facing;
     this.trail.length = 0;
     this.haveLast = false;
+    const tx = p.x - Math.sin(f) * 2;
+    const tz = p.z - Math.cos(f) * 2;
     // `reset` can be called while Superglen is already airborne. Aara is a
-    // pedestrian: keep her current floor height instead of copying his Y.
-    const floorY = this.player.grounded ? p.y - FEET : this.aara.group.position.y;
-    this.aara.group.position.set(p.x - Math.sin(f) * 2, floorY, p.z - Math.cos(f) * 2);
+    // pedestrian: keep her on real terrain/floor height instead of copying his air Y.
+    const floorY = this.player.grounded ? Math.max(p.y - FEET, charGroundY(tx, tz)) : Math.max(this.aara.group.position.y, charGroundY(tx, tz));
+    this.aara.group.position.set(tx, floorY, tz);
     this.aara.group.rotation.y = f;
   }
 
@@ -63,7 +66,7 @@ export class AaraFollower {
       // air. With no ground crumb yet, Aara simply stays where she is.
       const c = this.trail.length > 0 ? this.trail[this.trail.length - 1] : null;
       if (!c) return;
-      g.position.set(c.x, c.y, c.z);
+      g.position.set(c.x, Math.max(c.y, charGroundY(c.x, c.z)), c.z);
       this.trail.length = 0;
       this.teleports++;
       return;
@@ -77,7 +80,7 @@ export class AaraFollower {
       const speed = Math.min(FOLLOW.maxSpeed, FOLLOW.speed + this.trail.length * 0.35);
       const step = speed * dt;
       if (d <= step) {
-        g.position.set(c.x, c.y, c.z);
+        g.position.set(c.x, Math.max(c.y, charGroundY(c.x, c.z)), c.z);
         this.trail.shift();
         // Close to the child already: stop at the gap even when the trail still has spots.
         if (Math.hypot(p.x - g.position.x, p.z - g.position.z) <= FOLLOW.gap) break;
@@ -85,7 +88,9 @@ export class AaraFollower {
       }
       g.position.x += (dx / d) * step;
       g.position.z += (dz / d) * step;
-      g.position.y += (c.y - g.position.y) * Math.min(1, dt * 10);
+      const targetY = Math.max(c.y, charGroundY(g.position.x, g.position.z));
+      g.position.y += (targetY - g.position.y) * Math.min(1, dt * 10);
+      if (g.position.y < charGroundY(g.position.x, g.position.z)) g.position.y = charGroundY(g.position.x, g.position.z);
       g.rotation.y = turn(g.rotation.y, Math.atan2(dx, dz), dt * 10);
       break;
     }

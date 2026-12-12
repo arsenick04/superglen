@@ -5,7 +5,7 @@ import { box, cyl, merge, sph, type Part } from './ColorMesh';
 import { personGeo } from './CityPeople';
 import { Clip, type Crowd, type PoseState, crowdColor, drawPose, newPose, packLook, stepPose } from './Crowd';
 import { CITY_LAYOUT } from './CityData';
-import { groundY } from './CityTerrain';
+import { charGroundY, groundY } from './CityTerrain';
 import { getShopPanel } from '../../ui/ShopPanel';
 import { QuizIcons } from '../../ui/QuizIcons';
 
@@ -157,7 +157,7 @@ export class CityShop {
     }
     if (!this.crowd.ready || d2 > 90 * 90) return;
     stepPose(this.crowd, KEEPER_VARIANT, this.pose, d2 < 49 ? Clip.wave : Clip.idle, dt);
-    drawPose(this.crowd, KEEPER_VARIANT, this.look, S.keeper.x, groundY(S.keeper.x, S.keeper.z), S.keeper.z, S.yaw, 0.98, this.pose);
+    drawPose(this.crowd, KEEPER_VARIANT, this.look, S.keeper.x, charGroundY(S.keeper.x, S.keeper.z), S.keeper.z, S.yaw, 0.98, this.pose);
   }
 
   /** Where the shop is (map icon). */

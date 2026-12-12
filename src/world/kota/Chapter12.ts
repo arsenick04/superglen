@@ -4,11 +4,12 @@ import type { LevelContext } from '../Level';
 import { makeMaterials } from '../bab1/Batch';
 import { travel } from '../progress';
 import { AaraActor } from './Aara';
+import { roadGroundY } from './CityTerrain';
 
 /** North Road gateway position leading out of Kota Botanica into Map 4: Kebun Binatang Botanica. */
 export const ZOO_GATE_POS = { x: 0, z: -104 } as const;
 /** Where the child stands when coming back from the zoo: in front of the gate, facing south (away from it). */
-export const ZOO_RETURN_SPOT = { x: 0, y: 0, z: -98.5, yaw: 0 } as const;
+export const ZOO_RETURN_SPOT = { x: 0, y: roadGroundY(0, -98.5), z: -98.5, yaw: 0 } as const;
 
 const AARA_POS = { x: -9.0, z: -25.0, yaw: 0.9 } as const;
 
@@ -69,7 +70,8 @@ export class ZooCityGate {
 
   constructor(ctx: LevelContext, isEnabled: () => boolean) {
     const g = new THREE.Group();
-    g.position.set(ZOO_GATE_POS.x, 0, ZOO_GATE_POS.z);
+    const gy = roadGroundY(ZOO_GATE_POS.x, ZOO_GATE_POS.z);
+    g.position.set(ZOO_GATE_POS.x, gy, ZOO_GATE_POS.z);
 
     const pillarGeo = this.track(new THREE.CylinderGeometry(0.28, 0.34, 4.9, 12));
     const plinthGeo = this.track(new THREE.BoxGeometry(1.05, 1.0, 1.05));
@@ -138,7 +140,7 @@ export class ZooCityGate {
     ctx.root.add(g);
 
     ctx.interactions.add({
-      position: new THREE.Vector3(ZOO_GATE_POS.x, 0.6, ZOO_GATE_POS.z + 1.8),
+      position: new THREE.Vector3(ZOO_GATE_POS.x, gy + 0.6, ZOO_GATE_POS.z + 1.8),
       radius: 3.4,
       icon: 'hand',
       promptHeight: 2.0,
@@ -147,7 +149,7 @@ export class ZooCityGate {
         if (this.entering) return;
         this.entering = true;
         ctx.sfx.coin();
-        ctx.fx.sparkles.burst(ZOO_GATE_POS.x, 1.2, ZOO_GATE_POS.z + 1.5, 24, 2.5, 0x69db7c, { life: 0.7, up: 2.5, gravity: 2 });
+        ctx.fx.sparkles.burst(ZOO_GATE_POS.x, gy + 1.2, ZOO_GATE_POS.z + 1.5, 24, 2.5, 0x69db7c, { life: 0.7, up: 2.5, gravity: 2 });
         void travel(ctx.game, 'kebun-binatang', 'zooFromKota');
       },
     });
@@ -220,7 +222,7 @@ export class Chapter12 {
     for (let i = 0; i < CLUES.length; i++) {
       const c = CLUES[i];
       const g = new THREE.Group();
-      g.position.set(c.x, 0.05, c.z);
+      g.position.set(c.x, roadGroundY(c.x, c.z) + 0.05, c.z);
       const art = new THREE.Group();
       art.position.y = 0.55;
       if (c.kind === 'paw') {
@@ -246,7 +248,7 @@ export class Chapter12 {
     }
 
     ctx.interactions.add({
-      position: new THREE.Vector3(AARA_POS.x, 0.9, AARA_POS.z),
+      position: new THREE.Vector3(AARA_POS.x, roadGroundY(AARA_POS.x, AARA_POS.z) + 0.9, AARA_POS.z),
       radius: 3.0,
       icon: 'talk',
       promptHeight: 2.0,

@@ -107,8 +107,8 @@ interface GenderBake {
   /** Ground speed (m/s) of the walk and run clips at scale 1. */
   walkSpeed: number;
   runSpeed: number;
-  /** Minimum rest-pose vertex Y of the reference mesh used to compute clip lifts. */
-  refMinY: number;
+  /** Per-variant extra vertical lift (m) measured across ALL skinned animation frames so every variant stays flush above ground. */
+  variantLifts: Map<string, number>;
 }
 
 const GLSL_COMMON = `
@@ -249,15 +249,8 @@ export class CrowdModels {
       g.setAttribute('aWeights', src.getAttribute('skinWeight'));
       g.setAttribute('aZone', src.getAttribute('_zone'));
       this.sources.push(g);
-      // Compensate per-variant rest-pose sole differences (e.g. male_shirt minY=0 vs male_casual minY=0.049) so EVERY variant sits flush on ground!
-      const posAttr = src.getAttribute('position');
-      let minY = Infinity;
-      for (let i = 0; i < posAttr.count; i++) {
-        const py = posAttr.getY(i);
-        if (py < minY) minY = py;
-      }
-      const baseMinY = bakes[v.gender].refMinY;
-      this.variantLift.push(Number.isFinite(minY) ? (baseMinY - minY) * Cartoon.scale : 0);
+      // Use exact skinned worst-case animation foot lift computed across idle/walk/run/wave so EVERY variant (especially male_shirt!) stays flush above ground!
+      this.variantLift.push(bakes[v.gender].variantLifts.get(v.name) ?? 0);
     }
     this.gender.push(...bakes);
     this.ready = true;
@@ -322,34 +315,38 @@ export class CrowdModels {
     const data = new Float32Array(width * rows * 4);
     const scene = gltf.scene;
     const m = new THREE.Matrix4();
-    // Pre-collect the lowest-body vertices (feet/shoes) so we can measure exact skinned foot-sole Y per clip and keep feet cleanly on the sidewalk.
-    const posAttr = repMesh.geometry.getAttribute('position');
-    const jntAttr = repMesh.geometry.getAttribute('skinIndex');
-    const wgtAttr = repMesh.geometry.getAttribute('skinWeight');
-    const footVerts: number[] = [];
-    let refMinY = 0;
-    if (posAttr && jntAttr && wgtAttr) {
+    // Helper to collect lowest-body vertices (feet/shoes) of any variant mesh & measure its exact skinned foot-sole Y on any baked row!
+    const collectFeet = (mesh: THREE.SkinnedMesh): { pos: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; jnt: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; wgt: THREE.BufferAttribute | THREE.InterleavedBufferAttribute; verts: number[] } | null => {
+      const pos = mesh.geometry.getAttribute('position');
+      const jnt = mesh.geometry.getAttribute('skinIndex');
+      const wgt = mesh.geometry.getAttribute('skinWeight');
+      if (!pos || !jnt || !wgt) return null;
       let minRestY = Infinity;
-      for (let i = 0; i < posAttr.count; i++) {
-        const y = posAttr.getY(i);
+      for (let i = 0; i < pos.count; i++) {
+        const y = pos.getY(i);
         if (y < minRestY) minRestY = y;
       }
-      refMinY = Number.isFinite(minRestY) ? minRestY : 0;
-      for (let i = 0; i < posAttr.count; i++) {
-        if (posAttr.getY(i) <= minRestY + 0.28) footVerts.push(i);
+      const verts: number[] = [];
+      for (let i = 0; i < pos.count; i++) {
+        if (pos.getY(i) <= minRestY + 0.30) verts.push(i);
       }
-    }
-    const rowMinFootY = (row: number): number => {
-      if (footVerts.length === 0) return 0;
+      return { pos, jnt, wgt, verts };
+    };
+    const rowMinFootY = (
+      info: ReturnType<typeof collectFeet>,
+      row: number,
+    ): number => {
+      if (!info || info.verts.length === 0) return 0;
+      const { pos, jnt, wgt, verts } = info;
       let minY = Infinity;
-      for (let fi = 0; fi < footVerts.length; fi++) {
-        const vi = footVerts[fi];
-        const px = posAttr.getX(vi), py = posAttr.getY(vi), pz = posAttr.getZ(vi);
+      for (let fi = 0; fi < verts.length; fi++) {
+        const vi = verts[fi];
+        const px = pos.getX(vi), py = pos.getY(vi), pz = pos.getZ(vi);
         let r1x = 0, r1y = 0, r1z = 0, r1w = 0;
         for (let k = 0; k < 4; k++) {
-          const w = k === 0 ? wgtAttr.getX(vi) : k === 1 ? wgtAttr.getY(vi) : k === 2 ? wgtAttr.getZ(vi) : wgtAttr.getW(vi);
+          const w = k === 0 ? wgt.getX(vi) : k === 1 ? wgt.getY(vi) : k === 2 ? wgt.getZ(vi) : wgt.getW(vi);
           if (w <= 0) continue;
-          const j = Math.round(k === 0 ? jntAttr.getX(vi) : k === 1 ? jntAttr.getY(vi) : k === 2 ? jntAttr.getZ(vi) : jntAttr.getW(vi));
+          const j = Math.round(k === 0 ? jnt.getX(vi) : k === 1 ? jnt.getY(vi) : k === 2 ? jnt.getZ(vi) : jnt.getW(vi));
           const o = (row * width + j * 3 + 1) * 4;
           r1x += data[o] * w;
           r1y += data[o + 1] * w;
@@ -361,6 +358,7 @@ export class CrowdModels {
       }
       return minY;
     };
+    const repFeet = collectFeet(repMesh);
     const writeRow = (row: number, dy: number, dz: number): void => {
       for (let b = 0; b < bones.length; b++) {
         m.multiplyMatrices(bones[b].matrixWorld, sk.boneInverses[b]);
@@ -390,7 +388,7 @@ export class CrowdModels {
       }
       scene.updateMatrixWorld(true);
     };
-    // Lift each clip uniformly so the lowest foot-sole vertex sits crisply at +3.2 cm above ground plane (zero clipping even on zebra crossings!).
+    // Lift each clip uniformly so the reference mesh's lowest foot-sole sits crisply at +3.2 cm above ground plane!
     const GROUND_Y = 0.032;
     clips.forEach((c, ci) => {
       if (!c) return;
@@ -398,7 +396,7 @@ export class CrowdModels {
       for (let f = 0; f < frames[ci]; f++) {
         setFrame(c, f);
         writeRow(row0[ci] + f, 0, 0);
-        const my = rowMinFootY(row0[ci] + f);
+        const my = rowMinFootY(repFeet, row0[ci] + f);
         if (my < clipMinY) clipMinY = my;
       }
       if (Number.isFinite(clipMinY)) {
@@ -411,6 +409,21 @@ export class CrowdModels {
         }
       }
     });
+    // Now measure EVERY variant mesh against the lifted baked bone rows across ALL 4 clips (`idle`, `walk`, `run`, `wave`)
+    // so variants with lower shoes/weights (e.g. `male_shirt` dipping -5 cm below `male_casual` in walk/run!) get exact extra lift!
+    const variantLifts = new Map<string, number>();
+    for (const vm of groupMeshes) {
+      const vFeet = vm === repMesh ? repFeet : collectFeet(vm);
+      let worstMinY = Infinity;
+      for (let ci = 0; ci < clips.length; ci++) {
+        if (!clips[ci]) continue;
+        for (let f = 0; f < frames[ci]; f++) {
+          const my = rowMinFootY(vFeet, row0[ci] + f);
+          if (my < worstMinY) worstMinY = my;
+        }
+      }
+      variantLifts.set(vm.name, Number.isFinite(worstMinY) ? Math.max(0, GROUND_Y - worstMinY) : 0);
+    }
     // Riding pose: idle frame 0, then aim bones (their local +Y runs along the limb) in model space (+Z forward, +X left).
     {
       setFrame(clips[0] as THREE.AnimationClip, 0);
@@ -465,7 +478,7 @@ export class CrowdModels {
     texture.needsUpdate = true;
     const gk = pfx === 'm_' ? 'm' : 'f';
     const stride = Cartoon.legLen * Cartoon.scale;
-    return { texture, material: makeMaterial(texture), row0, frames, dur, walkSpeed: (speeds[`${gk}_walk`] || 1.4) * stride, runSpeed: (speeds[`${gk}_run`] || 3) * stride, refMinY };
+    return { texture, material: makeMaterial(texture), row0, frames, dur, walkSpeed: (speeds[`${gk}_walk`] || 1.4) * stride, runSpeed: (speeds[`${gk}_run`] || 3) * stride, variantLifts };
   }
 }
 

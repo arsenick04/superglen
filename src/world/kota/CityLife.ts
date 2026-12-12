@@ -7,7 +7,7 @@ import { Quality } from '../../core/Quality';
 import type { LevelContext } from '../Level';
 import { CITY, CITY_LAYOUT, districtAt, FACE_VEC } from './CityData';
 import { inRiverChannel } from './CityRiver';
-import { groundY, roadGroundY } from './CityTerrain';
+import { charGroundY, groundY, roadGroundY } from './CityTerrain';
 import { box, merge, sph } from './ColorMesh';
 import { bicycleGeo, scooterGeo, vehicleMaterial } from './Scooter';
 import { Clip, Crowd, CrowdConfig, VARIANT_COUNT, randomLook } from './Crowd';
@@ -1128,9 +1128,7 @@ export class CityLife {
     }
     // `lanePlace` reads `mode` as the facing: > 0 follows the lane direction.
     this.lanePlace(a);
-    const sx = Math.sin(a.yaw) * 0.34;
-    const sz = Math.cos(a.yaw) * 0.34;
-    a.y = Math.max(roadGroundY(a.x, a.z), roadGroundY(a.x + sx, a.z + sz), roadGroundY(a.x - sx, a.z - sz)) + 0.008;
+    a.y = charGroundY(a.x, a.z);
     a.want = a.v < 0.12 ? Clip.idle : Clip.walk;
     a.spd = a.v;
   }
@@ -1153,7 +1151,7 @@ export class CityLife {
           if (this.shoutGap <= 0 && this.shouts < 8 && (a.x - px) ** 2 + (a.z - pz) ** 2 < 55 * 55) {
             this.shoutGap = 0.28;
             this.shouts++;
-            this.onShout?.(a.x, roadGroundY(a.x, a.z) + 1.9, a.z, 'Awas!');
+            this.onShout?.(a.x, charGroundY(a.x, a.z) + 1.9, a.z, 'Awas!');
           }
         }
       }
@@ -1187,7 +1185,7 @@ export class CityLife {
     }
     a.x += a.ox;
     a.z += a.oz;
-    const gy = roadGroundY(a.x, a.z);
+    const gy = charGroundY(a.x, a.z);
     if (a.flee === 2) {
       this.watching++;
       // Face the fight; hop and wave when a star just broke.
@@ -1213,7 +1211,7 @@ export class CityLife {
     let n = 0;
     for (const a of this.agents) {
       if (a.flee !== 2 || (a.x - px) ** 2 + (a.z - pz) ** 2 > 40 * 40) continue;
-      this.onShout?.(a.x, groundY(a.x, a.z) + 1.9, a.z, 'Hore!');
+      this.onShout?.(a.x, charGroundY(a.x, a.z) + 1.9, a.z, 'Hore!');
       if (++n >= 2) break;
     }
   }
@@ -1229,7 +1227,7 @@ export class CityLife {
       a.yaw = Math.atan2(-Math.sin(th) * Math.sign(a.w), Math.cos(th) * Math.sign(a.w));
       a.want = Clip.run;
       a.spd = Math.abs(a.w) * a.r;
-      a.y = groundY(a.x, a.z);
+      a.y = charGroundY(a.x, a.z);
       a.v = 1;
     } else if (a.mode === 1) {
       // Two partners face each other 6 m apart and hop a little when the ball arrives.
@@ -1238,14 +1236,14 @@ export class CityLife {
       a.yaw = a.a0 === 0 ? Math.PI / 2 : -Math.PI / 2;
       const cyc = (t % 3.2) / 1.6;
       const mine = (cyc < 1) === (a.a0 === 0);
-      a.y = groundY(a.x, a.z) + (mine && cyc % 1 < 0.2 ? 0.25 * Math.sin((cyc % 1) * Math.PI * 5) : 0);
+      a.y = charGroundY(a.x, a.z) + (mine && cyc % 1 < 0.2 ? 0.25 * Math.sin((cyc % 1) * Math.PI * 5) : 0);
       a.want = mine ? Clip.wave : Clip.idle;
       a.spd = 0;
       a.v = 1;
     } else if (a.mode === 3) {
       a.x = a.cx;
       a.z = a.cz;
-      a.y = groundY(a.x, a.z);
+      a.y = charGroundY(a.x, a.z);
       // A bystander waves at Glen when he comes close and turns to him, then turns back to the shop or the street.
       const p = this.ctx.player.position;
       const dx = p.x - a.cx;
@@ -1263,7 +1261,7 @@ export class CityLife {
       a.x = a.cx;
       a.z = a.cz;
       a.yaw = Math.sin(t * 0.7 + a.a0) * 2;
-      a.y = groundY(a.x, a.z) + Math.abs(Math.sin(t * 5 + a.a0)) * 0.3;
+      a.y = charGroundY(a.x, a.z) + Math.abs(Math.sin(t * 5 + a.a0)) * 0.3;
       a.want = Clip.wave;
       a.spd = 0;
       a.v = 1;

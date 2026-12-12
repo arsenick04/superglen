@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { box, cone, cyl, merge, sph } from './ColorMesh';
 import { Avatar, MODEL_SCALE, type AvatarState, type CharacterRig } from '../../player/CharacterModels';
+import { charGroundY } from './CityTerrain';
 
 const SKIN = 0xf1c9a0;
 const ORANGE = 0xf58a1f;
@@ -126,8 +127,8 @@ export class AaraActor {
     return this.inHand ? r / MODEL_SCALE.aara : r;
   }
 
-  place(x: number, z: number, yaw: number): void {
-    this.group.position.set(x, 0, z);
+  place(x: number, z: number, yaw: number, y?: number): void {
+    this.group.position.set(x, y ?? charGroundY(x, z), z);
     this.group.rotation.y = yaw;
   }
 
