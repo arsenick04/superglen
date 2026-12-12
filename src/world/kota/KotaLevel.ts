@@ -333,7 +333,7 @@ export class KotaLevel implements Level {
     mats.glow.polygonOffsetUnits = -8;
     // Terrain-draped road/ground levels: layered cleanly by depth bias above the subdivided island terrain.
     const flatCount = Math.max(BUILT.flatLayers.length, BUILT.drapedLayers.length);
-    const flatMats = Array.from({ length: flatCount }, (_, lv) => (lv === 0 ? this.cityLit : makeCityMaterial([-0.85 * lv, -lv * FLAT_BIAS_UNITS])));
+    const flatMats = Array.from({ length: flatCount }, (_, lv) => (lv === 0 ? this.cityLit : makeCityMaterial([-1.25 * lv, -lv * FLAT_BIAS_UNITS])));
     applyStreamQuality();
     ctx.onDispose(onQualityChange(applyStreamQuality));
     this.streamer = new ChunkStreamer(BUILT, physics, root, this.cityLit, mats.glow, this.cityDeco, flatMats);

@@ -1,8 +1,9 @@
 import * as THREE from 'three';
 import type { LevelContext } from '../Level';
 import { ATLAS_TILES, T } from './CityAtlas';
+import { CITY_LAYOUT } from './CityData';
 import { inSawahZone } from './CityLandmarks';
-import { riverCenterX, riverHalfWidth, riverSample } from './CityRiver';
+import { inUnderpass, onRiverBridge, riverCenterX, riverHalfWidth, riverSample } from './CityRiver';
 import {
   SEA_LEVEL,
   TERRAIN_CELLS,
@@ -88,6 +89,16 @@ export function buildIslandTerrainMesh(mat: THREE.Material): THREE.Mesh {
   const cRiverBed = new THREE.Color(0x4f938f);
   const cRock = new THREE.Color(0x7d7a72);
 
+  const roads = CITY_LAYOUT.roads;
+  const underRoadCorridor = (x: number, z: number): boolean => {
+    if (onRiverBridge(x, z, 0.5)) return false;
+    for (let i = 0; i < roads.length; i++) {
+      const r = roads[i];
+      if (x >= r.x0 + 0.3 && x <= r.x1 - 0.3 && z >= r.z0 + 0.3 && z <= r.z1 - 0.3) return true;
+    }
+    return false;
+  };
+
   for (let r = 0; r <= n; r++) {
     const z = -TERRAIN_HALF + r * step;
     for (let c = 0; c <= n; c++) {
@@ -96,8 +107,13 @@ export function buildIslandTerrainMesh(mat: THREE.Material): THREE.Mesh {
       const y = terrainHeight(x, z);
       const [nx, ny, nz] = terrainNormal(x, z);
       const i3 = idx * 3;
+      const cd = islandCoastDist(x, z);
+      // Tuck the coarse 2.5 m grass mesh neatly beneath draped asphalt, sidewalks, plazas & steep underpass walls (visual only; collider is untouched!).
+      let yDrop = cd < -6 ? 0.022 : 0.01;
+      if (inUnderpass(x, z, 1.5)) yDrop = 0.55;
+      else if (underRoadCorridor(x, z)) yDrop = 0.08;
       pos[i3] = x;
-      pos[i3 + 1] = y - 0.01;
+      pos[i3 + 1] = y - yDrop;
       pos[i3 + 2] = z;
       nrm[i3] = nx;
       nrm[i3 + 1] = ny;
@@ -105,7 +121,6 @@ export function buildIslandTerrainMesh(mat: THREE.Material): THREE.Mesh {
       uv[idx * 2] = (x + TERRAIN_HALF) * invM;
       uv[idx * 2 + 1] = (z + TERRAIN_HALF) * invM;
 
-      const cd = islandCoastDist(x, z);
       const mRim = mountainRimWeight(x, z);
       const patch = noise2(x * 0.035, z * 0.035);
       const fine = noise2(x * 0.11 + 17, z * 0.11 - 9);

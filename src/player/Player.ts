@@ -57,8 +57,8 @@ const FILL_COLOR = 0x4a3a2e;
 /** Strength of the dark fill light on the animated model (the textured model needs far less than the flat figure). */
 const RIG_FILL = 0.3;
 const CENTER_TO_FEET = C.height / 2;
-/** How far the figure's soles sit below the capsule bottom (skinOffset minus the 1 cm they keep above the floor). */
-const FEET_DROP = Math.max(0, C.skinOffset - 0.01);
+/** How far the figure's soles sit below the capsule bottom (soles sit ~1.8 cm above raw heightfield: flush on +1.2..1.6 cm draped sidewalks & asphalt without clipping or floating). */
+const FEET_DROP = Math.max(0, C.skinOffset - 0.018);
 
 /** Shortest signed difference between two angles (radians). */
 function angleDelta(from: number, to: number): number {
@@ -85,8 +85,31 @@ export type StompListener = (e: StompEvent) => void;
 /** Squash/stretch and pop spring constants. */
 const SPRING_K = 300;
 const SPRING_C = 16;
-const SHADOW_BASE_RADIUS = 0.4;
+const SHADOW_BASE_RADIUS = 0.56;
 const SHADOW_PROBE_RANGE = 12;
+
+/** Feathered radial contact shadow texture (soft ambient falloff, zero hard circular disc edge). */
+let softShadowTex: THREE.CanvasTexture | null = null;
+function getSoftContactShadowTexture(): THREE.CanvasTexture {
+  if (softShadowTex) return softShadowTex;
+  const size = 96;
+  const c = document.createElement('canvas');
+  c.width = size;
+  c.height = size;
+  const g = c.getContext('2d')!;
+  const half = size / 2;
+  const grad = g.createRadialGradient(half, half, 1, half, half, half);
+  grad.addColorStop(0.0, 'rgba(16, 26, 40, 0.52)');
+  grad.addColorStop(0.28, 'rgba(18, 28, 44, 0.34)');
+  grad.addColorStop(0.56, 'rgba(20, 32, 48, 0.14)');
+  grad.addColorStop(0.80, 'rgba(20, 32, 48, 0.03)');
+  grad.addColorStop(1.0, 'rgba(20, 32, 48, 0.0)');
+  g.fillStyle = grad;
+  g.fillRect(0, 0, size, size);
+  softShadowTex = new THREE.CanvasTexture(c);
+  softShadowTex.colorSpace = THREE.SRGBColorSpace;
+  return softShadowTex;
+}
 
 /**
  * Glen / Superglen. Kinematic position-based capsule driven by Rapier's KinematicCharacterController.
@@ -1319,15 +1342,15 @@ export class Player {
     this.spinGroup.rotation.set(this.spinAngle + F.tiltX + extPitch + this.runLean, this.extRoll * this.extSwim, F.tiltZ + this.extTiltZ + this.turnBank);
     this.spinGroup.position.y = CENTER_TO_FEET + F.bob + this.rideLift;
 
-    // Blob shadow on the ground below: shrinks and fades with height.
-    if (this.hasGround && !(this.externalDrive && this.extSwim > 0.3)) {
+    // Soft feathered contact shadow on the ground below: fades smoothly with height, hidden while swimming.
+    if (this.hasGround && !(this.externalDrive && this.extSwim > 0.12)) {
       const k = Math.min(this.airHeight / 4, 1);
       this.shadow.visible = true;
-      this.shadow.position.set(this.visualPosition.x, this.groundY + 0.03, this.visualPosition.z);
-      // While flying the blob is the child's depth cue: it stays larger and darker than a jump shadow.
+      this.shadow.position.set(this.visualPosition.x, this.groundY + 0.024, this.visualPosition.z);
+      // While flying the soft shadow remains a gentle depth cue without reading as a harsh black disc.
       const fly = isFly ? 1 : 0;
-      this.shadow.scale.setScalar(SHADOW_BASE_RADIUS * (1 - (0.35 - 0.12 * fly) * k));
-      this.shadowMat.opacity = 0.42 - (0.2 - 0.07 * fly) * k;
+      this.shadow.scale.setScalar(SHADOW_BASE_RADIUS * (1 - (0.32 - 0.1 * fly) * k));
+      this.shadowMat.opacity = 0.68 - (0.34 - 0.12 * fly) * k;
     } else {
       this.shadow.visible = false;
     }
@@ -1504,15 +1527,15 @@ export class Player {
     this.spinGroup.add(this.aura);
 
     this.shadowMat = new THREE.MeshBasicMaterial({
-      color: 0x000000,
+      map: getSoftContactShadowTexture(),
       transparent: true,
-      opacity: 0.4,
+      opacity: 0.68,
       depthWrite: false,
       polygonOffset: true,
       polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2,
+      polygonOffsetUnits: -4,
     });
-    const sg = new THREE.CircleGeometry(1, 20);
+    const sg = new THREE.PlaneGeometry(2.0, 2.0);
     sg.rotateX(-Math.PI / 2);
     this.shadow = new THREE.Mesh(sg, this.shadowMat);
     this.shadow.renderOrder = 1;

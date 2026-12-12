@@ -103,14 +103,14 @@ export function mountRegionalScenery(ctx: LevelContext): void {
       const stepY = baseY + (tiers - 1 - t) * 0.16;
       const paddyCol = PADDY_GREENS[t % PADDY_GREENS.length];
 
-      // Earthen terrace retaining bund (pematang sawah)
-      pushGeo(lit, box1, BUND_BROWN, tx, stepY - 0.18, midZ, tierW + 0.16, 0.52, lenZ + 0.3);
+      // Earthen terrace retaining bund (pematang sawah — non-overlapping width per tier!)
+      pushGeo(lit, box1, BUND_BROWN, tx, stepY - 0.18, midZ, tierW - 0.02, 0.52, lenZ + 0.24 - t * 0.02);
       // Shimmering wet rice-paddy water mirror surface
       pushGeo(glass, box1, 0x6ec9d6, tx, stepY + 0.085, midZ, tierW - 0.55, 0.04, lenZ - 0.65);
 
       // Transverse cross-bund dividers splitting each terrace into authentic Indonesian petak sawah!
       for (const dz of [-lenZ * 0.25, lenZ * 0.25]) {
-        pushGeo(lit, box1, BUND_BROWN, tx, stepY + 0.11, midZ + dz, tierW, 0.12, 0.42);
+        pushGeo(lit, box1, BUND_BROWN, tx, stepY + 0.12, midZ + dz, tierW - 0.12, 0.12, 0.42);
       }
 
       // Lush rows of slender emerald-lime rice paddy tufts (organic clustered stalks, never blocky cubes!).
@@ -208,9 +208,9 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     for (let fl = 2.4; fl <= 12.0; fl += 2.6) {
       pushGeo(lit, box1, METRO_WHITE, hx, hy + fl, hz, 9.8, 0.3, 6.2);
     }
-    // Red medical cross emblem on the high glass wing
-    pushGeo(lit, box1, 0xe8453c, hx, hy + 11.4, hz - 3.16, 1.8, 0.45, 0.16);
-    pushGeo(lit, box1, 0xe8453c, hx, hy + 11.4, hz - 3.16, 0.45, 1.8, 0.16);
+    // Red medical cross emblem on the high glass wing (staggered bar depth prevents coplanar center flicker!)
+    pushGeo(lit, box1, 0xe8453c, hx, hy + 11.4, hz - 3.16, 1.8, 0.45, 0.14);
+    pushGeo(lit, box1, 0xe8453c, hx, hy + 11.4, hz - 3.16, 0.45, 1.8, 0.18);
     ctx.physics.addFixedCuboid({ x: 4.7, y: 6.5, z: 3.0 }, { x: hx, y: hy + 6.5, z: hz });
   }
 
@@ -316,7 +316,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
       pushGeo(lit, box1, 0x2f7fd1, gx + sd * 5.6, gy + 3.85, gz, 1.0, 0.34, 1.0);
       ctx.physics.addFixedCuboid({ x: 0.42, y: 1.9, z: 0.42 }, { x: gx + sd * 5.6, y: gy + 1.9, z: gz });
     }
-    pushGeo(lit, box1, 0x2f7fd1, gx, gy + 3.65, gz, 11.8, 0.45, 0.45);
+    pushGeo(lit, box1, 0x2f7fd1, gx, gy + 3.62, gz, 10.42, 0.42, 0.42);
 
     // Crisp high-resolution CanvasTexture signboard: "LITTLE AVERY SCHOOL"
     const cvs = document.createElement('canvas');
@@ -445,14 +445,14 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     ];
     for (const [ux, uz, uCol] of beachSpots) {
       const uy = groundY(ux, uz);
-      // Umbrella pole & alternating festive canopy
+      // Umbrella pole & crisp tiered tropical canopy (non-overlapping top cap!)
       pushGeo(lit, cyl1, 0xf2e2c4, ux, uy + 1.25, uz, 0.09, 2.5, 0.09);
       pushGeo(lit, cone8, uCol, ux, uy + 2.45, uz, 2.8, 0.72, 2.8);
-      pushGeo(lit, cone4, 0xfff8e7, ux, uy + 2.47, uz, 2.75, 0.72, 2.75);
+      pushGeo(lit, cone8, 0xfff8e7, ux, uy + 2.72, uz, 1.15, 0.34, 1.15);
       // Cozy wooden beach lounger beside the shade
       pushGeo(lit, box1, 0xd4a373, ux + 1.2, uy + 0.16, uz + 0.3, 0.9, 0.14, 1.85);
-      pushGeo(lit, box1, 0xfff8e7, ux + 1.2, uy + 0.26, uz + 0.25, 0.74, 0.08, 1.55);
-      pushGeo(lit, box1, 0xffd15c, ux + 1.2, uy + 0.42, uz - 0.45, 0.74, 0.1, 0.55, -0.45, 0, 0);
+      pushGeo(lit, box1, 0xfff8e7, ux + 1.2, uy + 0.27, uz + 0.25, 0.74, 0.08, 1.55);
+      pushGeo(lit, box1, 0xffd15c, ux + 1.2, uy + 0.43, uz - 0.45, 0.74, 0.1, 0.55, -0.45, 0, 0);
     }
   }
 

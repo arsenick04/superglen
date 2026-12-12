@@ -58,12 +58,12 @@ const STONE = 0xe8d9b5;
  * FLAT_BIAS_UNITS per level (each level is its own mesh/material, see ChunkStreamer), so ground tints, plazas, sidewalks, asphalt and
  * markings never z-fight at any distance, without lifting them off the collider.
  */
-const FLAT_STEP = 0.0025;
-const FLAT_Y0 = 0.0;
-/** Depth bias per flat level (polygonOffset units; the real layering, the tiny height steps only keep planes apart without swallowing Glen's soles). */
-export const FLAT_BIAS_UNITS = 7;
+const FLAT_STEP = 0.004;
+const FLAT_Y0 = 0.004;
+/** Depth bias per flat level (polygonOffset units; keeps draped ground, plazas, sidewalks, asphalt and markings cleanly separated at all distances without swallowing Glen's soles). */
+export const FLAT_BIAS_UNITS = 12;
 /** Height of the dirt path quads above the collider surface (just over the z-fight tolerance of the ground layers, under the 2 cm target). */
-const PATH_LIFT = 0.016;
+const PATH_LIFT = 0.018;
 const FLAT_CLASS: Record<GroundKind, number> = { grass: 1, field: 2, flowers: 3, sand: 4, dirt: 5, plaza: 6, paving: 7, water: 8 };
 const FLAT_WALK = 9;
 const FLAT_ROAD = 10;
@@ -263,24 +263,26 @@ function drawPiece(B: Builder, b: CityBuilding, p: CityPiece): void {
   const along = b.face < 2; // piece long side along x
   const old = b.abandoned === true;
   const dress = dressOf(b);
-  blockShift[0] = dress ? fx * 0.03 : 0;
-  blockShift[1] = dress ? fz * 0.03 : 0;
+  blockShift[0] = dress ? fx * 0.05 : 0;
+  blockShift[1] = dress ? fz * 0.05 : 0;
   if (dress && p.type !== 'crate' && p.type !== 'podium') {
     const body = dressedBody(dress);
     const face = fz > 0 ? body.max.z : fz < 0 ? body.min.z : fx > 0 ? body.max.x : body.min.x;
     const rear = fz !== 0 ? p.z - fz * p.d / 2 : p.x - fx * p.w / 2;
     const gap = Math.max(0, (rear - face) * (fx || fz));
-    // A real mounting ledge joins the unchanged foothold to the model wall; it can never hang in midair.
+    // A real mounting ledge joins the unchanged foothold to the model wall; inset from piece sides & top so zero faces are coplanar.
     if (gap > 0.025) {
-      const thick = p.type === 'bay' ? p.top - b.base : Math.min(p.thick ?? 0.22, 0.22);
+      const thick = p.type === 'bay' ? Math.max(0.2, p.top - b.base - 0.08) : Math.min(p.thick ?? 0.2, 0.18);
       const x = fz !== 0 ? p.x : (rear + face) / 2;
       const z = fz !== 0 ? (rear + face) / 2 : p.z;
-      B.ch.lit.box(fz !== 0 ? [p.w, thick, gap + 0.08] : [gap + 0.08, thick, p.d], [x, p.top - thick / 2, z], old ? p.type === 'bay' ? 0x985347 : 0x91775c : 0xf2e5cb, undefined, old && p.type === 'bay' ? T.wood : 0);
+      const ledgeW = Math.max(0.2, p.w - 0.1);
+      const ledgeD = Math.max(0.2, p.d - 0.1);
+      B.ch.lit.box(fz !== 0 ? [ledgeW, thick, gap + 0.06] : [gap + 0.06, thick, ledgeD], [x, p.top - 0.05 - thick / 2, z], old ? p.type === 'bay' ? 0x985347 : 0x91775c : 0xf2e5cb, undefined, old && p.type === 'bay' ? T.wood : 0);
     }
     if (p.type === 'awning') {
       for (const s of [-1, 1]) {
-        const x = p.x + (along ? s * (p.w / 2 - 0.12) : fx * (p.w / 2 - 0.12));
-        const z = p.z + (along ? fz * (p.d / 2 - 0.12) : s * (p.d / 2 - 0.12));
+        const x = p.x + blockShift[0] + (along ? s * (p.w / 2 - 0.12) : fx * (p.w / 2 - 0.12));
+        const z = p.z + blockShift[1] + (along ? fz * (p.d / 2 - 0.12) : s * (p.d / 2 - 0.12));
         const h = p.top - (p.thick ?? 0.25) - b.base;
         B.ch.deco.boxNB([0.09, h, 0.09], [x, b.base + h / 2, z], old ? 0x81684d : palette(b).rail);
       }
@@ -311,15 +313,15 @@ function drawPiece(B: Builder, b: CityBuilding, p: CityPiece): void {
       const pal = palette(b);
       block(B, p, b.base, 0xf4f7fb, 0xffffff);
       const t = p.thick ?? 0.8;
-      const ox = along ? 0 : fx * (p.w / 2 + 0.02);
-      const oz = along ? fz * (p.d / 2 + 0.02) : 0;
+      const ox = blockShift[0] + (along ? 0 : fx * (p.w / 2 + 0.02));
+      const oz = blockShift[1] + (along ? fz * (p.d / 2 + 0.02) : 0);
       const wide = (along ? p.w : p.d) * 0.82;
       // Grille slats, a round fan guard and a coloured stripe on top: a cute split-unit outdoor box.
       for (let i = 0; i < 4; i++) B.ch.deco.boxNB(along ? [wide, 0.04, 0.04] : [0.04, 0.04, wide], [p.x + ox, p.top - t * 0.28 - i * t * 0.12, p.z + oz], 0x8fa3ba);
       B.ch.deco.cyl(t * 0.2, 0.05, [p.x + ox + (along ? 0 : fx * 0.03), p.top - t * 0.5, p.z + oz + (along ? fz * 0.03 : 0)], 0xb9c8d8, along ? [Math.PI / 2, 0, 0] : [0, 0, Math.PI / 2]);
-      B.ch.deco.boxNB([p.w + 0.05, 0.09, p.d + 0.05], [p.x, p.top - 0.6, p.z], pal.accent2); // stripe wholly inside the body height, clear of the cap and of the grille slats
+      B.ch.deco.boxNB([p.w + 0.05, 0.09, p.d + 0.05], [p.x + blockShift[0], p.top - 0.6, p.z + blockShift[1]], pal.accent2); // stripe wholly inside the body height, clear of the cap and of the grille slats
       // Two wall brackets under the unit.
-      for (const sx of [-1, 1]) B.ch.deco.boxNB(along ? [0.1, 0.1, p.d * 0.7] : [p.w * 0.7, 0.1, 0.1], [p.x + (along ? sx * (p.w / 2 - 0.25) : 0), p.top - t - 0.05, p.z + (along ? 0 : sx * (p.d / 2 - 0.25))], 0x7b8ea3);
+      for (const sx of [-1, 1]) B.ch.deco.boxNB(along ? [0.1, 0.1, p.d * 0.7] : [p.w * 0.7, 0.1, 0.1], [p.x + blockShift[0] + (along ? sx * (p.w / 2 - 0.25) : 0), p.top - t - 0.05, p.z + blockShift[1] + (along ? 0 : sx * (p.d / 2 - 0.25))], 0x7b8ea3);
       break;
     }
     case 'awning': {
@@ -330,7 +332,7 @@ function drawPiece(B: Builder, b: CityBuilding, p: CityPiece): void {
         // Coloured valance hanging off the outer edge (canopy edge).
         const pal = palette(b);
         const t = p.thick ?? 0.25;
-        B.ch.deco.boxNB(along ? [p.w + 0.04, 0.13, 0.05] : [0.05, 0.13, p.d + 0.04], [p.x + fx * (p.w / 2 + 0.01), p.top - t - 0.05, p.z + fz * (p.d / 2 + 0.01)], pal.accent2);
+        B.ch.deco.boxNB(along ? [p.w + 0.04, 0.13, 0.05] : [0.05, 0.13, p.d + 0.04], [p.x + blockShift[0] + fx * (p.w / 2 + 0.01), p.top - t - 0.05, p.z + blockShift[1] + fz * (p.d / 2 + 0.01)], pal.accent2);
       }
       break;
     }
@@ -340,8 +342,8 @@ function drawPiece(B: Builder, b: CityBuilding, p: CityPiece): void {
       const pal = palette(b);
       const col = kit ? (old ? 0xb08a6a : pal.body) : old ? 0x9c8a74 : b.wallColor === 0xffffff ? 0xbfeee8 : C.YELLOW;
       block(B, p, b.base, old ? 0x985347 : col, old ? 0xb59a62 : kit ? pal.trim : C.GOLD, old ? T.wood : T.plaster, old ? T.wood : 0);
-      // Painted apron band under the deck (was a dark slab).
-      B.ch.deco.box([p.w + 0.04, 0.5, p.d + 0.04], [p.x, p.top - 0.45, p.z], old ? 0x7a5048 : kit ? pal.accent : C.RED, undefined, old ? T.wood : 0);
+      // Painted apron band under the deck (shifted outward with blockShift & kept clear of the rear building wall!).
+      B.ch.deco.box([along ? p.w + 0.04 : p.w, 0.44, along ? p.d : p.d + 0.04], [p.x + blockShift[0] + fx * 0.02, p.top - 0.44, p.z + blockShift[1] + fz * 0.02], old ? 0x7a5048 : kit ? pal.accent : C.RED, undefined, old ? T.wood : 0);
       // Railing: two rails and thin posts (boxes: a round post is 24 triangles).
       const rc = old ? 0x9c8052 : kit ? pal.rail : C.GOLD;
       if (along) {
@@ -771,15 +773,18 @@ function drawTower(B: Builder, b: CityBuilding, dressed = false): void {
   B.far.add(Sh.Body, [b.x, b.base + (pod - 0.25) / 2, b.z], [12, pod - 0.25, 12], STONE, undefined, T.plaster);
   B.far.box([12.04, 0.25, 12.04], [b.x, b.base + pod - 0.125, b.z], C.GOLD);
   B.far.box([12.04, 0.3, 12.04], [b.x, b.base + 0.15, b.z], lighten(dist.color, 20));
-  // Recessed arches, pilasters and a cornice give the climbable podium an architectural scale.
+  // Recessed arches, pilasters and a cornice give the climbable podium an architectural scale (strictly non-overlapping!).
+  const pilBottom = b.base + 0.32;
+  const pilTop = b.base + pod - 0.58;
+  const pilH = Math.max(0.4, pilTop - pilBottom);
   for (let side = 0; side < 4; side++) {
     const [fx, fz] = FACE_VEC[side];
     const yaw = Math.atan2(fx, fz);
     for (const a of [-3.8, 0, 3.8]) {
-      B.far.decal(T.window2, 1.8, Math.min(2.3, pod - 0.8), [b.x + fx * 6.03 - fz * a, b.base + pod * 0.5, b.z + fz * 6.03 + fx * a], yaw);
-      B.far.box(fz !== 0 ? [0.24, pod - 0.4, 0.16] : [0.16, pod - 0.4, 0.24], [b.x + fx * 6.03 - fz * (a + 1.1), b.base + pod / 2, b.z + fz * 6.03 + fx * (a + 1.1)], 0xffedcc);
+      B.far.decal(T.window2, 1.8, Math.min(2.3, pod - 0.9), [b.x + fx * 6.03 - fz * a, b.base + pod * 0.5, b.z + fz * 6.03 + fx * a], yaw);
+      B.far.box(fz !== 0 ? [0.24, pilH, 0.16] : [0.16, pilH, 0.24], [b.x + fx * 6.03 - fz * (a + 1.1), (pilBottom + pilTop) / 2, b.z + fz * 6.03 + fx * (a + 1.1)], 0xffedcc);
     }
-    B.far.box(fz !== 0 ? [12.12, 0.16, 0.16] : [0.16, 0.16, 12.12], [b.x + fx * 6, b.base + pod - 0.48, b.z + fz * 6], 0xfff1d9);
+    B.far.box(fz !== 0 ? [12.16, 0.16, 0.16] : [0.16, 0.16, 11.84], [b.x + fx * 6, b.base + pod - 0.48, b.z + fz * 6], 0xfff1d9);
   }
   if (!dressed) {
   // Tower body.
@@ -1369,7 +1374,7 @@ function drawGround(B: Builder, L: CityLayout): void {
     const sw = fullHalf - half;
     const alongX = w > d;
 
-    // Emit sidewalks ONLY along the 2 outer margins (never underneath asphalt!) & cut cleanly at every crossing road!
+    // Emit sidewalks ONLY along the 2 outer margins (never underneath asphalt!) & cut cleanly at every crossing road (and crossing E-W sidewalk corners)!
     for (const sd of [-1, 1]) {
       const bandMid = (alongX ? cz : cx) + sd * (half + sw / 2);
       const bandLo = bandMid - sw / 2;
@@ -1380,28 +1385,46 @@ function drawGround(B: Builder, L: CityLayout): void {
         const oAlongX = o.x1 - o.x0 > o.z1 - o.z0;
         if (oAlongX === alongX) continue;
         const oRoadHalf = o.main ? CITY.main.road : CITY.local.road;
+        const oFullHalf = o.main ? CITY.main.half : CITY.local.half;
+        // N-S sidewalks also yield their 3x3 m intersection corners to crossing E-W sidewalks so zero sidewalk quads overlap!
+        const cutHalf = alongX ? oRoadHalf + 0.02 : oFullHalf + 0.02;
         const oMinAlong = alongX ? o.z0 - joinExt - 0.5 : o.x0 - joinExt - 0.5;
         const oMaxAlong = alongX ? o.z1 + joinExt + 0.5 : o.x1 + joinExt + 0.5;
         if (bandHi < oMinAlong || bandLo > oMaxAlong) continue;
         const oc = alongX ? (o.x0 + o.x1) / 2 : (o.z0 + o.z1) / 2;
-        cuts.push([oc - oRoadHalf - 0.05, oc + oRoadHalf + 0.05]);
+        cuts.push([oc - cutHalf, oc + cutHalf]);
       }
       const segs = subtractSpans(alongX ? r.x0 : r.z0, alongX ? r.x1 : r.z1, cuts);
       for (const [s0, s1] of segs) {
-        if (alongX) addFlat(FLAT_WALK, (s0 + s1) / 2, bandMid, s1 - s0, sw, walkCol, T.paving, 2.0);
-        else addFlat(FLAT_WALK, bandMid, (s0 + s1) / 2, sw, s1 - s0, walkCol, T.paving, 2.0);
+        if (alongX) addFlat(FLAT_WALK, (s0 + s1) / 2, bandMid, s1 - s0, sw, walkCol, T.paving, 1.5);
+        else addFlat(FLAT_WALK, bandMid, (s0 + s1) / 2, sw, s1 - s0, walkCol, T.paving, 1.5);
       }
     }
 
-    // Emit road lanes: local streets extend flush to the main avenue road edge without overlapping main asphalt!
+    // Emit road lanes: E-W roads run continuously through intersections; N-S roads cut cleanly at every crossing E-W road so ZERO road quads overlap!
     if (alongX) {
       const rx0 = !r.main && nearMainEdge(r.x0) ? r.x0 - joinExt : r.x0;
       const rx1 = !r.main && nearMainEdge(r.x1) ? r.x1 + joinExt : r.x1;
-      addFlat(FLAT_ROAD, (rx0 + rx1) / 2, cz, rx1 - rx0, half * 2, roadCol, roadTile, 2.0);
+      addFlat(FLAT_ROAD, (rx0 + rx1) / 2, cz, rx1 - rx0, half * 2, roadCol, roadTile, 1.5);
     } else {
       const rz0 = !r.main && nearMainEdge(r.z0) ? r.z0 - joinExt : r.z0;
       const rz1 = !r.main && nearMainEdge(r.z1) ? r.z1 + joinExt : r.z1;
-      addFlat(FLAT_ROAD, cx, (rz0 + rz1) / 2, half * 2, rz1 - rz0, roadCol, roadTile, 2.0);
+      const roadCuts: [number, number][] = [];
+      for (const o of L.roads) {
+        if (o === r) continue;
+        const oAlongX = o.x1 - o.x0 > o.z1 - o.z0;
+        if (!oAlongX) continue;
+        const ox0 = !o.main && nearMainEdge(o.x0) ? o.x0 - joinExt : o.x0;
+        const ox1 = !o.main && nearMainEdge(o.x1) ? o.x1 + joinExt : o.x1;
+        if (cx + half < ox0 + 0.05 || cx - half > ox1 - 0.05) continue;
+        const ocz = (o.z0 + o.z1) / 2;
+        const oHalf = o.main ? CITY.main.road : CITY.local.road;
+        roadCuts.push([ocz - oHalf, ocz + oHalf]);
+      }
+      const roadSegs = subtractSpans(rz0, rz1, roadCuts);
+      for (const [s0, s1] of roadSegs) {
+        addFlat(FLAT_ROAD, cx, (s0 + s1) / 2, half * 2, s1 - s0, roadCol, roadTile, 1.5);
+      }
     }
   }
   // Centre-line dashes: highway & avenue markings only (skip gravel Pasar alleys, quiet Sekolah lanes, intersections & zebra crossings!).
@@ -1546,34 +1569,22 @@ function drawDressed(B: Builder, b: CityBuilding, d: Dress): void {
   const alongX = fz !== 0;
   const sealed = custom && (b.kind === 'school' || b.kind === 'hospital' || b.glen);
   if (sealed) {
-    // A complete, recessed interior closes scanned/clipped side and back openings. The original front remains in front of it.
+    // A complete, recessed interior closes scanned/clipped side and back openings without fighting the outer GLB walls.
     // Glen's ground-floor door is recessed farther than the upper storey in the owner's mesh.
     const recess = b.glen ? 1.6 : 0.8;
     const cx = b.x - fx * recess / 2;
     const cz = b.z - fz * recess / 2;
-    const w = b.w - 0.12 - (fx !== 0 ? recess : 0);
-    const deep = b.d - 0.12 - (fz !== 0 ? recess : 0);
+    const w = Math.max(1, b.w - 0.36 - (fx !== 0 ? recess : 0));
+    const deep = Math.max(1, b.d - 0.36 - (fz !== 0 ? recess : 0));
     const hospital = b.kind === 'hospital';
     const school = b.kind === 'school';
-    const wallH = school ? b.wall * 0.77 : b.wall - (hospital ? 0.13 : 0.14);
+    const wallH = school ? b.wall * 0.74 : b.wall - (hospital ? 0.22 : 0.24);
     const wallColor = hospital ? 0xd2e1e0 : school ? 0xdfd1b8 : 0xe7dfd3;
-    const trim = hospital ? 0x6f9294 : school ? 0xf3dfbd : 0x8c7761;
     B.far.add(Sh.Body, [cx, b.base + wallH / 2, cz], [w, wallH, deep], wallColor, undefined, T.plaster);
-    if (hospital) B.far.box([w, 0.1, deep], [cx, top - 0.08, cz], 0x91b4b5, undefined, T.paving);
+    if (hospital) B.far.box([w, 0.1, deep], [cx, top - 0.14, cz], 0x91b4b5, undefined, T.paving);
     else {
-      const peak = b.wall + (b.roof === 'hip' ? b.roofH * (1 - Parkour.world.roofPlateau) : 0);
-      B.far.pyr(w, peak - wallH, deep, [cx, b.base + (wallH + peak) / 2, cz], school ? 0xbb8057 : 0x55514d, school ? T.roofTerra : T.roofZinc);
-    }
-    for (let side = 0; side < 4; side++) {
-      if (side === b.face) continue;
-      const [nx, nz] = FACE_VEC[side];
-      const len = nz !== 0 ? w : deep;
-      const px = cx + nx * (w / 2 + 0.03);
-      const pz = cz + nz * (deep / 2 + 0.03);
-      for (let a = -len / 2 + 1; a < len / 2 - 0.4; a += 2) {
-        for (const y of b.floors > 1 ? [1.5, Math.min(4.1, wallH - 0.8)] : [1.7]) B.far.decal(T.window0, 1, 1.25, [px - nz * a, b.base + y, pz + nx * a], Math.atan2(nx, nz));
-      }
-      for (const y of [0.3, wallH - 0.16]) B.far.box(nz !== 0 ? [w, 0.13, 0.1] : [0.1, 0.13, deep], [px, b.base + y, pz], trim);
+      const peak = b.wall + (b.roof === 'hip' ? b.roofH * (1 - Parkour.world.roofPlateau) : 0) - 0.12;
+      if (peak > wallH + 0.1) B.far.pyr(w, peak - wallH, deep, [cx, b.base + (wallH + peak) / 2, cz], school ? 0xbb8057 : 0x55514d, school ? T.roofTerra : T.roofZinc);
     }
   }
   // Owner facades repeat as uniform architectural modules across wide lots (CityDressing).
@@ -1583,20 +1594,21 @@ function drawDressed(B: Builder, b: CityBuilding, d: Dress): void {
     const envelope = dressedBody(d, true);
     const modelBack = fz > 0 ? envelope.min.z : fz < 0 ? envelope.max.z : fx > 0 ? envelope.min.x : envelope.max.x;
     const depth = Math.max(0, (modelBack - back) * (fx || fz));
-    if (depth > 0.1) {
+    if (depth > 0.16) {
       const cx = alongX ? b.x : (back + modelBack) / 2;
       const cz = alongX ? (back + modelBack) / 2 : b.z;
-      const w = alongX ? b.w : depth;
-      const deep = alongX ? depth : b.d;
-      B.far.add(Sh.Body, [cx, b.base + (b.wall - 0.16) / 2, cz], [w, b.wall - 0.16, deep], b.kind === 'hospital' ? 0xffe9e3 : 0xf0dfbd, undefined, T.plaster);
-      B.far.box([w, 0.16, deep], [cx, top - 0.08, cz], b.roofColor, undefined, T.paving);
+      const w = Math.max(0.5, (alongX ? b.w : depth) - 0.16);
+      const deep = Math.max(0.5, (alongX ? depth : b.d) - 0.16);
+      B.far.add(Sh.Body, [cx, b.base + (b.wall - 0.2) / 2, cz], [w, b.wall - 0.2, deep], b.kind === 'hospital' ? 0xffe9e3 : 0xf0dfbd, undefined, T.plaster);
+      B.far.box([w, 0.16, deep], [cx, top - 0.12, cz], b.roofColor, undefined, T.paving);
       for (let side = 0; side < 4; side++) {
+        if (side === b.face) continue;
         const [nx, nz] = FACE_VEC[side];
         const len = nz !== 0 ? w : deep;
         for (let a = -len / 2 + 1; a < len / 2 - 0.4; a += 2) {
           for (const y of [1.6, 4.5]) B.far.decal(T.window0, 1.05, 1.5, [cx + nx * (w / 2 + 0.03) - nz * a, b.base + y, cz + nz * (deep / 2 + 0.03) + nx * a], Math.atan2(nx, nz));
         }
-        for (const y of [0.3, 3.2, b.wall - 0.3]) B.far.box(nz !== 0 ? [w, 0.14, 0.12] : [0.12, 0.14, deep], [cx + nx * w / 2, b.base + y, cz + nz * deep / 2], 0xfff1d5);
+        for (const y of [0.3, 3.2, b.wall - 0.34]) B.far.box(nz !== 0 ? [w, 0.14, 0.1] : [0.1, 0.14, deep], [cx + nx * w / 2, b.base + y, cz + nz * deep / 2], 0xfff1d5);
       }
     }
   }
@@ -1604,13 +1616,13 @@ function drawDressed(B: Builder, b: CityBuilding, d: Dress): void {
   // (A tower's podium is a closed 12 x 12 body already: a plinth inside it would only share the podium's top plane.)
   if (modelBase > b.base + 0.08 && b.kind !== 'tower') {
     B.far.box(
-      [Math.max(0.5, Math.min(b.w, body.max.x - body.min.x) - 0.12), modelBase - b.base, Math.max(0.5, Math.min(b.d, body.max.z - body.min.z) - 0.12)],
-      [(body.min.x + body.max.x) / 2, (modelBase + b.base) / 2, (body.min.z + body.max.z) / 2],
+      [Math.max(0.5, Math.min(b.w, body.max.x - body.min.x) - 0.2), modelBase - b.base - 0.02, Math.max(0.5, Math.min(b.d, body.max.z - body.min.z) - 0.2)],
+      [(body.min.x + body.max.x) / 2, (modelBase + b.base) / 2 - 0.01, (body.min.z + body.max.z) / 2],
       0xded6c8,
     );
   }
-  // Flat-roof slab: kept 3 cm under the model's own roof plane and 4 cm inside its walls (it only closes gaps), so it never shares a plane.
-  if (!custom && b.roof === 'flat' && b.kind !== 'tower') B.far.box([b.w - 0.08, 0.12, b.d - 0.08], [b.x, top - 0.09, b.z], 0xf3e6ce);
+  // Flat-roof slab: kept cleanly inside the model's roof plane & walls (only closes gaps), so it never shares a plane.
+  if (!custom && b.roof === 'flat' && b.kind !== 'tower') B.far.box([Math.max(0.5, b.w - 0.24), 0.12, Math.max(0.5, b.d - 0.24)], [b.x, top - 0.13, b.z], 0xf3e6ce);
   if (b.kind === 'oldBarongsai') {
     // Keep the owner's original carved door and complete lion face; the step marks CityData's interaction axis.
     B.ch.deco.boxNB([1.8, 0.12, 0.9], [b.x - 1.5, b.base + 0.06, b.z + b.d / 2 + 0.45], 0xbba780);
@@ -1624,7 +1636,7 @@ function drawDressed(B: Builder, b: CityBuilding, d: Dress): void {
     drawTowerDressed(B, b);
     const t = b.tower;
     // (No corner posts: the Downtown tower models carry their own corner trims, and any post would share their wall planes.)
-    B.far.box([t.size - 0.08, 0.18, t.size - 0.08], [b.x, top - 0.12, b.z], 0xf3e6c9);
+    B.far.box([t.size - 0.24, 0.16, t.size - 0.24], [b.x, top - 0.14, b.z], 0xf3e6c9);
   }
   if (b.kind === 'kiosk' && !d.skipFacade) {
     const fruit = [0xff6b6b, 0xffd23f, 0x7bd389, 0xff9f43];
@@ -1639,24 +1651,30 @@ function drawDressed(B: Builder, b: CityBuilding, d: Dress): void {
   }
 }
 
-/** Recessed clean concrete footing anchoring hillside buildings into sloped terrain without protruding past walls. */
+/** Recessed clean concrete footing anchoring hillside buildings into sloped terrain without protruding past or fighting dressed walls. */
 function drawFoundation(B: Builder, b: CityBuilding): void {
   if (b.kind === 'oldBarongsai') return;
-  const hw = (b.kind === 'tower' ? 12 : b.w) * 0.5;
-  const hd = (b.kind === 'tower' ? 12 : b.d) * 0.5;
+  const dress = dressOf(b);
+  const body = dress && b.kind !== 'tower' ? dressedBody(dress) : null;
+  const bw = b.kind === 'tower' ? 12 : body ? Math.min(b.w, body.max.x - body.min.x) : b.w;
+  const bd = b.kind === 'tower' ? 12 : body ? Math.min(b.d, body.max.z - body.min.z) : b.d;
+  const bx = body ? (body.min.x + body.max.x) / 2 : b.x;
+  const bz = body ? (body.min.z + body.max.z) / 2 : b.z;
+  const hw = bw * 0.5;
+  const hd = bd * 0.5;
   const minCornerY = Math.min(
-    terrainHeight(b.x - hw, b.z - hd),
-    terrainHeight(b.x + hw, b.z - hd),
-    terrainHeight(b.x - hw, b.z + hd),
-    terrainHeight(b.x + hw, b.z + hd),
+    terrainHeight(bx - hw, bz - hd),
+    terrainHeight(bx + hw, bz - hd),
+    terrainHeight(bx - hw, bz + hd),
+    terrainHeight(bx + hw, bz + hd),
   );
-  // Only add a footing when a corner actually sits above sloped ground; inset inside walls so it never sticks out on flat sides!
+  // Only add a footing when a corner actually sits above sloped ground; inset inside model walls so it never flickers or sticks out!
   const drop = b.base - minCornerY;
   if (drop < 0.08) return;
-  const w = (b.kind === 'tower' ? 11.88 : Math.max(1, b.w - 0.12));
-  const d = (b.kind === 'tower' ? 11.88 : Math.max(1, b.d - 0.12));
+  const w = Math.max(1, bw - 0.22);
+  const d = Math.max(1, bd - 0.22);
   const depth = Math.min(2.2, drop + 0.55);
-  B.far.boxNB([w, depth, d], [b.x, b.base - depth / 2 - 0.01, b.z], 0xd5cfc2);
+  B.far.boxNB([w, depth, d], [bx, b.base - depth / 2 - 0.02, bz], 0xd5cfc2);
 }
 
 export function buildCity(L: CityLayout): BuiltCity {

@@ -133,17 +133,17 @@ export function mountAlunWorship(ctx: LevelContext): void {
         P.add(lit, domeGeo, EMERALD_LIGHT, cx, 4.6, cz, 1.5, 1.35, 1.5);
         P.add(lit, cyl1, GOLD, cx, 5.42, cz, 0.06, 0.42, 0.06);
       }
-      // Tall corner Minaret (Menara Masjid) at front-left
-      P.add(lit, box1, CREAM, -3.7, 2.5, 3.6, 1.55, 4.6, 1.55);
-      P.add(lit, cyl1, CREAM, -3.7, 6.6, 3.6, 1.25, 4.0, 1.25);
-      P.add(lit, cyl1, EMERALD, -3.7, 7.6, 3.6, 1.65, 0.36, 1.65);
-      P.add(lit, cyl1, GOLD, -3.7, 8.65, 3.6, 1.35, 0.16, 1.35);
-      P.add(lit, domeGeo, EMERALD, -3.7, 8.7, 3.6, 1.38, 1.55, 1.38);
-      P.add(lit, cyl1, GOLD, -3.7, 9.75, 3.6, 0.07, 0.65, 0.07);
+      // Tall corner Minaret (Menara Masjid) at front-left (clear of prayer hall & portico walls!)
+      P.add(lit, box1, CREAM, -4.05, 2.5, 3.85, 1.48, 4.6, 1.48);
+      P.add(lit, cyl1, CREAM, -4.05, 6.6, 3.85, 1.22, 4.0, 1.22);
+      P.add(lit, cyl1, EMERALD, -4.05, 7.6, 3.85, 1.62, 0.36, 1.62);
+      P.add(lit, cyl1, GOLD, -4.05, 8.65, 3.85, 1.32, 0.16, 1.32);
+      P.add(lit, domeGeo, EMERALD, -4.05, 8.7, 3.85, 1.35, 1.55, 1.35);
+      P.add(lit, cyl1, GOLD, -4.05, 9.75, 3.85, 0.07, 0.65, 0.07);
       // Warm arched glowing windows & entrance door
-      P.add(lit, box1, 0x6b4423, 0, 1.55, 3.33, 1.8, 2.3, 0.14);
+      P.add(lit, box1, 0x6b4423, 0, 1.55, 3.34, 1.8, 2.3, 0.14);
       for (const wx of [-2.4, 2.4]) {
-        P.add(glow, box1, 0xfff0b8, wx, 2.2, 3.34, 0.95, 1.65, 0.08);
+        P.add(glow, box1, 0xfff0b8, wx, 2.2, 3.35, 0.95, 1.65, 0.08);
       }
       for (const wz of [-2.4, -0.4, 1.6]) {
         P.add(glow, box1, 0xfff0b8, -3.84, 2.25, wz, 0.08, 1.6, 0.95);
@@ -162,9 +162,9 @@ export function mountAlunWorship(ctx: LevelContext): void {
       P.add(lit, box1, STONE, 0, 0.11, 5.4, 3.6, 0.22, 0.8);
       // Main nave body
       P.add(lit, box1, WHITE, 0, 2.45, -0.4, 7.2, 4.1, 8.8);
-      // Classic pitched roof (two angled slabs forming crisp gable)
-      P.add(lit, box1, SLATE, -1.95, 5.35, -0.4, 4.4, 0.26, 9.3, 0, 0, 0.56);
-      P.add(lit, box1, SLATE, 1.95, 5.35, -0.4, 4.4, 0.26, 9.3, 0, 0, -0.56);
+      // Classic pitched roof (two angled slabs with slight length stagger to avoid gable ridge coplanar flicker)
+      P.add(lit, box1, SLATE, -1.95, 5.35, -0.4, 4.4, 0.26, 9.32, 0, 0, 0.56);
+      P.add(lit, box1, SLATE, 1.95, 5.35, -0.4, 4.4, 0.26, 9.26, 0, 0, -0.56);
       // Front & rear gable triangular infill
       P.add(lit, cone4, WHITE, 0, 5.4, 3.9, 6.9, 2.1, 0.35);
       P.add(lit, cone4, WHITE, 0, 5.4, -4.7, 6.9, 2.1, 0.35);
@@ -172,14 +172,14 @@ export function mountAlunWorship(ctx: LevelContext): void {
       P.add(lit, box1, WHITE, 0, 5.2, 3.4, 2.6, 5.8, 2.4);
       P.add(lit, box1, STONE, 0, 8.15, 3.4, 2.85, 0.22, 2.65);
       P.add(lit, cone4, SLATE, 0, 9.8, 3.4, 2.55, 3.2, 2.55);
-      // Radiant golden cross on top of the steeple!
-      P.add(glow, box1, 0xffe066, 0, 11.95, 3.4, 0.18, 1.35, 0.18);
-      P.add(glow, box1, 0xffe066, 0, 12.18, 3.4, 0.85, 0.18, 0.18);
+      // Radiant golden cross on top of the steeple (non-coplanar bars!)
+      P.add(glow, box1, 0xffe066, 0, 11.95, 3.4, 0.18, 1.35, 0.19);
+      P.add(glow, box1, 0xffe066, 0, 12.18, 3.4, 0.85, 0.18, 0.16);
       // Warm double entrance doors + rose stained-glass window
       P.add(lit, box1, WOOD, 0, 1.55, 4.62, 1.85, 2.35, 0.18);
       P.add(lit, box1, STONE, 0, 2.85, 4.66, 2.25, 0.28, 0.26);
       P.add(glow, cyl1, 0x8bd8ff, 0, 4.55, 4.64, 1.55, 0.12, 1.55, Math.PI / 2, 0, 0);
-      P.add(glow, cyl1, 0xffe699, 0, 4.55, 4.67, 0.85, 0.12, 0.85, Math.PI / 2, 0, 0);
+      P.add(glow, cyl1, 0xffe699, 0, 4.55, 4.68, 0.85, 0.12, 0.85, Math.PI / 2, 0, 0);
       // Tall stained-glass lancet windows along both sides
       for (const wz of [-3.0, -0.8, 1.4]) {
         P.add(glow, box1, 0x9fe0ff, -3.64, 2.55, wz, 0.08, 2.05, 0.82);
@@ -203,13 +203,13 @@ export function mountAlunWorship(ctx: LevelContext): void {
         P.add(lit, cyl1, CRIMSON, px, 2.0, pz, 0.34, 3.0, 0.34);
         P.add(lit, box1, STONE, px, 0.65, pz, 0.5, 0.26, 0.5);
       }
-      // Tier 1 sweeping pagoda roof + golden ridge trim
-      P.add(lit, cone4, ROOF_RED, 0, 4.55, -0.1, 9.2, 1.85, 8.6);
-      P.add(lit, box1, GOLD, 0, 3.68, -0.1, 9.2, 0.14, 8.6);
+      // Tier 1 sweeping pagoda roof + proud golden ridge trim (clear of roof base edges)
+      P.add(lit, cone4, ROOF_RED, 0, 4.58, -0.1, 9.2, 1.85, 8.6);
+      P.add(lit, box1, GOLD, 0, 3.66, -0.1, 9.3, 0.14, 8.7);
       // Upper clerestory & Tier 2 pagoda roof + golden lotus finial
       P.add(lit, box1, CRIMSON, 0, 5.45, -0.1, 4.4, 1.15, 4.1);
-      P.add(lit, cone4, ROOF_RED, 0, 6.85, -0.1, 6.2, 1.75, 5.8);
-      P.add(lit, box1, GOLD, 0, 6.02, -0.1, 6.2, 0.14, 5.8);
+      P.add(lit, cone4, ROOF_RED, 0, 6.88, -0.1, 6.2, 1.75, 5.8);
+      P.add(lit, box1, GOLD, 0, 6.0, -0.1, 6.3, 0.14, 5.9);
       P.add(glow, sph1, 0xffd43b, 0, 7.85, -0.1, 0.72, 0.85, 0.72);
       P.add(lit, cyl1, GOLD, 0, 8.45, -0.1, 0.1, 0.65, 0.1);
       // Red lacquered double doors + hanging glowing festival lanterns!
@@ -226,11 +226,11 @@ export function mountAlunWorship(ctx: LevelContext): void {
       const TERRA = 0xc86446;
       const SANDSTONE = 0xd9b382;
       const MERU_DARK = 0x3b3532;
-      // Warm sandstone courtyard platform & low carved perimeter wall
+      // Warm sandstone courtyard platform & cleanly mitered perimeter walls (zero corner overlap!)
       P.add(lit, box1, SANDSTONE, 0, 0.25, 0, 8.2, 0.5, 7.8);
-      P.add(lit, box1, TERRA, -3.9, 1.0, -0.4, 0.36, 1.1, 6.8);
-      P.add(lit, box1, TERRA, 3.9, 1.0, -0.4, 0.36, 1.1, 6.8);
-      P.add(lit, box1, TERRA, 0, 1.0, -3.7, 8.0, 1.1, 0.36);
+      P.add(lit, box1, TERRA, -3.9, 1.0, -0.26, 0.36, 1.1, 6.52);
+      P.add(lit, box1, TERRA, 3.9, 1.0, -0.26, 0.36, 1.1, 6.52);
+      P.add(lit, box1, TERRA, 0, 1.0, -3.7, 8.16, 1.1, 0.36);
       // Iconic Split Gateway (Candi Bentar) at the front entrance (+z local)!
       for (const sd of [-1, 1]) {
         P.add(lit, box1, TERRA, sd * 1.95, 1.45, 3.35, 1.35, 2.2, 1.15);
