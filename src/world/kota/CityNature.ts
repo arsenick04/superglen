@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { Quality } from '../../core/Quality';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { LevelContext } from '../Level';
-import { CITY_LAYOUT, treePlatforms, type CityTree } from './CityData';
+import { CITY_LAYOUT, showCityTree, treePlatforms, type CityTree } from './CityData';
 import { addWindSway } from './TreeMaterial';
 
 /**
@@ -139,6 +139,7 @@ export class CityNature {
     const items = new Map<NatureId, NaturePut[]>();
     const add = (p: NaturePut): void => { (items.get(p.id) ?? items.set(p.id, []).get(p.id))?.push(p); };
     for (const tree of CITY_LAYOUT.trees) {
+      if (!showCityTree(tree)) continue;
       const crown = treePlatforms(tree)[4];
       const baseHeight = crown ? crown.center[1] + crown.size[1] / 2 - tree.base : (tree.kind === 'pine' ? 4.6 : 4.5) * tree.s;
       // Solid climbable trees keep exact collider height; decorative shade/forest trees grow tall and graceful (Bandung canopy!).
@@ -213,13 +214,19 @@ export class CityNature {
       const { id, items, mesh, nearby, visible } = group;
       if (shadowFlip) mesh.castShadow = CASTS.has(id) && Quality.propShadows;
       if (!moved && mesh.castShadow) continue;
-      const R = RADIUS[id] * Quality.natureRadius;
+      const solid = CASTS.has(id) || id === 'rock';
+      const R = Math.max(solid ? 25 : 0, RADIUS[id] * Quality.natureRadius);
       if (moved) {
         const cap = Math.max(1, Math.round(nearby.length * Quality.natureDensity));
         group.count = 0;
-        for (let i = 0; i < items.length && group.count < cap; i++) {
-          const dx = items[i].x - x, dz = items[i].z - z;
-          if (dx * dx + dz * dz <= R * R) nearby[group.count++] = i;
+        // Reserve slots for nearby obstacles even at minimum graphics quality.
+        for (let pass = solid ? 0 : 1; pass < 2; pass++) {
+          const limit = pass === 0 ? nearby.length : cap;
+          for (let i = 0; i < items.length && group.count < limit; i++) {
+            const dx = items[i].x - x, dz = items[i].z - z;
+            const d2 = dx * dx + dz * dz;
+            if (d2 <= R * R && (solid && d2 < 12 * 12) === (pass === 0)) nearby[group.count++] = i;
+          }
         }
       }
       let changed = moved;

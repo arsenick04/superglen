@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import type { LevelContext } from '../Level';
 import { ATLAS_TILES, T } from './CityAtlas';
-import { CITY_LAYOUT } from './CityData';
+import { CITY_LAYOUT, chunkIndex, type Solid } from './CityData';
 import { inSawahZone } from './CityLandmarks';
 import { inUnderpass, onRiverBridge, riverCenterX, riverHalfWidth, riverSample } from './CityRiver';
 import {
@@ -868,11 +868,22 @@ function appendCoconut(buf: MergeBuf, cx: number, cy: number, cz: number, r: num
   for (const i of f) buf.idx.push(baseV + i);
 }
 
+// Capture only the vertices just emitted for this obstacle, before the next
+// part of the batched scenery is appended. Solids are cached with the city.
+function coastHull(out: Solid[], kind: string, buf: MergeBuf, start: number): void {
+  const hull = buf.pos.slice(start);
+  const bounds = new THREE.Box3().setFromArray(hull);
+  const c = bounds.getCenter(new THREE.Vector3()).toArray();
+  const s = bounds.getSize(new THREE.Vector3()).toArray();
+  out.push({ id: kind + '-' + out.length, shape: 'hull', c, s, hull, chunk: chunkIndex(c[0], c[2]) });
+}
+
 /**
  * Curved Indonesian coconut palms (Pohon Kelapa) lining the sunny sandy beaches of Pulau Botanica
  * (South, West, East coastline) in ONE single batched draw call!
  */
 export function buildCoastalPalms(
+  coast: Solid[] | undefined,
   roads: readonly { x0: number; z0: number; x1: number; z1: number }[],
   buildings: readonly { x: number; z: number; w: number; d: number }[],
 ): THREE.Mesh {
@@ -911,6 +922,7 @@ export function buildCoastalPalms(
       const tCol = trunkColors[Math.floor(hash2(gx + 5, gz + 11) * trunkColors.length)];
 
       let px = x;
+      let segmentStart = buf.pos.length;
       let py = y0 - 0.22;
       let pz = z;
       for (let s = 1; s <= segs; s++) {
@@ -921,6 +933,10 @@ export function buildCoastalPalms(
         const r0 = 0.34 * (1 - ((s - 1) / segs) * 0.56);
         const r1 = 0.34 * (1 - u * 0.56);
         appendTaperedSeg(buf, px, py, pz, r0, nx, ny, nz, r1, s % 2 === 0 ? tCol : 0x765537, 6);
+        if (coast && (s === segs / 2 || s === segs)) {
+          coastHull(coast, 'palm', buf, segmentStart);
+          segmentStart = buf.pos.length;
+        }
         px = nx; py = ny; pz = nz;
       }
 
@@ -1132,6 +1148,7 @@ function appendYawBox(
 
 /** Append a smooth, closed organic faceted coastal reef boulder / mossy cliff rock into `MergeBuf` (zero notched tops!). */
 function appendBoulder(
+  coast: Solid[] | undefined,
   buf: MergeBuf,
   cx: number,
   baseY: number,
@@ -1201,6 +1218,7 @@ function appendBoulder(
       buf.idx.push(a, c, b, b, c, d);
     }
   }
+  if (coast) coastHull(coast, 'boulder', buf, baseV * 3);
   const topRing = baseV + (rings - 1) * stride;
   for (let si = 0; si < segs; si++) {
     buf.idx.push(topRing + si, apexV, topRing + si + 1);
@@ -1215,7 +1233,7 @@ function appendBoulder(
  *   4. Continuous sloped North mountain reserve fence (`z = -138.5`), highway-end red/white guardrails & Sungai Botanica river log boom
  *   5. NW & NE coastal cliff boulders sealing the beach-to-mountain rim cleanly with solid colliders
  */
-export function mountMapBoundariesAndReef(ctx: LevelContext): void {
+export function mountMapBoundariesAndReef(ctx: LevelContext, coast?: Solid[]): void {
   const buf: MergeBuf = { pos: [], nrm: [], col: [], idx: [] };
 
   // =========================================================================================================================
@@ -1292,19 +1310,16 @@ export function mountMapBoundariesAndReef(ctx: LevelContext): void {
     const totalH = (SEA_LEVEL + topAboveSea) - (bedY - 0.7);
     const rx = 2.4 + hash2(i * 2.9, 15.2) * 1.9;
     const rz = 2.2 + hash2(i * 4.7, 8.8) * 1.8;
-    appendBoulder(buf, x, bedY - 0.7, z, rx, totalH, rz, i + 11, 0x8a8275, 0xb8af9a, true);
+    appendBoulder(coast, buf, x, bedY - 0.7, z, rx, totalH, rz, i + 11, 0x8a8275, 0xb8af9a, true);
     // Companion lower reef boulder right beside the main sea stack
     const ca = ang + 0.045 * (i % 2 === 0 ? 1 : -1);
     const cr = r + (i % 2 === 0 ? 1.8 : -1.2);
     const cx2 = Math.cos(ca) * cr;
     const cz2 = Math.sin(ca) * cr;
     const bed2 = terrainHeight(cx2, cz2);
-    appendBoulder(buf, cx2, bed2 - 0.6, cz2, rx * 0.65, totalH * 0.66, rz * 0.65, i + 77, 0x76746a, 0x9aa482, true);
+    appendBoulder(coast, buf, cx2, bed2 - 0.6, cz2, rx * 0.65, totalH * 0.66, rz * 0.65, i + 77, 0x76746a, 0x9aa482, true);
 
-    ctx.physics.addFixedCuboid(
-      { x: rx * 0.72, y: totalH * 0.48, z: rz * 0.72 },
-      { x, y: bedY - 0.5 + totalH * 0.48, z },
-    );
+
   }
 
   // =========================================================================================================================
@@ -1329,7 +1344,7 @@ export function mountMapBoundariesAndReef(ctx: LevelContext): void {
         // Tall, vivid tropical staghorn & fan coral cluster rooted firmly on the sandy seabed!
         const cHex = coralColors[Math.floor(hash2(gx + 3, gz + 9) * coralColors.length)];
         const branches = 5 + Math.floor(hash2(gx + 17, gz) * 3);
-        appendBoulder(buf, x, bedY - 0.16, z, 0.56, 0.42, 0.56, gx + gz, 0x948c7e, 0xb0a796, false);
+        appendBoulder(coast, buf, x, bedY - 0.16, z, 0.56, 0.42, 0.56, gx + gz, 0x948c7e, 0xb0a796, false);
         for (let b = 0; b < branches; b++) {
           const ba = (b / branches) * Math.PI * 2 + hash2(gx + b, gz) * 0.5;
           const h = 0.85 + hash2(gx + b * 7, gz + 3) * 0.85;
@@ -1454,7 +1469,7 @@ export function mountMapBoundariesAndReef(ctx: LevelContext): void {
         const bz = fz - 2.4 - hash2(x0, 9) * 1.8;
         const by = terrainHeight(bx, bz);
         const br = 1.45 + hash2(x0 + 3, 12) * 1.4;
-        appendBoulder(buf, bx, by - 0.45, bz, br, br * 0.82, br * 0.9, x0 + 31, 0x76756d, 0x5c8a47, false);
+        appendBoulder(coast, buf, bx, by - 0.45, bz, br, br * 0.82, br * 0.9, x0 + 31, 0x76756d, 0x5c8a47, false);
       }
 
       ctx.physics.addFixedCuboid({ x: step * 0.5 + 0.05, y: 1.05, z: 0.35 }, { x: mx, y: my + 0.9, z: fz });
@@ -1510,7 +1525,7 @@ export function mountMapBoundariesAndReef(ctx: LevelContext): void {
       const rz = 4.8 + hash2(ci * 23 + bi, 5.7) * 1.6;
       const ry = (isSeaEdge ? 3.8 : 4.6) + hash2(ci * 11 + bi, 8.3) * 2.2;
       appendBoulder(
-        buf,
+        coast, buf,
         bx,
         Math.min(by, SEA_LEVEL) - 0.8,
         bz,
@@ -1522,10 +1537,7 @@ export function mountMapBoundariesAndReef(ctx: LevelContext): void {
         isSeaEdge ? 0x828e76 : 0x5c8848,
         isSeaEdge,
       );
-      ctx.physics.addFixedCuboid(
-        { x: rx * 0.72, y: ry * 0.55, z: rz * 0.72 },
-        { x: bx, y: Math.min(by, SEA_LEVEL) - 0.4 + ry * 0.5, z: bz },
-      );
+
     }
   }
 

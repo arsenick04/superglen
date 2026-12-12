@@ -11,7 +11,7 @@ import { makeCityMaterial } from './CityMaterial';
 import { groundShade } from './GroundShade';
 import { Quality, onQualityChange } from '../../core/Quality';
 import { ShadowFollower } from '../../core/ShadowSnap';
-import { CITY, CITY_LAYOUT, FACE_VEC, KOTA_REACH, districtAt } from './CityData';
+import { CITY, CITY_LAYOUT, FACE_VEC, KOTA_REACH, districtAt, type Solid } from './CityData';
 import { buildCity, FLAT_BIAS_UNITS, type BuiltCity } from './CityBuilder';
 import { ChunkStreamer, STREAM, applyStreamQuality } from './ChunkStreamer';
 import { groundY } from './CityTerrain';
@@ -280,7 +280,8 @@ export class KotaLevel implements Level {
       mountains.geometry.dispose();
       (mountains.material as THREE.Material).dispose();
     });
-    const palms = buildCoastalPalms(CITY_LAYOUT.roads, CITY_LAYOUT.buildings);
+    const coast: Solid[] | undefined = BUILT ? undefined : [];
+    const palms = buildCoastalPalms(coast, CITY_LAYOUT.roads, CITY_LAYOUT.buildings);
     root.add(palms);
     ctx.onDispose(() => {
       palms.geometry.dispose();
@@ -293,7 +294,7 @@ export class KotaLevel implements Level {
     mountAlunWorship(ctx);
     mountRegionalScenery(ctx);
     // Visible map boundaries (North mountain reserve fence, road-end guardrails, river log boom, NW/NE coastal cliffs) + coastal swim buoys & underwater coral reef!
-    mountMapBoundariesAndReef(ctx);
+    mountMapBoundariesAndReef(ctx, coast);
     // Sungai Botanica: flowing river shader, 5 zonal bridges, 2 wooden swimming docks & kid-safe swimming for Glen/Superglen!
     this.river = mountRiverVisuals(ctx);
     ctx.onDispose(() => { this.river = null; });
@@ -320,7 +321,7 @@ export class KotaLevel implements Level {
     }
     root.add(this.sun, this.sun.target);
 
-    BUILT ??= buildCity(CITY_LAYOUT);
+    BUILT ??= buildCity(CITY_LAYOUT, coast);
     const mats = makeMaterials();
     this.lit = mats.lit;
     this.cityLit = makeCityMaterial();
