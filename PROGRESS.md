@@ -2,6 +2,11 @@
 
 ## Laporan Codex
 
+### Akses pantai dan sungai — 12 Desember 2026
+
+- Masuk laut cukup berjalan. Keluar hanya ke arah pasir yang dituju. Di sungai, jalur pendek tepat di depan tepi harus bebas dari jembatan, tembok dan gedung. Dermaga memakai tepi terdekat.
+- Simulasi langkah fisika dari pantai barat (x −150, z 0) ke laut hingga x −158 dan kembali ke pasir tanpa lompat. Tetap berenang di lima titik jembatan, samping ruko dan RS. Tepi lapang di z 21, 65 dan 80 tetap bisa dinaiki.
+
 ### Petunjuk arah dan tombol selam — 12 Desember 2026
 
 Panah untuk tujuan di belakang bergeser ke samping Glen, dengan arah panah tetap mengikuti tujuan. Di laut, tombol selam mengambil tempat interaksi hingga Glen keluar dari laut.
