@@ -35,6 +35,7 @@ export class Objectives {
   private time = 0;
   private _active = false;
   private _offscreen = false;
+  private turnSide = 1;
   private readonly reducedMotion: boolean;
   private readonly disposables: { dispose(): void }[] = [];
 
@@ -200,8 +201,19 @@ export class Objectives {
     const s = Math.min(sx, sy);
     dx *= s;
     dy *= s;
-    // Clockwise angle from "up" of the direction (dx, dy) in screen space.
-    this.edge.showAt(cx + dx, cy + dy, Math.atan2(dx, -dy));
+    // Preserve the bearing when moving the icon away from Glen and the thumb zones.
+    const angle = Math.atan2(dx, -dy);
+    if (dy > 0) {
+      // Keep the last side for a target directly behind us, even when the camera bobs.
+      const clearance = Math.min(w * 0.14, Math.max(74, h * 0.24));
+      if (Math.abs(dx) > clearance * 0.35) this.turnSide = Math.sign(dx);
+      if (Math.abs(dx) < clearance) dx = this.turnSide * clearance;
+      if (touch) {
+        const outer = Math.min(1, Math.max(0, (Math.abs(dx) / w - 0.15) / 0.10));
+        dy = Math.min(dy, h * (0.60 - 0.19 * outer) - cy);
+      }
+    }
+    this.edge.showAt(cx + dx, cy + dy, angle);
   }
 
   dispose(): void {

@@ -185,6 +185,7 @@ export class TouchSource implements InputSource {
     let best: Action | null = null;
     let bestD = Infinity;
     for (const [action, el] of this.controls.buttons) {
+      if (action === 'interact' && document.documentElement.classList.contains('coastal-dive')) continue;
       const r = el.getBoundingClientRect();
       if (x >= r.left - margin && x <= r.right + margin && y >= r.top - margin && y <= r.bottom + margin) {
         const d = Math.hypot(x - (r.left + r.right) / 2, y - (r.top + r.bottom) / 2);
