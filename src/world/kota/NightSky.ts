@@ -59,23 +59,35 @@ export function nightBackground(): THREE.DataTexture {
 
 export function sunsetBackground(): THREE.DataTexture {
   const data = new Uint8Array(W * H * 4);
-  const [su, sv] = uv(SUNSET.sunOffset);
+  const [su] = uv(SUNSET.sunOffset);
+  const warmth = new Float32Array(W);
+  // Wispy backlit cloud banks above the skyline. Integer frequencies wrap
+  // seamlessly across the western seam. All trigonometry is per column.
+  const cloudHeight = new Float32Array(W), cloudWidth = new Float32Array(W);
+  for (let x = 0; x < W; x++) {
+    const u = (x + 0.5) / W, a = u * 2 * Math.PI;
+    warmth[x] = Math.max(0, 1 - du(u, su) / SUNSET.bandWidth);
+    cloudHeight[x] = 0.31 + 0.043 * Math.sin(4 * a) + 0.018 * Math.sin(9 * a);
+    cloudWidth[x] = Math.max(0, 0.024 + 0.044 * Math.sin(7 * a) + 0.017 * Math.sin(19 * a) + 0.007 * Math.sin(39 * a));
+  }
+  const c = [0, 0, 0];
   for (let y = 0; y < H; y++) {
     const v = (y + 0.5) / H;
     const elev = Math.max(0, Math.sin((v - 0.5) * Math.PI)); // 0 at horizon, 1 zenith
+    const base = mix(SUNSET.skyEast, SUNSET.skyTop, Math.sqrt(elev));
+    const low = Math.exp(-elev * 3.5);
+    const high = Math.exp(-elev * 1.65);
+    // Bake a broad apricot band, leaving the sun itself to the animated billboard.
     for (let x = 0; x < W; x++) {
-      const u = (x + 0.5) / W;
-      const west = Math.max(0, 1 - du(u, su) / SUNSET.bandWidth); // 1 toward the sun azimuth
-      const base = mix(SUNSET.skyEast, SUNSET.skyTop, Math.pow(elev, 0.5));
-      // Warm band hugging the horizon, strongest in the west; pink fringe higher up.
-      const low = Math.exp(-elev * 5.5) * west ** 0.8;
-      const high = Math.exp(-elev * 2.2) * west ** 1.5;
-      let c = mix(base, SUNSET.bandOuter, Math.min(1, high * 0.8));
-      c = mix(c, SUNSET.bandInner, Math.min(1, low * 1.1));
-      // Below the horizon keep the horizon colour (hidden by the ground anyway).
-      const dxs = du(u, su) * 2, dys = v - sv, d = Math.hypot(dxs, dys) / SUNSET.sunRadius;
-      if (d < 5) {
-        c = mix(c, SUNSET.sunColor, Math.max(Math.max(0, 1 - d / 5) ** 2 * 0.5, 1 - THREE.MathUtils.smoothstep(d, 0.85, 1.0)));
+      const west = warmth[x];
+      const height = elev - cloudHeight[x];
+      const density = THREE.MathUtils.smoothstep(cloudWidth[x] - Math.abs(height), -0.012, 0.038);
+      const lining = THREE.MathUtils.smoothstep(height, -0.045, 0.025);
+      for (let i = 0; i < 3; i++) {
+        const mid = THREE.MathUtils.lerp(base[i], SUNSET.bandOuter[i], high * west * west);
+        const sky = THREE.MathUtils.lerp(mid, SUNSET.bandInner[i], low * west);
+        const blush = THREE.MathUtils.lerp(SUNSET.bandInner[i], SUNSET.skyTop[i], lining * 0.68);
+        c[i] = THREE.MathUtils.lerp(sky, blush, density * 0.42);
       }
       put(data, (y * W + x) * 4, c);
     }

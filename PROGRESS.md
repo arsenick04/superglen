@@ -2,6 +2,15 @@
 
 ## Laporan Codex
 
+### Cahaya Kota Botanica — 12 Desember 2026
+
+[Perbandingan kamera tetap, sentuh Low](docs/c2/botanica-light.jpg) · [Siang](https://arsenick04.github.io/superglen/?level=kota&free=1&tod=day) · [Senja](https://arsenick04.github.io/superglen/?level=kota&free=1&tod=sunset)
+
+- Cahaya matahari, warna langit dan kabut kini memisahkan jalan dekat dari perbukitan. Senja memakai lapisan awan dengan pantulan jingga. Posisi cakram matahari mengikuti arah cahaya dan bulan malam hanya digambar sekali.
+- Jalan dan tanah berbagi satu tekstur R8 buatan lokal (1 MiB, dilewati pada TV ringan) untuk bayangan lembut bangunan, pohon, bangku dan lampu. Bayangan ini perkiraan dari tata letak, jadi tidak mengikuti gerakan daun. Saat Chapter 6 beralih ke malam, tekstur dipakai ulang. Tidak ada unduhan aset baru atau pass tambahan.
+- JS gzip 2482,48 kB (+1,07 kB). Di alun-alun, bayangan kaki Glen kembali terlihat saat karakter berdiri tetapi pemeriksaan tanah di tengah telapak gagal. Sampel siang Low menjadi 589 panggilan / 619807 segitiga (+1 panggilan dan 2 segitiga). Rumah 251 / 578870, sekolah 84 / 620102, menara 340 / 581519. Masih melebihi anggaran lama 70 panggilan dan 480 ribu segitiga di `kota-perf`. Batas tidak diubah. Prioritaskan pengelompokan objek dan pemangkasan geometri di luar layar sebelum menambah detail.
+- Build produksi, reach, kuis dan pemeriksaan render terarah lulus. Pengujian permainan lengkap serta FPS di perangkat asli tetap oleh pemilik.
+
 ### Audit pencahayaan Botanica — 12 Desember 2026
 
 Patokan produksi `2eeff19`. Jalankan `npm run build`, lalu `npm run preview -- --host 127.0.0.1`. Di terminal kedua jalankan

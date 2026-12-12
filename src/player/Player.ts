@@ -1343,10 +1343,14 @@ export class Player {
     this.spinGroup.position.y = CENTER_TO_FEET + F.bob + this.rideLift;
 
     // Soft feathered contact shadow on the ground below: fades smoothly with height, hidden while swimming.
-    if (this.hasGround && !(this.externalDrive && this.extSwim > 0.12)) {
+    // The centre ray can miss a terrain triangle seam even while the capsule
+    // is supported. Use the feet for that frame, without changing physics.
+    const supported = this.grounded && !this.externalDrive;
+    if ((this.hasGround || supported) && !(this.externalDrive && this.extSwim > 0.12)) {
       const k = Math.min(this.airHeight / 4, 1);
       this.shadow.visible = true;
-      this.shadow.position.set(this.visualPosition.x, this.groundY + 0.024, this.visualPosition.z);
+      const floor = this.hasGround ? this.groundY : this.visualPosition.y - CENTER_TO_FEET - C.skinOffset;
+      this.shadow.position.set(this.visualPosition.x, floor + 0.024, this.visualPosition.z);
       // While flying the soft shadow remains a gentle depth cue without reading as a harsh black disc.
       const fly = isFly ? 1 : 0;
       this.shadow.scale.setScalar(SHADOW_BASE_RADIUS * (1 - (0.32 - 0.1 * fly) * k));
