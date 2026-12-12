@@ -179,7 +179,6 @@ export class ThirdPersonCamera {
   private punchAmt = 0;
   private punchTime = 0;
   private punchLen = 0;
-  private fovShown: number = CameraConfig.fov;
   /** The camera is locked on an enemy (or still easing out of it). */
   get battleActive(): boolean {
     return this.battleFocus !== null || this.battleBlend > 0.02;
@@ -304,6 +303,8 @@ export class ThirdPersonCamera {
   /** A brief zoom-in: the field of view dips by `deg` and returns over `seconds`. */
   punch(deg: number, seconds: number): void {
     if (this.reducedMotion || deg <= 0) return;
+    // A rapid block must not interrupt a stronger star-break close-up.
+    if (this.punchTime > 0 && deg < this.punchAmt) return;
     this.punchAmt = deg;
     this.punchLen = this.punchTime = seconds;
   }
@@ -498,10 +499,12 @@ export class ThirdPersonCamera {
     if (this.punchTime > 0) {
       this.punchTime = Math.max(0, this.punchTime - dt);
       const u = this.punchLen > 0 ? this.punchTime / this.punchLen : 0;
-      fov -= this.punchAmt * Math.sin(Math.min(1, u) * Math.PI) ** 0.7;
+      // Ease into the close-up in the first third, then settle smoothly.
+      const progress = 1 - u;
+      const blend = progress < 1 / 3 ? progress * 3 : u * 1.5;
+      fov -= this.punchAmt * blend * blend * (3 - 2 * blend);
     }
-    if (Math.abs(fov - this.fovShown) > 0.01) {
-      this.fovShown = fov;
+    if (Math.abs(fov - this.camera.fov) > 0.01 || (this.punchTime === 0 && fov !== this.camera.fov)) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }

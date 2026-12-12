@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { Combat } from '../../config/combat';
 import type { Input } from '../../input/Input';
 import type { Player } from '../Player';
 
@@ -16,10 +17,12 @@ export const ShieldConfig = {
 
 const SHIELD_VERT = /* glsl */ `
 varying vec3 vLocal;
+varying vec3 vDirection;
 varying vec3 vNorm;
 varying vec3 vView;
 void main() {
   vLocal = position;
+  vDirection = mat3(modelMatrix) * position;
   vNorm = normalize(normalMatrix * normal);
   vec4 mv = modelViewMatrix * vec4(position, 1.0);
   vView = normalize(-mv.xyz);
@@ -29,8 +32,12 @@ void main() {
 const SHIELD_FRAG = /* glsl */ `
 uniform float uTime;
 uniform float uFlash;
+uniform vec3 uContact;
+uniform float uRemaining;
+uniform float uWarning;
 uniform float uOpacity;
 varying vec3 vLocal;
+varying vec3 vDirection;
 varying vec3 vNorm;
 varying vec3 vView;
 
@@ -53,13 +60,21 @@ void main() {
 
   // Upward holographic scan band + impact shockwave pulse.
   float scan = smoothstep(0.75, 1.0, sin(vLocal.y * 5.0 - uTime * 4.5));
-  float ripple = uFlash * (0.55 + 0.45 * sin(vLocal.y * 18.0 - uTime * 28.0));
+  // World-space contact stays fixed while the honeycomb turns with Glen.
+  float d = distance(normalize(vDirection), uContact);
+  float front = (1.0 - uFlash) * 1.65;
+  float wave = 1.0 - smoothstep(0.04, 0.18, abs(d - front));
+  float core = 1.0 - smoothstep(0.0, 0.48, d);
+  float ripple = uFlash * (core + wave * 0.9);
+  // Energy drains down the rim. Keep the middle clear so Glen remains readable.
+  float charged = 1.0 - smoothstep(uRemaining - 0.035, uRemaining + 0.035, vLocal.y * 0.5 + 0.5);
 
   vec3 baseCol = mix(vec3(0.08, 0.58, 1.0), vec3(0.45, 0.94, 1.0), fresnel * 0.75 + edge * 0.35);
   vec3 col = baseCol + vec3(0.55, 0.95, 1.0) * (edge * 0.42 + scan * 0.25);
-  col = mix(col, vec3(1.0, 0.92, 0.48), clamp(ripple * 0.75, 0.0, 1.0));
+  col = mix(col, vec3(1.0, 0.49, 0.04), uWarning * (0.2 + 0.8 * fresnel));
+  col = mix(col, vec3(1.0, 0.86, 0.32), min(1.0, ripple));
 
-  float alpha = (0.14 + fresnel * 0.66 + edge * 0.20 + scan * 0.12 + ripple * 0.35) * uOpacity;
+  float alpha = (0.038 + fresnel * (0.26 + 0.51 * charged) + edge * 0.19 + scan * 0.08 + ripple * 0.56) * uOpacity;
   gl_FragColor = vec4(col, clamp(alpha, 0.0, 0.92));
 }`;
 
@@ -79,7 +94,7 @@ export class Shield {
   private flash = 0;
   private t = 0;
   private warming = false;
-  private lastBlocks = 0;
+  private readonly contact = new THREE.Vector3();
 
   constructor(
     scene: THREE.Scene,
@@ -92,13 +107,25 @@ export class Shield {
       uniforms: {
         uTime: { value: 0 },
         uFlash: { value: 0 },
+        uContact: { value: this.contact },
+        uRemaining: { value: 1 },
+        uWarning: { value: 0 },
         uOpacity: { value: 0 },
       },
       transparent: true,
-      blending: THREE.AdditiveBlending,
+      blending: THREE.NormalBlending,
       side: THREE.DoubleSide,
       depthWrite: false,
       fog: false,
+    });
+    // Use one pass for the thin tinted shell, even on bright outdoor maps.
+    this.mat.forceSinglePass = true;
+    player.skills.onAlways('shieldBlock', (e) => {
+      const p = player.position;
+      this.contact.set(e.x - p.x, e.y - p.y, e.z - p.z);
+      if (this.contact.lengthSq() < 1e-6) this.contact.set(Math.sin(player.facing), 0, Math.cos(player.facing));
+      this.contact.normalize();
+      this.flash = 1;
     });
     this.dome = new THREE.Mesh(new THREE.SphereGeometry(1, 28, 18), this.mat);
     this.dome.renderOrder = 4;
@@ -128,6 +155,7 @@ export class Shield {
       if (want) {
         st.up = true;
         this.upTime = 0;
+        this.flash = 0;
         hub.emit('shieldUp', undefined);
       }
     } else {
@@ -151,18 +179,16 @@ export class Shield {
   /** Per rendered frame: follow the interpolated body, pop-in/out animation, hex-energy shimmer & block flash. */
   update(dt: number): void {
     const st = this.player.skills.shield;
-    const blocks = this.player.skills.stats.shieldBlocks;
-    if (blocks !== this.lastBlocks) {
-      this.lastBlocks = blocks;
-      this.flash = 1; // a shot just bounced: gold-cyan shockwave ripple across the dome
-    }
     const target = st.up ? 1 : 0;
     const rate = st.up ? 1 / ShieldConfig.popIn : 1 / ShieldConfig.popOut;
     this.pop += Math.sign(target - this.pop) * Math.min(Math.abs(target - this.pop), dt * rate);
     this.group.visible = this.warming || this.pop > 0.001;
     if (this.pop <= 0.001) return;
     this.t += dt;
-    this.flash = Math.max(0, this.flash - dt * 3.2);
+    this.flash = Math.max(0, this.flash - dt / Combat.feedback.rippleTime);
+    const remaining = Math.max(0, ShieldConfig.duration - this.upTime);
+    this.mat.uniforms.uRemaining.value = remaining / ShieldConfig.duration;
+    this.mat.uniforms.uWarning.value = 1 - THREE.MathUtils.smoothstep(remaining, 0, Combat.feedback.warningTime);
     const v = this.player.visualPosition;
     const yaw = this.player.object.rotation.y;
     this.group.position.set(v.x + Math.sin(yaw) * ShieldConfig.forward, v.y, v.z + Math.cos(yaw) * ShieldConfig.forward);

@@ -6,6 +6,7 @@ import RAPIER from '@dimforge/rapier3d-compat';
 import type { Physics } from '../core/Physics';
 import type { Input } from '../input/Input';
 import { PlayerConfig as C, ModeTunings, type ModeTuning, type PlayerMode } from './PlayerConfig';
+import { Combat } from '../config/combat';
 import { LaunchSpeeds, Parkour, launchSpeed, tableAt } from '../config/parkour';
 import { Flight, FlightConfig } from './skills/Flight';
 import { SkillHub } from './skills/Skills';
@@ -255,6 +256,10 @@ export class Player {
   private runLean = 0;
   private lastVisualYaw = Math.PI;
   private lastStrideSpeed = 0;
+  private shotLeft = 0;
+  private reactionLeft = 0;
+  private reactionX = 0;
+  private reactionZ = 0;
   /** 0..1 sitting/crouching look (the story lowers the body for the lunch scene). Visual only. */
   crouch = 0;
   private pop = 0;
@@ -1353,8 +1358,26 @@ export class Player {
         gm.emissiveIntensity = this.bodyMat.emissiveIntensity * (this.glowing ? 1 : RIG_FILL);
       }
     }
+    // A short push followed by a longer recovery. Reproject a hit onto the
+    // current local axes so turning during recovery doesn't rotate the impact.
+    const feedback = Combat.feedback;
+    this.shotLeft = Math.max(0, this.shotLeft - dt);
+    this.reactionLeft = Math.max(0, this.reactionLeft - dt);
+    let pitch = 0, roll = 0;
+    if (!this.externalDrive && !this.spinning && !this.mantle.active && !this.ride) {
+      if (this.reactionLeft > 0) {
+        const u = this.reactionLeft / feedback.hitTime;
+        const weight = feedback.hitTilt * 6.75 * u * u * (1 - u);
+        const sn = Math.sin(this.object.rotation.y), cs = Math.cos(this.object.rotation.y);
+        pitch = (this.reactionX * sn + this.reactionZ * cs) * weight;
+        roll = (this.reactionZ * sn - this.reactionX * cs) * weight;
+      } else if (this.shotLeft > 0) {
+        const u = this.shotLeft / feedback.shotTime;
+        pitch = -feedback.shotTilt * 6.75 * u * u * (1 - u);
+      }
+    }
     const extPitch = (this.extFlying ? 0.56 : 0) + this.extSwim * (1.42 + 0.42 * this.extDive);
-    this.spinGroup.rotation.set(this.spinAngle + F.tiltX + extPitch + this.runLean, this.extRoll * this.extSwim, F.tiltZ + this.extTiltZ + this.turnBank);
+    this.spinGroup.rotation.set(this.spinAngle + F.tiltX + extPitch + this.runLean + pitch, this.extRoll * this.extSwim, F.tiltZ + this.extTiltZ + this.turnBank + roll);
     this.spinGroup.position.y = CENTER_TO_FEET + F.bob + this.rideLift;
 
     // Soft feathered contact shadow on the ground below: fades smoothly with height, hidden while swimming.
@@ -1422,6 +1445,7 @@ export class Player {
     this.turnBank = 0;
     this.runLean = 0;
     this.lastStrideSpeed = 0;
+    this.shotLeft = this.reactionLeft = 0;
     this.lastVisualYaw = this.facing;
     this.crouch = 0;
     this.peakFeetY = y - CENTER_TO_FEET;
@@ -1489,6 +1513,9 @@ export class Player {
     this.knockX = (dx / l) * speed;
     this.knockZ = (dz / l) * speed;
     this.knockTime = time;
+    this.reactionX = dx / l;
+    this.reactionZ = dz / l;
+    this.reactionLeft = Combat.feedback.hitTime;
     this.avatar.hit();
   }
 
@@ -1514,7 +1541,9 @@ export class Player {
     this.glenFig = new Avatar('glen', this.bodyMat, true, FILL_COLOR);
     this.superFig = new Avatar('superglen', this.bodyMat, true, FILL_COLOR);
     this.skills.onAlways('laserFire', () => {
-      if (this._mode === 'superglen') this.superFig.shoot();
+      if (this._mode !== 'superglen') return;
+      this.shotLeft = Combat.feedback.shotTime;
+      this.superFig.shoot();
     });
     this.superFig.root.visible = false;
     // Toko Mainan: the worn colours (also when they change later, e.g. bought or picked in the wardrobe).

@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import '../battle.css';
+import { Combat } from '../config/combat';
 import type { AudioManager } from '../audio/AudioManager';
 import type { Sfx } from '../audio/Sfx';
 import { CameraConfig, type ThirdPersonCamera } from '../camera/ThirdPersonCamera';
@@ -142,6 +143,7 @@ export class BattleMode {
   private prevScene = 'jelajah';
   private t = 0;
   private introLeft = 0;
+  private blockCooldown = 0;
   private introStage = 0;
   private slowLeft = 0;
   private lastStars = -1;
@@ -186,7 +188,13 @@ export class BattleMode {
       if (s.hit) this.bfx.hit(s.toX, s.toY, s.toZ, 1);
     });
     sk.onAlways('shieldBlock', (e) => {
-      if (this.spec) this.bfx.shield(e.x, e.y, e.z);
+      if (!this.spec) return;
+      this.bfx.shield(e.x, e.y, e.z);
+      if (!this.reduce && this.introLeft <= 0 && this.blockCooldown <= 0 && this.spec.punchy !== false) {
+        const f = Combat.feedback;
+        this.deps.cameraRig.punch(f.blockZoom, f.blockTime);
+        this.blockCooldown = f.blockGap;
+      }
     });
     sk.onAlways('ballHit', (e) => {
       if (this.spec) this.bfx.puff(e.x, e.y, e.z, 0.8, 0xffe9b0);
@@ -324,6 +332,7 @@ export class BattleMode {
   /** The level goes away: leave any fight without any flourish. */
   reset(): void {
     this.exit(false);
+    this.blockCooldown = 0;
     this.life = null;
   }
 
@@ -377,6 +386,7 @@ export class BattleMode {
   update(dt: number): void {
     const spec = this.spec;
     this.t += dt;
+    this.blockCooldown = Math.max(0, this.blockCooldown - dt);
     this.bfx.setReduced(this.reduce);
     this.bfx.update(dt);
     if (this.slowLeft > 0) this.slowLeft = Math.max(0, this.slowLeft - dt);
