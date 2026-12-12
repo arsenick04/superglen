@@ -1367,8 +1367,8 @@ function drawGround(B: Builder, L: CityLayout): void {
     const isSekolahStreet = !r.main && cz < -55;
     const isBandungStreet = !r.main && cx < -55 && cz > -45;
     const walkCol = isPasarStreet ? 0xd9c29c : isBandungStreet ? 0xe5d6bc : SIDEWALK;
-    const roadCol = isPasarStreet ? 0xc2a67a : isSekolahStreet ? 0x8793a1 : isBandungStreet ? 0x767d87 : 0x676f7d;
-    const roadTile = isPasarStreet ? T.paving : 0;
+    const roadCol = isPasarStreet ? 0xc2a67a : isSekolahStreet ? 0xf4f7ff : isBandungStreet ? 0xe9e6df : 0xd1d3d9;
+    const roadTile = isPasarStreet ? T.paving : T.asphalt;
     const half = r.main ? CITY.main.road : CITY.local.road;
     const fullHalf = r.main ? CITY.main.half : CITY.local.half;
     const sw = fullHalf - half;

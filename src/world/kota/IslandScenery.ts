@@ -79,9 +79,9 @@ export function buildIslandTerrainMesh(mat: THREE.Material): THREE.Mesh {
   const invM = 1 / ATLAS_TILES[T.grass].meters;
   const step = TERRAIN_SIZE / n;
 
-  const cMeadow = new THREE.Color(0x6db95b);
-  const cHighland = new THREE.Color(0x529b4a);
-  const cSunny = new THREE.Color(0x82c762);
+  const cMeadow = new THREE.Color(0x61ae66);
+  const cHighland = new THREE.Color(0x408769);
+  const cSunny = new THREE.Color(0xa2cf63);
   const cSand = new THREE.Color(0xedd59e);
   const cWetSand = new THREE.Color(0xcba86e);
   const cSeabed = new THREE.Color(0x479da0);
@@ -127,10 +127,10 @@ export function buildIslandTerrainMesh(mat: THREE.Material): THREE.Mesh {
 
       // Base tropical turf with natural Bandung highland depth on taller hills.
       tmpCol.copy(cMeadow);
-      tmpCol.lerp(cSunny, smoothstep(0.35, 0.85, patch) * 0.42);
+      tmpCol.lerp(cSunny, smoothstep(0.35, 0.85, patch) * 0.62);
       tmpCol.lerp(cHighland, smoothstep(0.6, 2.0, y) * 0.45 + mRim * 0.35);
       // Subtle grass speckle variation so meadows never look flat.
-      tmpCol.multiplyScalar(0.94 + fine * 0.12);
+      tmpCol.multiplyScalar(0.90 + fine * 0.18);
 
       // Riverbank pebble / sandy shoal shading along Sungai Botanica.
       const rv = riverSample(x, z);
@@ -275,12 +275,26 @@ export class DrapedLayer {
           nrm[v3] = unx;
           nrm[v3 + 1] = uny;
           nrm[v3 + 2] = unz;
-          col[v3] = rC;
-          col[v3 + 1] = gC;
-          col[v3 + 2] = bC;
+          // Bake soft gutter shade into the road grid, with continuous colour across junctions.
+          let tint = 1;
+          if (it.tile === T.asphalt) {
+            const edge = nx > nz ? Math.min(rz, nz - rz) * dz : Math.min(cx, nx - cx) * dx;
+            tint = (0.78 + 0.22 * smoothstep(0, 1.8, edge)) * (0.95 + noise2(x * 0.17, z * 0.17) * 0.10);
+          } else if (it.tile === T.grass) {
+            tint = 0.83 + noise2(x * 0.10, z * 0.10) * 0.30;
+          }
+          col[v3] = rC * tint;
+          col[v3 + 1] = gC * tint;
+          col[v3 + 2] = bC * tint;
           if (it.tile > 0) {
-            uv[v * 2] = (x - it.x0) * invM;
-            uv[v * 2 + 1] = (z - it.z0) * invM;
+            if (it.tile === T.asphalt) {
+              // Atlas U spans a whole carriageway. Trim painted borders because the city draws its own markings.
+              uv[v * 2] = 0.09 + 0.82 * (nx > nz ? rz / nz : cx / nx);
+              uv[v * 2 + 1] = (nx > nz ? x : z) * invM;
+            } else {
+              uv[v * 2] = (x - it.x0) * invM;
+              uv[v * 2 + 1] = (z - it.z0) * invM;
+            }
             tile[v] = it.tile;
           }
         }
