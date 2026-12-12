@@ -20,11 +20,12 @@
 .sg-dive-btn.held { opacity: 1; }
 .sg-dive-btn.held .tc-button-visual { transform: scale(0.9); filter: brightness(1.25); box-shadow: 0 0 0 5px rgba(255, 255, 255, 0.45); }
 .sg-dive-hint {
-  position: absolute; left: 50%; bottom: max(24px, env(safe-area-inset-bottom)); transform: translateX(-50%);
-  padding: 8px 18px; border-radius: 999px; background: rgba(8, 35, 58, 0.78); color: #fff;
+  position: absolute; left: 50%; bottom: max(84px, calc(env(safe-area-inset-bottom) + 74px)); transform: translateX(-50%);
+  padding: 8px 18px; border-radius: 999px; background: rgba(8, 35, 58, 0.82); color: #fff;
   font: 800 clamp(13px, 2vw, 17px)/1.2 system-ui, "Arial Rounded MT Bold", sans-serif; opacity: 0; transition: opacity 0.4s;
   white-space: nowrap; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.5);
 }
+.sg-dive.touch .sg-dive-hint { bottom: max(22px, env(safe-area-inset-bottom)); }
 .sg-dive-hint.show { opacity: 1; }
 /* While swimming only jump ("Naik") and the Selam button stay on the touch layout. */
 .sg-diving .tc-button:not([data-action="jump"]) { display: none !important; }

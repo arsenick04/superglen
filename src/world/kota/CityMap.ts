@@ -176,13 +176,20 @@ export class CityMap implements MapSource {
       g.closePath();
     };
 
-    // 1. Tropical azure ocean + turquoise coastal reef halo + organic golden sandy island silhouette!
+    // 1. Tropical azure ocean + turquoise coastal swimming lagoon + buoy boundary + organic golden sandy island silhouette!
     g.fillStyle = '#339ed6';
     g.fillRect(0, 0, px, px);
-    traceCoast(14);
+    traceCoast(17.5);
     g.fillStyle = '#53c8e6';
     g.fill();
-    traceCoast(5);
+    // Subtle red-white dashed coastal swim buoy ring along the swimmable ocean lagoon (matches 3D buoys!)
+    g.save();
+    g.strokeStyle = 'rgba(255, 255, 255, 0.72)';
+    g.lineWidth = Math.max(1.2, px * 0.003);
+    g.setLineDash([Math.max(3, px * 0.012), Math.max(3, px * 0.012)]);
+    g.stroke();
+    g.restore();
+    traceCoast(6);
     g.fillStyle = '#89e4f2';
     g.fill();
     // Sandy beach ring framing the island

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import type { LevelContext } from '../Level';
 import { ATLAS_TILES, T } from './CityAtlas';
 import { inSawahZone } from './CityLandmarks';
-import { riverSample } from './CityRiver';
+import { riverCenterX, riverHalfWidth, riverSample } from './CityRiver';
 import {
   SEA_LEVEL,
   TERRAIN_CELLS,
@@ -310,8 +311,10 @@ export class DrapedLayer {
 
 const OCEAN_VERT = /* glsl */ `
 attribute float aCoast;
+attribute float aRim;
 varying vec3 vWorld;
 varying float vCoast;
+varying float vRim;
 uniform float uTime;
 void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
@@ -320,6 +323,7 @@ void main() {
   wp.y += swell * smoothstep(-4.0, 22.0, aCoast);
   vWorld = wp.xyz;
   vCoast = aCoast;
+  vRim = aRim;
   gl_Position = projectionMatrix * viewMatrix * wp;
 }
 `;
@@ -332,10 +336,11 @@ uniform vec3 uSky;
 uniform vec3 uSunDir;
 varying vec3 vWorld;
 varying float vCoast;
+varying float vRim;
 
 void main() {
-  // Never render the ocean sheet deep inland (keeps sunken road underpasses 100% dry!).
-  if (vCoast < -18.0) discard;
+  // Never render the ocean sheet deep inland or under the northern mountain foothills/riverbed!
+  if (vCoast < -18.0 || (vRim > 0.30 && vCoast < 14.0)) discard;
   // Distance from shore -> turquoise shallows to rich tropical azure.
   float depthT = smoothstep(-2.0, 62.0, vCoast);
   vec3 water = mix(uShallow, uDeep, depthT);
@@ -365,8 +370,18 @@ void main() {
   float haze = smoothstep(280.0, 780.0, dist);
   water = mix(water, uSky, haze * 0.88);
 
-  // Translucent shallow turquoise reef near shore so the golden seabed, submerged swimmer legs & underwater shadow remain visible!
-  float alpha = mix(0.70, 0.94, deep);
+  if (!gl_FrontFacing) {
+    // Shimmering sunlit turquoise ocean ceiling when diving underwater!
+    vec3 ceilCol = mix(vec3(0.42, 0.90, 0.98), vec3(0.86, 0.99, 1.0), smoothstep(0.08, 0.86, ripple * 0.5 + 0.5));
+    ceilCol += vec3(0.96, 1.0, 1.0) * smoothstep(0.25, 0.95, foam) * 0.36;
+    float uwDist = length(cameraPosition - vWorld);
+    float uwFade = 1.0 - smoothstep(10.0, 48.0, uwDist);
+    gl_FragColor = vec4(ceilCol, mix(0.28, 0.72, uwFade));
+    return;
+  }
+
+  // Translucent shallow turquoise reef near shore so golden seabed, colorful corals & submerged legs remain clearly visible!
+  float alpha = mix(0.56, 0.93, depthT);
   gl_FragColor = vec4(water, alpha);
 }
 `;
@@ -379,25 +394,29 @@ export interface OceanHandle {
 }
 
 export function buildOcean(): OceanHandle {
-  // 1600 x 1600 m plane, finer detail near the island via non-linear radial spacing? Simple 76x76 grid is ~11k tris, 1 draw call.
+  // 1600 x 1600 m plane (96x96 grid -> crisp shoreline foam & cove waves in 1 single draw call!).
   const size = 1600;
-  const seg = 76;
+  const seg = 96;
   const geo = new THREE.PlaneGeometry(size, size, seg, seg);
   geo.rotateX(-Math.PI / 2);
   const pos = geo.attributes.position as THREE.BufferAttribute;
   const coast = new Float32Array(pos.count);
+  const rim = new Float32Array(pos.count);
   for (let i = 0; i < pos.count; i++) {
     const x = pos.getX(i);
     const z = pos.getZ(i);
     coast[i] = islandCoastDist(x, z);
+    rim[i] = mountainRimWeight(x, z);
   }
   geo.setAttribute('aCoast', new THREE.BufferAttribute(coast, 1));
+  geo.setAttribute('aRim', new THREE.BufferAttribute(rim, 1));
 
   const mat = new THREE.ShaderMaterial({
     vertexShader: OCEAN_VERT,
     fragmentShader: OCEAN_FRAG,
     transparent: true,
     depthWrite: false,
+    side: THREE.DoubleSide,
     uniforms: {
       uTime: { value: 0 },
       uShallow: { value: new THREE.Color(0x28c7d4) },
@@ -1025,3 +1044,499 @@ export function buildSkySun(): SkySunHandle {
     },
   };
 }
+
+// ---- 7. Visible Map Boundaries, Coastal Swim Buoys, Coral Reef Rocks & Underwater Reef Garden (1 draw call + colliders!) ----
+
+/** Exact `islandCoastDist` contour where the coastal red-and-white swim buoy safety rope sits. */
+export const SWIM_BUOY_COAST_DIST = 17.5;
+/** Exact Z line of the North mountain reserve fence, road-end guardrails & Sungai Botanica river log boom. */
+export const NORTH_FENCE_Z = -138.5;
+
+/** Binary-search exact polar radius where `islandCoastDist(r * cos(ang), r * sin(ang)) == targetDist`. */
+function solveCoastRadius(ang: number, targetDist: number): number {
+  const ca = Math.cos(ang);
+  const sa = Math.sin(ang);
+  let lo = 115;
+  let hi = 215;
+  for (let i = 0; i < 11; i++) {
+    const mid = (lo + hi) * 0.5;
+    if (islandCoastDist(mid * ca, mid * sa) < targetDist) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) * 0.5;
+}
+
+/** Append a yaw-rotated axis-aligned box into `MergeBuf` (zero allocations). */
+function appendYawBox(
+  buf: MergeBuf,
+  cx: number,
+  cy: number,
+  cz: number,
+  sx: number,
+  sy: number,
+  sz: number,
+  yaw: number,
+  colHex: number,
+): void {
+  const hx = sx * 0.5;
+  const hy = sy * 0.5;
+  const hz = sz * 0.5;
+  const c = Math.cos(yaw);
+  const s = Math.sin(yaw);
+  tmpCol.setHex(colHex);
+  const r = tmpCol.r;
+  const g = tmpCol.g;
+  const b = tmpCol.b;
+
+  const faces: readonly { n: [number, number, number]; v: readonly [number, number, number][] }[] = [
+    { n: [0, 1, 0], v: [[-hx, hy, -hz], [-hx, hy, hz], [hx, hy, hz], [hx, hy, -hz]] },
+    { n: [0, -1, 0], v: [[-hx, -hy, hz], [-hx, -hy, -hz], [hx, -hy, -hz], [hx, -hy, hz]] },
+    { n: [0, 0, 1], v: [[-hx, -hy, hz], [hx, -hy, hz], [hx, hy, hz], [-hx, hy, hz]] },
+    { n: [0, 0, -1], v: [[hx, -hy, -hz], [-hx, -hy, -hz], [-hx, hy, -hz], [hx, hy, -hz]] },
+    { n: [1, 0, 0], v: [[hx, -hy, hz], [hx, -hy, -hz], [hx, hy, -hz], [hx, hy, hz]] },
+    { n: [-1, 0, 0], v: [[-hx, -hy, -hz], [-hx, -hy, hz], [-hx, hy, hz], [-hx, hy, -hz]] },
+  ];
+
+  for (const f of faces) {
+    const baseV = buf.pos.length / 3;
+    const nx = f.n[0] * c + f.n[2] * s;
+    const ny = f.n[1];
+    const nz = -f.n[0] * s + f.n[2] * c;
+    for (const [lx, ly, lz] of f.v) {
+      const wx = cx + lx * c + lz * s;
+      const wy = cy + ly;
+      const wz = cz - lx * s + lz * c;
+      buf.pos.push(wx, wy, wz);
+      buf.nrm.push(nx, ny, nz);
+      buf.col.push(r, g, b);
+    }
+    buf.idx.push(baseV, baseV + 1, baseV + 2, baseV, baseV + 2, baseV + 3);
+  }
+}
+
+/** Append a smooth, closed organic faceted coastal reef boulder / mossy cliff rock into `MergeBuf` (zero notched tops!). */
+function appendBoulder(
+  buf: MergeBuf,
+  cx: number,
+  baseY: number,
+  cz: number,
+  rx: number,
+  ry: number,
+  rz: number,
+  seed: number,
+  baseHex: number,
+  topHex: number,
+  wetRim = false,
+): void {
+  const rings = 4;
+  const segs = 10;
+  const baseV = buf.pos.length / 3;
+  const cBase = new THREE.Color(baseHex);
+  const cTop = new THREE.Color(topHex);
+  const cWet = new THREE.Color(0x4b5d5c);
+
+  for (let ri = 0; ri < rings; ri++) {
+    const v = ri / rings; // 0 = buried base -> 0.75 = upper shoulder
+    const yFrac = Math.sin(v * Math.PI * 0.5);
+    const radFrac = v === 0 ? 1.06 : Math.cos(v * Math.PI * 0.48) * 0.98;
+    for (let si = 0; si <= segs; si++) {
+      const a = (si / segs) * Math.PI * 2;
+      const lump =
+        0.86 +
+        0.18 * Math.sin(a * 2 + seed * 3.1 + v * 1.4) +
+        0.10 * Math.cos(a * 3 - seed * 1.9);
+      const lx = Math.cos(a) * rx * radFrac * lump;
+      const lz = Math.sin(a) * rz * radFrac * lump;
+      // Smooth periodic height wobble (wrap si===segs to si===0 so seam never cracks!)
+      const sWrap = si === segs ? 0 : si;
+      const wy = baseY + ry * yFrac * (0.92 + 0.10 * Math.sin(sWrap * 1.7 + seed + ri));
+      buf.pos.push(cx + lx, wy, cz + lz);
+      const nx = Math.cos(a) * (1 - v * 0.55);
+      const ny = 0.25 + v * 0.85;
+      const nz = Math.sin(a) * (1 - v * 0.55);
+      const inv = 1 / (Math.hypot(nx, ny, nz) || 1);
+      buf.nrm.push(nx * inv, ny * inv, nz * inv);
+
+      tmpCol.copy(cBase).lerp(cTop, smoothstep(0.35, 0.92, v));
+      if (wetRim && wy < SEA_LEVEL + 0.35) {
+        tmpCol.lerp(cWet, smoothstep(SEA_LEVEL + 0.35, SEA_LEVEL - 0.15, wy) * 0.65);
+      }
+      const shade = 0.92 + 0.12 * Math.cos(sWrap * 2.1 + seed);
+      buf.col.push(
+        Math.min(1, tmpCol.r * shade),
+        Math.min(1, tmpCol.g * shade),
+        Math.min(1, tmpCol.b * shade),
+      );
+    }
+  }
+  // Smooth closed apex cap vertex (eliminates split/notched rock peaks!)
+  const apexV = buf.pos.length / 3;
+  buf.pos.push(cx, baseY + ry, cz);
+  buf.nrm.push(0, 1, 0);
+  buf.col.push(cTop.r, cTop.g, cTop.b);
+
+  const stride = segs + 1;
+  for (let ri = 0; ri < rings - 1; ri++) {
+    for (let si = 0; si < segs; si++) {
+      const a = baseV + ri * stride + si;
+      const b = a + 1;
+      const c = a + stride;
+      const d = c + 1;
+      buf.idx.push(a, c, b, b, c, d);
+    }
+  }
+  const topRing = baseV + (rings - 1) * stride;
+  for (let si = 0; si < segs; si++) {
+    buf.idx.push(topRing + si, apexV, topRing + si + 1);
+  }
+}
+
+/**
+ * Mounts clear, kid-friendly visible map boundaries and lush underwater coastal reef scenery in ONE batched draw call + solid Rapier colliders:
+ *   1. Floating red-and-white resort swim buoys & safety rope along the exact coastal swimming boundary (`cd = 17.5`)
+ *   2. Emergent volcanic coral reef rock outcrops (`Batu Karang Laut`) framing the outer ocean edge (`cd = 20..25`)
+ *   3. Colorful underwater corals, waving seagrass & starfish on the coastal swimming lagoon seabed (`cd = 4.2..16.0`)
+ *   4. Continuous sloped North mountain reserve fence (`z = -138.5`), highway-end red/white guardrails & Sungai Botanica river log boom
+ *   5. NW & NE coastal cliff boulders sealing the beach-to-mountain rim cleanly with solid colliders
+ */
+export function mountMapBoundariesAndReef(ctx: LevelContext): void {
+  const buf: MergeBuf = { pos: [], nrm: [], col: [], idx: [] };
+
+  // =========================================================================================================================
+  // 1. FLOATING RED-AND-WHITE COASTAL SWIM BUOYS & SAFETY ROPE (clearly marks swimmable sea vs outer reef!)
+  // =========================================================================================================================
+  const buoyCount = 128;
+  const buoyPts: { x: number; z: number; valid: boolean }[] = [];
+  for (let i = 0; i < buoyCount; i++) {
+    const ang = (i / buoyCount) * Math.PI * 2;
+    const r = solveCoastRadius(ang, SWIM_BUOY_COAST_DIST);
+    const x = Math.cos(ang) * r;
+    const z = Math.sin(ang) * r;
+    const valid = mountainRimWeight(x, z) < 0.29 && z > NORTH_FENCE_Z + 6;
+    buoyPts.push({ x, z, valid });
+  }
+
+  for (let i = 0; i < buoyCount; i++) {
+    const p = buoyPts[i];
+    if (!p.valid) continue;
+    // Classic bright red-and-white resort swim buoy bobbing naturally on the surface (rounded submerged keel, NO rigid dark pole!)
+    appendTaperedSeg(buf, p.x, SEA_LEVEL - 0.34, p.z, 0.08, p.x, SEA_LEVEL - 0.14, p.z, 0.34, 0xdbeafe, 8);
+    appendTaperedSeg(buf, p.x, SEA_LEVEL - 0.14, p.z, 0.34, p.x, SEA_LEVEL + 0.08, p.z, 0.44, 0xf8fafc, 8);
+    appendTaperedSeg(buf, p.x, SEA_LEVEL + 0.08, p.z, 0.44, p.x, SEA_LEVEL + 0.42, p.z, 0.42, 0xe8453c, 8);
+    appendTaperedSeg(buf, p.x, SEA_LEVEL + 0.42, p.z, 0.42, p.x, SEA_LEVEL + 0.62, p.z, 0.20, 0xffffff, 8);
+    appendTaperedSeg(buf, p.x, SEA_LEVEL + 0.62, p.z, 0.18, p.x, SEA_LEVEL + 0.78, p.z, 0.05, 0xffc928, 6);
+
+    // Connect consecutive valid buoys with a floating safety rope + 2 white/orange mini-floats!
+    const next = buoyPts[(i + 1) % buoyCount];
+    if (next.valid) {
+      const dist = Math.hypot(next.x - p.x, next.z - p.z);
+      if (dist > 0.5 && dist < 16) {
+        const ropeSegs = 3;
+        for (let s = 0; s < ropeSegs; s++) {
+          const t0 = s / ropeSegs;
+          const t1 = (s + 1) / ropeSegs;
+          const x0 = p.x + (next.x - p.x) * t0;
+          const z0 = p.z + (next.z - p.z) * t0;
+          const x1 = p.x + (next.x - p.x) * t1;
+          const z1 = p.z + (next.z - p.z) * t1;
+          const y0 = SEA_LEVEL + 0.04 - Math.sin(t0 * Math.PI) * 0.03;
+          const y1 = SEA_LEVEL + 0.04 - Math.sin(t1 * Math.PI) * 0.03;
+          appendTaperedSeg(buf, x0, y0, z0, 0.05, x1, y1, z1, 0.05, s === 1 ? 0xff7b29 : 0xfef3c7, 5);
+          if (s > 0) {
+            const dx = (next.x - p.x) / dist;
+            const dz = (next.z - p.z) / dist;
+            appendTaperedSeg(
+              buf,
+              x0 - dx * 0.24, y0, z0 - dz * 0.24, 0.13,
+              x0 + dx * 0.24, y0, z0 + dz * 0.24, 0.13,
+              s % 2 === 0 ? 0xffffff : 0xff6b35,
+              6,
+            );
+          }
+        }
+      }
+    }
+  }
+
+  // =========================================================================================================================
+  // 2. EMERGENT COASTAL CORAL REEF ROCKS (`Batu Karang Laut`) framing the outer ocean behind the buoy line
+  // =========================================================================================================================
+  const reefAngles = 54;
+  for (let i = 0; i < reefAngles; i++) {
+    const ang = ((i + 0.35) / reefAngles) * Math.PI * 2;
+    const j = hash2(i * 13.7, 9.1);
+    const r = solveCoastRadius(ang, SWIM_BUOY_COAST_DIST + 3.6 + j * 4.2);
+    const x = Math.cos(ang) * r;
+    const z = Math.sin(ang) * r;
+    if (mountainRimWeight(x, z) >= 0.30 || z <= NORTH_FENCE_Z + 8) continue;
+    if (hash2(i * 5.3, 21.4) > 0.78) continue;
+
+    const bedY = terrainHeight(x, z);
+    const topAboveSea = 0.85 + hash2(i * 7.1, 3.3) * 1.45;
+    const totalH = (SEA_LEVEL + topAboveSea) - (bedY - 0.7);
+    const rx = 2.4 + hash2(i * 2.9, 15.2) * 1.9;
+    const rz = 2.2 + hash2(i * 4.7, 8.8) * 1.8;
+    appendBoulder(buf, x, bedY - 0.7, z, rx, totalH, rz, i + 11, 0x8a8275, 0xb8af9a, true);
+    // Companion lower reef boulder right beside the main sea stack
+    const ca = ang + 0.045 * (i % 2 === 0 ? 1 : -1);
+    const cr = r + (i % 2 === 0 ? 1.8 : -1.2);
+    const cx2 = Math.cos(ca) * cr;
+    const cz2 = Math.sin(ca) * cr;
+    const bed2 = terrainHeight(cx2, cz2);
+    appendBoulder(buf, cx2, bed2 - 0.6, cz2, rx * 0.65, totalH * 0.66, rz * 0.65, i + 77, 0x76746a, 0x9aa482, true);
+
+    ctx.physics.addFixedCuboid(
+      { x: rx * 0.72, y: totalH * 0.48, z: rz * 0.72 },
+      { x, y: bedY - 0.5 + totalH * 0.48, z },
+    );
+  }
+
+  // =========================================================================================================================
+  // 3. COLORFUL UNDERWATER CORAL REEF GARDEN & SEAGRASS (lush tropical reef rewarding coastal ocean diving!)
+  // =========================================================================================================================
+  const coralColors = [0xff6b7a, 0xff9f43, 0xffd15c, 0xc084fc, 0x2dd4bf, 0xf472b6];
+  const grassColors = [0x2f9e44, 0x40c057, 0x22c55e];
+  for (let gx = -176; gx <= 176; gx += 6) {
+    for (let gz = -110; gz <= 176; gz += 6) {
+      const x = gx + (hash2(gx + 19, gz - 7) - 0.5) * 4.6;
+      const z = gz + (hash2(gx - 11, gz + 23) - 0.5) * 4.6;
+      const cd = islandCoastDist(x, z);
+      if (cd < 4.5 || cd > SWIM_BUOY_COAST_DIST - 1.2) continue;
+      if (mountainRimWeight(x, z) >= 0.28) continue;
+      if (Math.abs(x - 24) < 4.4 && z > 148 && z < 165) continue;
+      const bedY = terrainHeight(x, z);
+      if (bedY > SEA_LEVEL - 0.55) continue;
+      const roll = hash2(gx * 3.7, gz * 5.1);
+      if (roll > 0.78) continue;
+
+      if (roll < 0.36) {
+        // Tall, vivid tropical staghorn & fan coral cluster rooted firmly on the sandy seabed!
+        const cHex = coralColors[Math.floor(hash2(gx + 3, gz + 9) * coralColors.length)];
+        const branches = 5 + Math.floor(hash2(gx + 17, gz) * 3);
+        appendBoulder(buf, x, bedY - 0.16, z, 0.56, 0.42, 0.56, gx + gz, 0x948c7e, 0xb0a796, false);
+        for (let b = 0; b < branches; b++) {
+          const ba = (b / branches) * Math.PI * 2 + hash2(gx + b, gz) * 0.5;
+          const h = 0.85 + hash2(gx + b * 7, gz + 3) * 0.85;
+          const spread = 0.38 + hash2(gx, gz + b * 5) * 0.46;
+          const tx = x + Math.cos(ba) * spread;
+          const tz = z + Math.sin(ba) * spread;
+          appendTaperedSeg(buf, x, bedY + 0.08, z, 0.15, tx, bedY + h, tz, 0.075, cHex, 5);
+          const fx = tx + Math.cos(ba + 0.48) * 0.24;
+          const fz = tz + Math.sin(ba + 0.48) * 0.24;
+          appendTaperedSeg(buf, tx, bedY + h * 0.68, tz, 0.08, fx, bedY + h * 1.12, fz, 0.045, cHex, 5);
+        }
+      } else if (roll < 0.62) {
+        // Tall lush underwater seagrass meadow tufts
+        const gHex = grassColors[Math.floor(hash2(gx + 7, gz + 13) * grassColors.length)];
+        for (let s = 0; s < 6; s++) {
+          const sa = (s / 6) * Math.PI * 2 + hash2(gx + s, gz) * 0.4;
+          const ox = x + Math.cos(sa) * 0.28;
+          const oz = z + Math.sin(sa) * 0.28;
+          const h = 0.85 + hash2(gx + s * 3, gz - s) * 0.72;
+          appendTaperedSeg(
+            buf,
+            ox, bedY - 0.06, oz, 0.075,
+            ox + Math.cos(sa) * 0.28, bedY + h, oz + Math.sin(sa) * 0.28, 0.018,
+            gHex,
+            4,
+          );
+        }
+      } else {
+        // Cheerful bright tropical starfish resting flat on the sandy seabed!
+        const sHex = hash2(gx + 2, gz + 5) < 0.5 ? 0xff5252 : 0xff922b;
+        const baseAng = hash2(gx, gz) * Math.PI * 2;
+        for (let arm = 0; arm < 5; arm++) {
+          const aa = baseAng + (arm / 5) * Math.PI * 2;
+          appendTaperedSeg(
+            buf,
+            x, bedY + 0.08, z, 0.15,
+            x + Math.cos(aa) * 0.52, bedY + 0.05, z + Math.sin(aa) * 0.52, 0.04,
+            sHex,
+            4,
+          );
+        }
+      }
+    }
+  }
+
+  // =========================================================================================================================
+  // 4. NORTH MOUNTAIN RESERVE BARRIER FENCE, ROAD-END GUARDRAILS & RIVER LOG BOOM (`z = NORTH_FENCE_Z = -138.5`)
+  // =========================================================================================================================
+  const fz = NORTH_FENCE_Z;
+  const rCx = riverCenterX(fz);
+  const rHw = riverHalfWidth(fz);
+  const boomLeftX = rCx - rHw - 1.3;
+  const boomRightX = rCx + rHw + 1.3;
+  const fMinX = -148;
+  const fMaxX = 148;
+
+  // River log boom cleanly anchored between twin riverbank stone bollards!
+  {
+    const rvMid = riverSample(rCx, fz);
+    const wy = rvMid.waterY;
+    const bLen = boomRightX - boomLeftX;
+    // Floating timber log spanning riverbank-to-riverbank right on the river water surface
+    appendTaperedSeg(buf, boomLeftX, wy + 0.06, fz, 0.24, boomRightX, wy + 0.06, fz, 0.24, 0x8b5a2b, 8);
+    // 3 cheerful red/white warning floats beaded along the river log boom
+    for (let k = 1; k <= 3; k++) {
+      const fx = boomLeftX + (bLen * k) / 4;
+      appendTaperedSeg(buf, fx, wy - 0.04, fz, 0.28, fx, wy + 0.42, fz, 0.22, k % 2 === 1 ? 0xe8453c : 0xffffff, 7);
+    }
+    // Twin sturdy riverbank stone bollards anchoring both ends of the log boom & fence!
+    for (const bx of [boomLeftX, boomRightX]) {
+      const by = Math.max(wy + 0.1, terrainHeight(bx, fz));
+      appendYawBox(buf, bx, by + 0.65, fz, 0.84, 1.7, 0.84, 0, 0x8d8a82);
+      appendYawBox(buf, bx, by + 1.56, fz, 0.98, 0.20, 0.98, 0, 0x6f6c66);
+    }
+    ctx.physics.addFixedCuboid({ x: bLen * 0.5 + 0.5, y: 1.5, z: 0.45 }, { x: rCx, y: wy + 0.7, z: fz });
+  }
+
+  // Build sloped continuous North fence & highway-end guardrails on the West span (`fMinX..boomLeftX`) and East span (`boomRightX..fMaxX`)!
+  const onNorthHighway = (x: number): boolean => (x >= -58.5 && x <= -41.5) || (x >= 41.5 && x <= 58.5);
+  const fenceSpans: readonly [number, number][] = [
+    [fMinX, boomLeftX],
+    [boomRightX, fMaxX],
+  ];
+
+  for (const [spanA, spanB] of fenceSpans) {
+    const count = Math.max(1, Math.round((spanB - spanA) / 4));
+    const step = (spanB - spanA) / count;
+    for (let i = 0; i < count; i++) {
+      const x0 = spanA + i * step;
+      const x1 = spanA + (i + 1) * step;
+      const mx = (x0 + x1) * 0.5;
+      const y0 = terrainHeight(x0, fz);
+      const y1 = terrainHeight(x1, fz);
+      const my = (y0 + y1) * 0.5;
+
+      if (onNorthHighway(mx)) {
+        // Classic red-and-white Indonesian road-end guardrail (`Palang Batas Jalan`) closing the northern highway ends!
+        const stripe = i % 2 === 0 ? 0xe8453c : 0xf8fafc;
+        const stripe2 = stripe === 0xe8453c ? 0xf8fafc : 0xe8453c;
+        appendYawBox(buf, x0, y0 + 0.62, fz, 0.26, 1.28, 0.26, 0, 0x475569);
+        appendTaperedSeg(buf, x0, y0 + 0.96, fz, 0.13, x1, y1 + 0.96, fz, 0.13, stripe, 6);
+        appendTaperedSeg(buf, x0, y0 + 0.50, fz, 0.11, x1, y1 + 0.50, fz, 0.11, stripe2, 6);
+        ctx.physics.addFixedCuboid({ x: step * 0.5 + 0.05, y: 1.1, z: 0.35 }, { x: mx, y: my + 0.9, z: fz });
+        continue;
+      }
+
+      // Rustic highland timber-and-stone mountain reserve fence with smoothly sloped rails following the hillside!
+      const isStonePillar = i % 3 === 0 && i > 0;
+      if (isStonePillar) {
+        appendYawBox(buf, x0, y0 + 0.72, fz, 0.62, 1.68, 0.62, 0, 0x8d8a82);
+        appendYawBox(buf, x0, y0 + 1.62, fz, 0.76, 0.18, 0.76, 0, 0x6f6c66);
+      } else if (i > 0) {
+        appendYawBox(buf, x0, y0 + 0.64, fz, 0.22, 1.50, 0.22, 0, 0x7c5333);
+      }
+      // Smoothly sloped double warm timber rails (ZERO stair-stepping on hills!)
+      appendTaperedSeg(buf, x0, y0 + 1.06, fz, 0.085, x1, y1 + 1.06, fz, 0.085, 0xa87449, 6);
+      appendTaperedSeg(buf, x0, y0 + 0.56, fz, 0.085, x1, y1 + 0.56, fz, 0.085, 0x93623b, 6);
+
+      // Natural mossy highland boulders tucked behind the reserve fence
+      if (hash2(x0 * 1.7, fz) < 0.42) {
+        const bx = mx + (hash2(x0, 5) - 0.5) * 1.5;
+        const bz = fz - 2.4 - hash2(x0, 9) * 1.8;
+        const by = terrainHeight(bx, bz);
+        const br = 1.45 + hash2(x0 + 3, 12) * 1.4;
+        appendBoulder(buf, bx, by - 0.45, bz, br, br * 0.82, br * 0.9, x0 + 31, 0x76756d, 0x5c8a47, false);
+      }
+
+      ctx.physics.addFixedCuboid({ x: step * 0.5 + 0.05, y: 1.05, z: 0.35 }, { x: mx, y: my + 0.9, z: fz });
+    }
+  }
+  // End stone pillars at fMinX and fMaxX
+  for (const ex of [fMinX, fMaxX]) {
+    const ey = terrainHeight(ex, fz);
+    appendYawBox(buf, ex, ey + 0.78, fz, 0.74, 1.75, 0.74, 0, 0x8d8a82);
+    appendYawBox(buf, ex, ey + 1.70, fz, 0.88, 0.20, 0.88, 0, 0x6f6c66);
+  }
+
+  // =========================================================================================================================
+  // 5. NW & NE COASTAL CLIFF BOULDERS (`Batu Tebing Pantai`) sealing the beach-to-mountain corners seamlessly!
+  // =========================================================================================================================
+  // Locate the NW & NE anchor points where the floating swim buoy chain ends, and bridge them smoothly to (fMinX, fz) & (fMaxX, fz)!
+  const cliffChains: readonly [number, number][][] = [
+    // NW headland boulders: from North fence west end (-148, -138.5) down to NW ocean buoy start (-158, -88)
+    [
+      [-149.5, -136.5],
+      [-152.0, -130.0],
+      [-154.5, -123.0],
+      [-156.5, -115.5],
+      [-158.0, -108.0],
+      [-159.0, -100.5],
+      [-159.5, -93.0],
+      [-159.5, -86.5],
+    ],
+    // NE headland boulders: from North fence east end (+148, -138.5) down along rocky NE cliffs to NE ocean buoy start (+177, -28)
+    [
+      [150.0, -136.0],
+      [154.5, -128.0],
+      [158.5, -119.0],
+      [162.5, -110.0],
+      [166.0, -100.5],
+      [169.0, -90.5],
+      [172.0, -80.5],
+      [174.5, -70.5],
+      [176.5, -60.5],
+      [178.0, -50.5],
+      [179.0, -40.5],
+      [179.2, -31.0],
+    ],
+  ];
+
+  for (let ci = 0; ci < cliffChains.length; ci++) {
+    const chain = cliffChains[ci];
+    for (let bi = 0; bi < chain.length; bi++) {
+      const [bx, bz] = chain[bi];
+      const by = terrainHeight(bx, bz);
+      const isSeaEdge = by < SEA_LEVEL + 0.4;
+      const rx = 4.6 + hash2(ci * 17 + bi, 2.1) * 1.6;
+      const rz = 4.8 + hash2(ci * 23 + bi, 5.7) * 1.6;
+      const ry = (isSeaEdge ? 3.8 : 4.6) + hash2(ci * 11 + bi, 8.3) * 2.2;
+      appendBoulder(
+        buf,
+        bx,
+        Math.min(by, SEA_LEVEL) - 0.8,
+        bz,
+        rx,
+        ry,
+        rz,
+        ci * 100 + bi + 5,
+        0x72746c,
+        isSeaEdge ? 0x828e76 : 0x5c8848,
+        isSeaEdge,
+      );
+      ctx.physics.addFixedCuboid(
+        { x: rx * 0.72, y: ry * 0.55, z: rz * 0.72 },
+        { x: bx, y: Math.min(by, SEA_LEVEL) - 0.4 + ry * 0.5, z: bz },
+      );
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(buf.pos, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(buf.nrm, 3));
+  geo.setAttribute('color', new THREE.Float32BufferAttribute(buf.col, 3));
+  geo.setIndex(buf.idx);
+  geo.computeBoundingSphere();
+
+  const mat = new THREE.MeshStandardMaterial({
+    vertexColors: true,
+    roughness: 0.76,
+    metalness: 0.04,
+  });
+
+  const mesh = new THREE.Mesh(geo, mat);
+  mesh.name = 'island-boundaries-reef';
+  mesh.castShadow = false;
+  mesh.receiveShadow = true;
+  mesh.frustumCulled = false;
+  ctx.root.add(mesh);
+
+  ctx.onDispose(() => {
+    ctx.root.remove(mesh);
+    geo.dispose();
+    mat.dispose();
+  });
+}
+

@@ -14,7 +14,16 @@ import { CITY, CITY_LAYOUT, FACE_VEC, KOTA_REACH, districtAt } from './CityData'
 import { buildCity, FLAT_BIAS_UNITS, type BuiltCity } from './CityBuilder';
 import { ChunkStreamer, STREAM, applyStreamQuality } from './ChunkStreamer';
 import { groundY } from './CityTerrain';
-import { buildCoastalPalms, buildMountainsAndIslets, buildOcean, buildSkySun, type OceanHandle, type SkySunHandle } from './IslandScenery';
+import {
+  NORTH_FENCE_Z,
+  buildCoastalPalms,
+  buildMountainsAndIslets,
+  buildOcean,
+  buildSkySun,
+  mountMapBoundariesAndReef,
+  type OceanHandle,
+  type SkySunHandle,
+} from './IslandScenery';
 import { mountAlunWorship } from './AlunWorship';
 import { mountRegionalScenery } from './RegionalScenery';
 import { mountRiverVisuals, type RiverVisualsHandle } from './RiverVisuals';
@@ -234,9 +243,8 @@ export class KotaLevel implements Level {
       this.spawn = { ...ZOO_RETURN_SPOT };
     }
     else if (!sandbox && !bab1) this.spawn = { ...CITY_LAYOUT.chapter1.start };
-    const P = CITY.playHalf;
-    // Allow players to explore all the way onto the sandy beaches & shallow coastal waters (South/West/East) while keeping North mountain ridges bounded.
-    const box = { minX: -176, maxX: 176, minZ: -P, maxZ: 180, margin: 10, push: CITY.boundsPush };
+    // Align outer flight/ground safety bounds directly behind the visible North mountain fence, coastal cliffs & floating ocean swim buoys (zero invisible bouncing in open space!).
+    const box = { minX: -183, maxX: 183, minZ: NORTH_FENCE_Z - 2.5, maxZ: 183, margin: 3, push: CITY.boundsPush };
     ctx.player.flight.maxFlyHeight = CITY.flyHeight;
     ctx.player.flight.bounds = box;
     ctx.player.flight.groundBounds = box;
@@ -286,6 +294,8 @@ export class KotaLevel implements Level {
     // Alun-Alun 4 Houses of Worship (Masjid, Gereja, Wihara, Pura) + Regional Sawah Terasering & Metropolitan Skyline!
     mountAlunWorship(ctx);
     mountRegionalScenery(ctx);
+    // Visible map boundaries (North mountain reserve fence, road-end guardrails, river log boom, NW/NE coastal cliffs) + coastal swim buoys & underwater coral reef!
+    mountMapBoundariesAndReef(ctx);
     // Sungai Botanica: flowing river shader, 5 zonal bridges, 2 wooden swimming docks & kid-safe swimming for Glen/Superglen!
     this.river = mountRiverVisuals(ctx);
     ctx.onDispose(() => { this.river = null; });
