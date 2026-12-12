@@ -137,6 +137,11 @@ export const Parkour = {
     /** Air trail from this level up: sparkles per second per level above it. */
     trailFromLevel: 2,
     trailRate: 26,
+    /** Visual response only. A moving landing absorbs less through the knees. */
+    landSoft: 3,
+    landHeavy: 14,
+    landRun: 5,
+    landDuration: 0.28,
     /** Takeoff stretch ("nod") added per level to the base stretch. */
     takeoffStretch: 0.2,
     takeoffStretchPerLevel: 0.045,

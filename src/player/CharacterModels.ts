@@ -3,6 +3,7 @@ import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js';
 import { clone as cloneSkinned } from 'three/examples/jsm/utils/SkeletonUtils.js';
 import { Figure, figureMaterial, type FigureKind, type FigureState } from './Figure';
+import { Parkour } from '../config/parkour';
 import { Quality } from '../core/Quality';
 import { RideLayer, type RideRig } from './RideLayer';
 import { addCharacterRim, patchLookMaterial, type LookHandle } from './CostumeLook';
@@ -316,8 +317,12 @@ class JumpLayer {
     return { w: this.w, cur: Array.from(this.cur, (v) => Math.round(v * 10) / 10), tgt: Array.from(this.tgt, (v) => Math.round(v * 10) / 10) };
   }
 
-  land(): void {
-    this.landT = 0.3;
+  land(impact: number, speed: number): void {
+    const fx = Parkour.fx;
+    const weight = THREE.MathUtils.smoothstep(impact, fx.landSoft, fx.landHeavy);
+    const run = THREE.MathUtils.smoothstep(speed, 0, fx.landRun);
+    this.landPow = (0.28 + 0.72 * weight) * (1 - 0.62 * run);
+    this.landT = fx.landDuration * (1 - 0.42 * run);
   }
 
   update(dt: number): void {
@@ -350,7 +355,7 @@ class JumpLayer {
         for (let i = 0; i < J.N; i++) T[i] += (POSE_CROUCH[i] - T[i]) * c;
       }
     } else if (this.landT > 0) {
-      const k = this.landT > 0.2 ? 1 : this.landT / 0.2; // squash, then recover
+      const k = THREE.MathUtils.smoothstep(this.landT, 0, Parkour.fx.landDuration * 0.58);
       for (let i = 0; i < J.N; i++) T[i] = POSE_LAND[i] * k * this.landPow;
     } else {
       for (let i = 0; i < J.N; i++) T[i] = POSE_ZERO[i];
@@ -425,7 +430,7 @@ const KICKS_PER_STROKE = 3;
 
 export class SwimLayer {
   private readonly bones = new Map<SwimBone, THREE.Bone>();
-  private on = false;
+  private targetWeight = 0;
   private phase = 0;
   w = 0;
   readonly ready: boolean;
@@ -439,13 +444,13 @@ export class SwimLayer {
     this.ready = this.bones.size === SWIM_BONES.length;
   }
 
-  set(on: boolean, phase: number): void {
-    this.on = on;
+  set(weight: number, phase: number): void {
+    this.targetWeight = weight;
     this.phase = phase;
   }
 
   update(dt: number): void {
-    const wt = this.on ? 1 : 0;
+    const wt = this.targetWeight;
     this.w += (wt - this.w) * (1 - Math.exp(-dt * (wt ? 12 : 16)));
     if (wt === 0 && this.w < 0.01) this.w = 0;
   }
@@ -619,6 +624,14 @@ export class CharacterRig {
     return a;
   }
 
+  /** Preserve the planted foot when switching between locomotion cycles. */
+  stride(name: 'walk' | 'run', rate: number): void {
+    const prev = this.cur;
+    const phase = prev && (this.curName === 'walk' || this.curName === 'run')
+      ? prev.time / prev.getClip().duration : -1;
+    this.loop(name, 0.12, rate, phase);
+  }
+
   /** Play a window of a clip once, holding the last pose until `release()` or the next call. */
   shot(s: Shot, fade = 0.12): void {
     const a = this.action(s.clip);
@@ -722,6 +735,7 @@ export interface AvatarState extends FigureState {
   /** Swimming flat in the water (the body is laid down by the Player); `swimPhase` = stroke cycles. */
   swimming?: boolean;
   swimPhase?: number;
+  swimWeight?: number;
 }
 
 /**
@@ -842,9 +856,9 @@ export class Avatar {
     this.rig.shot({ clip: 'shoot', from: SHOOT_FROM, to: SHOOT_TO, rate: 1.3 }, 0.08);
   }
 
-  /** Soft landing: a quick crouch (only when standing still; a run just goes on). */
-  land(_speed: number): void {
-    this.rig?.jumpLayer.land();
+  /** Absorb the impact through the knees without breaking a running stride. */
+  land(impact: number, speed: number): void {
+    this.rig?.jumpLayer.land(impact, speed);
   }
 
   /** Got hit (hurt reaction). */
@@ -888,8 +902,9 @@ export class Avatar {
     const jl = rig.jumpLayer;
     jl.set(!!s.airborne && !s.flying && !s.riding && !s.swimming, s.vy, !!s.tuck);
     jl.setPower(s.power ?? 0);
-    rig.swimLayer.set(!!s.swimming, s.swimPhase ?? 0);
-    if (s.swimming) {
+    const swim = s.swimming ? (s.swimWeight ?? 1) : 0;
+    rig.swimLayer.set(swim, s.swimPhase ?? 0);
+    if (swim > 0 && (s.airborne || swim > 0.45)) {
       rig.loop('idle', 0.2, 1);
       return;
     }
@@ -921,11 +936,11 @@ export class Avatar {
       // Walk below the run threshold; the clip speed follows the ground speed so the feet do not slide.
       if (this.running ? s.speed < RUN_BACK : s.speed > RUN_FROM) this.running = !this.running;
       const rate = this.running ? Math.min(2.0, Math.max(1.1, s.speed / RUN_DIV)) : Math.min(2.2, Math.max(0.8, s.speed / WALK_DIV));
-      rig.loop(this.running ? 'run' : 'walk', 0.18, rate);
+      rig.stride(this.running ? 'run' : 'walk', rate);
       return;
     }
     this.running = false;
-    rig.loop('idle', 0.25, 1);
+    rig.loop('idle', 0.14, 1);
   }
 
   dispose(): void {

@@ -2,6 +2,14 @@
 
 ## Laporan Codex
 
+### Gerakan Glen — 12 Desember 2026
+
+[Langkah, lari, pengereman dan lompatan](docs/c2/glen-motion.jpg)
+
+Peralihan jalan dan lari menjaga fase langkah. Glen memindahkan berat badan saat berangkat dan mengerem, berbalik lebih cepat di tanah, serta menekuk lutut sesuai benturan dan kecepatan lari. Kayuhan mengikuti transisi tubuh saat masuk dan keluar air. Tinggi lompatan dan kecepatan penuh tetap.
+
+Simulasi 60 Hz di jalan dekat rumah menunjukkan Glen berhenti dalam 6 langkah fisika dari 5 m/detik, dengan jarak sekitar 18 cm. Build, reach dan kuis lulus.
+
 ### Vegetasi dan permukaan Kota Botanica — 12 Desember 2026
 
 [Perbandingan siang, kiri sebelum dan kanan sesudah](docs/c2/botanica-streets.jpg)
