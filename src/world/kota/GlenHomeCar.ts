@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { LevelContext } from '../Level';
 import { CITY_LAYOUT, FACE_VEC } from './CityData';
 import { groundY } from './CityTerrain';
@@ -213,6 +214,28 @@ function buildAirEv(): { group: THREE.Group; dispose: () => void } {
   shadow.rotation.x = -Math.PI / 2;
   shadow.position.y = 0.018;
   group.add(shadow);
+
+  // The car never articulates. Batch indexed details by finish, leaving the pad,
+  // transparent shadow and non-indexed extruded bodywork in their own passes.
+  for (const mat of mats) {
+    const parts = group.children.filter((o): o is THREE.Mesh =>
+      o instanceof THREE.Mesh && o.material === mat && o.castShadow && o.geometry.index !== null);
+    if (parts.length < 2) continue;
+    const merged = mergeGeometries(parts.map(part => {
+      part.updateMatrix();
+      return part.geometry.applyMatrix4(part.matrix);
+    }));
+    if (!merged) {
+      for (const part of parts) part.geometry.applyMatrix4(part.matrix.invert());
+      continue;
+    }
+    for (const part of parts) {
+      group.remove(part);
+      geos.splice(geos.indexOf(part.geometry), 1);
+      part.geometry.dispose();
+    }
+    add(merged, mat, 0, 0, 0);
+  }
 
   return {
     group,

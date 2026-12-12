@@ -334,7 +334,7 @@ vColor.rgb *= color;
 diffuseColor.rgb = mix(vec3(0.13, 0.17, 0.23), diffuseColor.rgb, smoothstep(0.02, 0.38, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));
 {
   vec3 dSky = mix(vec3(0.95, 0.96, 0.99), vec3(1.04, 1.02, 0.98), smoothstep(0.35, 0.85, vDressAo.y));
-  vec3 dGround = mix(vec3(0.80, 0.83, 0.90), vec3(1.0), smoothstep(0.0, 1.25, vDressAo.x));
+  vec3 dGround = mix(vec3(0.65, 0.73, 0.85), vec3(1.04, 1.01, 0.97), smoothstep(0.0, 2.45, vDressAo.x));
   diffuseColor.rgb *= dSky * mix(vec3(1.0), dGround, 1.0 - smoothstep(0.4, 0.75, vDressAo.y));
 }`,
       )

@@ -2,6 +2,21 @@
 
 ## Laporan Codex
 
+### Vegetasi dan permukaan Kota Botanica — 12 Desember 2026
+
+[Perbandingan siang, kiri sebelum dan kanan sesudah](docs/c2/botanica-streets.jpg)
+
+Warna daun dan rumput mengikuti tinggi tanaman. Jalan menggunakan tekstur aspal yang sudah ada, dengan tepi lebih teduh. Bagian bawah fasad mendapat warna pantulan yang lebih sejuk. Potongan mobil di depan rumah Glen digabung per material. Vegetasi di luar kamera dilewati kecuali jika masih diperlukan untuk bayangan. Posisi dan pijakan pohon tetap.
+
+| Kamera sentuh Low | Panggilan gambar | Segitiga |
+|---|---:|---:|
+| Rumah | 251 → 134 | 578870 → 489905 |
+| Sekolah | 84 → 83 | 620102 → 487152 |
+| Alun-alun | 589 → 530 | 619807 → 533043 |
+| Menara dari barat | 340 → 281 | 581519 → 509349 |
+
+Sampel dari scripts/city-look-shots.cjs, kondisi siang. Jumlah segitiga dapat bervariasi ketika animasi atau pemuatan aset berubah. Anggaran lama 70 panggilan dan 480000 segitiga masih terlampaui. JS gzip 2483,67 kB. Build, reach dan kuis lulus. FPS di perangkat asli belum diukur.
+
 ### Akses pantai dan sungai — 12 Desember 2026
 
 - Masuk laut cukup berjalan. Keluar hanya ke arah pasir yang dituju. Di sungai, jalur pendek tepat di depan tepi harus bebas dari jembatan, tembok dan gedung. Dermaga memakai tepi terdekat.

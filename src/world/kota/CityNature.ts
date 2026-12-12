@@ -115,6 +115,9 @@ interface Group {
   id: NatureId;
   items: NaturePut[];
   mesh: THREE.InstancedMesh;
+  nearby: Uint32Array;
+  visible: Uint32Array;
+  count: number;
 }
 
 /** Instanced vegetation around the player; the city owns all colliders. */
@@ -125,7 +128,14 @@ export class CityNature {
   private lastX = Infinity;
   private lastZ = Infinity;
 
+  private readonly camera: THREE.Camera;
+  private readonly view = new THREE.Frustum();
+  private readonly projection = new THREE.Matrix4();
+  private readonly bounds = new THREE.Sphere();
+  private readonly lastProjection = new THREE.Matrix4();
+
   constructor(ctx: LevelContext) {
+    this.camera = ctx.cameraRig.camera;
     const items = new Map<NatureId, NaturePut[]>();
     const add = (p: NaturePut): void => { (items.get(p.id) ?? items.set(p.id, []).get(p.id))?.push(p); };
     for (const tree of CITY_LAYOUT.trees) {
@@ -145,11 +155,30 @@ export class CityNature {
       add({ id, x: tree.x, y: tree.base - (crown ? 0.08 : 0.22), z: tree.z, yaw: Math.sin(tree.x * 7 + tree.z) * Math.PI, s, w: wScale, tint: tints[Math.floor(hv * 997) % tints.length] });
     }
     for (const p of GREEN_PLAN) add(p);
+    // Shape the foliage in vertex colours, keeping the shared forest materials unchanged.
+    const foliage = material?.clone();
+    if (foliage) {
+      foliage.vertexColors = true;
+      addWindSway(foliage, { amp: 0.085, speed: 1.7, minH: 0.28, maxH: 2.75 });
+      ctx.onDispose(() => foliage.dispose());
+    }
     for (const [id, list] of items) {
       const a = assets.get(id);
-      const mat = id === 'rock' ? (rockMaterial ?? material) : material;
+      const mat = id === 'rock' ? (rockMaterial ?? material) : foliage;
       if (!a || !mat) continue;
-      const mesh = new THREE.InstancedMesh(a.geometry, mat, Math.min(list.length, CAP[id]));
+      if (id !== 'rock' && !a.geometry.hasAttribute('color')) {
+        const pos = a.geometry.getAttribute('position');
+        const colors = new Uint8Array(pos.count * 3);
+        for (let i = 0; i < pos.count; i++) {
+          const t = THREE.MathUtils.smoothstep(pos.getY(i) / a.size.y, CASTS.has(id) ? 0.34 : 0, 1);
+          colors[i * 3] = 106 + 139 * t;
+          colors[i * 3 + 1] = 158 + 94 * t;
+          colors[i * 3 + 2] = 203 - 19 * t;
+        }
+        a.geometry.setAttribute('color', new THREE.BufferAttribute(colors, 3, true));
+      }
+      const capacity = Math.min(list.length, CAP[id]);
+      const mesh = new THREE.InstancedMesh(a.geometry, mat, capacity);
       mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
       mesh.setColorAt(0, this.tint.set(0xffffff));
       mesh.castShadow = CASTS.has(id) && Quality.propShadows;
@@ -159,7 +188,7 @@ export class CityNature {
       mesh.name = `nature-${id}`;
       ctx.root.add(mesh);
       ctx.onDispose(() => mesh.dispose()); // geometry and material are shared across city visits
-      this.groups.push({ id, items: list, mesh });
+      this.groups.push({ id, items: list, mesh, nearby: new Uint32Array(capacity), visible: new Uint32Array(capacity), count: 0 });
     }
   }
 
@@ -169,20 +198,51 @@ export class CityNature {
     // A quality tier change redraws the lists at once (radius, density, tree shadows).
     const shadowFlip = this.seenVersion !== Quality.version;
     if (shadowFlip) { this.seenVersion = Quality.version; this.lastX = 1e9; }
-    if (Math.hypot(x - this.lastX, z - this.lastZ) < 3) return;
-    this.lastX = x;
-    this.lastZ = z;
+    const moved = Math.hypot(x - this.lastX, z - this.lastZ) >= 3;
+    if (moved) {
+      this.lastX = x;
+      this.lastZ = z;
+    }
+    // Game.frameUpdate has already refreshed the camera. Preserve off-camera shadow casters.
+    this.projection.multiplyMatrices(this.camera.projectionMatrix, this.camera.matrixWorldInverse);
+    if (!moved && this.lastProjection.equals(this.projection)) return;
+    this.lastProjection.copy(this.projection);
+    this.view.setFromProjectionMatrix(this.projection);
     const d = this.dummy;
-    for (const { id, items, mesh } of this.groups) {
+    for (const group of this.groups) {
+      const { id, items, mesh, nearby, visible } = group;
+      if (shadowFlip) mesh.castShadow = CASTS.has(id) && Quality.propShadows;
+      if (!moved && mesh.castShadow) continue;
       const R = RADIUS[id] * Quality.natureRadius;
-      const R2 = R * R;
-      const cap = Math.max(1, Math.round(mesh.instanceMatrix.count * Quality.natureDensity));
+      if (moved) {
+        const cap = Math.max(1, Math.round(nearby.length * Quality.natureDensity));
+        group.count = 0;
+        for (let i = 0; i < items.length && group.count < cap; i++) {
+          const dx = items[i].x - x, dz = items[i].z - z;
+          if (dx * dx + dz * dz <= R * R) nearby[group.count++] = i;
+        }
+      }
+      let changed = moved;
       let n = 0;
-      for (let i = 0; i < items.length && n < cap; i++) {
-        const p = items[i];
-        const dx = p.x - x, dz = p.z - z;
+      const size = assets.get(id)!.size;
+      const radius = size.length() * 0.5;
+      for (let i = 0; i < group.count; i++) {
+        const index = nearby[i];
+        const p = items[index];
+        if (!mesh.castShadow) {
+          this.bounds.center.set(p.x, p.y + size.y * p.s * 0.5, p.z);
+          this.bounds.radius = radius * p.s * Math.max(1, p.w ?? 1) + 1;
+          if (!this.view.intersectsSphere(this.bounds)) continue;
+        }
+        if (visible[n] !== index) changed = true;
+        visible[n++] = index;
+      }
+      if (!changed && n === mesh.count) continue;
+      mesh.count = n;
+      for (let i = 0; i < n; i++) {
+        const p = items[visible[i]];
+        const dx = p.x - this.lastX, dz = p.z - this.lastZ;
         const q = dx * dx + dz * dz;
-        if (q > R2) continue;
         let s = p.s;
         if (q > (R - EDGE) * (R - EDGE)) s *= Math.max(0.02, (R - Math.sqrt(q)) / EDGE);
         d.position.set(p.x, p.y, p.z);
@@ -190,12 +250,9 @@ export class CityNature {
         const w = p.w ?? 1;
         d.scale.set(s * w, s, s * w);
         d.updateMatrix();
-        mesh.setMatrixAt(n, d.matrix);
-        mesh.setColorAt(n, this.tint.set(p.tint));
-        n++;
+        mesh.setMatrixAt(i, d.matrix);
+        mesh.setColorAt(i, this.tint.set(p.tint));
       }
-      mesh.count = n;
-      if (shadowFlip) mesh.castShadow = CASTS.has(id) && Quality.propShadows;
       mesh.instanceMatrix.needsUpdate = true;
       if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true;
     }
