@@ -112,9 +112,9 @@ export function rawTerrainHeight(x: number, z: number): number {
   if (cd > -14) {
     const mRim = mountainRimWeight(x, z);
     const coastT = smoothstep(-14, 14, cd); // 0 inland -> 1 shoreline/sea
-    const seaT = smoothstep(0, 22, cd);
-    // Gentle drop from town elevation -> sandy beach -> underwater seabed.
-    const beachAndSea = h * (1 - coastT) + 0.12 * coastT * (1 - seaT) - 2.45 * seaT;
+    const seaT = smoothstep(0, 24, cd);
+    // Gentle drop from town elevation -> sandy beach -> clear turquoise coastal diving lagoon (~3.5 m deep near swim buoys).
+    const beachAndSea = h * (1 - coastT) + 0.14 * coastT * (1 - seaT) - 4.05 * seaT;
     // Mountain foothills along North/NE edge (rises smoothly into the coastal mountain ridge).
     const ridgeNoise =
       0.5 +

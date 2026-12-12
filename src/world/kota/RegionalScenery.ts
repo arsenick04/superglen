@@ -430,11 +430,11 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     ctx.physics.addFixedCuboid({ x: 1.4, y: 0.25, z: pierLen * 0.5 }, { x: pierX, y: deckY - 0.17, z: pierMidZ });
     pushGeo(lit, box1, 0xa86f42, pierX, deckY - 0.18, pierZ0 - 0.55, 2.7, 0.22, 1.1);
     ctx.physics.addFixedCuboid({ x: 1.35, y: 0.2, z: 0.55 }, { x: pierX, y: deckY - 0.25, z: pierZ0 - 0.55 });
-    // Timber support pilings + mooring bollards at the ocean end
+    // Timber support pilings planted deeply into the seabed + mooring bollards at the ocean end
     for (let pz = pierZ0 + 0.8; pz <= pierZ1 - 0.4; pz += 3.2) {
       const end = pz > pierZ1 - 2.0;
       for (const sd of [-1.22, 1.22]) {
-        pushGeo(lit, cyl1, 0x6b4528, pierX + sd, deckY - 0.45, pz, 0.22, 2.2, 0.22);
+        pushGeo(lit, cyl1, 0x6b4528, pierX + sd, deckY - 1.55, pz, 0.22, 3.6, 0.22);
         if (end) pushGeo(lit, cyl1, 0x7a5032, pierX + sd, deckY + 0.48, pz, 0.24, 0.85, 0.24);
       }
     }
