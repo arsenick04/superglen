@@ -6,6 +6,7 @@ const base = process.env.C2_URL || 'http://127.0.0.1:5173/';
 const out = process.env.C2_OUT || '/tmp/c2-shots';
 const phase = process.env.C2_PHASE || 'before';
 const viewFilter = process.env.C2_VIEWS ? new RegExp(process.env.C2_VIEWS) : null;
+const study = process.env.C2_STUDY; // day | sunset | night, fixed quality for before/after comparisons
 
 const views = [
   ['plaza', 0, 22, [34, 21, 43, 0, 5, 0]],
@@ -39,6 +40,15 @@ for (const [name, x, z, w, d, wall, face] of [
   }
 }
 
+if (study) {
+  views.splice(0, views.length,
+    ['rumah', -54, -11.4, [-49, 2.1, -9, -59, 1.8, -13]],
+    ['sekolah', -24, -94, [-20, 2.5, -89, -27, 2, -98]],
+    ['alun', 10, 16, [14, 3, 20, 5, 2, 9]],
+    ['barat', 13, 0, [18, 1.6, 0, 0, 3.3, 2]],
+  );
+}
+
 async function capture(browser, touch) {
   const tag = touch ? 'touch' : 'desktop';
   const context = await browser.newContext(touch
@@ -49,12 +59,15 @@ async function capture(browser, touch) {
   const states = [];
   page.on('console', (m) => { if (m.type() === 'error' && !m.text().includes('favicon.ico')) errors.push(m.text()); });
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto(`${base}?level=kota&free=1&fps=0&reset=1&adaptive=0`, { waitUntil: 'domcontentloaded' });
-  await page.waitForFunction(() => window.__superglen?.level === 'kota', null, { timeout: 45000 });
+  const params = study ? `&quality=${touch ? 'low' : 'high'}&tod=${study}` : '';
+  if (study) await page.addInitScript(() => { window.__SG_TEST = true; });
+  await page.goto(`${base}?level=kota&free=1&fps=0&reset=1&adaptive=0${params}`, { waitUntil: 'domcontentloaded' });
+  await page.waitForFunction(() => window.__superglen?.level === 'kota', null, { timeout: 90000 });
   await page.waitForTimeout(1500);
   if (touch) await page.touchscreen.tap(422, 195); else await page.mouse.click(640, 360);
   await page.waitForTimeout(700);
   await page.evaluate(() => window.__superglen.pause(true));
+  if (study) await page.addStyleTag({ content: 'body > :not(#game), #game > :not(canvas) { visibility:hidden!important }' });
   for (const [name, x, z, pose] of views) {
     if (viewFilter && !viewFilter.test(name)) continue;
     await page.evaluate(([px, pz, camera, groundY]) => {
@@ -77,20 +90,25 @@ async function capture(browser, touch) {
       lastLoaded = state.loaded;
     }
     if (Math.hypot(state.player.x - x, state.player.z - z) > 1.5 || (name.startsWith('barongsai') && state.feetY < 5.8)) throw new Error(`Invalid capture placement ${name}: ${JSON.stringify(state)}`);
-    states.push({ name, ...state });
     await page.evaluate(() => window.__superglen.advance(3, true));
+    const metrics = await page.evaluate(() => {
+      const g = window.__superglen;
+      return { ...g.debugCounts(), quality: g.quality.tier, ratio: g.adaptive().ratio };
+    });
+    states.push({ name, ...state, ...metrics });
+    console.log(tag, name, metrics.calls, metrics.triangles, metrics.quality);
     await page.waitForTimeout(100);
     await page.screenshot({ path: path.join(out, phase, `${name}-${tag}.png`) });
   }
   fs.writeFileSync(path.join(out, phase, `${tag}-state.json`), JSON.stringify(states, null, 2));
-  if (errors.length) console.error(`${tag}:`, errors);
+  if (errors.length) { console.error(`${tag}:`, errors); process.exitCode = 1; }
   await context.close();
 }
 
 (async () => {
   fs.mkdirSync(path.join(out, phase), { recursive: true });
-  const browser = await chromium.launch({ executablePath: '/usr/bin/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
-  await capture(browser, false);
-  await capture(browser, true);
+  const browser = await chromium.launch({ executablePath: process.env.PLAYWRIGHT_CHROMIUM_EXECUTABLE_PATH || '/usr/bin/chromium', args: ['--use-angle=swiftshader', '--enable-unsafe-swiftshader', '--ignore-gpu-blocklist'] });
+  if (process.env.C2_DEVICE !== 'touch') await capture(browser, false);
+  if (process.env.C2_DEVICE !== 'desktop') await capture(browser, true);
   await browser.close();
 })().catch((e) => { console.error(e); process.exit(1); });
