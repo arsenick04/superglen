@@ -2,6 +2,10 @@
 
 ## Laporan Codex
 
+### Petunjuk arah dan tombol selam — 12 Desember 2026
+
+Panah untuk tujuan di belakang bergeser ke samping Glen, dengan arah panah tetap mengikuti tujuan. Di laut, tombol selam mengambil tempat interaksi hingga Glen keluar dari laut.
+
 ### Cahaya Kota Botanica — 12 Desember 2026
 
 [Perbandingan kamera tetap, sentuh Low](docs/c2/botanica-light.jpg) · [Siang](https://arsenick04.github.io/superglen/?level=kota&free=1&tod=day) · [Senja](https://arsenick04.github.io/superglen/?level=kota&free=1&tod=sunset)

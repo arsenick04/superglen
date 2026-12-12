@@ -1,6 +1,8 @@
 /* Free swimming and diving at Pantai Botanica (BeachDive.ts). */
 .sg-dive { position: absolute; inset: 0; pointer-events: none; z-index: 3; display: none; }
 .sg-dive.on { display: block; }
+/* Reserve the interaction slot while diving, also when touch controls rebuild. */
+.coastal-dive .tc-button[data-action="interact"] { visibility: hidden; pointer-events: none; }
 .sg-dive-uw {
   position: absolute; inset: 0; opacity: 0; transition: opacity 0.18s ease-out;
   background:

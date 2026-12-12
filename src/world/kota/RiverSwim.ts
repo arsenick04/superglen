@@ -264,6 +264,7 @@ export class RiverSwim {
       window.removeEventListener('blur', this.onBlur);
       this.setUnderwaterLook(false);
       this.restoreJumpBtn();
+      this.setDiveVisible(false);
       this.root.remove();
       rGeo.dispose();
       rTex.dispose();
@@ -317,13 +318,27 @@ export class RiverSwim {
     this.jumpOrig = null;
   }
 
+  private setDiveVisible(show: boolean): void {
+    const display = show ? 'flex' : 'none';
+    if (this.btn.style.display === display) return;
+    this.btn.style.display = display;
+    document.documentElement.classList.toggle('coastal-dive', show);
+  }
+
   private positionDiveButton(): void {
     if (!Quality.isTouch) return;
     const show = this.swimming && this.inSea;
-    this.btn.style.display = show ? 'flex' : 'none';
+    this.setDiveVisible(show);
     if (!show) return;
-    const jump = document.querySelector('.tc-button[data-action="jump"]') as HTMLElement | null;
     const b = this.btn.style;
+    const slot = document.querySelector('.tc-button[data-action="interact"]')?.getBoundingClientRect();
+    if (slot && slot.width > 0) {
+      b.width = b.height = `${slot.width}px`;
+      b.right = `${window.innerWidth - slot.right}px`;
+      b.bottom = `${window.innerHeight - slot.bottom}px`;
+      return;
+    }
+    const jump = document.querySelector('.tc-button[data-action="jump"]') as HTMLElement | null;
     if (jump) {
       const r = jump.getBoundingClientRect();
       if (r.width > 0) {
@@ -437,7 +452,7 @@ export class RiverSwim {
     this.inSea = false;
     this.diveHeld = false;
     this.btn.classList.remove('held');
-    this.btn.style.display = 'none';
+    this.setDiveVisible(false);
     this.setUnderwaterLook(false);
     this.wade.t = 0;
     this.wade.x0 = this.sx;
@@ -463,7 +478,7 @@ export class RiverSwim {
     this.reenterT = 0.65;
     this.swimShadow.visible = false;
     this.btn.classList.remove('held');
-    this.btn.style.display = 'none';
+    this.setDiveVisible(false);
     this.setUnderwaterLook(false);
     this.root.classList.remove('on');
     this.hintEl.classList.remove('show');
@@ -483,7 +498,7 @@ export class RiverSwim {
     this.reenterT = 0.6;
     this.swimShadow.visible = false;
     this.btn.classList.remove('held');
-    this.btn.style.display = 'none';
+    this.setDiveVisible(false);
     this.setUnderwaterLook(false);
     this.root.classList.remove('on');
     this.hintEl.classList.remove('show');
