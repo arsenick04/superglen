@@ -148,8 +148,11 @@ interface Agent {
   bl: number;
   /** Drawn yaw (follows `yaw` smoothly; 99 = not placed yet). */
   ryaw: number;
-  /** Battle reaction: 0 normal, 1 running away, 2 watching from a distance, 3 walking back. `ox`/`oz` is the offset from the usual place. */
   greetUntil: number;
+  /** Local lane turn angle (radians) and visual suspension pitch (radians). */
+  turn: number;
+  pitch: number;
+  /** Battle reaction: 0 normal, 1 running away, 2 watching from a distance, 3 walking back. `ox`/`oz` is the offset from the usual place. */
   flee: number;
   ox: number;
   oz: number;
@@ -681,7 +684,7 @@ export class CityLife {
   }
 
   private blank(kind: number): Agent {
-    return { kind, greetUntil: 0, roll: 0, model: 0, half: 1.75, lane: null, s: 0, v: 0, cruise: 0, leader: -1, x: 0, z: 0, yaw: 0, y: 0, phase: 0, color: 0xffffff, sx: 1, sy: 1, sz: 1, jit: 0, mode: 0, cx: 0, cz: 0, r: 0, w: 0, a0: 0, ball: -1, variant: 0, vs: 1, look: 0, want: 0, spd: 0, clip: 0, ct: 0, pclip: 0, pct: 0, bl: 0, ryaw: 99, flee: 0, ox: 0, oz: 0, ux: 0, uz: 0, off: 0 };
+    return { kind, turn: 0, pitch: 0, greetUntil: 0, roll: 0, model: 0, half: 1.75, lane: null, s: 0, v: 0, cruise: 0, leader: -1, x: 0, z: 0, yaw: 0, y: 0, phase: 0, color: 0xffffff, sx: 1, sy: 1, sz: 1, jit: 0, mode: 0, cx: 0, cz: 0, r: 0, w: 0, a0: 0, ball: -1, variant: 0, vs: 1, look: 0, want: 0, spd: 0, clip: 0, ct: 0, pclip: 0, pct: 0, bl: 0, ryaw: 99, flee: 0, ox: 0, oz: 0, ux: 0, uz: 0, off: 0 };
   }
 
   /** World position and yaw of a lane agent. */
@@ -761,6 +764,8 @@ export class CityLife {
       const oldY = a.y;
       const oldZ = a.z;
       const oldS = a.s;
+      const oldYaw = a.yaw;
+      const oldTurn = a.turn;
       sim++;
       if (a.kind < 3) this.vehicle(a, d, p.x, p.z, onGround);
       else if (a.kind === 3) {
@@ -771,7 +776,14 @@ export class CityLife {
         this.react(a, d, p.x, p.z);
         this.animate(a, d);
       }
-      this.syncCollider(a, p, wasPlaced, oldX, oldY, oldZ, oldS);
+      this.syncCollider(a, p, wasPlaced, oldX, oldY, oldZ, oldS, oldYaw, oldTurn);
+      // Commit the lane change only after Glen's collider accepted the last step.
+      if (a.turn === Math.PI && ln?.twin) {
+        ln.vehicles.splice(ln.vehicles.indexOf(a), 1);
+        ln.twin.vehicles.push(a);
+        a.lane = ln.twin;
+        a.turn = 0;
+      }
       a.placed = true;
       if (a.v < 0.15 && a.kind < 4) stopped++;
       if (a.kind === 4 && a.mode === 1 && a.a0 === 0 && a.ball >= 0) this.ballStep(a);
@@ -783,7 +795,7 @@ export class CityLife {
   private readonly colliderPosition = { x: 0, y: 0, z: 0 };
   private readonly colliderRotation = { x: 0, y: 0, z: 0, w: 1 };
 
-  private syncCollider(a: Agent, p: THREE.Vector3, placed: boolean, oldX: number, oldY: number, oldZ: number, oldS: number): void {
+  private syncCollider(a: Agent, p: THREE.Vector3, placed: boolean, oldX: number, oldY: number, oldZ: number, oldS: number, oldYaw: number, oldTurn: number): void {
     a.carrying = false;
     const limit = a.body ? 18 : 14;
     if ((a.x - p.x) ** 2 + (a.z - p.z) ** 2 > limit ** 2) {
@@ -809,6 +821,8 @@ export class CityLife {
       a.y = oldY;
       a.z = oldZ;
       a.s = oldS;
+      a.turn = oldTurn;
+      a.yaw = oldYaw;
       a.v = 0;
     }
 
@@ -949,7 +963,7 @@ export class CityLife {
       const probe = a.kind === 0 ? 1.35 : 0.75;
       const yF = roadGroundY(a.x + sy_ * probe, a.z + cy * probe);
       const yB = roadGroundY(a.x - sy_ * probe, a.z - cy * probe);
-      const rx = -Math.atan2(yF - yB, probe * 2);
+      const rx = -Math.atan2(yF - yB, probe * 2) + a.pitch;
       const cx = Math.cos(rx);
       const sx_ = Math.sin(rx);
       const bScale = a.kind === 2 ? 0.96 : 1;
@@ -1030,10 +1044,31 @@ export class CityLife {
 
   /** Vehicle: cruise strictly in its legal lane direction (`l.dir`), brake for any vehicle ahead in the same lane and for Glen. Never wrong-way, never stacks! */
   private vehicle(a: Agent, dt: number, px: number, pz: number, onGround: boolean): void {
-    let l = a.lane as Lane;
+    const l = a.lane as Lane;
+    const radius = SIDE.local.off;
+    const edge = l.dir > 0 ? l.a1 : l.a0;
+    const remaining = (edge - a.s) * l.dir - radius;
     let target = a.cruise;
-    // Glen in front of me?
-    if (onGround) {
+    let blocked = false;
+    // Check the entry in the opposite lane before rolling into the bend.
+    if (!l.main && l.twin && remaining < 6) {
+      target = Math.min(target, 2.4 + Math.max(0, remaining) * 1.2);
+      if (!a.turn) {
+        for (const other of l.twin.vehicles) {
+          if (Math.abs(other.s - edge) < radius + 7.5) {
+            blocked = true;
+            target = Math.min(target, Math.max(0, remaining) * 1.6);
+            break;
+          }
+        }
+      }
+    }
+    // During a bend, check the tangent rather than the original lane.
+    if (onGround && a.turn) {
+      const dx = px - a.x;
+      const dz = pz - a.z;
+      if (dx * dx + dz * dz < 6.25 && dx * Math.sin(a.yaw) + dz * Math.cos(a.yaw) > 0) target = 0;
+    } else if (onGround) {
       const along = l.ax === 'x' ? px : pz;
       const across = l.ax === 'x' ? pz : px;
       const ahead = (along - a.s) * l.dir;
@@ -1070,8 +1105,14 @@ export class CityLife {
         else target = Math.min(target, o.v + (gap - follow) * 0.8);
       }
     }
+    const prevSpeed = a.v;
     const acc = target > a.v ? 3.5 : 9;
     a.v += Math.max(-acc * dt, Math.min(acc * dt, target - a.v));
+    if (blocked && a.v * dt >= remaining) a.v = 0;
+    if (a.kind === 0 && dt > 0) {
+      const dip = a.carrying ? 0 : (prevSpeed - a.v) * 0.0016 / dt;
+      a.pitch += (dip - a.pitch) * Math.min(1, dt * 9);
+    }
     a.s += l.dir * a.v * dt;
     a.roll += a.v * dt;
     if (l.main) {
@@ -1090,32 +1131,22 @@ export class CityLife {
           a.v = 0;
         }
       }
-    } else if ((l.dir > 0 && a.s >= l.a1) || (l.dir < 0 && a.s <= l.a0)) {
-      const edgeS = l.dir > 0 ? l.a1 : l.a0;
-      a.s = edgeS;
-      const twin = l.twin;
-      if (twin) {
-        // Only U-turn onto the legal opposite-direction lane once that entry is clear (no stacking!).
-        let clear = true;
-        for (let i = 0; i < twin.vehicles.length; i++) {
-          if (Math.abs(twin.vehicles[i].s - edgeS) < 7.5) {
-            clear = false;
-            break;
-          }
-        }
-        if (clear) {
-          const idx = l.vehicles.indexOf(a);
-          if (idx >= 0) l.vehicles.splice(idx, 1);
-          twin.vehicles.push(a);
-          a.lane = twin;
-          l = twin;
-          a.s = edgeS + twin.dir * 0.4;
-        } else {
-          a.v = 0;
-        }
-      }
+    }
+    // Hold the lane coordinate at the tangent for following traffic. Move
+    // the actual body, wheels and rider together along the semicircle.
+    if (!blocked && !l.main && l.twin && (a.turn || a.v * dt > remaining)) {
+      const distance = Math.max(0, a.v * dt - Math.max(0, remaining));
+      a.turn = Math.min(Math.PI, a.turn + distance / radius);
+      a.s = edge - l.dir * radius;
     }
     this.lanePlace(a);
+    if (a.turn && l.twin) {
+      const along = a.s + l.dir * radius * Math.sin(a.turn);
+      const across = l.c + (l.twin.c - l.c) * (1 - Math.cos(a.turn)) * 0.5;
+      a.x = l.ax === 'x' ? along : across;
+      a.z = l.ax === 'x' ? across : along;
+      a.yaw -= a.turn;
+    }
     // Match tightened DrapedLayer road surface (+0.005 m) so bicycle, scooter & car tires sit flush ON TOP of the road!
     a.y = roadGroundY(a.x, a.z) + (a.kind === 2 ? 0.012 : 0.008);
   }
@@ -1124,7 +1155,9 @@ export class CityLife {
   private walker(a: Agent, dt: number, px: number, pz: number, onGround: boolean): void {
     const l = a.lane as Lane;
     const dirW = l.dir * a.mode;
-    let target = a.cruise;
+    // Shorten the last step, then ease back up to speed as the body turns.
+    const toEnd = dirW > 0 ? l.a1 - a.s : a.s - l.a0;
+    let target = Math.min(a.cruise, 0.24 + Math.max(0, toEnd) * 1.25);
     if (onGround) {
       const along = l.ax === 'x' ? px : pz;
       const across = l.ax === 'x' ? pz : px;
@@ -1270,10 +1303,17 @@ export class CityLife {
       const p = this.ctx.player.position;
       const dx = p.x - a.cx;
       const dz = p.z - a.cz;
-      const near = dx * dx + dz * dz < 36;
-      a.want = near ? Clip.wave : Clip.idle;
+      const dist2 = dx * dx + dz * dz;
+      const near = dist2 < 36 && Math.abs(p.y - a.y) < 3 && !this.battle;
+      if (dist2 > 64) a.greetUntil = 0;
+      if (near && !a.greetUntil) {
+        // Stagger neighbours' greetings, allowing each to turn first.
+        a.greetUntil = this.t + 0.22 + a.a0 * 0.08 + 1 / this.crowd.natural(a.variant, Clip.wave);
+      }
+      const left = a.greetUntil - this.t;
+      a.want = near && left > 0 && left * this.crowd.natural(a.variant, Clip.wave) <= 1 ? Clip.wave : Clip.idle;
       a.spd = 0;
-      const want = near ? Math.atan2(dx, dz) : a.r;
+      const want = near && left > -1 ? Math.atan2(dx, dz) : a.r + 0.22 * Math.sin(t * 0.83 + a.a0);
       let diff = (want - a.yaw) % (Math.PI * 2);
       if (diff > Math.PI) diff -= Math.PI * 2;
       else if (diff < -Math.PI) diff += Math.PI * 2;

@@ -38,16 +38,19 @@ export function addWindSway(
               vec2 wAnchor = modelMatrix[3].xz;
             #endif
             // Broad gusts travel across the street. Only the tips ripple locally.
-            float wPhase = uWindTime * ${speed} - dot(wAnchor, vec2(0.19, 0.15));
-            float wGust = 0.72 + 0.28 * sin(uWindTime * 0.55 + (wAnchor.x - wAnchor.y) * 0.06);
+            // The same wave crosses grass and trees. Tall crowns lag behind the lower branches.
+            float wPhase = uWindTime * 1.45 - dot(wAnchor, vec2(0.21, 0.16)) - 0.55 * wH;
+            float wGust = 0.72 + 0.42 * sin(wPhase * 0.4);
             float wAmt = ${amp} * wH * wGust;
-            float ripple = sin(wPhase * 2.4 + dot(position, vec3(1.7, 1.1, 1.3)));
-            vec2 bend = vec2(0.8, 0.6) * (0.35 + sin(wPhase) * 0.85) + vec2(0.18, -0.24) * ripple;
+            float ripple = sin(uWindTime * ${speed} * 2.4 + dot(position, vec3(1.7, 1.1, 1.3)));
+            vec2 bend = vec2(0.8, 0.6) * (0.35 + sin(wPhase) * 0.85) + vec2(0.18, -0.24) * ripple * wH;
             #ifdef USE_INSTANCING
               // Undo each plant's random yaw so adjacent crowns lean together.
               bend = vec2(dot(bend, normalize(instanceMatrix[0].xz)), dot(bend, normalize(instanceMatrix[2].xz)));
             #endif
             transformed.xz += bend * wAmt;
+            // Slight downward flex at the tips, with no displacement at the roots.
+            transformed.y -= wAmt * 0.15 * dot(bend, bend);
           }
         }`,
       );

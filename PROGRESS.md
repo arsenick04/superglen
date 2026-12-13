@@ -2,6 +2,14 @@
 
 ## Laporan Codex
 
+### Tahap 11 — Gerak Kota Botanica — 13 Desember 2026
+
+[Simulasi tiga pose motor berputar dan warga menyapa](docs/c2/botanica-motion.jpg)
+
+Di jalan lokal, motor dan sepeda mengurangi kecepatan lalu mengikuti busur setengah lingkaran. Kendaraan menunggu saat jalur tujuan masih terisi. Pengendara dan badan kendaraan mengikuti arah yang sama. Mobil di jalan utama sedikit menunduk saat mengerem. Pejalan kaki memperpendek langkah sebelum berbalik. Warga di depan toko dan alun-alun melambai sekali lalu kembali melihat sekeliling. Rumput dan tajuk menerima gelombang angin yang sama lewat shader yang sudah ada.
+
+Build, keterjangkauan dan kuis lulus. Simulasi terisolasi di Chromium 844×390 memakai jalur uji untuk empat arah dengan jalur tujuan kosong dan terisi. Warga menyapa sekali dalam 5,25 detik. Belum ada pengukuran FPS pada ponsel fisik atau pengujian satu permainan penuh.
+
 ### Tahap 10 — Pertarungan lebih mudah dibaca — 13 Desember 2026
 
 [Curut saat tembakan dan sesudah benturan, versi lama di atas dan baru di bawah](docs/c2/battle-rhythm.jpg)
