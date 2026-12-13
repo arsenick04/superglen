@@ -266,6 +266,9 @@ export class Story {
     const p = pl.visualPosition;
     this.step = 'bonked';
     hangar.bonk(p.x, p.z);
+    ctx.sfx.thump();
+    ctx.sfx.ballHit();
+    pl.flight.dropFromBonk();
     pl.squashBounce(-0.4);
     ctx.fx.stars.show(p, 0.95, 2.4, 0.5);
     ctx.fx.flashes.spawn(p.x, p.y + 0.9, p.z, 1.8, 0.6, 0xffd23f);

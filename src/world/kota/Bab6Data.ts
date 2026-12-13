@@ -18,8 +18,8 @@ export const RAKUS_GUDANG = (() => {
 
 export const BAB6_LINES = {
   // After Chapter 5: the reports.
-  ninoLaporan: { id: 'bab6_nino_laporan', speaker: 'nino', text: '{nama}, ada laporan! Semua makanan di Gudang Pasar hilang!' },
-  ninoCari: { id: 'bab6_nino_cari', speaker: 'nino', text: 'Mungkin tikus besar itu pelakunya. Ayo kita cari di Gudang Pasar!' },
+  ninoLaporan: { id: 'bab6_nino_laporan', speaker: 'nino', text: '{nama}, ada laporan! Semua makanan di Gudang Kota hilang!' },
+  ninoCari: { id: 'bab6_nino_cari', speaker: 'nino', text: 'Mungkin tikus besar itu pelakunya. Ayo kita cari di Gudang Kota!' },
   glenSiap: { id: 'bab6_glen_siap', speaker: 'glen', text: 'Siap, Nino! Ayo ke gudang!' },
   // Meeting him.
   rakusMakan: { id: 'bab6_rakus_makan', speaker: 'rakus', text: 'Hihihi! Makin banyak kumakan, makin besar aku!' },

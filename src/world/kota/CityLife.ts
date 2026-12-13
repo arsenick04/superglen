@@ -239,6 +239,8 @@ function carGeo(): THREE.BufferGeometry {
 
 export class CityLife {
   private readonly agents: Agent[] = [];
+  private readonly vehicleAgents: Agent[] = [];
+  private readonly walkerAgents: Agent[] = [];
   private readonly lanes: Lane[] = [];
   private readonly balls: Ball[] = [];
   private readonly cars: THREE.InstancedMesh;
@@ -399,6 +401,7 @@ export class CityLife {
       const sorted = list.slice().sort((p, q) => (this.agents[p].s - this.agents[q].s) * lane.dir);
       for (let i = 0; i < sorted.length; i++) this.agents[sorted[i]].leader = sorted.length > 1 ? sorted[(i + 1) % sorted.length] : -1;
     }
+    for (let i = 0; i < this.agents.length; i++) this.vehicleAgents.push(this.agents[i]);
 
     // Walkers: on the sidewalks, both sides of every road line.
     const sideLanes: Lane[] = [];
@@ -421,6 +424,7 @@ export class CityLife {
       a.mode = rnd() < 0.5 ? 1 : -1;
       a.phase = rnd() * 6;
       this.agents.push(a);
+      this.walkerAgents.push(a);
     }
 
     // Children at the parks, the school fields and the plaza.
@@ -1105,6 +1109,49 @@ export class CityLife {
         else target = Math.min(target, o.v + (gap - follow) * 0.8);
       }
     }
+    // Yield to walkers crossing the road ahead and perpendicular vehicles already in an intersection.
+    if (target > 0 && !a.turn) {
+      const stopGap = LifeConfig.carStopGap + Math.max(0, a.half - 1.75);
+      const walkList = this.walkerAgents;
+      for (let i = 0; i < walkList.length; i++) {
+        const w = walkList[i];
+        if (!w.placed) continue;
+        const along = l.ax === 'x' ? w.x : w.z;
+        const across = l.ax === 'x' ? w.z : w.x;
+        const ahead = (along - a.s) * l.dir;
+        if (ahead < -0.35 || ahead > stopGap + 3.4) continue;
+        if (Math.abs(across - l.c) < LifeConfig.laneHalf + 0.55) {
+          if (ahead < stopGap + 0.55) {
+            target = 0;
+            break;
+          }
+          const k = Math.max(0, (ahead - stopGap) / 2.85);
+          target = Math.min(target, a.cruise * k * k);
+        }
+      }
+      if (target > 0) {
+        const vehList = this.vehicleAgents;
+        for (let i = 0; i < vehList.length; i++) {
+          const o = vehList[i];
+          if (o === a || !o.placed || !o.lane || o.lane.ax === l.ax) continue;
+          const along = l.ax === 'x' ? o.x : o.z;
+          const across = l.ax === 'x' ? o.z : o.x;
+          const ahead = (along - a.s) * l.dir;
+          if (ahead < 0.1 || ahead > stopGap + 4.4) continue;
+          if (Math.abs(across - l.c) < o.half + 1.55) {
+            // Yield if the perpendicular vehicle is moving across or already closer; deterministic tie-break prevents deadlock.
+            if (o.v > 0.35 || ahead > 1.8 || l.ax === 'z') {
+              if (ahead < stopGap + 1.4) {
+                target = 0;
+                break;
+              }
+              const k = Math.max(0, (ahead - stopGap - 1.2) / 3.2);
+              target = Math.min(target, a.cruise * k * k);
+            }
+          }
+        }
+      }
+    }
     const prevSpeed = a.v;
     const acc = target > a.v ? 3.5 : 9;
     a.v += Math.max(-acc * dt, Math.min(acc * dt, target - a.v));
@@ -1151,18 +1198,61 @@ export class CityLife {
     a.y = roadGroundY(a.x, a.z) + (a.kind === 2 ? 0.012 : 0.008);
   }
 
-  /** Walker: strolls along the sidewalk and turns round at the ends; waits when Glen is right in front. */
+  /** Walker: strolls along the sidewalk and turns round at the ends; waits for Glen and approaching vehicles, sidesteps oncoming walkers. */
   private walker(a: Agent, dt: number, px: number, pz: number, onGround: boolean): void {
     const l = a.lane as Lane;
     const dirW = l.dir * a.mode;
     // Shorten the last step, then ease back up to speed as the body turns.
     const toEnd = dirW > 0 ? l.a1 - a.s : a.s - l.a0;
     let target = Math.min(a.cruise, 0.24 + Math.max(0, toEnd) * 1.25);
+    let yieldToGlen = false;
     if (onGround) {
       const along = l.ax === 'x' ? px : pz;
       const across = l.ax === 'x' ? pz : px;
       const ahead = (along - a.s) * dirW;
-      if (ahead > -0.3 && ahead < LifeConfig.walkerGap + 1.2 && Math.abs(across - l.c - a.jit) < 0.9) target = ahead < LifeConfig.walkerGap ? 0 : a.cruise * 0.4;
+      if (ahead > -0.3 && ahead < LifeConfig.walkerGap + 1.2 && Math.abs(across - l.c - a.jit) < 0.9) {
+        if (ahead < LifeConfig.walkerGap) {
+          target = 0;
+          yieldToGlen = true;
+        } else target = Math.min(target, a.cruise * 0.4);
+      }
+    }
+    // Pause at crossings when a vehicle is occupying or approaching the road directly ahead.
+    if (target > 0) {
+      const vehList = this.vehicleAgents;
+      const wc = l.c + a.jit;
+      for (let i = 0; i < vehList.length; i++) {
+        const v = vehList[i];
+        if (!v.placed) continue;
+        const along = l.ax === 'x' ? v.x : v.z;
+        const across = l.ax === 'x' ? v.z : v.x;
+        const ahead = (along - a.s) * dirW;
+        if (ahead < -0.5 || ahead > 3.6) continue;
+        const side = Math.abs(across - wc);
+        if (side < v.half + 0.9 || (v.v > 0.35 && side < v.half + 2.6)) {
+          target = 0;
+          break;
+        }
+      }
+    }
+    // Sidestep oncoming walkers or pace behind slower walkers on the same sidewalk.
+    if (target > 0) {
+      const walkList = this.walkerAgents;
+      for (let i = 0; i < walkList.length; i++) {
+        const o = walkList[i];
+        if (o === a || o.lane !== l || !o.placed) continue;
+        const ahead = (o.s - a.s) * dirW;
+        if (ahead < -0.15 || ahead > 1.8) continue;
+        const lat = o.jit - a.jit;
+        if (Math.abs(lat) < 0.72) {
+          if (o.mode !== a.mode) {
+            const wantJit = dirW > 0 ? 0.55 : -0.55;
+            a.jit += (wantJit - a.jit) * Math.min(1, dt * 4.5);
+          } else if (ahead > 0 && ahead < 1.25) {
+            target = Math.min(target, o.v * 0.85);
+          }
+        }
+      }
     }
     a.v += (target - a.v) * Math.min(1, dt * 5);
     a.s += dirW * a.v * dt;
@@ -1180,7 +1270,7 @@ export class CityLife {
     // Greet once when yielding to Glen. Rearm only after he walks away.
     const dist2 = (px - a.x) ** 2 + (pz - a.z) ** 2;
     if (dist2 > 16) a.greetUntil = 0;
-    if (!this.battle && target === 0 && a.v < 0.12) {
+    if (!this.battle && yieldToGlen && target === 0 && a.v < 0.12) {
       if (!a.greetUntil) a.greetUntil = this.t + 1 / this.crowd.natural(a.variant, Clip.wave);
       a.yaw = Math.atan2(px - a.x, pz - a.z);
       if (this.t < a.greetUntil) a.want = Clip.wave;

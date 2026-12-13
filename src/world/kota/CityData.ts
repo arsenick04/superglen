@@ -898,7 +898,7 @@ function fillBlock(g: Gen, district: DistrictId, bx: Rect, p: BlockPlan): void {
 }
 
 function bigName(k: BuildingKind): string {
-  return k === 'school' ? 'Little Avery School' : k === 'bank' ? 'Bank' : k === 'hospital' ? 'Rumah Sakit' : k === 'gudang' ? 'Gudang Pasar' : k === 'pasar' ? 'Pasar Botanica' : 'Gedung';
+  return k === 'school' ? 'Little Avery School' : k === 'bank' ? 'Bank' : k === 'hospital' ? 'Rumah Sakit' : k === 'gudang' ? 'Gudang Kota' : k === 'pasar' ? 'Mall Botanica' : 'Gedung';
 }
 
 /** Centre cell: the alun-alun with the clock tower, ponds, gardens and two rows of shops. */
@@ -1182,6 +1182,7 @@ export function generateCity(seed: number = CITY.seed): CityLayout {
   }
   g.softenNearGated();
   // Colliders: full island Rapier heightfield for the ground (matches CityTerrain.ts & IslandScenery.ts).
+  g.L.pois.push({ id: 'pasarKios', name: 'Pasar Botanica', x: 93, z: 0, radius: 22 });
   g.L.solids.push({ id: 'ground', shape: 'heightfield', c: [0, 0, 0], s: [TERRAIN_SIZE, 1, TERRAIN_SIZE], global: true, chunk: 0 });
   for (const b of g.L.buildings) g.solidsFor(b);
   g.propSolids();

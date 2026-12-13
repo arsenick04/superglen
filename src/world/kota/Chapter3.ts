@@ -7,6 +7,7 @@ import { CombatRng } from '../../config/combat';
 import { MarketRats } from './MarketRats';
 import type { Crowd } from './Crowd';
 import { Celebration } from '../Celebration';
+import { roadGroundY } from './CityTerrain';
 
 const BUN_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><ellipse cx="32" cy="38" rx="25" ry="20" fill="#fff" stroke="#d9c7a8" stroke-width="3"/><circle cx="32" cy="17" r="5" fill="#f3e6d2" stroke="#d9c7a8" stroke-width="2"/></svg>';
 const CAKE_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><rect x="6" y="30" width="52" height="24" rx="8" fill="#ffa6c9" stroke="#e0709b" stroke-width="3"/><path d="M6 36 Q14 28 22 36 Q30 44 38 36 Q46 28 58 36" fill="none" stroke="#fff" stroke-width="5" stroke-linecap="round"/><circle cx="32" cy="22" r="7" fill="#e53935"/></svg>';
@@ -16,7 +17,7 @@ const TOTAL_QUESTION: Question = {
   id: 'bab3_total',
   category: 'berhitung',
   level: 1,
-  prompt: 'Totalnya berapa?',
+  prompt: 'Terima kasih! Totalnya berapa?',
   audio_id: 'bab3_lina_total',
   display: { kind: 'sum', a: { item: 'bakpao', count: MISSING.bakpao }, b: { item: 'kue', count: MISSING.kue } },
   choices: [
@@ -251,7 +252,6 @@ export class Chapter3 {
       await dialog.sequence([L.linaHilang, L.linaTolong]);
       await seq.waitUntil(() => this.gotAll);
       ctx.objectives.clear();
-      await dialog.say(L.linaTotal, { lockControls: true });
       let done = false;
       while (!done) {
         this.quizRuns++;
@@ -323,11 +323,11 @@ export class Chapter3 {
     if (++this.beamTick % 15 !== 0) return;
     const p = this.ctx.player.position;
     const f = this.rats.nearestFood(p.x, p.z);
-    if (f) this.ctx.objectives.set(this.tmp.set(f.x, 0, f.z));
+    if (f) this.ctx.objectives.set(this.tmp.set(f.x, roadGroundY(f.x, f.z), f.z));
   }
 
   private pointToMarket(): void {
-    this.ctx.objectives.set(this.tmp.set(MARKET.hub.x, 0, MARKET.hub.z));
+    this.ctx.objectives.set(this.tmp.set(MARKET.hub.x, roadGroundY(MARKET.hub.x, MARKET.hub.z), MARKET.hub.z));
   }
 
   // ---- enter at the market boundary, before city combat or this step's player attacks ----

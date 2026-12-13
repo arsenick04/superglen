@@ -223,8 +223,12 @@ export class Player {
   /** Height of the feet above the ground below (m), 0 when grounded. Used by the camera. */
   airHeight = 0;
   private groundY = 0;
+  private readonly groundNormal = new THREE.Vector3(0, 1, 0);
+  private slopeLift = 0;
+  private readonly shadowUp = new THREE.Vector3(0, 1, 0);
+  private readonly shadowQuat = new THREE.Quaternion();
+  private readonly shadowFlatQuat = new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), -Math.PI / 2);
   private hasGround = false;
-  private probeSkip = 0;
   private safeSkip = 0;
 
   /** Counters and peak for the debug handle / tests. */
@@ -1162,24 +1166,21 @@ export class Player {
   /** Ray straight down from the capsule center: ground height under the player for shadow, camera, jump rules. */
   private probeGround(): void {
     // Grounded and settled: the ground height only matters for the blob shadow, so look every 4th step.
-    // Airborne (or just landed/left the ground): every step, the jump rules need the exact height.
-    if (this.grounded && this.hasGround && this.probeSkip < 3) {
-      this.probeSkip++;
-      this.airHeight = 0;
-      return;
-    }
-    this.probeSkip = 0;
+    // Sample every step so hills/slopes never lag behind on footing or shadow alignment.
     this.groundRay.origin.x = this.currPos.x;
     this.groundRay.origin.y = this.currPos.y;
     this.groundRay.origin.z = this.currPos.z;
     const range = this.flight.isFlying ? this.flight.probeRange : SHADOW_PROBE_RANGE;
-    const hit = this.world.castRay(this.groundRay, range, true, undefined, undefined, this.collider);
+    const hit = this.world.castRayAndGetNormal(this.groundRay, range, true, undefined, undefined, this.collider);
     if (hit) {
       this.hasGround = true;
       this.groundY = this.currPos.y - hit.timeOfImpact;
+      if (hit.normal.y > 0.1) this.groundNormal.set(hit.normal.x, hit.normal.y, hit.normal.z).normalize();
+      else this.groundNormal.set(0, 1, 0);
       this.airHeight = Math.max(0, hit.timeOfImpact - CENTER_TO_FEET);
     } else {
       this.hasGround = false;
+      this.groundNormal.set(0, 1, 0);
       this.airHeight = range;
     }
     if (this.grounded) this.airHeight = 0;
@@ -1386,11 +1387,14 @@ export class Player {
         pitch = -feedback.shotTilt * 6.75 * u * u * (1 - u);
       }
     }
+    const slopeTan = this.hasGround ? Math.hypot(this.groundNormal.x, this.groundNormal.z) / Math.max(0.25, this.groundNormal.y) : 0;
+    const wantSlopeLift = this.grounded && !this.ride && !this.externalDrive && slopeTan > 0.04 ? Math.min(0.11, slopeTan * 0.19) : 0;
+    this.slopeLift += (wantSlopeLift - this.slopeLift) * (dt > 0 ? 1 - Math.exp(-Math.min(dt, 0.05) * 18) : 1);
     const extPitch = (this.extFlying ? 0.56 : 0) + this.extSwim * (1.42 + 0.42 * this.extDive);
     this.spinGroup.rotation.set(this.spinAngle + F.tiltX + extPitch + this.runLean + pitch, this.extRoll * this.extSwim, F.tiltZ + this.extTiltZ + this.turnBank + roll);
-    this.spinGroup.position.y = CENTER_TO_FEET + F.bob + this.rideLift;
+    this.spinGroup.position.y = CENTER_TO_FEET + F.bob + this.rideLift + this.slopeLift;
 
-    // Soft feathered contact shadow on the ground below: fades smoothly with height, hidden while swimming.
+    // Soft feathered contact shadow on the ground below: fades smoothly with height, aligns to slopes, hidden while swimming.
     // The centre ray can miss a terrain triangle seam even while the capsule
     // is supported. Use the feet for that frame, without changing physics.
     const supported = this.grounded && !this.externalDrive;
@@ -1398,7 +1402,13 @@ export class Player {
       const k = Math.min(this.airHeight / 4, 1);
       this.shadow.visible = true;
       const floor = this.hasGround ? this.groundY : this.visualPosition.y - CENTER_TO_FEET - C.skinOffset;
-      this.shadow.position.set(this.visualPosition.x, floor + 0.024, this.visualPosition.z);
+      this.shadow.position.set(this.visualPosition.x, floor + 0.024 + Math.min(0.03, slopeTan * 0.03), this.visualPosition.z);
+      if (this.hasGround && slopeTan > 0.03) {
+        this.shadowQuat.setFromUnitVectors(this.shadowUp, this.groundNormal).multiply(this.shadowFlatQuat);
+        this.shadow.quaternion.copy(this.shadowQuat);
+      } else {
+        this.shadow.quaternion.copy(this.shadowFlatQuat);
+      }
       // While flying the soft shadow remains a gentle depth cue without reading as a harsh black disc.
       const fly = isFly ? 1 : 0;
       this.shadow.scale.setScalar(SHADOW_BASE_RADIUS * (1 - (0.32 - 0.1 * fly) * k));

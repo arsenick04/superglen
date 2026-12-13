@@ -232,7 +232,7 @@ const STAR_SVG = '<svg viewBox="0 0 64 64" aria-hidden="true"><path d="M32 4 L40
 /** Clear, kid-friendly location clues for each resident mini-mission. */
 const MISSION_CLUES: Readonly<Record<string, { icon: string; find: string; ret?: string }>> = {
   kucing: { icon: '🐱', find: 'Cari kucing di Taman Sekolah (utara)', ret: 'Bawa kucing pulang ke Bu Sari (Taman Perumahan)' },
-  apel: { icon: '🍎', find: 'Ambil apel di kios Pasar', ret: 'Bawa apel ke Pak Joko (Taman Pasar)' },
+  apel: { icon: '🍎', find: 'Cari apel Pak Joko yang hilang di kios Pasar', ret: 'Bawa apel ke Pak Joko (Taman Pasar)' },
   balon: { icon: '🎈', find: 'Ambil balon di atap rumah dekat Sekolah' },
   lonceng: { icon: '🔔', find: 'Panjat ke atas Menara Lonceng' },
   balap: { icon: '🚲', find: 'Naik sepeda ke Air Mancur Alun-Alun' },
@@ -503,14 +503,17 @@ export class CityPeople {
     if (m.kind === 'ride' && m.target) {
       tx = m.target.x;
       tz = m.target.z;
+      ty = groundY(tx, tz);
     } else if (m.kind === 'deliver') {
       const to = (this.people.find((p) => p.data.id === m.deliverTo) as Person).data;
       tx = to.x;
       tz = to.z;
+      ty = groundY(tx, tz);
     } else if (a.ready) {
       const g = this.giverOf(m);
       tx = g.x;
       tz = g.z;
+      ty = groundY(tx, tz);
     } else {
       let best = Infinity;
       const p = player.position;
@@ -521,7 +524,8 @@ export class CityPeople {
           best = d;
           tx = it.x;
           tz = it.z;
-          ty = it.y > 2 ? it.y - 1.1 : 0;
+          const gy = groundY(tx, tz);
+          ty = it.y - gy > 2 ? it.y - 1.1 : gy;
         }
       });
     }

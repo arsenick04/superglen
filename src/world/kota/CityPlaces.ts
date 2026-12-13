@@ -384,7 +384,7 @@ export function generatePlaces(L: CityLayout, k: PlacesKit): CityPlaces {
     const front = kiosks.map((b) => findFree(frontOf(b, 3.35).x, frontOf(b, 3.35).z, 1.1, 4));
     const items = spots(5, front).map((p) => ({ x: p.x, y: r2(groundY(p.x, p.z) + 0.58), z: p.z }));
     person('joko', 'Pak Joko', { x: home.x - 4, z: home.z + 4 }, 0xf0a020, 0x222222, 'apel');
-    missions.push({ id: 'apel', giver: 'joko', icon: 'apple', kind: 'collect', items, returns: true, offer: 'Aku mau 5 apel dari pasar.', remind: 'Ambil apel di pasar, ya.', done: 'Apel segar! Terima kasih!', reward: 8 });
+    missions.push({ id: 'apel', giver: 'joko', icon: 'apple', kind: 'collect', items, returns: true, offer: 'Aduh, 5 apelku hilang! Sepertinya terjatuh di kios pasar, bisa tolong bantu cari?', remind: 'Apelku yang hilang sepertinya di sekitar kios pasar, tolong bantu cari, ya.', done: 'Wah, apelku ketemu semua! Terima kasih banyak!', reward: 8 });
   }
   // 3. Balloons on three roofs in the school quarter; Kak Dimas waits at the west edge of the Pasar (about 80-125 m away).
   {
