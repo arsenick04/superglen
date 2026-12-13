@@ -10,6 +10,7 @@ import { Clip, type Crowd, type PoseState, crowdColor, drawPose, newPose, packLo
 import { enemyModels } from './EnemyModels';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { headContactTime, type FeetPoint } from '../../player/HeadStomp';
+import { charGroundY, roadGroundY } from './CityTerrain';
 
 /** Numbers of the little rats in one place (all gentle: slow, and they never come at the child). */
 export const RatConfig = {
@@ -108,31 +109,33 @@ export function pipGeo(): THREE.BufferGeometry {
   ]);
 }
 
-/** A soft steamed bun: white (the tint comes from the instance colour), a little knot on top. */
+/** A soft steamed bun on a warm little plate (white/pink tint comes from instanceColor), clearly visible on the street. */
 function foodGeo(): THREE.BufferGeometry {
   return merge([
-    { g: sph(0.2, 8, 6), c: 0xffffff, p: [0, 0.17, 0], s: [1, 0.85, 1] },
-    { g: sph(0.05, 5, 4), c: 0xf3e6d2, p: [0, 0.35, 0] },
+    { g: cyl(0.28, 0.23, 0.04, 10), c: 0xf4c468, p: [0, 0.03, 0] },
+    { g: sph(0.24, 10, 7), c: 0xffffff, p: [0, 0.22, 0], s: [1.05, 0.85, 1.05] },
+    { g: sph(0.065, 6, 5), c: 0xf3e6d2, p: [0, 0.43, 0] },
   ]);
 }
 
 /** Bu Lina (the vendor) and the storm drains, merged in world coordinates into ONE mesh. */
-function propsGeo(withVendor: boolean): THREE.BufferGeometry {
+function propsGeo(withVendor: boolean, onCityTerrain: boolean): THREE.BufferGeometry {
   const v = MARKET.vendor;
   const list: THREE.BufferGeometry[] = [];
   if (withVendor) {
     const pg = personGeo(0xe95b7a, 0x3a2a22);
     pg.rotateY(v.yaw);
-    pg.translate(v.x, 0, v.z);
+    pg.translate(v.x, onCityTerrain ? charGroundY(v.x, v.z) : 0, v.z);
     list.push(pg);
   }
   for (const d of MARKET.drains) {
+    const dy = onCityTerrain ? roadGroundY(d.x, d.z) : 0;
     list.push(
       merge([
-        { g: cyl(0.85, 0.85, 0.05, 10), c: 0x353a45, p: [d.x, 0.03, d.z] },
-        { g: box(1.5, 0.03, 0.1), c: 0x8d94a3, p: [d.x, 0.07, d.z - 0.3] },
-        { g: box(1.5, 0.03, 0.1), c: 0x8d94a3, p: [d.x, 0.07, d.z] },
-        { g: box(1.5, 0.03, 0.1), c: 0x8d94a3, p: [d.x, 0.07, d.z + 0.3] },
+        { g: cyl(0.85, 0.85, 0.05, 10), c: 0x353a45, p: [d.x, dy + 0.03, d.z] },
+        { g: box(1.5, 0.03, 0.1), c: 0x8d94a3, p: [d.x, dy + 0.07, d.z - 0.3] },
+        { g: box(1.5, 0.03, 0.1), c: 0x8d94a3, p: [d.x, dy + 0.07, d.z] },
+        { g: box(1.5, 0.03, 0.1), c: 0x8d94a3, p: [d.x, dy + 0.07, d.z + 0.3] },
       ]),
     );
   }
@@ -267,7 +270,7 @@ export class MarketRats {
     this.ratModel = !!modelRat;
     const ratMat = modelRat ? (enemyModels.material('curut_cemberut_lo') as THREE.Material) : lit;
     const fg = foodGeo();
-    const pg = propsGeo(!this.crowd?.ready);
+    const pg = propsGeo(!this.crowd?.ready, scenery);
     this.geos.push(rg, fg, pg);
     const easy = ctx.save.data.settings.easyFight;
     this.easy = easy;
@@ -332,7 +335,7 @@ export class MarketRats {
           this.fs[i] = F_GROUND;
           this.fx[i] = r.cx + 1.2;
           this.fz[i] = r.cz + 0.8;
-          this.fy[i] = GROUND;
+          this.fy[i] = this.groundAt(this.fx[i], this.fz[i]);
         }
       }
     }
@@ -342,7 +345,7 @@ export class MarketRats {
       if (this.disposed || !this.combatEnabled) return;
       for (let i = 0; i < this.n; i++) {
         if (this.st[i] >= ST_DIZZY) continue;
-        if (Math.hypot(this.rx[i] - e.x, this.rz[i] - e.z) < e.radius + 0.4 && Math.abs(e.y - GROUND) < 3) {
+        if (Math.hypot(this.rx[i] - e.x, this.rz[i] - e.z) < e.radius + 0.4 && Math.abs(e.y - this.groundAt(this.rx[i], this.rz[i])) < 3) {
           this.stomps++;
           this.hit(i); // a stomp counts as one hit
         }
@@ -369,6 +372,11 @@ export class MarketRats {
     this.writeMatrices();
   }
 
+  /** Ground surface Y at `(x, z)`: follows undulating city roads when in Kota, flat 0 in the arena. */
+  private groundAt(x: number, z: number): number {
+    return this.scenery ? roadGroundY(x, z) : GROUND;
+  }
+
   private headContact(from: FeetPoint, to: FeetPoint): number {
     this.headCandidate = -1;
     const { ctx } = this;
@@ -376,7 +384,7 @@ export class MarketRats {
     let first = Infinity;
     for (let i = 0; i < this.n; i++) {
       if (this.st[i] >= ST_DIZZY || this.hp[i] === 0) continue;
-      const t = headContactTime(from, to, this.rx[i], this.headY, this.rz[i], Combat.rat.headStomp.radius);
+      const t = headContactTime(from, to, this.rx[i], this.groundAt(this.rx[i], this.rz[i]) + this.headY, this.rz[i], Combat.rat.headStomp.radius);
       if (t < first) {
         first = t;
         this.headCandidate = i;
@@ -391,7 +399,7 @@ export class MarketRats {
     const s = this.st[i];
     if (s === ST_GONE || s === ST_QUEUED) return false;
     out.x = this.rx[i];
-    out.y = GROUND;
+    out.y = this.groundAt(this.rx[i], this.rz[i]);
     out.z = this.rz[i];
     out.r = 0.55 * Combat.rat.scale;
     out.a = 1;
@@ -865,7 +873,7 @@ export class MarketRats {
         default:
           break;
       }
-      this.aim[i].set(this.rx[i], 0.4 * C.scale, this.rz[i]);
+      this.aim[i].set(this.rx[i], this.groundAt(this.rx[i], this.rz[i]) + 0.4 * C.scale, this.rz[i]);
     }
     this.foods(dt);
   }
@@ -901,7 +909,7 @@ export class MarketRats {
         this.ft[i] += dt / 0.55;
         if (this.ft[i] >= 1) {
           this.fs[i] = F_GROUND;
-          this.fy[i] = GROUND;
+          this.fy[i] = this.groundAt(this.fx[i], this.fz[i]);
           this.ft[i] = 0;
           ctx.sfx.blip();
         }
@@ -925,14 +933,14 @@ export class MarketRats {
         if (dx * dx + dz * dz > RatConfig.takeRadius * RatConfig.takeRadius) continue;
         this.fs[i] = F_GONE;
         this.collected[kind]++;
-        ctx.fx.sparkles.burst(this.fx[i], 0.5, this.fz[i], 14, 2.8, kind === 'kue' ? 0xff8fb1 : 0xffffff, { gravity: 2, life: 0.7, up: 0.8 });
+        ctx.fx.sparkles.burst(this.fx[i], this.fy[i] + 0.5, this.fz[i], 14, 2.8, kind === 'kue' ? 0xff8fb1 : 0xffffff, { gravity: 2, life: 0.7, up: 0.8 });
         ctx.sfx.coin();
         this.hooks.onCollect(kind);
       } else if (s === F_RETURN) {
         this.ft[i] += dt / 0.9;
         if (this.ft[i] >= 1) {
           this.fs[i] = F_GONE;
-          ctx.fx.sparkles.burst(MARKET.vendor.x, 1.3, MARKET.vendor.z, 8, 2, 0xffd23f, { gravity: 1, life: 0.6, up: 0.6 });
+          ctx.fx.sparkles.burst(MARKET.vendor.x, this.groundAt(MARKET.vendor.x, MARKET.vendor.z) + 1.3, MARKET.vendor.z, 8, 2, 0xffd23f, { gravity: 1, life: 0.6, up: 0.6 });
         }
       }
     }
@@ -948,7 +956,7 @@ export class MarketRats {
     if (this.crowd?.ready && near && this.scenery) {
       const v = MARKET.vendor;
       stepPose(this.crowd, 5, this.vendorPose, Math.hypot(pv.x - v.x, pv.z - v.z) < 7 ? Clip.wave : Clip.idle, dt);
-      drawPose(this.crowd, 5, this.vendorLook, v.x, 0, v.z, v.yaw, 0.98, this.vendorPose);
+      drawPose(this.crowd, 5, this.vendorLook, v.x, charGroundY(v.x, v.z), v.z, v.yaw, 0.98, this.vendorPose);
     }
     if (this.shown) {
       this.ratMesh.visible = near;
@@ -966,6 +974,7 @@ export class MarketRats {
     let anyPips = false;
     for (let i = 0; i < this.n; i++) {
       const s = this.st[i];
+      const gy = this.groundAt(this.rx[i], this.rz[i]);
       // ---- rat ----
       const SC = Combat.rat.scale;
       let arrow = 0;
@@ -1033,13 +1042,13 @@ export class MarketRats {
           this.q.multiply(this.q2.setFromAxisAngle(this.ax, lean));
           this.q.multiply(this.q2.setFromAxisAngle(this.az, roll));
         }
-        this.m4.compose(this.p.set(this.rx[i] + jx, y * SC, this.rz[i] + jz), this.q, this.sc.set(SC * sxz, SC * sy, SC * sxz));
+        this.m4.compose(this.p.set(this.rx[i] + jx, gy + y * SC, this.rz[i] + jz), this.q, this.sc.set(SC * sxz, SC * sy, SC * sxz));
       }
       this.ratMesh.setMatrixAt(i, this.m4);
       // ---- charge arrow on the ground (in front of the rat, along the locked line) ----
       if (arrow > 0) {
         this.q.setFromAxisAngle(this.up, Math.atan2(this.dirX[i], this.dirZ[i]));
-        this.m4.compose(this.p.set(this.rx[i] + this.dirX[i] * 0.7, 0.06, this.rz[i] + this.dirZ[i] * 0.7), this.q, this.sc.set(1.1, 1, arrow * 1.6));
+        this.m4.compose(this.p.set(this.rx[i] + this.dirX[i] * 0.7, gy + 0.06, this.rz[i] + this.dirZ[i] * 0.7), this.q, this.sc.set(1.1, 1, arrow * 1.6));
       } else this.m4.makeScale(0, 0, 0);
       this.arrowMesh.setMatrixAt(i, this.m4);
       if (arrow > 0) anyArrow = true;
@@ -1056,7 +1065,7 @@ export class MarketRats {
           const off = (k - (this.hpMax - 1) / 2) * (this.hpMax > 3 ? 0.26 : 0.32);
           const full = k < this.hp[i];
           const z = full ? 1.7 : 0.9;
-          this.m4.compose(this.p.set(this.rx[i] + rxv * off, 1.35 + (full ? Math.sin(t * 5 + k) * 0.03 : 0), this.rz[i] + rzv * off), this.q.identity(), this.sc.set(z, z, z));
+          this.m4.compose(this.p.set(this.rx[i] + rxv * off, gy + 1.35 + (full ? Math.sin(t * 5 + k) * 0.03 : 0), this.rz[i] + rzv * off), this.q.identity(), this.sc.set(z, z, z));
         }
         this.pipMesh.setMatrixAt(idx, this.m4);
         this.pipMesh.setColorAt(idx, this.col.setHex(k < this.hp[i] ? 0xff4d6d : 0x9aa0b4));
@@ -1073,23 +1082,24 @@ export class MarketRats {
         // On the rat's back, bouncing with it.
         if (s === ST_GONE || s === ST_QUEUED) k = 0;
         px = this.rx[i];
-        py = 0.62 * Combat.rat.scale + (s === ST_LOOP || s === ST_BACK ? Math.abs(Math.sin(t * 9 + i)) * 0.05 : 0);
+        py = gy + 0.62 * Combat.rat.scale + (s === ST_LOOP || s === ST_BACK ? Math.abs(Math.sin(t * 9 + i)) * 0.05 : 0);
         pz = this.rz[i];
       } else if (fs === F_FLY) {
         const u = this.ft[i];
         px = this.f0x[i] + (this.fx[i] - this.f0x[i]) * u;
         pz = this.f0z[i] + (this.fz[i] - this.f0z[i]) * u;
-        py = 0.65 + Math.sin(Math.PI * u) * 1.1 - u * 0.65;
+        py = this.groundAt(px, pz) + 0.65 + Math.sin(Math.PI * u) * 1.1 - u * 0.41;
       } else if (fs === F_GROUND) {
         px = this.fx[i];
         pz = this.fz[i];
-        py = this.fy[i] + 0.04 + Math.sin(t * 3 + i) * 0.03;
+        py = this.fy[i] + 0.24 + Math.sin(t * 3 + i) * 0.05;
+        k = 1.25;
       } else if (fs === F_RETURN) {
         const u = this.ft[i];
         const v = MARKET.vendor;
         px = this.f0x[i] + (v.x - this.f0x[i]) * u;
         pz = this.f0z[i] + (v.z - this.f0z[i]) * u;
-        py = 0.4 + Math.sin(Math.PI * u) * 1.6 + u * 0.7;
+        py = this.groundAt(px, pz) + 0.4 + Math.sin(Math.PI * u) * 1.6 + u * 0.7;
         k = 1 - u * 0.6;
       } else k = 0;
       this.q.setFromAxisAngle(this.up, t * 1.5 + i);

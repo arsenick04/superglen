@@ -221,6 +221,14 @@ export class Flight {
     this.ignite(this.inp.vy);
   }
 
+  /** End a scripted ceiling-bonk launch at once so normal gravity pulls Glen down naturally instead of floating. */
+  dropFromBonk(): void {
+    this.forceHold = false;
+    this.scripted = false;
+    this._afterFlight = false;
+    this.end();
+  }
+
   /** Cut everything now (teleport, respawn, mode change). Emits `flightStop` if the jets were burning. */
   reset(): void {
     this.end();
