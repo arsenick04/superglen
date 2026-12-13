@@ -421,7 +421,7 @@ export class Flight {
    * Per rendered frame: flames, trail, lean and hover bob. `pos` is the interpolated capsule centre,
    * `vx/vz` the horizontal velocity and `yaw` the interpolated body yaw.
    */
-  updateVisual(dt: number, pos: THREE.Vector3, vx: number, vz: number, yaw: number, vy: number): void {
+  updateVisual(dt: number, pos: THREE.Vector3, vx: number, vz: number, yaw: number, vy: number, yawRate = 0): void {
     const jets = this.state === JETS;
     this.flameAmount += ((jets ? 1 : 0) - this.flameAmount) * Math.min(1, dt * 14);
     const fa = this.flameAmount;
@@ -442,9 +442,15 @@ export class Flight {
     const right = vx * c - vz * s;
     const flying = this.state !== OFF;
     const lim = FlightConfig.flySpeed;
-    const wantX = flying ? THREE.MathUtils.clamp(fwd / lim, -1, 1) * FlightConfig.tilt : 0;
-    const wantZ = flying ? -THREE.MathUtils.clamp(right / lim, -1, 1) * FlightConfig.tilt * 0.8 : 0;
-    const k = Math.min(1, dt * 7);
+    // Lead a turn with the shoulders. Lateral drift points out of the curve
+    // while the velocity catches up, so it must not drive the whole bank.
+    const speed = Math.min(1, Math.hypot(vx, vz) / lim);
+    const bank = THREE.MathUtils.clamp(-yawRate * 0.035, -0.42, 0.42) * speed;
+    const climb = THREE.MathUtils.clamp(vy / FlightConfig.riseSpeed, -1, 1);
+    const wantX = flying ? THREE.MathUtils.clamp(fwd / lim, -1, 1) * FlightConfig.tilt
+      - climb * (1 - speed) * 0.11 : 0;
+    const wantZ = flying ? bank - THREE.MathUtils.clamp(right / lim, -1, 1) * 0.08 : 0;
+    const k = 1 - Math.exp(-dt * (flying ? 10 : 6));
     this.tiltX += (wantX - this.tiltX) * k;
     this.tiltZ += (wantZ - this.tiltZ) * k;
 

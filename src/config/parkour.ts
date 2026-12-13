@@ -142,6 +142,7 @@ export const Parkour = {
     landHeavy: 14,
     landRun: 5,
     landDuration: 0.28,
+    landPrepare: 0.16, // seconds before contact to bring the feet under the body
     /** Takeoff stretch ("nod") added per level to the base stretch. */
     takeoffStretch: 0.2,
     takeoffStretchPerLevel: 0.045,

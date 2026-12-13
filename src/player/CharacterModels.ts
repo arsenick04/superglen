@@ -248,6 +248,8 @@ const POSE_STRETCH = [-0.01, -5, -6, 4, -10, 4, 150, 24, 150, 24, 40, 0];
 const POSE_AIR = [0, 10, 12, 22, 82, 100, 30, 150, 24, 152, 22, 0];
 const POSE_TUCK = [0.02, 36, 100, 125, 100, 125, 55, 12, 55, 12, 10, 0];
 const POSE_FALL = [0, 4, 26, 18, -6, 26, 8, 88, 6, 90, 12, 0];
+// Gather the feet and bring the arms forward just before contact.
+const POSE_BRACE = [0, 12, 27, 42, 21, 34, 34, 42, 30, 44, 0, 1];
 const POSE_LAND = [0.08, 28, 52, 98, 52, 98, 52, 25, 52, 25, 0, 1];
 const POSE_ZERO = new Array<number>(J.N).fill(0);
 
@@ -277,6 +279,7 @@ class JumpLayer {
   private readonly root: THREE.Object3D;
   /** Strength of the next landing squash (0..1). */
   private landPow = 1;
+  touchdown = 0;
   ready = false;
 
   constructor(root: THREE.Object3D) {
@@ -354,6 +357,9 @@ class JumpLayer {
         const c = 1 - this.tk / 0.1;
         for (let i = 0; i < J.N; i++) T[i] += (POSE_CROUCH[i] - T[i]) * c;
       }
+      if (this.touchdown > 0 && !this.tuck) {
+        for (let i = 0; i < J.N; i++) T[i] += (POSE_BRACE[i] - T[i]) * this.touchdown;
+      }
     } else if (this.landT > 0) {
       const k = THREE.MathUtils.smoothstep(this.landT, 0, Parkour.fx.landDuration * 0.58);
       for (let i = 0; i < J.N; i++) T[i] = POSE_LAND[i] * k * this.landPow;
@@ -390,6 +396,44 @@ class JumpLayer {
     qR.setFromAxisAngle(AZ, abd * D2R * side);
     qR.premultiply(qT);
     this.rot(name);
+  }
+
+  // The mixer can skip unchanged tracks. Restore the underlying stride before
+  // sampling again so a held pose never accumulates the extra rotations.
+  private readonly strideRot = LAYER_BONES.map(() => new THREE.Quaternion());
+  private strideY = 0;
+  private balanced = false;
+
+  restoreStride(): void {
+    if (!this.balanced) return;
+    for (let i = 0; i < LAYER_BONES.length; i++) this.bones.get(LAYER_BONES[i])!.quaternion.copy(this.strideRot[i]);
+    this.bones.get('Hips')!.position.y = this.strideY;
+    this.balanced = false;
+  }
+
+  balance(drive: number, bank: number): void {
+    if (!this.ready || this.w > 0.01 || Math.abs(drive) + Math.abs(bank) < 0.025) return;
+    const hips = this.bones.get('Hips')!;
+    this.strideY = hips.position.y;
+    for (let i = 0; i < LAYER_BONES.length; i++) this.strideRot[i].copy(this.bones.get(LAYER_BONES[i])!.quaternion);
+    this.balanced = true;
+    const brake = Math.max(0, -drive);
+    const push = Math.max(0, drive);
+    const load = Math.min(1, brake + 0.42 * push + 0.32 * Math.abs(bank));
+    hips.position.y -= 0.033 * load;
+    this.rotX('Spine', 7 * push + 5 * brake);
+    qR.setFromAxisAngle(AZ, -bank * 0.10);
+    this.rot('Spine2');
+    // Flex the knees while keeping the original foot pitch and stride phase.
+    for (let side = -1; side <= 1; side += 2) {
+      const left = side === 1;
+      const bend = 21 * load;
+      this.rotX(left ? 'LeftUpLeg' : 'RightUpLeg', -bend);
+      this.rotX(left ? 'LeftLeg' : 'RightLeg', 2 * bend);
+      this.rotX(left ? 'LeftFoot' : 'RightFoot', -bend);
+      this.arm(left ? 'LeftArm' : 'RightArm', -12 * drive + side * bank * 15,
+        18 * brake + 26 * Math.max(0, side * bank), side);
+    }
   }
 
   /** Call after the mixer wrote the clip pose. */
@@ -703,6 +747,7 @@ export class CharacterRig {
       this.holdAct.time = this.holdEnd;
       this.holdAct.paused = true;
     }
+    this.jumpLayer.restoreStride();
     this.mixer.update(dt);
     this.jumpLayer.update(dt);
     this.jumpLayer.apply();
@@ -724,6 +769,10 @@ export class CharacterRig {
 
 /** State fed by gameplay every frame. */
 export interface AvatarState extends FigureState {
+  /** Signed push/brake and turn weights, plus predicted landing preparation. */
+  drive?: number;
+  bank?: number;
+  touchdown?: number;
   /** The shield dome is up (Superglen). */
   shield?: boolean;
   /** This person is speaking (dialog line on screen): plays the talk clip when standing or hovering. */
@@ -895,7 +944,11 @@ export class Avatar {
     if (!(this.emoteLeft > 0 || this.hitLeft > 0 || this.shootLeft > 0 || this.landLeft > 0)) {
       this.drive(rig, s);
     }
+    rig.jumpLayer.touchdown = s.touchdown ?? 0;
     rig.update(dt);
+    if (!s.airborne && !s.flying && !s.shield && !s.swimming && !s.riding && !rig.shotActive) {
+      rig.jumpLayer.balance(s.drive ?? 0, s.bank ?? 0);
+    }
   }
 
   private drive(rig: CharacterRig, s: AvatarState): void {
