@@ -944,12 +944,7 @@ export class CityLife {
       const sy_ = Math.sin(a.yaw);
       const o = idx * 16;
       const m = this.meshes[k].instanceMatrix.array as Float32Array;
-      // Smoothly shrink/vanish vehicles ONLY at the true outer island rim (|s| > 126 m), NEVER on bridges/flyovers or inside town!
-      let edgeFade = 1;
-      if (a.kind < 3 && a.lane && a.lane.main && Math.abs(a.s) > CITY.playHalf - 12) {
-        const dEnd = Math.min(a.s - a.lane.a0, a.lane.a1 - a.s);
-        if (dEnd < 6) edgeFade = Math.max(0.01, dEnd / 6);
-      }
+      // Keep the visual footprint aligned with the collider, even at the lane wrap.
       // Pitch vehicles cleanly along flyover & underpass ramps (R_y(yaw) * R_x(rx) * S) so noses/wheels never stab into sloped decks!
       const probe = a.kind === 0 ? 1.35 : 0.75;
       const yF = roadGroundY(a.x + sy_ * probe, a.z + cy * probe);
@@ -958,9 +953,9 @@ export class CityLife {
       const cx = Math.cos(rx);
       const sx_ = Math.sin(rx);
       const bScale = a.kind === 2 ? 0.96 : 1;
-      const sx = a.sx * bScale * edgeFade;
-      const sy = a.sy * bScale * edgeFade;
-      const sz = a.sz * bScale * edgeFade;
+      const sx = a.sx * bScale;
+      const sy = a.sy * bScale;
+      const sz = a.sz * bScale;
       m[o] = sx * cy;
       m[o + 1] = 0;
       m[o + 2] = -sx * sy_;
@@ -988,8 +983,8 @@ export class CityLife {
       mesh.setColorAt(idx, this.tc.setHex(a.color));
       n[k]++;
       // Keep bicycle & scooter riders at natural full adult human scale (~1.02, matching walkers!) locked cleanly to the pitched saddle!
-      if ((k === 1 || k === 2) && edgeFade > 0.2) {
-        const riderScale = a.sy * 1.02 * edgeFade;
+      if (k === 1 || k === 2) {
+        const riderScale = a.sy * 1.02;
         const seatDrop = k === 2 ? 0.24 : 0.14;
         this.crowd.add(a.variant, a.look, a.x, vy - seatDrop, a.z, a.yaw, riderScale, this.crowd.row(a.variant, Clip.ride, 0), 0, 0);
       }

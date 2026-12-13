@@ -2,6 +2,12 @@
 
 ## Laporan Codex
 
+### Cakrawala senja dan ukuran kendaraan — 13 Desember 2026
+
+[Senja awal, setelah 90 detik, dan dua kendaraan uji di ujung jalan](docs/c2/horizon-traffic.jpg)
+
+Cakram oranye tanpa sinar radial turun hingga separuh di cakrawala. Arah lampu bayangan tetap agar jalan terbaca. Ukuran kendaraan, pengendara dan bayangannya tetap sampai ujung jalur. Uji posisi terkontrol membandingkan skala model pada jarak satu dan tujuh meter dari batas dengan ukuran aslinya. Build, jalur dan kuis lulus.
+
 ### Atmosfer Botanica — 13 Desember 2026
 
 [Perbandingan siang dan senja, versi lama di kiri dan baru di kanan](docs/c2/botanica-atmosphere.jpg)
