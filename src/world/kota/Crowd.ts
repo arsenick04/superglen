@@ -540,6 +540,17 @@ export class Crowd {
     return gb.row0[clip] + (f >= n ? n - 1 : f < 0 ? 0 : f);
   }
 
+  /** Reuse the two crossfade samples for subframe motion on nearby people. */
+  addSmooth(variant: number, look: number, x: number, y: number, z: number, yaw: number, scale: number, clip: number, ct: number): boolean {
+    const gb = crowdModels.gender[VARIANTS[variant]?.gender];
+    if (!gb) return false;
+    const n = gb.frames[clip];
+    const phase = ct * n;
+    const frame = Math.floor(phase);
+    const start = gb.row0[clip];
+    return this.add(variant, look, x, y, z, yaw, scale, start + frame, start + (frame + 1) % n, phase - frame);
+  }
+
   /** Cycles per second that put the feet on the ground at ground speed `v` (m/s) for a person drawn at `scale`. */
   cps(variant: number, clip: number, v: number, scale: number): number {
     const gb = crowdModels.gender[VARIANTS[variant]?.gender];

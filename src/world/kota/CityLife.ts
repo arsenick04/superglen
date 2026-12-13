@@ -1,3 +1,4 @@
+import { StreetShadows } from './StreetShadows';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { PlayerConfig } from '../../player/PlayerConfig';
 import { envModels } from './EnvModels';
@@ -148,6 +149,7 @@ interface Agent {
   /** Drawn yaw (follows `yaw` smoothly; 99 = not placed yet). */
   ryaw: number;
   /** Battle reaction: 0 normal, 1 running away, 2 watching from a distance, 3 walking back. `ox`/`oz` is the offset from the usual place. */
+  greetUntil: number;
   flee: number;
   ox: number;
   oz: number;
@@ -243,6 +245,7 @@ export class CityLife {
   private readonly ballMesh: THREE.InstancedMesh;
   private readonly meshes: THREE.InstancedMesh[];
   /** Bounding box of every car model (index = Agent.model); the first one is the old single car. */
+  private readonly shadows: StreetShadows;
   private readonly carBoxes: THREE.Box3[] = [];
   /** Main crossings with traffic lights, and one light per approach (position, yaw, the junction and the axis of the traffic it serves). */
   private readonly junctions: { x: number; z: number }[] = [];
@@ -535,6 +538,7 @@ export class CityLife {
       }
     }
 
+    this.shadows = new StreetShadows(ctx, this.agents.length);
     // Meshes.
     const carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 });
     const mk = (geo: THREE.BufferGeometry, mat: THREE.Material, max: number): THREE.InstancedMesh => {
@@ -677,7 +681,7 @@ export class CityLife {
   }
 
   private blank(kind: number): Agent {
-    return { kind, roll: 0, model: 0, half: 1.75, lane: null, s: 0, v: 0, cruise: 0, leader: -1, x: 0, z: 0, yaw: 0, y: 0, phase: 0, color: 0xffffff, sx: 1, sy: 1, sz: 1, jit: 0, mode: 0, cx: 0, cz: 0, r: 0, w: 0, a0: 0, ball: -1, variant: 0, vs: 1, look: 0, want: 0, spd: 0, clip: 0, ct: 0, pclip: 0, pct: 0, bl: 0, ryaw: 99, flee: 0, ox: 0, oz: 0, ux: 0, uz: 0, off: 0 };
+    return { kind, greetUntil: 0, roll: 0, model: 0, half: 1.75, lane: null, s: 0, v: 0, cruise: 0, leader: -1, x: 0, z: 0, yaw: 0, y: 0, phase: 0, color: 0xffffff, sx: 1, sy: 1, sz: 1, jit: 0, mode: 0, cx: 0, cz: 0, r: 0, w: 0, a0: 0, ball: -1, variant: 0, vs: 1, look: 0, want: 0, spd: 0, clip: 0, ct: 0, pclip: 0, pct: 0, bl: 0, ryaw: 99, flee: 0, ox: 0, oz: 0, ux: 0, uz: 0, off: 0 };
   }
 
   /** World position and yaw of a lane agent. */
@@ -905,6 +909,7 @@ export class CityLife {
     const n = this.counts;
     while (n.length < this.meshes.length) n.push(0);
     n.fill(0);
+    this.shadows.count = 0;
 
     const ag = this.agents;
     for (const a of ag) {
@@ -920,8 +925,17 @@ export class CityLife {
       if (!this.frustum.intersectsSphere(this.sphere)) continue;
       const k = a.kind === 4 ? 3 : a.kind === 0 && a.model > 0 ? 4 + a.model : a.kind;
       if (k === 3) {
-        const gb = a.bl > 0;
-        if (this.crowd.add(a.variant, a.look, a.x, a.y, a.z, a.ryaw, a.sy * a.vs, this.crowd.row(a.variant, a.clip, a.ct), gb ? this.crowd.row(a.variant, a.pclip, a.pct) : 0, a.bl)) n[3]++;
+        const scale = a.sy * a.vs;
+        const near = ex * ex + ez * ez < 144;
+        const drawn = near && a.bl === 0
+          ? this.crowd.addSmooth(a.variant, a.look, a.x, a.y, a.z, a.ryaw, scale, a.clip, a.ct)
+          : this.crowd.add(a.variant, a.look, a.x, a.y, a.z, a.ryaw, scale, this.crowd.row(a.variant, a.clip, a.ct),
+              a.bl > 0 ? this.crowd.row(a.variant, a.pclip, a.pct) : 0, a.bl);
+        if (drawn) {
+          n[3]++;
+          const y = a.kind === 4 || a.flee === 2 ? roadGroundY(a.x, a.z) : a.y;
+          this.shadows.add(a.x, y, a.z, Math.cos(a.ryaw), Math.sin(a.ryaw), 0.46 * scale, 0.62 * scale);
+        }
         continue;
       }
       const idx = n[k];
@@ -962,6 +976,10 @@ export class CityLife {
       const vy = Math.max(a.y, (yF + yB) * 0.5 + (a.kind === 2 ? 0.012 : 0.008));
       m[o + 12] = a.x;
       m[o + 13] = vy;
+      const box = k === 1 || k === 2 ? null : this.carBoxes[a.model];
+      const width = box ? (box.max.x - box.min.x) * 0.77 : 0.54;
+      const length = box ? (box.max.z - box.min.z) * 0.66 : 1.14;
+      this.shadows.add(a.x, a.y, a.z, cy, sy_, width * sx, length * sz, (yF - yB) / (2 * probe));
       m[o + 14] = a.z;
       m[o + 15] = 1;
       const mesh = this.meshes[k];
@@ -1005,6 +1023,7 @@ export class CityLife {
         if (mesh.instanceColor && k !== 4) mesh.instanceColor.needsUpdate = true;
       }
     }
+    this.shadows.end();
     this.shown = 0;
     for (let k = 0; k < this.meshes.length; k++) this.shown += n[k];
     const info = this.ctx.game.debugInfo;
@@ -1130,6 +1149,14 @@ export class CityLife {
     this.lanePlace(a);
     a.y = charGroundY(a.x, a.z);
     a.want = a.v < 0.12 ? Clip.idle : Clip.walk;
+    // Greet once when yielding to Glen. Rearm only after he walks away.
+    const dist2 = (px - a.x) ** 2 + (pz - a.z) ** 2;
+    if (dist2 > 16) a.greetUntil = 0;
+    if (!this.battle && target === 0 && a.v < 0.12) {
+      if (!a.greetUntil) a.greetUntil = this.t + 1 / this.crowd.natural(a.variant, Clip.wave);
+      a.yaw = Math.atan2(px - a.x, pz - a.z);
+      if (this.t < a.greetUntil) a.want = Clip.wave;
+    }
     a.spd = a.v;
   }
 
