@@ -73,7 +73,11 @@ export function moonHall(root: THREE.Group, kit: Kit) {
   return new THREE.MeshBasicMaterial({
     toneMapped: false,
     map: paint(512, 512, (g) => {
-      landscape(g, true);
+      const lacquer = g.createLinearGradient(0, 0, 512, 512);
+      lacquer.addColorStop(0, '#582626');
+      lacquer.addColorStop(1, '#251520');
+      g.fillStyle = lacquer;
+      g.fillRect(0, 0, 512, 512);
       g.translate(256, 256);
       g.strokeStyle = '#e5b565';
       for (const r of [248, 236, 215]) {
@@ -82,6 +86,15 @@ export function moonHall(root: THREE.Group, kit: Kit) {
         g.arc(0, 0, r, 0, Math.PI * 2);
         g.stroke();
       }
+      // Stylized Barongsai brow, muzzle and crest, engraved into the brass seal.
+      g.lineWidth = 9;
+      for (const side of [-1, 1]) {
+        g.save();
+        g.scale(side, 1);
+        g.stroke(new Path2D('M0 -48 Q28 -88 69 -77 L124 -120 L119 -61 Q152 -22 111 28 Q110 85 0 106 M18 -12 Q53 -57 96 -20 Q71 16 35 7 M0 28 Q35 6 79 46 M0 66 Q41 75 57 57'));
+        g.restore();
+      }
+      g.stroke(new Path2D('M0 -58 L-21 -84 L0 -123 L21 -84 Z'));
       for (let i = 0; i < 48; i++) {
         g.rotate(Math.PI / 24);
         g.strokeRect(218, -8, 14, 16);

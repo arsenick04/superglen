@@ -27,10 +27,6 @@ export function landscape(g: CanvasRenderingContext2D, night: boolean) {
   sky.addColorStop(0.64, night ? '#a4cec0' : '#ffebbf');
   g.fillStyle = sky;
   g.fillRect(0, 0, w, h);
-  g.fillStyle = '#fff1b9';
-  g.beginPath();
-  g.arc(w * 0.59, h * 0.32, h * 0.13, 0, Math.PI * 2);
-  g.fill();
   ['#78a7ab', '#497987', '#254958', '#102633'].forEach((color, i) => {
     g.fillStyle = color;
     g.beginPath();

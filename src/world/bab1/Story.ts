@@ -312,7 +312,6 @@ export class Story {
     if (!characterModels.has('superglen') && !characterModels.failed.includes('superglen')) {
       await Promise.race([seq.waitUntil(() => characterModels.has('superglen') || characterModels.failed.includes('superglen')), seq.wait(6)]);
     }
-    ctx.audio.music.setScene('berubah'); // one-shot sting; back to the exploring music after the line below
     const from = lab.costume.position.clone();
     const pp = pl.visualPosition;
     let last = 0;
@@ -326,6 +325,7 @@ export class Story {
       last = t;
     });
     await game.playCinematic('transform');
+    const tagline = ctx.audio.music.playTransformation();
     game.setControlsEnabled(false);
     this.flash.style.opacity = '1';
     lab.hideCostume();
@@ -335,6 +335,7 @@ export class Story {
     sparkles.burst(pp.x, pp.y, pp.z, 40, 5, 0xffd23f, { gravity: 2 });
     await seq.tween(0.25, (t) => { this.flash.style.opacity = String(1 - t); });
     this.flash.style.opacity = '0';
+    await tagline;
     await dialog.say('bab1_glen_superglen', { lockControls: true });
     ctx.audio.music.setScene('jelajah');
   }

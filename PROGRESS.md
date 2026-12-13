@@ -2,6 +2,12 @@
 
 ## Laporan Codex
 
+### Tahap 16B — Hologram kostum dan urutan transformasi — 13 Desember 2026
+
+Panorama lorong dan hanggar memakai pegunungan tanpa bulan berulang. Pintu lab memakai ukiran Barongsai. Pajangan kostum memakai model Superglen merah-emas dengan bukaan helm gelap dan cahaya proyektor. Tagline dimulai setelah sinematik dan dialog menunggu klip selesai.
+
+Build, reachability dan kuis lulus. Chromium dengan viewport sentuh 844 × 390 untuk [tangkapan lorong, kostum dan hanggar](docs/c2/costume-reveal.jpg). Uji audio terisolasi memakai klip asli dan memverifikasi event selesai sebelum dialog siap. Uji cerita penuh dan Safari fisik belum dijalankan.
+
 ### Tahap 16 — Interior gedung Barongsai tua — 13 Desember 2026
 
 [Perbandingan lorong, lab dan hanggar, lama di kiri dan baru di kanan](docs/c2/lion-interiors.jpg)

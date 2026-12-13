@@ -1,3 +1,4 @@
+import { CostumeDisplay } from './CostumeDisplay';
 import { Projections } from './Projections';
 import * as THREE from 'three';
 import type { LevelContext } from '../Level';
@@ -13,28 +14,6 @@ import { Avatar, type AvatarState } from '../../player/CharacterModels';
 
 const F = LAB_FLOOR;
 const WALL_C = 0x101f39;
-/** Abstract costume energy kept in the cabinet; the old mannequin-like suit was intentionally removed. */
-function makeCostumeDisplay(ctx: LevelContext): THREE.Group {
-  const group = new THREE.Group();
-  const coreMat = new THREE.MeshStandardMaterial({ color: 0xff3328, emissive: 0xff160d, emissiveIntensity: 2.4, roughness: 0.18 });
-  const haloMat = new THREE.MeshBasicMaterial({ color: 0xff5a32, transparent: true, opacity: 0.3, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
-  const goldMat = new THREE.MeshStandardMaterial({ color: C.GOLD, emissive: 0x7a3c00, emissiveIntensity: 0.7, roughness: 0.25, metalness: 0.45 });
-  const core = new THREE.Mesh(new THREE.OctahedronGeometry(0.38, 1), coreMat);
-  core.scale.set(0.82, 1.35, 0.82);
-  const halo = new THREE.Mesh(new THREE.SphereGeometry(0.68, 16, 12), haloMat);
-  const ring = new THREE.Mesh(new THREE.TorusGeometry(0.58, 0.045, 8, 32), goldMat);
-  ring.rotation.x = Math.PI / 2;
-  group.add(halo, core, ring);
-  group.position.y = 0.72;
-  ctx.onDispose(() => {
-    group.traverse((obj) => { if (obj instanceof THREE.Mesh) obj.geometry.dispose(); });
-    coreMat.dispose();
-    haloMat.dispose();
-    goldMat.dispose();
-  });
-  return group;
-}
-
 /**
  * The laboratory: orbital command room, the Barongsai-head computer with its big button, Nino's
  * platform, the costume compartment and the practice poles. Everything animated is driven by small setters
@@ -67,9 +46,7 @@ export class Lab {
   private lastDt = 0;
   private readonly ninoSt: AvatarState = { speed: 0, airborne: false, vy: 0, flying: true, riding: false, talking: false };
   private readonly dialog: LevelContext['dialog'];
-  private readonly costumeBody: THREE.Group;
-  private readonly belt: THREE.Mesh;
-  private readonly beltMat: THREE.MeshStandardMaterial;
+  private readonly costumeDisplay: CostumeDisplay;
   private readonly coinMesh: THREE.Mesh[] = [];
   private readonly coinOn: boolean[] = [];
   private readonly coinEmitters: ReturnType<Sparkles['addEmitter']>[] = [];
@@ -78,7 +55,6 @@ export class Lab {
 
   boot = 0; // 0 dark .. 1 fully running
   chaos = 0; // 0..1 funny ending: everything blinks
-  private costumeRise = 0;
   private compartmentOpen = 0;
 
   constructor(
@@ -242,16 +218,8 @@ export class Lab {
     this.nino.visible = false;
     root.add(this.nino);
 
-    // --- Abstract red costume energy; no mannequin or literal suit is displayed. ---
-    this.costumeBody = new THREE.Group();
-    const emptySuit = makeCostumeDisplay(ctx);
-    this.beltMat = new THREE.MeshStandardMaterial({ color: C.GOLD, roughness: 0.35, metalness: 0.2, emissive: 0x6b4a00, emissiveIntensity: 0.6 });
-    // A thin golden halo ring under the suit (the funny ending blinks it).
-    this.belt = new THREE.Mesh(new THREE.TorusGeometry(0.42, 0.035, 8, 28), this.beltMat);
-    this.belt.rotation.x = Math.PI / 2;
-    this.belt.position.y = -0.77;
-    this.costumeBody.add(emptySuit, this.belt);
-    this.costume.add(this.costumeBody);
+    this.costumeDisplay = new CostumeDisplay(ctx);
+    this.costume.add(this.costumeDisplay.root);
     this.costume.position.copy(this.costumePos);
     this.costume.visible = false;
     root.add(this.costume);
@@ -448,9 +416,9 @@ export class Lab {
   }
 
   setCostumeRise(t: number): void {
-    this.costumeRise = t;
+    this.costume.position.y = this.costumePos.y + 0.2 + 0.3 * t;
     this.costume.visible = t > 0.001;
-    this.costumeBody.scale.setScalar(Math.max(0.2, t));
+    this.costumeDisplay.root.scale.setScalar(Math.max(0.2, t));
   }
 
   hideCostume(): void {
@@ -531,10 +499,7 @@ export class Lab {
       this.nino.position.y = this.ninoPos.y + 0.12 + 0.06 * Math.sin(t * 2.2);
       this.ninoGlow.scale.setScalar(1 + 0.08 * Math.sin(t * 3) + 0.25 * this.chaos * Math.sin(t * 25));
     }
-    if (this.costume.visible) {
-      this.costume.position.y = this.costumePos.y + 0.2 + 1.0 * this.costumeRise + 0.07 * Math.sin(t * 2);
-      this.costume.rotation.y = t * 0.9;
-    }
+    if (this.costume.visible) this.costumeDisplay.update(t);
     for (let i = 0; i < this.coinMesh.length; i++) {
       if (!this.coinOn[i]) continue;
       this.coinMesh[i].rotation.y = t * 2.5;
