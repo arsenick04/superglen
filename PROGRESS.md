@@ -2,6 +2,14 @@
 
 ## Laporan Codex
 
+### Tahap 16 — Interior gedung Barongsai tua — 13 Desember 2026
+
+[Perbandingan lorong, lab dan hanggar, lama di kiri dan baru di kanan](docs/c2/lion-interiors.jpg)
+
+Jendela bulan, ukiran melengkung dan segel pintu geser memakai motif pegunungan. Lab Nino menampilkan proyeksi orbit dan relief bergerak serta atlas instrumen statis. Hanggar memiliki rusuk melengkung, panorama dan marka sesuai radius latihan. Tidak ada unduhan model atau dependensi tambahan.
+
+Build, reachability dan kuis lulus. Simulasi terisolasi Chromium sentuh 844 × 390 kualitas rendah dengan kamera tetap tanpa HUD. Panggilan gambar lorong 95 → 94, lab 64 → 68, sisi lab 52 → 55, hanggar 38 → 38 dan 35 → 35. Belum mengukur FPS perangkat fisik. Uji permainan penuh ditunda sesuai permintaan pemain.
+
 ### Tahap 15B — Pose dan ekspresi Glen — 13 Desember 2026
 
 [Glen dan Superglen saat diam, lama di kiri dan baru di kanan](docs/c2/glen-expression.jpg)

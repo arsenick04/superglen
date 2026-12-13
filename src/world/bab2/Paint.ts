@@ -185,7 +185,7 @@ export function cellUV(i: number): [number, number, number, number] {
   return [col / 4, 1 - (row + 1) / 2, (col + 1) / 4, 1 - row / 2];
 }
 
-/** The wall screen while nothing is happening: deep blue, soft teal bars and a gold star. */
+/** The wall screen while nothing is happening: training arena insignia. */
 export function makeIdleScreen(): THREE.CanvasTexture {
   const c = document.createElement('canvas');
   c.width = 512;
@@ -196,20 +196,29 @@ export function makeIdleScreen(): THREE.CanvasTexture {
   grad.addColorStop(1, '#0d2147');
   g.fillStyle = grad;
   g.fillRect(0, 0, 512, 256);
-  for (let i = 0; i < 16; i++) {
-    const h = 30 + ((i * 53) % 90);
-    g.fillStyle = i % 2 ? 'rgba(46,196,182,0.35)' : 'rgba(255,201,77,0.3)';
-    g.fillRect(24 + i * 30, 236 - h, 18, h);
+  g.textAlign = 'center';
+  g.font = 'bold italic 49px sans-serif';
+  g.fillStyle = '#efffff';
+  g.fillText('SUPERGLEN', 256, 137);
+  g.font = 'bold 17px sans-serif';
+  g.fillStyle = '#7ff5fa';
+  g.fillText('A R E N A   /   L A T I H A N', 256, 174);
+  for (const s of [-1, 1]) {
+    g.save();
+    g.translate(256, 128);
+    g.scale(s, 1);
+    for (let j = 0; j < 4; j++) {
+      g.strokeStyle = j === 0 ? '#ff7847' : '#227897';
+      g.lineWidth = 9;
+      g.beginPath();
+      g.moveTo(248, -118);
+      g.lineTo(184, 0);
+      g.lineTo(248, 118);
+      g.stroke();
+      g.translate(23, 0);
+    }
+    g.restore();
   }
-  g.fillStyle = '#ffd23f';
-  g.beginPath();
-  for (let i = 0; i < 10; i++) {
-    const r = i % 2 === 0 ? 62 : 26;
-    const a = (i / 10) * Math.PI * 2 - Math.PI / 2;
-    g.lineTo(256 + Math.cos(a) * r, 112 + Math.sin(a) * r);
-  }
-  g.closePath();
-  g.fill();
   const t = new THREE.CanvasTexture(c);
   t.colorSpace = THREE.SRGBColorSpace;
   return t;
