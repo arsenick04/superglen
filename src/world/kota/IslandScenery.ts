@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { SUNSET } from '../../config/sky';
 import type { LevelContext } from '../Level';
 import { ATLAS_TILES, T } from './CityAtlas';
 import { CITY_LAYOUT, chunkIndex, type Solid } from './CityData';
@@ -1013,6 +1014,16 @@ void main() {
   float r = length(p);
   if (r > 1.0) discard;
 
+  if (uRayStrength == 0.0) {
+    // Opaque orange against the sky. Additive white highlights wash it out.
+    float edge = max(fwidth(r), 0.002);
+    float mask = 1.0 - smoothstep(0.19 - edge, 0.19 + edge, r);
+    if (mask <= 0.0) discard;
+    gl_FragColor = vec4(mix(uGlowColor, uCoreColor, smoothstep(-0.19, 0.19, p.y)), mask);
+    #include <colorspace_fragment>
+    return;
+  }
+
   // Bright crisp solar disc in the center.
   float disc = 1.0 - smoothstep(0.11, 0.165, r);
   // Warm golden atmospheric bloom & corona.
@@ -1058,21 +1069,28 @@ export function buildSkySun(): SkySunHandle {
   mesh.name = 'island-sky-sun';
   mesh.frustumCulled = false;
   mesh.renderOrder = -1;
+  let setting = false;
 
   return {
     mesh,
     update(dt: number, sunOffset: THREE.Vector3, camera: THREE.Camera) {
       mat.uniforms.uTime.value += dt;
-      // Same direction as the key light and the baked halo, even while the camera orbits.
-      mesh.position.copy(sunOffset).setLength(340).add(camera.position);
+      if (setting) {
+        mesh.position.set(...SUNSET.discOffset);
+        mesh.position.y *= 1 - THREE.MathUtils.smoothstep(mat.uniforms.uTime.value, 0, SUNSET.setSeconds);
+      } else mesh.position.copy(sunOffset);
+      mesh.position.setLength(340).add(camera.position);
       mesh.quaternion.copy(camera.quaternion);
     },
     setMood(mode: 'day' | 'sunset' | 'night') {
+      setting = mode === 'sunset';
+      mat.blending = setting ? THREE.NormalBlending : THREE.AdditiveBlending;
+      mat.uniforms.uTime.value = 0;
       mesh.visible = mode !== 'night'; // the moon is already in the night sky
       if (mode === 'sunset') {
-        mat.uniforms.uCoreColor.value.setHex(0xfff1c4);
-        mat.uniforms.uGlowColor.value.setHex(0xff8c3a);
-        mat.uniforms.uRayStrength.value = 0.62;
+        mat.uniforms.uCoreColor.value.setHex(0xff760c);
+        mat.uniforms.uGlowColor.value.setHex(0xf73a04);
+        mat.uniforms.uRayStrength.value = 0;
         mesh.scale.setScalar(1.22);
       } else {
         mat.uniforms.uCoreColor.value.setHex(0xfffbe0);

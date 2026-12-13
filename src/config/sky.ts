@@ -21,7 +21,10 @@ export const NIGHT = {
 
 export const SUNSET = {
   // Sun and warm band sit in the WEST (-x). East (+x) is purple-blue.
+  // Keep the shadow light above grazing incidence while the visible disc sets.
   sunOffset: [-58, 14, 6] as const,
+  discOffset: [-58, 2.4, 6] as const,
+  setSeconds: 90,
   skyTop: [0.18, 0.25, 0.60], skyEast: [0.94, 0.64, 0.69],
   bandInner: [1.0, 0.80, 0.47], bandOuter: [1.0, 0.50, 0.49],
   bandWidth: 0.38,
