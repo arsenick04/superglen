@@ -17,6 +17,7 @@ type Glyph =
   | 'home'
   | 'secret'
   | 'pasar'
+  | 'mall'
   | 'zoo'
   | 'savana'
   | 'orchard'
@@ -30,6 +31,7 @@ const MINI_GLYPHS: ReadonlySet<Glyph> = new Set<Glyph>([
   'home',
   'secret',
   'pasar',
+  'mall',
   'zoo',
   'savana',
   'orchard',
@@ -44,6 +46,7 @@ const LABELLED: ReadonlySet<Glyph> = new Set<Glyph>([
   'home',
   'secret',
   'pasar',
+  'mall',
   'gudang',
 ]);
 
@@ -91,11 +94,13 @@ function buildMarks(): Mark[] {
               : b.kind === 'gudang'
                 ? 'gudang'
                 : b.kind === 'pasar'
-                  ? 'pasar'
+                  ? 'mall'
                   : null;
     if (!glyph) continue;
     out.push({ x: b.x, z: b.z, glyph, color: color(b.district), name: poiName.get(b.id) ?? '' });
   }
+  const pasarKios = L.pois.find((p) => p.id === 'pasarKios');
+  if (pasarKios) out.push({ x: pasarKios.x, z: pasarKios.z, glyph: 'pasar', color: 0xff9f43, name: pasarKios.name });
   const home = L.pois.find((p) => p.id === 'rumahGlen');
   if (home) out.push({ x: home.x, z: home.z, glyph: 'home', color: 0xe8453c, name: home.name });
   return out;
@@ -712,6 +717,19 @@ export class CityMap implements MapSource {
         }
         g.fillStyle = '#5c940d';
         g.fillRect(-r * 0.34, r * 0.14, r * 0.68, r * 0.22);
+        break;
+      }
+      case 'mall': {
+        // Modern shopping-bag icon for Mall Botanica
+        g.strokeStyle = '#ffd43b';
+        g.lineWidth = Math.max(1.8, r * 0.16);
+        g.beginPath();
+        g.arc(0, -r * 0.18, r * 0.24, Math.PI, 0);
+        g.stroke();
+        g.fillStyle = '#7950f2';
+        g.fillRect(-r * 0.44, -r * 0.18, r * 0.88, r * 0.68);
+        g.fillStyle = '#ffd43b';
+        g.fillRect(-r * 0.32, r * 0.04, r * 0.64, r * 0.18);
         break;
       }
       case 'gudang': {

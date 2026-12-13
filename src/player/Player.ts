@@ -1241,7 +1241,9 @@ export class Player {
     ray.origin.x = this.currPos.x;
     ray.origin.z = this.currPos.z;
     ray.origin.y = feet + 0.2;
-    if (!this.world.castRay(ray, reach, true, undefined, undefined, this.collider)) return false;
+    const lowHit = this.world.castRayAndGetNormal(ray, reach, true, undefined, undefined, this.collider);
+    // Ignore uphill roads, hills, and bridge ramps (only hop over near-vertical curbs/low barriers).
+    if (!lowHit || lowHit.normal.y > 0.45) return false;
     ray.origin.y = feet + r.hopApex * 0.85;
     return !this.world.castRay(ray, reach + 0.3, true, undefined, undefined, this.collider);
   }

@@ -370,6 +370,46 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     });
   }
 
+  // Crisp 3D facade signboards for Mall Botanica (big building, replaces old "PASAR" marquee) & Gudang Kota!
+  const addFacadeSign = (b: { x: number; z: number; d: number; base: number; wall: number } | undefined, title: string, topCol: string, botCol: string, yOff: number): void => {
+    if (!b) return;
+    const cvs = document.createElement('canvas');
+    cvs.width = 1024;
+    cvs.height = 176;
+    const g2 = cvs.getContext('2d');
+    if (g2) {
+      const grad = g2.createLinearGradient(0, 0, 0, cvs.height);
+      grad.addColorStop(0, topCol);
+      grad.addColorStop(1, botCol);
+      g2.fillStyle = grad;
+      g2.fillRect(0, 0, cvs.width, cvs.height);
+      g2.strokeStyle = '#ffd43b';
+      g2.lineWidth = 14;
+      g2.strokeRect(10, 10, cvs.width - 20, cvs.height - 20);
+      g2.font = '900 76px "Arial Rounded MT Bold", "Nunito", system-ui, -apple-system, sans-serif';
+      g2.textAlign = 'center';
+      g2.textBaseline = 'middle';
+      g2.fillStyle = 'rgba(0,0,0,0.45)';
+      g2.fillText(title, cvs.width / 2 + 3, cvs.height / 2 + 5);
+      g2.fillStyle = '#ffffff';
+      g2.fillText(title, cvs.width / 2, cvs.height / 2 + 1);
+    }
+    const tex = new THREE.CanvasTexture(cvs);
+    tex.colorSpace = THREE.SRGBColorSpace;
+    tex.anisotropy = 4;
+    const frontMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.06 });
+    const sideMat = new THREE.MeshStandardMaterial({ color: botCol, roughness: 0.55 });
+    const geo = new THREE.BoxGeometry(11.4, 2.15, 0.28);
+    const mesh = new THREE.Mesh(geo, [sideMat, sideMat, sideMat, sideMat, frontMat, frontMat]);
+    // Both big buildings in cell [1,1] have face=1 (facing -Z toward the avenue).
+    mesh.position.set(b.x, b.base + yOff, b.z - b.d / 2 - 0.36);
+    ctx.root.add(mesh);
+    schoolDisposables.push(tex, frontMat, sideMat, geo);
+    ctx.onDispose(() => ctx.root.remove(mesh));
+  };
+  addFacadeSign(CITY_LAYOUT.buildings.find((b) => b.kind === 'pasar'), '★  MALL BOTANICA  ★', '#7950f2', '#4c2db3', 4.25);
+  addFacadeSign(CITY_LAYOUT.buildings.find((b) => b.kind === 'gudang'), 'GUDANG KOTA', '#d9632f', '#9c3f18', 4.25);
+
   // =========================================================================================================================
   // 5. PERUMAHAN BANDUNG HOMEY (Warm wooden neighborhood Gapura & flower arches along West Hills!)
   // =========================================================================================================================
