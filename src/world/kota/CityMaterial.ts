@@ -58,7 +58,7 @@ const NT = ATLAS_TILES.length;
  * crate straps ...). Negative = nearer. It is the safety net behind the real 2-3 cm separations of CityBuilder: slope-scaled, so it
  * also holds at grazing angles, and in depth-buffer units, so it grows with the distance like the depth resolution does.
  */
-export function makeCityMaterial(offset?: readonly [number, number], shade?: THREE.DataTexture): THREE.MeshStandardMaterial {
+export function makeCityMaterial(offset?: readonly [number, number], shade?: THREE.DataTexture, tide?: { value: number }): THREE.MeshStandardMaterial {
   loadAtlas();
   // 'TV ringan': Lambert (no PBR) with the same atlas injection (the shader chunks used below exist in both materials).
   const cheap = Quality.cheapMaterials;
@@ -125,6 +125,24 @@ varying vec2 vAo;`,
         diffuseColor.rgb *= 1.0 - vec3(0.88, 0.74, 0.48) * shade;`,
       );
     }
+    if (shade && tide) {
+      // The lagoon floor already has world UVs. Only submerged perimeter
+      // fragments evaluate the moving caustics, never city underpasses.
+      shader.uniforms.uTide = tide;
+      shader.fragmentShader = 'uniform float uTide;\n' + shader.fragmentShader.replace(
+        '#include <color_fragment>',
+        `#include <color_fragment>
+        vec2 coastXZ = (vShadeUv - 0.5) * ${SHADE_SPAN.toFixed(1)};
+        if (vAo.x < -0.60 && max(abs(coastXZ.x), abs(coastXZ.y)) > 138.0) {
+          vec2 q = coastXZ * 2.7;
+          vec2 warped = q + sin(q.yx * 0.71 + uTide * vec2(0.8, -0.6));
+          vec2 bands = sin(warped + uTide * vec2(-0.5, 0.7));
+          float line = 1.0 - smoothstep(0.0, 0.22, abs(bands.x + bands.y));
+          float depth = smoothstep(0.6, 1.5, -vAo.x);
+          diffuseColor.rgb *= 1.0 + depth * (0.54 * line + 0.12 * bands.x - 0.10);
+        }`,
+      );
+    }
     if (!cheap) {
       // Smart per-surface PBR: windows reflect the sky, zinc roofs catch metallic glints, roads & signs get subtle sheen.
       shader.fragmentShader = shader.fragmentShader
@@ -153,6 +171,6 @@ varying vec2 vAo;`,
         );
     }
   };
-  m.customProgramCacheKey = () => `city-atlas-v5-${cheap ? 'lambert' : 'pbr'}-${shade ? 'ground' : 'prop'}`;
+  m.customProgramCacheKey = () => `city-atlas-v5-${cheap ? 'lambert' : 'pbr'}-${shade && tide ? 'lagoon' : shade ? 'ground' : 'prop'}`;
   return m;
 }

@@ -245,6 +245,10 @@ export class KotaLevel implements Level {
       this.spawn = { ...ZOO_RETURN_SPOT };
     }
     else if (!sandbox && !bab1) this.spawn = { ...CITY_LAYOUT.chapter1.start };
+    else if (sandbox && new URLSearchParams(window.location.search).get('spot') === 'west-beach') {
+      // Free-roam preview looking west. Story arrivals always take priority.
+      this.spawn = { x: -144, y: groundY(-144, 0), z: 0, yaw: -Math.PI / 2 + 0.10 };
+    }
     // Align outer flight/ground safety bounds directly behind the visible North mountain fence, coastal cliffs & floating ocean swim buoys (zero invisible bouncing in open space!).
     const box = { minX: -183, maxX: 183, minZ: NORTH_FENCE_Z - 2.5, maxZ: 183, margin: 3, push: CITY.boundsPush };
     ctx.player.flight.maxFlyHeight = CITY.flyHeight;
@@ -336,7 +340,7 @@ export class KotaLevel implements Level {
     this.groundShadeMap = shade;
     if (shade) ctx.onDispose(() => { shade.dispose(); this.groundShadeMap = undefined; });
     const flatMats = Array.from({ length: flatCount }, (_, lv) =>
-      makeCityMaterial(lv === 0 ? undefined : [-1.25 * lv, -lv * FLAT_BIAS_UNITS], shade));
+      makeCityMaterial(lv === 0 ? undefined : [-1.25 * lv, -lv * FLAT_BIAS_UNITS], shade, lv === 0 ? this.ocean?.clock : undefined));
     applyStreamQuality();
     ctx.onDispose(onQualityChange(applyStreamQuality));
     this.streamer = new ChunkStreamer(BUILT, physics, root, this.cityLit, mats.glow, this.cityDeco, flatMats);
