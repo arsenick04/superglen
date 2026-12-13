@@ -27,10 +27,9 @@ export const RIVER_PTS: readonly (readonly [number, number])[] = [
   [34.2, -12], // Taman Timur Alun-Alun (bersih dari Wihara x<=24 & trotoar x=42)
   [34.2, 0],   // Jembatan 3: Jembatan Lengkung Alun-Alun
   [34.2, 20],  // Dermaga Berenang Alun-Alun
-  [31.5, 39],  // Lurus di timur alun-ruko-12 (x<=24.5) & jauh dari trotoar x=42
-  [19.5, 50],  // Flyover 4: melintas tepat di bawah pusat Flyover Metropolitan (x=6.5..36.5, bebas total dari sumbu x=0!)
-  [4.5, 60],   // Bersih dari sudut barat-laut RS (x>=13) & sudut timur-laut Bank (x<=-13)
-  [0, 68],     // Kanal Metropolitan (tepat tengah antara Bank x<=-13 & RS x>=+13!)
+  [31.2, 38.5],// Lurus di timur alun-ruko-12 (x<=24.0) & jauh dari trotoar x=42
+  [4.5, 60.5], // Kurva halus tunggal di bawah Flyover Metropolitan (x=-3.5..39.5), bersih dari RS (x>=13) & Bank (x<=-13)
+  [0, 68.5],   // Kanal Metropolitan (tepat tengah antara Bank x<=-13 & RS x>=+13!)
   [0, 74],     // Dermaga Metropolitan
   [-2, 93],    // Jembatan 5: Jalan Lokal Metropolitan (z = +93)
   [-5.5, 120], // Antara Menara Koin & ruko Metropolitan
@@ -217,10 +216,10 @@ export const RIVER_BRIDGES: readonly RiverBridge[] = [
     name: 'Flyover Metropolitan',
     style: 'metro',
     flyover: true,
-    x: 21.5,
+    x: 18.0,
     z: 50,
     axis: 'x',
-    span: 30,
+    span: 43,
     width: 16.0,
     crownY: 3.85,
   },

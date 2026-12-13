@@ -1360,6 +1360,7 @@ function drawGround(B: Builder, L: CityLayout): void {
       const ix = ax ? (o.x0 + o.x1) / 2 : cx;
       const iz = ax ? cz : (o.z0 + o.z1) / 2;
       if (ix < r.x0 || ix > r.x1 || iz < r.z0 || iz > r.z1) continue;
+      if (ix < o.x0 - 8 || ix > o.x1 + 8 || iz < o.z0 - 8 || iz > o.z1 + 8) continue;
       const off = (o.main ? CITY.main.road : CITY.local.road) + 2;
       for (const side of [-1, 1]) {
         const x = ix + (ax ? off * side : 0);
