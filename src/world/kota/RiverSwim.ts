@@ -102,6 +102,32 @@ function makeSoftRippleTexture(): THREE.CanvasTexture {
   return tex;
 }
 
+/** The rotated plane's local +Z maps to the bottom of the image. */
+function wakeTexture(): THREE.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 96;
+  const g = canvas.getContext('2d')!;
+  const fade = g.createLinearGradient(0, 0, 0, 96);
+  fade.addColorStop(0, 'transparent');
+  fade.addColorStop(0.45, '#bdf7ff');
+  fade.addColorStop(0.8, '#ffffff');
+  fade.addColorStop(1, 'transparent');
+  g.strokeStyle = fade;
+  for (const side of [-1, 1]) {
+    for (let i = 0; i < 3; i++) {
+      g.beginPath();
+      g.moveTo(48 + side * (6 + i * 3), 96 - i * 17);
+      g.quadraticCurveTo(48 + side * (10 + i * 7), 55, 48 + side * (44 - i * 5), 0);
+      g.lineWidth = i === 0 ? 4 : 2;
+      g.globalAlpha = 0.85 - i * 0.24;
+      g.stroke();
+    }
+  }
+  const texture = new THREE.CanvasTexture(canvas);
+  texture.colorSpace = THREE.SRGBColorSpace;
+  return texture;
+}
+
 interface RippleSlot {
   mesh: THREE.Mesh;
   mat: THREE.MeshBasicMaterial;
@@ -144,6 +170,9 @@ export class RiverSwim {
   private kickIdx = 0;
   private rippleT = 0;
   private bubbleT = 0;
+  private readonly bubblePos = new THREE.BufferAttribute(new Float32Array(12 * 3), 3);
+  private readonly bubbles: THREE.Points;
+  private nextBubble = 0;
   private reenterT = 0;
   private snap = false;
   private hintT = 0;
@@ -158,6 +187,8 @@ export class RiverSwim {
   private readonly btn: HTMLButtonElement;
   private readonly hintEl: HTMLDivElement;
   private jumpOrig: { el: HTMLElement; html: string; bg: string } | null = null;
+  private readonly wake = wakeTexture();
+  private readonly ripple = makeSoftRippleTexture();
   private readonly ripples: RippleSlot[] = [];
   private nextRipple = 0;
   private readonly swimShadow: THREE.Mesh;
@@ -178,7 +209,7 @@ export class RiverSwim {
     private readonly isBusy: () => boolean,
   ) {
     // Pool of 6 reusable soft feathered concentric water ripples right on the water surface!
-    const rTex = makeSoftRippleTexture();
+    const rTex = this.ripple;
     const rGeo = new THREE.PlaneGeometry(1.45, 1.45);
     rGeo.rotateX(-Math.PI / 2);
     for (let i = 0; i < 6; i++) {
@@ -196,6 +227,35 @@ export class RiverSwim {
       ctx.root.add(mesh);
       this.ripples.push({ mesh, mat, t: 9, dur: 1, baseScale: 0.45, maxScale: 2.1, maxAlpha: 0.58 });
     }
+
+    // A single transparent batch with twelve slots. Inactive bubbles sit above sea level.
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute('position', this.bubblePos.setUsage(THREE.DynamicDrawUsage));
+    const bubbleMat = new THREE.ShaderMaterial({
+      transparent: true, depthWrite: false,
+      vertexShader: `
+        varying float fade;
+        void main() {
+          vec4 p = modelViewMatrix * vec4(position, 1.0);
+          gl_Position = projectionMatrix * p;
+          fade = smoothstep(0.0, 0.26, ${SEA_LEVEL.toFixed(3)} - position.y);
+          gl_PointSize = fade * clamp((28.0 + 8.0 * sin(position.x * 12.0)) / max(0.2, -p.z), 2.0, 20.0);
+        }`,
+      fragmentShader: `
+        varying float fade;
+        void main() {
+          vec2 uv = gl_PointCoord * 2.0 - 1.0;
+          float r = length(uv);
+          float ring = smoothstep(0.45, 0.83, r) * (1.0 - smoothstep(0.83, 1.0, r));
+          float shine = 1.0 - smoothstep(0.05, 0.33, length(uv + vec2(0.35, 0.41)));
+          gl_FragColor = vec4(0.77, 0.97, 1.0, (ring * 0.58 + shine) * fade);
+        }`,
+    });
+    this.bubbles = new THREE.Points(geo, bubbleMat);
+    this.bubbles.visible = this.bubbles.frustumCulled = false;
+    this.bubbles.renderOrder = 3;
+    ctx.root.add(this.bubbles);
+    ctx.onDispose(() => { geo.dispose(); bubbleMat.dispose(); });
 
     // Ultra-soft radial-gradient underwater shadow beneath Glen (blends smoothly with clear turquoise water!)
     const shTex = makeSoftShadowTexture();
@@ -266,6 +326,7 @@ export class RiverSwim {
       this.root.remove();
       rGeo.dispose();
       rTex.dispose();
+      this.wake.dispose();
       for (const rp of this.ripples) {
         ctx.root.remove(rp.mesh);
         rp.mat.dispose();
@@ -383,10 +444,12 @@ export class RiverSwim {
     this.lastHintSea = sea;
   }
 
-  private spawnRipple(x: number, y: number, z: number, baseScale = 0.45, maxScale = 2.0, dur = 1.05, maxAlpha = 0.56): void {
+  private spawnRipple(x: number, y: number, z: number, baseScale = 0.45, maxScale = 2.0, dur = 1.05, maxAlpha = 0.56, moving = false): void {
     const rp = this.ripples[this.nextRipple];
     this.nextRipple = (this.nextRipple + 1) % this.ripples.length;
-    rp.mesh.position.set(x, y + 0.03, z);
+    rp.mat.map = moving ? this.wake : this.ripple;
+    rp.mesh.rotation.y = moving ? this.yaw : 0;
+    rp.mesh.position.set(x, y + 0.045, z);
     rp.mesh.scale.set(baseScale, 1, baseScale);
     rp.mesh.visible = true;
     rp.t = 0;
@@ -507,6 +570,18 @@ export class RiverSwim {
   fixedUpdate(dt: number): void {
     const { ctx } = this;
     const pl = ctx.player;
+    let active = false;
+    if (this.bubbles.visible || (this.swimming && this.inSea)) {
+      for (let i = 0; i < this.bubblePos.count; i++) {
+        const y = this.bubblePos.getY(i);
+        if (y >= SEA_LEVEL) continue;
+        this.bubblePos.setY(i, y + dt * (0.84 + 0.09 * (i % 4)));
+        this.bubblePos.setX(i, this.bubblePos.getX(i) + dt * Math.sin(this.clock * 5 + i) * 0.12);
+        active = true;
+      }
+      if (active) this.bubblePos.needsUpdate = true;
+      this.bubbles.visible = active;
+    }
     if (this.reenterT > 0) this.reenterT -= dt;
 
     // Abort cleanly if a cinematic/dialog/boss takes over, Superglen starts flying, or the player was teleported away!
@@ -828,13 +903,14 @@ export class RiverSwim {
         const fxDir = Math.sin(this.yaw);
         const fzDir = Math.cos(this.yaw);
         this.spawnRipple(
-          this.sx + fxDir * (isMoving ? 0.24 : 0),
+          this.sx + fxDir * (isMoving ? -0.36 : 0),
           wyAfter,
-          this.sz + fzDir * (isMoving ? 0.24 : 0),
-          isMoving ? 0.44 : 0.48,
+          this.sz + fzDir * (isMoving ? -0.36 : 0),
+          isMoving ? 0.85 : 0.48,
           isMoving ? 2.25 : 1.65,
           isMoving ? 0.98 : 1.28,
-          isMoving ? 0.68 : 0.48,
+          isMoving ? 0.78 : 0.48,
+          isMoving,
         );
       }
 
@@ -874,19 +950,16 @@ export class RiverSwim {
       // Rising shimmering underwater air bubbles drifting up ahead of Glen while diving!
       this.bubbleT -= dt;
       if (this.bubbleT <= 0) {
-        this.bubbleT = 0.28 + Math.random() * 0.20;
+        this.bubbleT = 0.24 + Math.random() * 0.14;
         const fxDir = Math.sin(this.yaw);
         const fzDir = Math.cos(this.yaw);
         const side = (Math.random() - 0.5) * 0.45;
-        fx.burst(
-          this.sx + fxDir * 0.68 + fzDir * side,
-          wyAfter + this.sy + 0.26,
-          this.sz + fzDir * 0.68 - fxDir * side,
-          2,
-          0.32,
-          0xc8f7ff,
-          { life: 1.15, up: 0.85, gravity: -1.9 },
-        );
+        for (let i = 0; i < 2; i++) {
+          const lateral = side + i * 0.12;
+          this.bubblePos.setXYZ(this.nextBubble, this.sx + fxDir * 0.68 + fzDir * lateral,
+            wyAfter + this.sy + 0.26 + i * 0.09, this.sz + fzDir * 0.68 - fxDir * lateral);
+          this.nextBubble = (this.nextBubble + 1) % this.bubblePos.count;
+        }
       }
     }
   }
@@ -1010,7 +1083,7 @@ export class RiverSwim {
       const u = rp.t;
       const easeOut = 1 - (1 - u) * (1 - u);
       const sc = rp.baseScale + (rp.maxScale - rp.baseScale) * easeOut;
-      rp.mesh.scale.set(sc, 1, sc);
+      rp.mesh.scale.set(sc, 1, rp.mat.map === this.wake ? sc * 1.2 : sc);
       rp.mat.opacity = rp.maxAlpha * (1 - u) * (1 - u);
     }
 

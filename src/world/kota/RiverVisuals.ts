@@ -1,3 +1,4 @@
+import { DAY, NIGHT, SUNSET } from '../../config/sky';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { LevelContext } from '../Level';
@@ -40,6 +41,8 @@ uniform float uTime;
 uniform vec3 uShallow;
 uniform vec3 uCenter;
 uniform vec3 uSunDir;
+uniform vec3 uGlint;
+uniform vec3 uSky;
 varying vec3 vWorld;
 varying vec2 vFlowUv;
 
@@ -89,27 +92,31 @@ void main() {
   water += vec3(0.055, 0.105, 0.115) * current;
 
   // Crisp stylized anime/cartoon elongated water-flow highlights drifting smoothly downstream!
-  float streak = smoothstep(0.64, 0.84, n1) * (1.0 - bankT * 0.55);
-  float fineLine = smoothstep(0.70, 0.88, n2) * (1.0 - bankT * 0.35);
+  float streak = smoothstep(0.55, 0.75, n1) * (1.0 - bankT * 0.55);
+  float fineLine = smoothstep(0.61, 0.79, n2) * (1.0 - bankT * 0.35);
   water += vec3(0.16, 0.28, 0.30) * streak * 0.55;
   water = mix(water, vec3(0.86, 0.98, 1.0), fineLine * 0.34);
 
   // Soft sunlit specular glints along the silky current crests.
   vec3 V = normalize(cameraPosition - vWorld);
   vec3 N = normalize(vec3((n1 - 0.5) * 0.22, 1.0, (n2 - 0.5) * 0.16));
-  vec3 H = normalize(V + normalize(uSunDir));
-  float spec = pow(max(dot(N, H), 0.0), 42.0);
-  water += vec3(1.0, 0.97, 0.88) * spec * 0.52;
+  float grazing = 1.0 - clamp(dot(V, N), 0.0, 1.0);
+  water = mix(water, uSky, 0.44 * grazing * grazing);
+  float spec = pow(max(dot(reflect(-V, N), uSunDir), 0.0), 130.0);
+  float riffle = sin(vFlowUv.y * 5.1 - t * 3.8 + n2 * 19.0);
+  float flecks = smoothstep(0.88, 0.99, riffle) * smoothstep(0.46, 0.72, n1);
+  water += uGlint * (spec * (0.24 + n1 * 0.6) + flecks * 0.34 * (1.0 - bankT));
 
   // Delicate organic white foam hugging both riverbanks.
   float foamNoise = vnoise(vec2(vFlowUv.x * 6.0, vFlowUv.y * 0.28 - t * 0.65));
   float edgeFoam = smoothstep(0.78, 0.98, across + (foamNoise - 0.5) * 0.14);
-  water = mix(water, vec3(0.95, 0.99, 1.0), edgeFoam * 0.56);
+  water = mix(water, vec3(0.95, 0.99, 1.0), edgeFoam * (0.18 + 0.46 * foamNoise));
 
   // Semi-transparent near banks so sandy pebble riverbed shows through, and melt seamlessly into coastal ocean at z=152..168!
   float estuaryFade = 1.0 - smoothstep(152.0, 168.0, vWorld.z);
   float alpha = mix(0.86, 0.68, bankT) * estuaryFade;
   gl_FragColor = vec4(water, alpha);
+  #include <colorspace_fragment>
 }
 `;
 
@@ -186,7 +193,9 @@ function buildRiverRibbon(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
       uTime: { value: 0 },
       uShallow: { value: new THREE.Color(0x40d8d8) },
       uCenter: { value: new THREE.Color(0x1697b8) },
-      uSunDir: { value: new THREE.Vector3(0.55, 0.68, 0.35).normalize() },
+      uSunDir: { value: new THREE.Vector3(...DAY.sunOffset).normalize() },
+      uGlint: { value: new THREE.Color(0xfff4cd) },
+      uSky: { value: new THREE.Color(0x7acbff) },
     },
   });
 
@@ -646,6 +655,9 @@ export function mountRiverVisuals(ctx: LevelContext): RiverVisualsHandle {
       waterMat.uniforms.uTime.value += dt;
     },
     setMood(mode: 'day' | 'sunset' | 'night') {
+      waterMat.uniforms.uSunDir.value.set(...(mode === 'night' ? NIGHT.sunOffset : mode === 'sunset' ? SUNSET.discOffset : DAY.sunOffset)).normalize();
+      waterMat.uniforms.uGlint.value.setHex(mode === 'night' ? 0x799acc : mode === 'sunset' ? 0xff812a : 0xfff4cd);
+      waterMat.uniforms.uSky.value.setHex(mode === 'night' ? 0x162544 : mode === 'sunset' ? 0xf5a96b : 0x7acbff);
       if (mode === 'night') {
         waterMat.uniforms.uShallow.value.setHex(0x1f5c78);
         waterMat.uniforms.uCenter.value.setHex(0x0f3252);

@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import { SUNSET } from '../../config/sky';
+import { DAY, NIGHT, SUNSET } from '../../config/sky';
 import type { LevelContext } from '../Level';
 import { ATLAS_TILES, T } from './CityAtlas';
 import { CITY_LAYOUT, chunkIndex, type Solid } from './CityData';
@@ -350,7 +350,8 @@ void main() {
   vec4 wp = modelMatrix * vec4(position, 1.0);
   float swell = sin(wp.x * 0.045 + uTime * 1.15) * cos(wp.z * 0.038 - uTime * 0.9) * 0.14;
   swell += sin((wp.x + wp.z) * 0.09 - uTime * 1.6) * 0.05;
-  wp.y += swell * smoothstep(-4.0, 22.0, aCoast);
+  // Keep the playable reef close to the swimmer's waterline.
+  wp.y += swell * (0.16 + 1.55 * smoothstep(10.0, 48.0, aCoast));
   vWorld = wp.xyz;
   vCoast = aCoast;
   vRim = aRim;
@@ -364,6 +365,7 @@ uniform vec3 uShallow;
 uniform vec3 uDeep;
 uniform vec3 uSky;
 uniform vec3 uSunDir;
+uniform vec3 uGlint;
 varying vec3 vWorld;
 varying float vCoast;
 varying float vRim;
@@ -382,22 +384,32 @@ void main() {
   float ripple = (w1 + w2) * 0.5;
   water += vec3(0.035, 0.055, 0.07) * ripple;
 
-  // Specular sun glint on water ripples.
+  // Fine wind ripples break up the broad swell. Fade them before they alias.
   vec3 V = normalize(cameraPosition - vWorld);
-  vec3 N = normalize(vec3(w1 * 0.08, 1.0, w2 * 0.08));
-  vec3 H = normalize(V + normalize(uSunDir));
-  float spec = pow(max(dot(N, H), 0.0), 44.0);
-  water += vec3(1.0, 0.96, 0.84) * spec * 0.55;
+  float range = length(cameraPosition - vWorld);
+  float detail = 1.0 - smoothstep(28.0, 90.0, range);
+  vec2 chop = sin(vWorld.xz * vec2(2.4, 3.8) + vec2(w2, w1) * 2.8 + uTime * vec2(1.6, -2.1));
+  vec2 tilt = vec2(w1, w2) * 0.065 + chop * (0.047 * detail);
+  vec3 N = normalize(vec3(tilt.x, 1.0, tilt.y));
+  float grazing = 1.0 - clamp(dot(N, V), 0.0, 1.0);
+  water = mix(water, uSky, 0.36 * grazing * grazing * grazing);
+  vec3 reflected = reflect(-V, N);
+  float alignment = max(dot(reflected, uSunDir), 0.0);
+  float sparkle = pow(alignment, 170.0);
+  float flecks = smoothstep(0.76, 0.95, chop.x * chop.y) * smoothstep(0.1, 0.65, ripple);
+  water += uGlint * (sparkle * (0.62 + 0.51 * chop.x * detail) + 0.13 * pow(alignment, 18.0) + 0.45 * flecks * detail);
 
-  // Soft animated white surf foam hugging the organic beaches.
-  float foamWave = sin(vCoast * 0.75 - uTime * 2.1 + sin(vWorld.x * 0.08 + vWorld.z * 0.08) * 1.5);
-  float shoreBand = 1.0 - smoothstep(-2.0, 9.5, abs(vCoast - 1.5));
-  float foam = shoreBand * smoothstep(0.15, 0.78, foamWave * 0.55 + 0.55);
-  water = mix(water, vec3(0.93, 0.98, 1.0), foam * 0.72);
+  // Coast distance increases offshore. Fronts travel toward the sand, where
+  // the sloping beach actually crosses sea level, several metres past zero.
+  float front = vCoast + uTime * 1.28 + 0.48 * ripple + 0.14 * chop.y;
+  float crest = abs(fract(front / 4.6) - 0.5);
+  float shoreBand = smoothstep(2.0, 6.0, vCoast) * (1.0 - smoothstep(7.5, 15.0, vCoast));
+  float foam = shoreBand * (1.0 - smoothstep(0.025, 0.17, crest)) * (0.72 + 0.28 * chop.x);
+  water = mix(water, mix(uSky, vec3(1.0), 0.65), foam * 0.90);
 
   // Horizon atmospheric blend so ocean melts seamlessly into the blue sky.
   float dist = length(vWorld.xz);
-  float haze = smoothstep(280.0, 780.0, dist);
+  float haze = smoothstep(185.0, 520.0, dist);
   water = mix(water, uSky, haze * 0.88);
 
   if (!gl_FrontFacing) {
@@ -406,17 +418,22 @@ void main() {
     ceilCol += vec3(0.96, 1.0, 1.0) * smoothstep(0.25, 0.95, foam) * 0.36;
     float uwDist = length(cameraPosition - vWorld);
     float uwFade = 1.0 - smoothstep(10.0, 48.0, uwDist);
-    gl_FragColor = vec4(ceilCol, mix(0.28, 0.72, uwFade));
+    float shafts = smoothstep(0.2, 0.9, w1 * w2 + 0.2 * chop.y);
+    ceilCol = mix(uSky * 0.46, ceilCol * uSky, 0.58 + shafts * 0.42);
+    gl_FragColor = vec4(ceilCol, mix(0.32, 0.76, uwFade));
+    #include <colorspace_fragment>
     return;
   }
 
   // Translucent shallow turquoise reef near shore so golden seabed, colorful corals & submerged legs remain clearly visible!
-  float alpha = mix(0.56, 0.93, depthT);
+  float alpha = mix(0.55, 0.96, depthT) + foam * 0.38;
   gl_FragColor = vec4(water, alpha);
+  #include <colorspace_fragment>
 }
 `;
 
 export interface OceanHandle {
+  clock: { value: number };
   mesh: THREE.Mesh;
   update(dt: number): void;
   setMood(mode: 'day' | 'sunset' | 'night'): void;
@@ -452,7 +469,8 @@ export function buildOcean(): OceanHandle {
       uShallow: { value: new THREE.Color(0x28c7d4) },
       uDeep: { value: new THREE.Color(0x1278c4) },
       uSky: { value: new THREE.Color(0x7acbff) },
-      uSunDir: { value: new THREE.Vector3(0.55, 0.68, 0.35).normalize() },
+      uSunDir: { value: new THREE.Vector3(...DAY.sunOffset).normalize() },
+      uGlint: { value: new THREE.Color(0xfff4cd) },
     },
   });
 
@@ -464,10 +482,13 @@ export function buildOcean(): OceanHandle {
 
   return {
     mesh,
+    clock: mat.uniforms.uTime,
     update(dt: number) {
       mat.uniforms.uTime.value += dt;
     },
     setMood(mode: 'day' | 'sunset' | 'night') {
+      mat.uniforms.uSunDir.value.set(...(mode === 'night' ? NIGHT.sunOffset : mode === 'sunset' ? SUNSET.discOffset : DAY.sunOffset)).normalize();
+      mat.uniforms.uGlint.value.setHex(mode === 'night' ? 0x799acc : mode === 'sunset' ? 0xff812a : 0xfff4cd);
       if (mode === 'night') {
         mat.uniforms.uShallow.value.setHex(0x19476b);
         mat.uniforms.uDeep.value.setHex(0x0b1f3b);

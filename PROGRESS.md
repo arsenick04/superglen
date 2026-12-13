@@ -2,6 +2,14 @@
 
 ## Laporan Codex
 
+### Air Botanica — 13 Desember 2026
+
+[Pantai siang dan senja, arus sungai, renang, selam dan matahari terbenam](docs/c2/botanica-water.jpg)
+
+Laut dan sungai memantulkan warna langit serta arah cahaya sesuai waktu. Buih mengarah ke pasir, arus mengikuti sungai, dan cahaya bergerak di dasar laut. Jejak renang berbentuk V memakai kembali enam bidang riak. Gelembung selam memakai satu batch berisi 12 titik yang dipakai ulang. Pratinjau pantai barat tersedia melalui ?level=kota&free=1&spot=west-beach&tod=sunset.
+
+Uji render sentuh 844 × 390 kualitas low mencakup empat posisi siang dan senja di pantai barat. Status renang aktif di sungai dan laut, gelembung aktif saat menyelam sekitar 1,61 m. Build, jalur dan kuis lulus. Belum mengukur FPS perangkat fisik.
+
 ### Cakrawala senja dan ukuran kendaraan — 13 Desember 2026
 
 [Senja awal, setelah 90 detik, dan dua kendaraan uji di ujung jalan](docs/c2/horizon-traffic.jpg)
