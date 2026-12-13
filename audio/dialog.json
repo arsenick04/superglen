@@ -381,22 +381,22 @@
     "id": "kota_apel_offer",
     "speaker": "res_joko",
     "lang": "id",
-    "text": "Aku mau 5 apel dari pasar.",
-    "delivery": "[cheerful] Aku mau lima apel dari pasar!"
+    "text": "Aduh, 5 apelku hilang! Sepertinya terjatuh di kios pasar, bisa tolong bantu cari?",
+    "delivery": "[worried] Aduh, lima apelku hilang! [warm] Sepertinya terjatuh di kios pasar, bisa tolong bantu cari?"
   },
   {
     "id": "kota_apel_remind",
     "speaker": "res_joko",
     "lang": "id",
-    "text": "Ambil apel di pasar, ya.",
-    "delivery": "[cheerful] Ambil apel di pasar, ya."
+    "text": "Apelku yang hilang sepertinya di sekitar kios pasar, tolong bantu cari, ya.",
+    "delivery": "[warm] Apelku yang hilang sepertinya di sekitar kios pasar, tolong bantu cari, ya."
   },
   {
     "id": "kota_apel_done",
     "speaker": "res_joko",
     "lang": "id",
-    "text": "Apel segar! Terima kasih!",
-    "delivery": "[laughs] Apel segar! [cheerful] Terima kasih!"
+    "text": "Wah, apelku ketemu semua! Terima kasih banyak!",
+    "delivery": "[happy] Wah, apelku ketemu semua! [grateful] Terima kasih banyak!"
   },
   {
     "id": "kota_balon_offer",
@@ -1235,15 +1235,15 @@
     "id": "bab6_nino_laporan",
     "speaker": "nino",
     "lang": "id",
-    "text": "Superglen, ada laporan! Semua makanan di Gudang Pasar hilang!",
-    "delivery": "[urgent] Superglen, ada laporan! [worried] Semua makanan di Gudang Pasar hilang!"
+    "text": "Superglen, ada laporan! Semua makanan di Gudang Kota hilang!",
+    "delivery": "[urgent] Superglen, ada laporan! [worried] Semua makanan di Gudang Kota hilang!"
   },
   {
     "id": "bab6_nino_cari",
     "speaker": "nino",
     "lang": "id",
-    "text": "Mungkin tikus besar itu pelakunya. Ayo kita cari di Gudang Pasar!",
-    "delivery": "[thoughtful] Mungkin tikus besar itu pelakunya. [determined] Ayo kita cari di Gudang Pasar!"
+    "text": "Mungkin tikus besar itu pelakunya. Ayo kita cari di Gudang Kota!",
+    "delivery": "[thoughtful] Mungkin tikus besar itu pelakunya. [determined] Ayo kita cari di Gudang Kota!"
   },
   {
     "id": "bab6_glen_siap",
