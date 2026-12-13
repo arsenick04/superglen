@@ -1,3 +1,4 @@
+import { Quality } from '../../core/Quality';
 import RAPIER from '@dimforge/rapier3d-compat';
 import * as THREE from 'three';
 import type { LevelContext } from '../Level';
@@ -274,6 +275,7 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
       const pp = ctx.player.visualPosition;
       const pl = ctx.player;
       const pPos = pl.position;
+      const range2 = (94 * Quality.chunkScale) ** 2;
 
       // 1) Gently glide all 4 wooden sampans along the winding river centerline, sync solid Rapier hull colliders & animate boatmen!
       for (let i = 0; i < boats.length; i++) {
@@ -313,6 +315,9 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
         b.prevX = bx;
         b.prevZ = b.z;
 
+        // Always simulate the hull. Hide its rider and oar together at distance.
+        b.group.visible = (pp.x - bx) ** 2 + (pp.z - b.z) ** 2 < range2;
+        if (!b.group.visible) continue;
         const stroke = Math.sin(t * 2.6 + b.phase);
         b.oar.rotation.set(stroke * 0.38, 0, -0.26 + Math.cos(t * 2.6 + b.phase) * 0.14);
 
@@ -328,6 +333,8 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
         const a = anglers[i];
         const dx = pp.x - a.x;
         const dz = pp.z - a.z;
+        a.rodGroup.visible = a.lineMesh.visible = a.floatMesh.visible = dx * dx + dz * dz < range2;
+        if (!a.rodGroup.visible) continue;
         const nearGlen = dx * dx + dz * dz < 64; // within 8 m -> friendly wave!
         const clip = nearGlen ? Clip.wave : Clip.idle;
         a.ct += dt * crowd.natural(a.variant, clip);

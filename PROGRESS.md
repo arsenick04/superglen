@@ -2,6 +2,14 @@
 
 ## Laporan Codex
 
+### Tahap 15A — Jarak detail kota — 13 Desember 2026
+
+[Simulasi kualitas rendah, sebelum di kiri dan sesudah di kanan](docs/c2/mobile-distance.jpg)
+
+Jarak model detail bangunan dan pohon mengikuti kualitas grafis. Mobil di halaman, sampan, pendayung serta pemancing jauh disembunyikan bersama perlengkapannya. Fisika tetap berjalan.
+
+Enam sudut Chromium 844×390 dibandingkan dengan rekaman tahap 14. Panggilan render 165→135, 253→222, 331→298, 138→135, 142→141, 176→176. Puncak segitiga 572.845→531.662. Lalu lintas bergerak dan pengukuran lokal juga memuat pose baru Glen. Acuan 70 panggilan dan 480.000 segitiga belum tercapai. Belum ada angka FPS perangkat fisik.
+
 ### Tahap 14 — Fasad tiga dimensi — 13 Desember 2026
 
 [Perbandingan rumah dan ruko, lama di kiri dan baru di kanan](docs/c2/botanica-facades.jpg)

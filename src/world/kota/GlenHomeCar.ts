@@ -248,7 +248,7 @@ function buildAirEv(): { group: THREE.Group; dispose: () => void } {
 }
 
 /** Place the parked Mint-Green Wuling Air EV right beside Glen's house with a static collider. */
-export function mountGlenHomeCar(ctx: LevelContext): void {
+export function mountGlenHomeCar(ctx: LevelContext): THREE.Group | undefined {
   const b = CITY_LAYOUT.buildings.find((x) => x.glen);
   if (!b) return;
   const [fx, fz] = FACE_VEC[b.face];
@@ -278,4 +278,5 @@ export function mountGlenHomeCar(ctx: LevelContext): void {
   );
 
   ctx.onDispose(() => car.dispose());
+  return car.group;
 }

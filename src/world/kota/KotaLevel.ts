@@ -150,6 +150,7 @@ export class KotaLevel implements Level {
   private hemi!: THREE.HemisphereLight;
   private lampPool: THREE.PointLight | null = null;
   private stars: StarField | null = null;
+  private parkedCar?: THREE.Group;
   private dressing!: CityDressing;
   private trees!: CityNature;
   private atmo!: WorldAtmosphere;
@@ -354,7 +355,7 @@ export class KotaLevel implements Level {
     this.dressing.update(this.spawn.x, this.spawn.z, true);
     this.trees = new CityNature(ctx);
     this.trees.update(this.spawn.x, this.spawn.z);
-    mountGlenHomeCar(ctx);
+    this.parkedCar = mountGlenHomeCar(ctx);
     // The spawn's neighbourhood is complete before the player is placed (LevelManager refreshes the queries after build).
     const sp = this.spawn;
     this.streamer.ensureNear(sp.x, sp.z, STREAM.colIn);
@@ -1042,6 +1043,8 @@ export class KotaLevel implements Level {
     const PF = (n: string, t: number): number => { const w = window as any; const q = (w.__pf ??= {}); const t1 = performance.now(); q[n] = (q[n] ?? 0) + (t1 - t); return t1; };
     let T = performance.now();
     this.streamer.update(p.x, p.z); T = PF('streamer', T);
+    const car = this.parkedCar;
+    if (car) car.visible = (p.x - car.position.x) ** 2 + (p.z - car.position.z) ** 2 < (90 * Quality.chunkScale) ** 2;
     this.dressing.update(p.x, p.z); T = PF('dressing', T);
     this.trees.update(p.x, p.z); T = PF('trees', T);
     this.atmo.update(dt, p.x, p.y, p.z);
