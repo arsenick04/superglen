@@ -2,6 +2,14 @@
 
 ## Laporan Codex
 
+### Tahap 13 — Permukaan Kota Botanica — 13 Desember 2026
+
+[Perbandingan kualitas rendah dan detail tekstur, lama di kiri dan baru di kanan](docs/c2/botanica-surfaces.jpg)
+
+Aspal mendapat butiran dan jejak ban halus. Trotoar memakai susunan batu berselang dengan tepi membulat. Rumput mendapat rumpun kecil dan variasi warna. Genteng dan kaca jendela mendapat gradasi baru serta bingkai lengkung pada jendela standar. Semua detail dibuat lewat scripts/make-city-atlas.mjs. Atlas tetap 512×512 dengan 29 bidang dan bertambah dari 17.688 ke 21.206 byte. Geometri, collider dan shader tetap.
+
+Build, pemeriksaan jalur dan kuis lulus. Perbandingan Chromium 844×390 memakai kamera tetap. Belum mengukur FPS ponsel fisik atau menguji seluruh permainan.
+
 ### Tahap 12 — Cahaya dan kedalaman Kota Botanica — 13 Desember 2026
 
 [Sudut kamera yang sama, pagi dan siang di atas, senja dan malam di bawah](docs/c2/botanica-light.jpg)

@@ -68,7 +68,7 @@ const painters = {
     const c = Math.floor(u * cols + off);
     const rnd = hash(((c % cols) + cols) % cols, r, 3);
     const curve = Math.sin(cu * Math.PI); // round clay tile: bright crown, dark sides
-    let g = 0.8 + 0.18 * curve - 0.07 * rnd;
+    let g = 0.75 + 0.23 * curve - 0.07 * rnd + 0.07 * Math.sin(cu * Math.PI * 2);
     g *= 0.78 + 0.22 * sstep(clamp01(fv * 1.6)); // the lower lip of each row is in shadow of the next row
     if (fv > 0.94) g *= 0.74; // overlap line
     g *= 0.96 + 0.04 * vn(u, v, 32, 32, 8);
@@ -104,12 +104,13 @@ const painters = {
     const base = hex(0x6f7683);
     let k = 0.94 + 0.06 * fbm(u, v, 3, 6, 3, 4) + 0.03 * (vn(u, v, 40, 80, 6) - 0.5);
     // tyre-polished lanes
-    for (const c of [0.27, 0.73]) {
+    for (const c of [0.222, 0.365, 0.635, 0.778]) {
       const d = Math.abs(u - c);
-      k *= 1 - 0.1 * sstep(clamp01(1 - d / 0.07)) * (0.6 + 0.4 * vn(u, v, 2, 12, 13));
+      k *= 1 - 0.085 * sstep(clamp01(1 - d / 0.052)) * (0.6 + 0.4 * vn(u, v, 2, 12, 13));
     }
-    // sparse cracks and patches
-    const patch = 1;
+    // Fine aggregate and soft, irregular repairs, baked once into the road strip.
+    const grit = hash(Math.floor(u * WRAP), Math.floor(v * WRAP), 61);
+    const patch = 1 + 0.15 * (grit - 0.5) - 0.07 * sstep(clamp01((vn(u, v, 6, 9, 8) - 0.63) * 6));
     let c = base.map((x) => x * k * patch);
     // faded white edge lines
     const edge = Math.min(u, 1 - u);
@@ -119,25 +120,30 @@ const painters = {
     return c;
   },
   paving(u, v) {
-    const n = 2;
-    const x = (u * n) % 1;
-    const y = (v * n) % 1;
-    const sx = Math.floor(u * n);
-    const sy = Math.floor(v * n);
-    const rnd = hash(sx, sy, 5);
-    const grout = Math.min(x, 1 - x, y, 1 - y) < 0.022;
-    let g = 0.985 - 0.035 * rnd - 0.025 * fbm(u, v, 6, 6, 3, 8) - 0.02 * vn(u, v, 40, 40, 4);
-    if (grout) g *= 0.84;
-    else if (Math.min(x, y) < 0.05) g *= 1.0; // lit edge
-    return grey(clamp01(g));
+    // Running bond. Wrap the offset half-stones so both ends share one tint.
+    const row = Math.floor(v * 4);
+    const col = 3 * u + 0.5 * (row % 2);
+    const x = (col % 1) - 0.5;
+    const y = (v * 4 % 1) - 0.5;
+    const tint = hash(Math.floor(col) % 3, row, 5);
+    const dx = Math.max(0, Math.abs(x) - 0.40);
+    const dy = Math.max(0, Math.abs(y) - 0.40);
+    const inset = 0.10 - Math.hypot(dx, dy);
+    const face = 0.99 - 0.075 * tint - 0.04 * vn(u, v, 36, 36, 4);
+    const bevel = (y * dy - x * dx) * 1.8;
+    return grey(lerp(0.72, face + bevel, sstep(clamp01(inset / 0.048))));
   },
   grass(u, v) {
-    const m = fbm(u, v, 3, 3, 3, 12);
+    // Soft colour islands and small tapered pairs of blades. Keep sand and
+    // dirt overlays (which share this tile) close to their vertex tint.
+    const patch = fbm(u, v, 4, 4, 3, 12);
     const tuft = vn(u, v, 24, 24, 14);
-    let g = 1.02 - 0.09 * m - 0.07 * clamp01((tuft - 0.55) * 3);
-    const light = clamp01((vn(u, v, 12, 12, 16) - 0.66) * 4);
-    g += 0.04 * light;
-    return [clamp01(g * 0.99), clamp01(g), clamp01(g * 0.96)];
+    const seed = hash(Math.floor(u * 12), Math.floor(v * 12), 82);
+    const y = v * 12 % 1 - 0.14 - seed * 0.28;
+    const x = u * 12 % 1 - 0.3 - seed * 0.4;
+    const blade = seed > 0.48 && y > 0 && y < 0.42 && Math.abs(Math.abs(x) - y * 0.45) < 0.105 - y * 0.18;
+    const g = 0.81 + 0.18 * patch + 0.10 * tuft + (blade ? (seed > 0.75 ? 0.10 : -0.13) : 0);
+    return [g * (0.89 + 0.18 * patch), g, g * (1.04 - 0.16 * patch)];
   },
   wood(u, v) {
     const planks = 6;
@@ -165,16 +171,17 @@ const SIGN = (inner, bg = '#fff3d6', rim = '#8a5a3c') => (w, h) => `<svg xmlns="
 
 const windowSvg = (variant) => (w, h) => {
   const frame = '#fffaf0';
-  const glass = `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#7fd0f7"/><stop offset="1" stop-color="#d4f0ff"/></linearGradient></defs>`;
+  const glass = `<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#37628a"/><stop offset=".18" stop-color="#62a8ce"/><stop offset=".68" stop-color="#c4ecff"/><stop offset=".72" stop-color="#91bfd1"/><stop offset="1" stop-color="#7095ac"/></linearGradient></defs>`;
   if (variant === 0) {
     return `<svg xmlns="http://www.w3.org/2000/svg" width="${w}" height="${h}" viewBox="0 0 80 96">${glass}
 <rect width="80" height="96" fill="#d9c9ac"/>
-<rect x="3" y="3" width="74" height="78" rx="4" fill="#ffffff55"/>
-<rect x="6" y="6" width="68" height="74" rx="3" fill="${frame}"/>
-<rect x="12" y="12" width="56" height="62" rx="2" fill="url(#g)"/>
-<polygon points="14,14 34,14 14,46" fill="#ffffff80"/><polygon points="40,14 50,14 14,70 14,60" fill="#ffffff40"/>
+<rect x="3" y="3" width="74" height="78" rx="12" fill="#ffffff55"/>
+<rect x="6" y="6" width="68" height="74" rx="10" fill="${frame}"/>
+<rect x="12" y="12" width="56" height="62" rx="7" fill="url(#g)"/>
+<polygon points="16,16 34,16 16,46" fill="#ffffff80"/><polygon points="40,14 50,14 14,70 14,60" fill="#ffffff40"/>
+<path d="M13 35 Q40 13 67 35" fill="none" stroke="#f4f1e8" stroke-width="3"/>
 <rect x="38" y="12" width="4" height="62" fill="${frame}"/><rect x="12" y="40" width="56" height="4" fill="${frame}"/>
-<rect x="12" y="12" width="56" height="62" rx="2" fill="none" stroke="#7a8a96" stroke-width="1.5"/>
+<rect x="12" y="12" width="56" height="62" rx="7" fill="none" stroke="#7a8a96" stroke-width="1.5"/>
 <rect x="2" y="80" width="76" height="9" rx="2" fill="#f4ecdc"/><rect x="2" y="86" width="76" height="3" fill="#cdbfa6"/>
 <rect x="6" y="89" width="68" height="7" fill="#00000030"/></svg>`;
   }
