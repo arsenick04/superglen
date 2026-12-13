@@ -11,7 +11,7 @@ import { inRiverChannel } from './CityRiver';
 import { charGroundY, groundY, roadGroundY } from './CityTerrain';
 import { box, merge, sph } from './ColorMesh';
 import { bicycleGeo, scooterGeo, vehicleMaterial } from './Scooter';
-import { Clip, Crowd, CrowdConfig, VARIANT_COUNT, randomLook } from './Crowd';
+import { Clip, Crowd, CrowdConfig, VARIANT_COUNT, crowdColor, drawPose, newPose, packLook, randomLook, stepPose, type PoseState } from './Crowd';
 
 /**
  * PACKAGE D6 L14: a living Kota Botanica. Ambient, NON-interactive people and traffic: pedestrians on the sidewalks, children
@@ -152,6 +152,10 @@ interface Agent {
   /** Local lane turn angle (radians) and visual suspension pitch (radians). */
   turn: number;
   pitch: number;
+  /** True while temporarily disappeared at a map edge waiting for clear entry. */
+  hidden?: boolean;
+  /** Seconds spent nearly stopped (anti-gridlock timer). */
+  stuckT?: number;
   /** Battle reaction: 0 normal, 1 running away, 2 watching from a distance, 3 walking back. `ox`/`oz` is the offset from the usual place. */
   flee: number;
   ox: number;
@@ -255,6 +259,9 @@ export class CityLife {
   /** Main crossings with traffic lights, and one light per approach (position, yaw, the junction and the axis of the traffic it serves). */
   private readonly junctions: { x: number; z: number }[] = [];
   private readonly lightDefs: { x: number; z: number; yaw: number; ix: number; ax: 'x' | 'z' }[] = [];
+  /** Non-low-poly traffic police officers (rigged Crowd characters) directing traffic at the 4 main intersections. */
+  private readonly officers: { x: number; z: number; ix: number; yaw: number; pose: PoseState }[] = [];
+  private readonly officerLook = packLook(1, crowdColor(0x1b3668), crowdColor(0x142038), crowdColor(0x1a1a1a));
   private lampState: THREE.InstancedBufferAttribute | null = null;
   /** Test hook: every signal shows green (other tests of the traffic should not wait at a red light). */
   private testGreen = false;
@@ -331,6 +338,8 @@ export class CityLife {
         this.lightDefs.push({ x: j.x - dir * (roadHalf + 0.9), z: j.z - dir * (roadHalf + 0.7), yaw: -dir * Math.PI / 2, ix, ax: 'x' });
         this.lightDefs.push({ x: j.x + dir * (roadHalf + 0.7), z: j.z - dir * (roadHalf + 0.9), yaw: dir > 0 ? Math.PI : 0, ix, ax: 'z' });
       }
+      // Traffic police officer (rigged non-low-poly Crowd character) standing cleanly beside the crosswalk, clear of the light pole.
+      this.officers.push({ x: j.x + roadHalf + 2.45, z: j.z + roadHalf + 1.25, ix, yaw: -Math.PI * 0.75, pose: newPose(ix * 0.23) });
     });
     const mainLanes = lanes.filter((l) => l.main);
     const byLane = new Map<Lane, number[]>();
@@ -597,7 +606,7 @@ export class CityLife {
     if (poleGeo && lampGeo && this.lightDefs.length > 0) {
       const n = this.lightDefs.length;
       const poles = new THREE.InstancedMesh(poleGeo.clone(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), n);
-      const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true });
+      const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
       lampMat.onBeforeCompile = (sh) => {
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLamp;\nattribute float aState;').replace(
           '#include <color_vertex>',
@@ -802,7 +811,7 @@ export class CityLife {
   private syncCollider(a: Agent, p: THREE.Vector3, placed: boolean, oldX: number, oldY: number, oldZ: number, oldS: number, oldYaw: number, oldTurn: number): void {
     a.carrying = false;
     const limit = a.body ? 18 : 14;
-    if ((a.x - p.x) ** 2 + (a.z - p.z) ** 2 > limit ** 2) {
+    if (a.hidden || (a.x - p.x) ** 2 + (a.z - p.z) ** 2 > limit ** 2) {
       if (a.body) this.ctx.physics.removeBody(a.body);
       a.body = undefined;
       return;
@@ -929,9 +938,32 @@ export class CityLife {
     n.fill(0);
     this.shadows.count = 0;
 
+    // Rigged non-low-poly traffic police officers at each main intersection, directing traffic in sync with the lights.
+    if (this.crowd.ready) {
+      const dtVis = Math.min(this.dt || 1 / 60, 0.05);
+      for (let i = 0; i < this.officers.length; i++) {
+        const of = this.officers[i];
+        const ox = of.x - p.x;
+        const oz = of.z - p.z;
+        if (ox * ox + oz * oz > show2) continue;
+        const sigX = this.signal(of.ix, 'x');
+        const sigZ = this.signal(of.ix, 'z');
+        const wantYaw = sigX === 0 ? -Math.PI / 2 : sigZ === 0 ? Math.PI : -Math.PI * 0.75;
+        let dy = (wantYaw - of.yaw) % (Math.PI * 2);
+        if (dy > Math.PI) dy -= Math.PI * 2;
+        else if (dy < -Math.PI) dy += Math.PI * 2;
+        of.yaw += dy * Math.min(1, dtVis * 5);
+        const clip = sigX === 0 || sigZ === 0 ? Clip.wave : Clip.idle;
+        stepPose(this.crowd, 3, of.pose, clip, dtVis);
+        const oy = charGroundY(of.x, of.z);
+        drawPose(this.crowd, 3, this.officerLook, of.x, oy, of.z, of.yaw, 1.04, of.pose);
+        this.shadows.add(of.x, oy, of.z, Math.cos(of.yaw), Math.sin(of.yaw), 0.46, 0.62);
+      }
+    }
+
     const ag = this.agents;
     for (const a of ag) {
-      if (!a.placed) continue;
+      if (!a.placed || a.hidden) continue;
       // Draw: near and in view.
       const ex = a.x - p.x;
       const ez = a.z - p.z;
@@ -1049,59 +1081,83 @@ export class CityLife {
   /** Vehicle: cruise strictly in its legal lane direction (`l.dir`), brake for any vehicle ahead in the same lane and for Glen. Never wrong-way, never stacks! */
   private vehicle(a: Agent, dt: number, px: number, pz: number, onGround: boolean): void {
     const l = a.lane as Lane;
-    const radius = SIDE.local.off;
-    const edge = l.dir > 0 ? l.a1 : l.a0;
-    const remaining = (edge - a.s) * l.dir - radius;
-    let target = a.cruise;
-    let blocked = false;
-    // Check the entry in the opposite lane before rolling into the bend.
-    if (!l.main && l.twin && remaining < 6) {
-      target = Math.min(target, 2.4 + Math.max(0, remaining) * 1.2);
-      if (!a.turn) {
-        for (const other of l.twin.vehicles) {
-          if (Math.abs(other.s - edge) < radius + 7.5) {
-            blocked = true;
-            target = Math.min(target, Math.max(0, remaining) * 1.6);
-            break;
-          }
+    const peers = l.vehicles;
+    const entry = l.dir > 0 ? l.a0 : l.a1;
+    // Disappeared at a map edge: stay invisible until the opposite entry is clear, then re-enter smoothly at cruise speed.
+    if (a.hidden) {
+      let clear = true;
+      for (let i = 0; i < peers.length; i++) {
+        const o = peers[i];
+        if (o !== a && !o.hidden && Math.abs(o.s - entry) < 10) {
+          clear = false;
+          break;
         }
       }
+      if (clear) {
+        a.hidden = false;
+        a.s = entry;
+        a.v = a.cruise;
+        a.turn = 0;
+        a.stuckT = 0;
+        this.lanePlace(a);
+        a.y = roadGroundY(a.x, a.z) + (a.kind === 2 ? 0.012 : 0.008);
+      }
+      return;
     }
-    // During a bend, check the tangent rather than the original lane.
-    if (onGround && a.turn) {
-      const dx = px - a.x;
-      const dz = pz - a.z;
-      if (dx * dx + dz * dz < 6.25 && dx * Math.sin(a.yaw) + dz * Math.cos(a.yaw) > 0) target = 0;
-    } else if (onGround) {
+
+    let target = a.cruise;
+    let atRed = false;
+    let blockedByPlayer = false;
+    const stopGap = LifeConfig.carStopGap + Math.max(0, a.half - 1.75);
+    const roadHalf = CITY.main.road;
+
+    // Never stop mid-intersection: once inside a main junction box, keep rolling to clear cross-traffic.
+    let inJunction = false;
+    for (let i = 0; i < this.junctions.length; i++) {
+      const j = this.junctions[i];
+      if (Math.abs(a.x - j.x) < roadHalf + 1.1 && Math.abs(a.z - j.z) < roadHalf + 1.1) {
+        inJunction = true;
+        break;
+      }
+    }
+
+    if (onGround) {
       const along = l.ax === 'x' ? px : pz;
       const across = l.ax === 'x' ? pz : px;
       const ahead = (along - a.s) * l.dir;
       const side = Math.abs(across - l.c);
-      const stop = LifeConfig.carStopGap + Math.max(0, a.half - 1.75);
-      if (!a.carrying && ahead > -1.5 && ahead < LifeConfig.brakeDist + stop && side < LifeConfig.laneHalf) {
-        const k = Math.max(0, Math.min(1, (ahead - stop) / LifeConfig.brakeDist));
+      if (!a.carrying && ahead > -1.5 && ahead < LifeConfig.brakeDist + stopGap && side < LifeConfig.laneHalf) {
+        const k = Math.max(0, Math.min(1, (ahead - stopGap) / LifeConfig.brakeDist));
         target = Math.min(target, a.cruise * k * k);
-        if (ahead < stop + 0.2) target = 0;
+        if (ahead < stopGap + 0.2) {
+          target = 0;
+          blockedByPlayer = true;
+        }
       }
     }
-    // Traffic lights: brake for a red (or a yellow that can still be stopped for) before the stop line, never after passing it.
-    for (const st of l.stops) {
-      const d = (st.pos - l.dir * (CITY.main.road + LifeConfig.lights.stopLine) - a.s) * l.dir - a.half;
-      if (d < -0.3 || d > 70) continue;
-      const state = this.signal(st.ix, l.ax);
-      if (state === 0) continue;
-      if (state === 1 && d < a.v * a.v / 8 + 0.5) continue;
-      const k = Math.max(0, Math.min(1, (d - LifeConfig.lights.margin) / LifeConfig.brakeDist));
-      target = Math.min(target, a.cruise * k * k);
-      if (d < LifeConfig.lights.margin + 0.15) target = 0;
+    // Traffic lights: brake for red/yellow before the stop line, never after entering the junction.
+    if (!inJunction) {
+      for (const st of l.stops) {
+        const d = (st.pos - l.dir * (roadHalf + LifeConfig.lights.stopLine) - a.s) * l.dir - a.half;
+        if (d < -0.3 || d > 70) continue;
+        const state = this.signal(st.ix, l.ax);
+        if (state === 0) continue;
+        if (state === 1 && d < (a.v * a.v) / 8 + 0.5) continue;
+        const k = Math.max(0, Math.min(1, (d - LifeConfig.lights.margin) / LifeConfig.brakeDist));
+        target = Math.min(target, a.cruise * k * k);
+        if (d < LifeConfig.lights.margin + 0.15) {
+          target = 0;
+          atRed = true;
+        }
+      }
     }
     const bt = this.battle;
     if (bt && (a.x - bt.x) * (a.x - bt.x) + (a.z - bt.z) * (a.z - bt.z) < bt.stopR * bt.stopR) target = 0;
-    // Dynamic spacing against ALL other vehicles currently in this lane (zero stacking or clipping on both main & local streets!).
-    const peers = l.vehicles;
+
+    // Same-lane vehicle spacing (ignores hidden vehicles waiting to respawn).
     for (let i = 0; i < peers.length; i++) {
       const o = peers[i];
-      if (o === a) continue;
+      if (o === a || o.hidden) continue;
       const gap = (o.s - a.s) * l.dir;
       const follow = LifeConfig.followGap + Math.max(0, a.half + o.half - 3.5);
       if (gap > -0.25 && gap < follow + 6) {
@@ -1109,23 +1165,24 @@ export class CityLife {
         else target = Math.min(target, o.v + (gap - follow) * 0.8);
       }
     }
-    // Yield to walkers crossing the road ahead and perpendicular vehicles already in an intersection.
-    if (target > 0 && !a.turn) {
-      const stopGap = LifeConfig.carStopGap + Math.max(0, a.half - 1.75);
+
+    // Yield ONLY to walkers actually on the roadway ahead, and to actively moving perpendicular vehicles (never stopped red-light cars!).
+    if (target > 0 && !inJunction) {
       const walkList = this.walkerAgents;
       for (let i = 0; i < walkList.length; i++) {
         const w = walkList[i];
-        if (!w.placed) continue;
+        if (!w.placed || w.hidden) continue;
         const along = l.ax === 'x' ? w.x : w.z;
         const across = l.ax === 'x' ? w.z : w.x;
         const ahead = (along - a.s) * l.dir;
-        if (ahead < -0.35 || ahead > stopGap + 3.4) continue;
-        if (Math.abs(across - l.c) < LifeConfig.laneHalf + 0.55) {
-          if (ahead < stopGap + 0.55) {
+        if (ahead < -0.25 || ahead > stopGap + 3.0) continue;
+        // Only brake if the walker is actually inside the vehicle lane (not waiting safely on the sidewalk!).
+        if (Math.abs(across - l.c) < LifeConfig.laneHalf + 0.15) {
+          if (ahead < stopGap + 0.5) {
             target = 0;
             break;
           }
-          const k = Math.max(0, (ahead - stopGap) / 2.85);
+          const k = Math.max(0, (ahead - stopGap) / 2.5);
           target = Math.min(target, a.cruise * k * k);
         }
       }
@@ -1133,78 +1190,77 @@ export class CityLife {
         const vehList = this.vehicleAgents;
         for (let i = 0; i < vehList.length; i++) {
           const o = vehList[i];
-          if (o === a || !o.placed || !o.lane || o.lane.ax === l.ax) continue;
+          if (o === a || !o.placed || o.hidden || !o.lane || o.lane.ax === l.ax) continue;
+          // Only yield to a perpendicular vehicle that is actively moving across our path!
+          if (o.v < 0.45) continue;
           const along = l.ax === 'x' ? o.x : o.z;
           const across = l.ax === 'x' ? o.z : o.x;
           const ahead = (along - a.s) * l.dir;
-          if (ahead < 0.1 || ahead > stopGap + 4.4) continue;
-          if (Math.abs(across - l.c) < o.half + 1.55) {
-            // Yield if the perpendicular vehicle is moving across or already closer; deterministic tie-break prevents deadlock.
-            if (o.v > 0.35 || ahead > 1.8 || l.ax === 'z') {
-              if (ahead < stopGap + 1.4) {
-                target = 0;
-                break;
-              }
-              const k = Math.max(0, (ahead - stopGap - 1.2) / 3.2);
-              target = Math.min(target, a.cruise * k * k);
+          if (ahead < 0.25 || ahead > stopGap + 4.0) continue;
+          if (Math.abs(across - l.c) < o.half + 1.2) {
+            if (ahead < stopGap + 1.1) {
+              target = 0;
+              break;
             }
+            const k = Math.max(0, (ahead - stopGap - 1.0) / 3.0);
+            target = Math.min(target, a.cruise * k * k);
           }
         }
       }
     }
+
+    // Anti-gridlock safety: if stuck for > 2.8 s while NOT at a red light and NOT blocked by Glen, creep forward to clear.
+    if (target < 0.1 && !atRed && !blockedByPlayer && !bt) {
+      a.stuckT = (a.stuckT ?? 0) + dt;
+      if (a.stuckT > 2.8) target = Math.min(a.cruise * 0.55, 2.6);
+    } else {
+      a.stuckT = 0;
+    }
+
     const prevSpeed = a.v;
-    const acc = target > a.v ? 3.5 : 9;
+    const acc = target > a.v ? 3.8 : 9;
     a.v += Math.max(-acc * dt, Math.min(acc * dt, target - a.v));
-    if (blocked && a.v * dt >= remaining) a.v = 0;
     if (a.kind === 0 && dt > 0) {
-      const dip = a.carrying ? 0 : (prevSpeed - a.v) * 0.0016 / dt;
+      const dip = a.carrying ? 0 : ((prevSpeed - a.v) * 0.0016) / dt;
       a.pitch += (dip - a.pitch) * Math.min(1, dt * 9);
     }
     a.s += l.dir * a.v * dt;
     a.roll += a.v * dt;
-    if (l.main) {
-      if ((l.dir > 0 && a.s > l.a1) || (l.dir < 0 && a.s < l.a0)) {
-        const entry = l.dir > 0 ? l.a0 : l.a1;
-        let clear = true;
-        for (let i = 0; i < peers.length; i++) {
-          if (peers[i] !== a && Math.abs(peers[i].s - entry) < 9) {
-            clear = false;
-            break;
-          }
-        }
-        if (clear) a.s = entry;
-        else {
-          a.s = l.dir > 0 ? l.a1 : l.a0;
-          a.v = 0;
+
+    // Reached the end of the road / map edge: IMMEDIATELY disappear instead of stopping or piling up!
+    if ((l.dir > 0 && a.s > l.a1) || (l.dir < 0 && a.s < l.a0)) {
+      let clear = true;
+      for (let i = 0; i < peers.length; i++) {
+        const o = peers[i];
+        if (o !== a && !o.hidden && Math.abs(o.s - entry) < 10) {
+          clear = false;
+          break;
         }
       }
-    }
-    // Hold the lane coordinate at the tangent for following traffic. Move
-    // the actual body, wheels and rider together along the semicircle.
-    if (!blocked && !l.main && l.twin && (a.turn || a.v * dt > remaining)) {
-      const distance = Math.max(0, a.v * dt - Math.max(0, remaining));
-      a.turn = Math.min(Math.PI, a.turn + distance / radius);
-      a.s = edge - l.dir * radius;
+      if (clear) {
+        a.s = entry;
+        a.v = a.cruise;
+        a.turn = 0;
+        a.stuckT = 0;
+      } else {
+        a.hidden = true;
+        a.s = entry;
+        a.v = a.cruise;
+        a.turn = 0;
+        a.stuckT = 0;
+        return;
+      }
     }
     this.lanePlace(a);
-    if (a.turn && l.twin) {
-      const along = a.s + l.dir * radius * Math.sin(a.turn);
-      const across = l.c + (l.twin.c - l.c) * (1 - Math.cos(a.turn)) * 0.5;
-      a.x = l.ax === 'x' ? along : across;
-      a.z = l.ax === 'x' ? across : along;
-      a.yaw -= a.turn;
-    }
     // Match tightened DrapedLayer road surface (+0.005 m) so bicycle, scooter & car tires sit flush ON TOP of the road!
     a.y = roadGroundY(a.x, a.z) + (a.kind === 2 ? 0.012 : 0.008);
   }
 
-  /** Walker: strolls along the sidewalk and turns round at the ends; waits for Glen and approaching vehicles, sidesteps oncoming walkers. */
+  /** Walker: strolls along the sidewalk, waits for Glen/approaching vehicles, sidesteps oncoming walkers, and disappears cleanly at map edges. */
   private walker(a: Agent, dt: number, px: number, pz: number, onGround: boolean): void {
     const l = a.lane as Lane;
     const dirW = l.dir * a.mode;
-    // Shorten the last step, then ease back up to speed as the body turns.
-    const toEnd = dirW > 0 ? l.a1 - a.s : a.s - l.a0;
-    let target = Math.min(a.cruise, 0.24 + Math.max(0, toEnd) * 1.25);
+    let target = a.cruise;
     let yieldToGlen = false;
     if (onGround) {
       const along = l.ax === 'x' ? px : pz;
@@ -1223,13 +1279,13 @@ export class CityLife {
       const wc = l.c + a.jit;
       for (let i = 0; i < vehList.length; i++) {
         const v = vehList[i];
-        if (!v.placed) continue;
+        if (!v.placed || v.hidden) continue;
         const along = l.ax === 'x' ? v.x : v.z;
         const across = l.ax === 'x' ? v.z : v.x;
         const ahead = (along - a.s) * dirW;
-        if (ahead < -0.5 || ahead > 3.6) continue;
+        if (ahead < -0.3 || ahead > 3.5) continue;
         const side = Math.abs(across - wc);
-        if (side < v.half + 0.9 || (v.v > 0.35 && side < v.half + 2.6)) {
+        if (side < v.half + 0.85 || (v.v > 0.35 && side < v.half + 2.4)) {
           target = 0;
           break;
         }
@@ -1240,7 +1296,7 @@ export class CityLife {
       const walkList = this.walkerAgents;
       for (let i = 0; i < walkList.length; i++) {
         const o = walkList[i];
-        if (o === a || o.lane !== l || !o.placed) continue;
+        if (o === a || o.lane !== l || !o.placed || o.hidden) continue;
         const ahead = (o.s - a.s) * dirW;
         if (ahead < -0.15 || ahead > 1.8) continue;
         const lat = o.jit - a.jit;
@@ -1256,12 +1312,11 @@ export class CityLife {
     }
     a.v += (target - a.v) * Math.min(1, dt * 5);
     a.s += dirW * a.v * dt;
+    // Reached the end of the sidewalk / map edge: disappear and respawn at the opposite end instead of stopping!
     if (a.s > l.a1) {
-      a.s = l.a1;
-      a.mode = -a.mode;
-    } else if (a.s < l.a0) {
       a.s = l.a0;
-      a.mode = -a.mode;
+    } else if (a.s < l.a0) {
+      a.s = l.a1;
     }
     // `lanePlace` reads `mode` as the facing: > 0 follows the lane direction.
     this.lanePlace(a);
