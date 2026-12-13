@@ -39812,5 +39812,93 @@
     "peak_dbtp": -1.9,
     "generated_at": "2026-12-03T11:23:30.185Z",
     "normalized": "loudnorm -16 LUFS, silence trimmed, mono 96k"
+  },
+  "jump_nino_intro": {
+    "id": "jump_nino_intro",
+    "speaker": "nino",
+    "voice_id": "q8qwd1jY2jS3AWOBeq25",
+    "voice": "Pratama - Clear, Confident and Warm",
+    "model": "eleven_v4",
+    "settings": {
+      "stability": 0.35,
+      "similarity_boost": 0.8
+    },
+    "pitchSemitones": 2,
+    "lang": "id",
+    "hash": "d402a7d9a7d8a99f",
+    "tts": "[cheerful] Mulai dari lintasan mudah, pijakannya besar. [excited] Setelah itu menengah dan sulit!",
+    "chars": 97,
+    "bytes": 64933,
+    "duration": 5.38,
+    "lufs": -16.5,
+    "peak_dbtp": -1.9,
+    "generated_at": "2026-12-13T07:57:35.841Z",
+    "normalized": "loudnorm -16 LUFS, silence trimmed, mono 96k, pitch +2 st (rubberband)"
+  },
+  "jump_nino_menengah": {
+    "id": "jump_nino_menengah",
+    "speaker": "nino",
+    "voice_id": "q8qwd1jY2jS3AWOBeq25",
+    "voice": "Pratama - Clear, Confident and Warm",
+    "model": "eleven_v4",
+    "settings": {
+      "stability": 0.35,
+      "similarity_boost": 0.8
+    },
+    "pitchSemitones": 2,
+    "lang": "id",
+    "hash": "e74354523ad3b73e",
+    "tts": "[happy] Lintasan mudah selesai! [cheerful] Sekarang ayo coba lintasan menengah.",
+    "chars": 79,
+    "bytes": 50513,
+    "duration": 4.18,
+    "lufs": -16.7,
+    "peak_dbtp": -1.9,
+    "generated_at": "2026-12-13T07:57:38.969Z",
+    "normalized": "loudnorm -16 LUFS, silence trimmed, mono 96k, pitch +2 st (rubberband)"
+  },
+  "jump_nino_sulit": {
+    "id": "jump_nino_sulit",
+    "speaker": "nino",
+    "voice_id": "q8qwd1jY2jS3AWOBeq25",
+    "voice": "Pratama - Clear, Confident and Warm",
+    "model": "eleven_v4",
+    "settings": {
+      "stability": 0.35,
+      "similarity_boost": 0.8
+    },
+    "pitchSemitones": 2,
+    "lang": "id",
+    "hash": "df326b3242c9d294",
+    "tts": "[happy] Lintasan menengah selesai! [encouraging] Sekarang lintasan terakhir, pakai lompat ganda, ya!",
+    "chars": 100,
+    "bytes": 55842,
+    "duration": 4.62,
+    "lufs": -16.4,
+    "peak_dbtp": -1.9,
+    "generated_at": "2026-12-13T07:57:42.204Z",
+    "normalized": "loudnorm -16 LUFS, silence trimmed, mono 96k, pitch +2 st (rubberband)"
+  },
+  "jump_nino_done": {
+    "id": "jump_nino_done",
+    "speaker": "nino",
+    "voice_id": "q8qwd1jY2jS3AWOBeq25",
+    "voice": "Pratama - Clear, Confident and Warm",
+    "model": "eleven_v4",
+    "settings": {
+      "stability": 0.35,
+      "similarity_boost": 0.8
+    },
+    "pitchSemitones": 2,
+    "lang": "id",
+    "hash": "19a529c78b790a4d",
+    "tts": "[excited] Hebat! Pijakan kecil dan lompat ganda berhasil! [proud] Latihan selesai!",
+    "chars": 82,
+    "bytes": 59917,
+    "duration": 4.96,
+    "lufs": -16.6,
+    "peak_dbtp": -2,
+    "generated_at": "2026-12-13T07:57:45.100Z",
+    "normalized": "loudnorm -16 LUFS, silence trimmed, mono 96k, pitch +2 st (rubberband)"
   }
 }
