@@ -126,6 +126,7 @@ export class EagleBoss {
     }
     this.target = ctx.targets.add({
       id: 'elang_belang', position: () => this.aim, radius: c.aimRadius, assist: c.assist,
+      ownHitFx: true,
       onHit: () => this.onLaser(),
     });
     this.reset();
@@ -324,7 +325,6 @@ export class EagleBoss {
 
   private onLaser(): void {
     if (this.phase !== 'recover') return;
-    this.visual.bonk();
     if (!this.ctx.player.flight.isFlying) {
       if (!this.warnedGround) {
         this.warnedGround = true;
@@ -332,6 +332,7 @@ export class EagleBoss {
       }
       return;
     }
+    this.visual.bonk();
     this.starHits++;
     if (this.starHits < (this.easy ? Combat.eagle.hitsPerStarEasy : Combat.eagle.hitsPerStar)) {
       this.ctx.fx.sparkles.burst(this.aim.x, this.aim.y, this.aim.z, 12, 2, 0xffd23f);

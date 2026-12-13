@@ -26,6 +26,8 @@ export interface TargetSpec {
   enabled?: boolean;
   /** Higher wins when two targets are about equally well placed (default 0). */
   priority?: number;
+  /** The target distinguishes dodges, protected states and confirmed hits. */
+  ownHitFx?: boolean;
   /**
    * Own, smaller aim cone (rats): generous up close (`nearConeDeg` out to `near` m), shrinking to `farConeDeg` at `range` m.
    * Without it the laser's wide default cone and range apply (practice targets stay easy).
@@ -47,6 +49,7 @@ export class Target {
     readonly onHit: (info: HitInfo) => void,
     private readonly owner: Targets,
     readonly assist: TargetSpec['assist'] = undefined,
+    readonly ownHitFx = false,
   ) {}
 
   remove(): void {
@@ -98,6 +101,7 @@ export class Targets {
       spec.onHit,
       this,
       spec.assist,
+      spec.ownHitFx,
     );
     this.list.push(t);
     return t;

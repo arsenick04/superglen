@@ -2,13 +2,12 @@ import { Quality } from '../core/Quality';
 import * as THREE from 'three';
 
 /**
- * BATTLE FX: the shared "juice" of every fight (hit stars, cartoon impact rings, squash and stretch, shield bounce, laser beam,
+ * BATTLE FX: the shared "juice" of every fight (hit stars, cartoon impact rings, squash and stretch, shield bounce,
  * tamed poof with hearts, pickup sparkle, landing dust, soft drop shadows). Pixar-ish and gentle: nothing here is violent.
  *
  * Everything is pooled and drawn with a few shared materials, no allocation per call or per frame:
  *  - ONE Points draw call for all particles (stars, hearts, soft sparks, dust puffs; a 4-cell texture atlas, per-particle size, spin, fade),
  *  - a pool of camera-facing decals (cartoon ring / glow disc),
- *  - a pool of laser beams (glowing core + soft outer glow + muzzle flash + splash),
  *  - one InstancedMesh of blob shadows,
  *  - a tiny squash and stretch tracker.
  *
@@ -17,7 +16,6 @@ import * as THREE from 'three';
 export const BattleFxConfig = {
   particles: 320,
   decals: 10,
-  beams: 3,
   shadows: 16,
 } as const;
 
@@ -122,6 +120,25 @@ const ringTexture = (): THREE.CanvasTexture => {
   return t;
 };
 
+// Open centre keeps the target visible. Reuse the existing billboard pool.
+const burstTexture = (): THREE.CanvasTexture => {
+  const c = document.createElement('canvas');
+  c.width = c.height = 128;
+  const g = c.getContext('2d')!;
+  g.translate(64, 64);
+  g.fillStyle = '#fff';
+  for (let i = 0; i < 10; i++) {
+    g.rotate(Math.PI / 5);
+    g.beginPath();
+    g.moveTo(26, 0);
+    g.lineTo(40, -4);
+    g.lineTo(i % 2 ? 51 : 63, 0);
+    g.lineTo(40, 4);
+    g.fill();
+  }
+  return new THREE.CanvasTexture(c);
+};
+
 const discTexture = (): THREE.CanvasTexture => {
   const S = 64;
   const c = document.createElement('canvas');
@@ -185,22 +202,6 @@ interface Decal {
   active: boolean;
 }
 
-interface Beam {
-  group: THREE.Group;
-  core: THREE.Mesh;
-  glow: THREE.Mesh;
-  halo: THREE.Mesh;
-  coreMat: THREE.MeshBasicMaterial;
-  glowMat: THREE.MeshBasicMaterial;
-  haloMat: THREE.MeshBasicMaterial;
-  age: number;
-  dur: number;
-  len: number;
-  width: number;
-  muzzle: Decal | null;
-  active: boolean;
-}
-
 interface Squash {
   obj: THREE.Object3D;
   bx: number;
@@ -251,10 +252,9 @@ export class BattleFx {
   private readonly c = new THREE.Color();
   private readonly decals: Decal[] = [];
   private nextDecal = 0;
+  private readonly burstTex = burstTexture();
   private readonly ringTex = ringTexture();
   private readonly discTex = discTexture();
-  private readonly beams: Beam[] = [];
-  private nextBeam = 0;
   private readonly squashes: Squash[] = [];
   private readonly blobs: THREE.InstancedMesh;
   private readonly blobMat: THREE.MeshBasicMaterial;
@@ -325,29 +325,6 @@ export class BattleFx {
       this.decals.push({ mesh, mat, age: 0, dur: 1, r0: 0.1, r1: 1, op: 1, active: false });
     }
 
-    const cyl = new THREE.CylinderGeometry(1, 1, 1, 10, 1, true);
-    cyl.rotateX(Math.PI / 2);
-    cyl.translate(0, 0, 0.5);
-    const mk = (color: number, op: number): [THREE.Mesh, THREE.MeshBasicMaterial] => {
-      const mat = new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, blending: THREE.AdditiveBlending, depthWrite: false, fog: false, toneMapped: false, side: THREE.DoubleSide });
-      const mesh = new THREE.Mesh(cyl, mat);
-      mesh.frustumCulled = false;
-      return [mesh, mat];
-    };
-    for (let i = 0; i < BattleFxConfig.beams; i++) {
-      const [halo, haloMat] = mk(0xff9a3d, 0.22);
-      const [glow, glowMat] = mk(0xffc24a, 0.5);
-      const [core, coreMat] = mk(0xffffff, 1);
-      halo.renderOrder = 8;
-      glow.renderOrder = 9;
-      core.renderOrder = 10;
-      const group = new THREE.Group();
-      group.add(halo, glow, core);
-      group.visible = false;
-      this.root.add(group);
-      this.beams.push({ group, core, glow, halo, coreMat, glowMat, haloMat, age: 0, dur: 0.2, len: 1, width: 0.1, muzzle: null, active: false });
-    }
-
     for (let i = 0; i < 8; i++) this.squashes.push({ obj: this.root, bx: 1, by: 1, bz: 1, age: 0, dur: 1, power: 0, active: false });
 
     const blobGeo = new THREE.CircleGeometry(1, 20);
@@ -404,15 +381,17 @@ export class BattleFx {
     this.alpha[i] = a;
   }
 
-  /** Cartoon hit: a burst of chubby stars and sparks plus a pop ring. `scale` ~1 for a laser hit. */
+  /** Cartoon hit: a burst of chubby stars and sparks with short radial accents. `scale` ~1 for a laser hit. */
   hit(x: number, y: number, z: number, scale = 1, color = GOLD): void {
     const k = this.reduced ? 0.6 : 1;
-    const ns = Math.round(7 * scale * k) + 1;
+    const ns = Math.round(5 * scale * k) + 1;
+    const right = this.camera.matrixWorld.elements;
     for (let i = 0; i < ns; i++) {
-      const a = (i / ns) * 6.283 + Math.random() * 0.6;
-      const up = 0.3 + Math.random() * 0.8;
+      const a = Math.PI * (i + 0.5) / ns;
+      const up = Math.sin(a);
       const sp = (2.4 + Math.random() * 2.2) * scale;
-      this.emit(x, y, z, Math.cos(a) * sp, up * sp * 0.8, Math.sin(a) * sp, CELL_STAR, i % 3 === 0 ? 0xffffff : color, 0.55 + Math.random() * 0.3, 0.2 * scale, 0.5 * scale, 4, 2.2, (Math.random() - 0.5) * 9);
+      const side = Math.cos(a) * sp;
+      this.emit(x, y, z, side * right[0], up * sp, side * right[2], CELL_STAR, i % 3 === 0 ? 0xffffff : color, 0.55 + Math.random() * 0.3, 0.2 * scale, 0.5 * scale, 4, 2.2, (Math.random() - 0.5) * 9);
     }
     const nd = Math.round(8 * k);
     for (let i = 0; i < nd; i++) {
@@ -420,7 +399,8 @@ export class BattleFx {
       const sp = (3 + Math.random() * 3) * scale;
       this.emit(x, y, z, Math.cos(a) * sp, (Math.random() - 0.2) * sp, Math.sin(a) * sp, CELL_SPARK, i % 2 ? WARM : 0xfff2b0, 0.35 + Math.random() * 0.25, 0.3 * scale, 0.08, 2, 3);
     }
-    this.ring(x, y, z, 0.9 * scale, 0.32, color);
+    if (this.reduced) return;
+    this.decal(x, y, z, this.burstTex, 0.42 * scale, 1.25 * scale, 0.25, color, 1);
     this.glow(x, y, z, 1.1 * scale, 0.16, 0xfff2b0);
   }
 
@@ -519,37 +499,6 @@ export class BattleFx {
     }
   }
 
-  // ---- laser -------------------------------------------------------------------------------------------------------
-
-  /**
-   * A cartoon laser beam from `from` to `to`: a hot white core, a golden glow and a soft outer halo, a muzzle flash at the start
-   * and a small splash at the end. `time` seconds (it fades and thins while it lives).
-   */
-  beam(fx: number, fy: number, fz: number, tx: number, ty: number, tz: number, time = 0.22, width = 0.11, splash = true): void {
-    const b = this.beams[this.nextBeam];
-    this.nextBeam = (this.nextBeam + 1) % this.beams.length;
-    b.active = true;
-    b.age = 0;
-    b.dur = time;
-    b.width = width;
-    this.v1.set(tx - fx, ty - fy, tz - fz);
-    b.len = Math.max(0.01, this.v1.length());
-    b.group.position.set(fx, fy, fz);
-    b.group.lookAt(tx, ty, tz);
-    b.group.visible = true;
-    this.glow(fx, fy, fz, 0.7, time * 0.9, 0xfff2b0, 1);
-    if (splash) {
-      this.glow(tx, ty, tz, 0.9, time * 1.1, 0xffe08a, 0.9);
-      this.ring(tx, ty, tz, 0.8, time * 1.4, GOLD, 0.9);
-      const n = this.reduced ? 3 : 6;
-      for (let i = 0; i < n; i++) {
-        const a = Math.random() * 6.283;
-        const sp = 2 + Math.random() * 2.5;
-        this.emit(tx, ty, tz, Math.cos(a) * sp, Math.random() * sp * 0.7, Math.sin(a) * sp, CELL_SPARK, i % 2 ? WARM : 0xfff2b0, 0.3 + Math.random() * 0.2, 0.26, 0.06, 2, 3);
-      }
-    }
-  }
-
   // ---- squash and stretch ------------------------------------------------------------------------------------------
 
   /**
@@ -598,10 +547,6 @@ export class BattleFx {
     for (const d of this.decals) {
       d.active = false;
       d.mesh.visible = false;
-    }
-    for (const b of this.beams) {
-      b.active = false;
-      b.group.visible = false;
     }
     for (const s of this.squashes) {
       if (s.active) s.obj.scale.set(s.bx, s.by, s.bz);
@@ -669,25 +614,6 @@ export class BattleFx {
       d.mat.opacity = d.op * (1 - u * u);
     }
 
-    for (const b of this.beams) {
-      if (!b.active) continue;
-      b.age += dt;
-      const u = b.age / b.dur;
-      if (u >= 1) {
-        b.active = false;
-        b.group.visible = false;
-        continue;
-      }
-      const w = b.width * (1 - u * 0.7) * (1 + 0.12 * Math.sin(b.age * 90));
-      b.core.scale.set(w * 0.45, w * 0.45, b.len);
-      b.glow.scale.set(w * 1.3, w * 1.3, b.len);
-      b.halo.scale.set(w * 2.8, w * 2.8, b.len);
-      const f = 1 - u * u;
-      b.coreMat.opacity = f;
-      b.glowMat.opacity = 0.5 * f;
-      b.haloMat.opacity = 0.22 * f;
-    }
-
     for (const s of this.squashes) {
       if (!s.active) continue;
       s.age += dt;
@@ -722,14 +648,10 @@ export class BattleFx {
     this.geo.dispose();
     this.pointMat.uniforms.uMap.value.dispose();
     this.pointMat.dispose();
+    this.burstTex.dispose();
     this.ringTex.dispose();
     this.discTex.dispose();
     for (const d of this.decals) d.mat.dispose();
-    for (const b of this.beams) {
-      b.coreMat.dispose();
-      b.glowMat.dispose();
-      b.haloMat.dispose();
-    }
     this.blobs.geometry.dispose();
     this.blobMat.dispose();
   }

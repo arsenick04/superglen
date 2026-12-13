@@ -22,13 +22,13 @@ export const BattleConfig = {
   slowScale: 0.3,
   slowTime: 0.25,
   /** Zoom punch (degrees of field of view) and its length (s) when a star breaks. */
-  starPunch: 6,
+  starPunch: 3,
   starPunchTime: 0.45,
   /** Camera shake (m) and length (s): a hit on Glen, a slam / lunge of the enemy, a star breaking. */
-  shakeHit: { amp: 0.16, time: 0.35 },
-  shakeSlam: { amp: 0.22, time: 0.4 },
-  shakeLunge: { amp: 0.1, time: 0.25 },
-  shakeStar: { amp: 0.2, time: 0.45 },
+  shakeHit: { amp: 0.1, time: 0.28 },
+  shakeSlam: { amp: 0.14, time: 0.32 },
+  shakeLunge: { amp: 0.075, time: 0.24 },
+  shakeStar: { amp: 0.08, time: 0.26 },
   /** A low glowing boundary on the ground; the player boundary is logical, not a tall visual curtain. */
   ringHeight: 0.12,
   edgeMargin: 3.2,
@@ -180,13 +180,7 @@ export class BattleMode {
     const { ui } = deps;
     this.fx = el('div', 'battle-fx', ui);
     this.bfx = new BattleFx(deps.scene, deps.cameraRig.camera);
-    // Juice for the player's own skills, only while a fight runs (the skills themselves are not touched).
     const sk = deps.player.skills;
-    sk.onAlways('laserFire', (s) => {
-      if (!this.spec) return;
-      this.bfx.beam(s.fromX, s.fromY, s.fromZ, s.toX, s.toY, s.toZ, 0.22, 0.12, false);
-      if (s.hit) this.bfx.hit(s.toX, s.toY, s.toZ, 1);
-    });
     sk.onAlways('shieldBlock', (e) => {
       if (!this.spec) return;
       this.bfx.shield(e.x, e.y, e.z);
@@ -364,11 +358,13 @@ export class BattleMode {
     this.starsBroken++;
     const f = this.focusPos;
     const { sparkles } = this.deps;
-    sparkles.burst(f.x, f.y + 0.9, f.z, 26, 4.2, 0xffd23f, { up: 0.7, life: 1.1, gravity: 1.5 });
-    this.bfx.hit(f.x, f.y + 0.6, f.z, 1.7, 0xffd23f);
+    sparkles.burst(f.x, f.y + 0.9, f.z, this.reduce ? 4 : 12, 4.2, 0xffd23f, { up: 0.7, life: 1.1, gravity: 1.5 });
+    this.bfx.hit(f.x, f.y + 0.6, f.z, 1.3, 0xffd23f);
     this.life?.cheer(this.deps.player.position.x, this.deps.player.position.z);
-    this.hitFlash = 0.18;
-    this.fx.classList.add('star');
+    if (!this.reduce) {
+      this.hitFlash = 0.18;
+      this.fx.classList.add('star');
+    }
     if (spec.punchy !== false && !this.reduce) {
       this.slowLeft = BattleConfig.slowTime;
       this.deps.cameraRig.punch(BattleConfig.starPunch, BattleConfig.starPunchTime);
