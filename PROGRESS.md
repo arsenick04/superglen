@@ -2,6 +2,14 @@
 
 ## Laporan Codex
 
+### Warga dan kendaraan Botanica — 13 Desember 2026
+
+[Perbandingan jalan sebelum dan sesudah perubahan](docs/c2/street-life.jpg)
+
+Warga yang berhenti memberi jalan menoleh dan melambai sekali. Sapaan aktif kembali setelah Glen menjauh lebih dari empat meter. Animasi dalam radius 12 m menggunakan interpolasi dua pose saat tidak sedang berganti gerakan. Kaca mobil dan cat memiliki gradasi. Bayangan kontak untuk warga dan kendaraan yang terlihat memakai satu batch tanpa aset tambahan.
+
+Uji render terkontrol pada kualitas rendah dengan dua pejalan kaki, satu mobil dan satu skuter menambah satu draw call dan delapan segitiga. Posisi objek diatur untuk perbandingan. Ini belum mengukur FPS perangkat. Build, validasi kuis, pemeriksaan jalur dan uji siklus sapaan lulus.
+
 ### Gerakan dan efek pertarungan — 12 Desember 2026
 
 [Perisai aktif, tangkisan, peringatan waktu dan reaksi benturan](docs/c2/battle-feedback.jpg)

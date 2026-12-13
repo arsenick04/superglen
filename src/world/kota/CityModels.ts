@@ -296,7 +296,15 @@ vec3 sgSpin(vec3 v, vec3 c, float r, bool pos) {
 vColor.rgb *= color;
 #endif
 #ifdef USE_INSTANCING_COLOR
-if (aMask > 0.75) vColor.rgb = instanceColor.rgb * clamp(dot(vColor.rgb, vec3(0.2126, 0.7152, 0.0722)) / 0.3, 0.6, 1.3);
+// Baked cyan glass from build-cars.mjs. Keep blue body paint and wheel trim separate.
+if (aMask > 0.75) {
+  float heightTint = smoothstep(0.18, 1.15, position.y);
+  vColor.rgb = instanceColor.rgb * clamp(dot(color, vec3(0.2126, 0.7152, 0.0722)) / 0.3, 0.6, 1.3)
+    * mix(vec3(0.58, 0.61, 0.72), vec3(1.06), heightTint);
+} else if (color.b > 0.74 && color.r < 0.35 && color.g > 0.45) {
+  float sky = smoothstep(0.64, 1.52, position.y + normal.y * 0.24);
+  vColor.rgb = mix(vec3(0.026, 0.079, 0.16), vec3(0.32, 0.72, 0.94), sky);
+}
 #endif`,
     );
     if (wheels) {
