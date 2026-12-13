@@ -1101,7 +1101,7 @@ export class Game {
     if (this.accumulator >= FIXED_DT) this.accumulator %= FIXED_DT;
 
     const alpha = this.accumulator / FIXED_DT;
-    this.player.updateVisual(alpha, dt);
+    this.player.updateVisual(alpha, dt, this.dialog.speaker === 'glen');
     this.cameraRig.update(dt, this.player.visualPosition, this.player);
     this.rings.update(dt);
     this.frameUpdate(dt);
@@ -1639,7 +1639,7 @@ export class Game {
       this.input.update();
       this.cameraRig.handleInput();
       this.fixedStep(FIXED_DT);
-      this.player.updateVisual(1, FIXED_DT);
+      this.player.updateVisual(1, FIXED_DT, this.dialog.speaker === 'glen');
       this.cameraRig.update(FIXED_DT, this.player.visualPosition, this.player);
       this.rings.update(FIXED_DT);
     }

@@ -411,8 +411,8 @@ class JumpLayer {
     this.balanced = false;
   }
 
-  balance(drive: number, bank: number): void {
-    if (!this.ready || this.w > 0.01 || Math.abs(drive) + Math.abs(bank) < 0.025) return;
+  balance(drive: number, bank: number, relax: number): void {
+    if (!this.ready || this.w > 0.01 || Math.abs(drive) + Math.abs(bank) + relax < 0.025) return;
     const hips = this.bones.get('Hips')!;
     this.strideY = hips.position.y;
     for (let i = 0; i < LAYER_BONES.length; i++) this.strideRot[i].copy(this.bones.get(LAYER_BONES[i])!.quaternion);
@@ -432,7 +432,7 @@ class JumpLayer {
       this.rotX(left ? 'LeftLeg' : 'RightLeg', 2 * bend);
       this.rotX(left ? 'LeftFoot' : 'RightFoot', -bend);
       this.arm(left ? 'LeftArm' : 'RightArm', -12 * drive + side * bank * 15,
-        18 * brake + 26 * Math.max(0, side * bank), side);
+        13 * relax + 18 * brake + 26 * Math.max(0, side * bank), side);
     }
   }
 
@@ -796,6 +796,8 @@ export class Avatar {
   private fig: Figure | null = null;
   private fallbackObj: THREE.Object3D | null = null;
   rig: CharacterRig | null = null;
+  private expressionTime = 0;
+  private relaxed = 0;
   private emoteLeft = 0;
   private hitLeft = 0;
   private shootLeft = 0;
@@ -945,9 +947,18 @@ export class Avatar {
       this.drive(rig, s);
     }
     rig.jumpLayer.touchdown = s.touchdown ?? 0;
+    if (rig.look) {
+      this.expressionTime += dt;
+      const t = this.expressionTime;
+      const idle = !rig.shotActive && !s.talking && !s.airborne && !s.flying && !s.shield && !s.swimming && !s.riding && s.speed < 0.4;
+      this.relaxed += ((idle ? 1 : 0) - this.relaxed) * Math.min(1, dt * 9);
+      const closure = this.emoteLeft > 0 ? 0.08 : s.talking ? 0.57 + 0.28 * Math.sin(t * 17) + 0.11 * Math.sin(t * 26)
+        : this.hitLeft > 0 || s.airborne ? 0.54 : idle ? 0.86 + 0.025 * Math.sin(t * 2) : 0.90;
+      rig.look.closure.value += (closure - rig.look.closure.value) * Math.min(1, dt * 18);
+    }
     rig.update(dt);
     if (!s.airborne && !s.flying && !s.shield && !s.swimming && !s.riding && !rig.shotActive) {
-      rig.jumpLayer.balance(s.drive ?? 0, s.bank ?? 0);
+      rig.jumpLayer.balance(s.drive ?? 0, s.bank ?? 0, this.relaxed);
     }
   }
 

@@ -2,6 +2,14 @@
 
 ## Laporan Codex
 
+### Tahap 15B — Pose dan ekspresi Glen — 13 Desember 2026
+
+[Glen dan Superglen saat diam, lama di kiri dan baru di kanan](docs/c2/glen-expression.jpg)
+
+Lengan membuka perlahan saat diam. Mulut beralih dari senyum kecil ke gerak bicara saat Glen mendapat giliran dialog. Ekspresi juga merespons lompatan, reaksi terkena serangan dan perayaan. Kedua model tanpa morph target memakai penyesuaian lokal sebelum skinning. Gerak bicara mengikuti status dialog, belum sinkron per fonem. Perubahan berlaku pada karakter 3D dalam permainan.
+
+Build, keterjangkauan dan validasi kuis lulus. Simulasi Chromium 844×390 mencakup kedua kostum dan pergantian status bicara. Pengujian permainan penuh dan ponsel fisik belum dilakukan.
+
 ### Tahap 15A — Jarak detail kota — 13 Desember 2026
 
 [Simulasi kualitas rendah, sebelum di kiri dan sesudah di kanan](docs/c2/mobile-distance.jpg)
