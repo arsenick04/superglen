@@ -2,6 +2,14 @@
 
 ## Laporan Codex
 
+### Tahap 14 — Fasad tiga dimensi — 13 Desember 2026
+
+[Perbandingan rumah dan ruko, lama di kiri dan baru di kanan](docs/c2/botanica-facades.jpg)
+
+Rumah dan ruko Downtown mendapat pilar sudut bundar, dua lapis lis atap, bingkai jendela dan ambang berwarna. Pintu rumah mendapat kusen. Bibir kanopi memakai profil bulat. Pintu ruko mengikuti posisi dinding depan yang sebelumnya menutupinya. Detail masuk ke batch dekorasi sekitar pemain dan mengikuti tinggi model. Posisi collider serta pijakan tidak berubah. Model khusus seperti rumah Glen tidak mendapat paket lis Downtown.
+
+Build, keterjangkauan dan kuis lulus. Enam sudut kamera tetap di Chromium 844×390 kualitas rendah menghasilkan 138–332 panggilan render sebelum dan 138–331 sesudah. Per sudut, perubahan berkisar dari −4 sampai +2. Jumlah segitiga tertinggi naik dari 572.021 ke 572.845. Kedua versi melampaui acuan proyek 70 panggilan dan 480.000 segitiga. Ini simulasi visual terpisah dengan lalu lintas bergerak. FPS ponsel fisik dan permainan penuh belum diuji.
+
 ### Tahap 13 — Permukaan Kota Botanica — 13 Desember 2026
 
 [Perbandingan kualitas rendah dan detail tekstur, lama di kiri dan baru di kanan](docs/c2/botanica-surfaces.jpg)
