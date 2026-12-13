@@ -55,6 +55,13 @@ const LOOKS: Record<string, LookParams> = {
   'glen-striped': { mode: 3, hue: 0.6, sat: 0.95, val: 0.95 },
 };
 
+// Shared by both outfits. Restore the neutral studio tint outside Botanica.
+const edgeLight = { value: new THREE.Color() };
+export function setGlenEdge(color = 0xfff8e7, strength = 0.34): void {
+  edgeLight.value.setHex(color).multiplyScalar(strength);
+}
+setGlenEdge();
+
 /** Shared animation clock for special costumes (updated once per frame from Game.ts; zero per-frame allocations). */
 const holoTime = { value: 0 };
 
@@ -74,6 +81,7 @@ const GLSL_COMMON = /* glsl */ `
 varying vec3 vSgPos;
 uniform vec4 uSgLook;
 uniform float uSgTime;
+uniform vec3 uSgEdge;
 vec3 sgRgb2Hsv(vec3 c) {
   vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
   vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -236,6 +244,7 @@ export function patchLookMaterial(mat: THREE.MeshStandardMaterial, kind: LookKin
   mat.onBeforeCompile = (shader): void => {
     shader.uniforms.uSgLook = uniform;
     shader.uniforms.uSgTime = holoTime;
+    shader.uniforms.uSgEdge = edgeLight;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSgPos;')
       .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSgPos = position;');
@@ -248,13 +257,13 @@ export function patchLookMaterial(mat: THREE.MeshStandardMaterial, kind: LookKin
         {
           float sgRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.8);
           float sgUp = mix(0.45, 1.0, smoothstep(-0.2, 0.65, normal.y));
-          totalEmissiveRadiance += sgHoloGlow + vec3(1.0, 0.94, 0.80) * (sgRim * sgUp * 0.34);
+          totalEmissiveRadiance += sgHoloGlow + uSgEdge * (sgRim * sgUp);
         }`,
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * sgRough, 0.05, 1.0);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = max(metalnessFactor, sgMetal);');
   };
-  mat.customProgramCacheKey = (): string => `sgLook-${kind}-v2`;
+  mat.customProgramCacheKey = (): string => `sgLook-${kind}-v3`;
   return handle;
 }
 

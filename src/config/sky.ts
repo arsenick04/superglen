@@ -1,15 +1,23 @@
 /** City lighting. Offsets point towards the visible sun or moon. */
 export const DAY = {
   sunOffset: [38, 34, 23] as const,
-  fog: 0xb6e1fc, near: 5, far: 168,
+  fog: 0xb3dafa, near: 8, far: 138,
   hemiSky: 0xabcfff, hemiGround: 0xe5bcac, hemiIntensity: 0.94,
   lightColor: 0xffe5bf, lightIntensity: 2.53,
+};
+
+// Warm sunlight over a cooler, misty street after sleeping at home.
+export const MORNING = {
+  fog: 0xffe4cf, near: 5, far: 114,
+  hemiSky: 0xbadfff, hemiGround: 0xeabab0, hemiIntensity: 1.04,
+  lightColor: 0xffcc8f, lightIntensity: 2.42,
+  envIntensity: 0.36,
 };
 
 export const NIGHT = {
   // Readable moonlit blue (not navy-black): bright ambient so a child can see the street.
   skyTop: [0.07, 0.12, 0.30], skyHorizon: [0.30, 0.42, 0.68],
-  fog: 0x3d5584,
+  fog: 0x405988, near: 10, far: 147,
   hemiSky: 0xa9c2f0, hemiGround: 0x6f86a8, hemiIntensity: 1.05,
   envIntensity: 0.28,
   moonColor: 0xf2f6ff, moonIntensity: 1.05,
@@ -28,8 +36,8 @@ export const SUNSET = {
   skyTop: [0.18, 0.25, 0.60], skyEast: [0.94, 0.64, 0.69],
   bandInner: [1.0, 0.80, 0.47], bandOuter: [1.0, 0.50, 0.49],
   bandWidth: 0.38,
-  fog: 0xffb797, near: 4, far: 148,
-  hemiSky: 0xaeafff, hemiGround: 0xf89e79, hemiIntensity: 1.02,
+  fog: 0xffb59d, near: 7, far: 124,
+  hemiSky: 0xb3bcff, hemiGround: 0xe79885, hemiIntensity: 1.02,
   envIntensity: 0.29,
   lightColor: 0xffb55c, lightIntensity: 3.32,
 };
