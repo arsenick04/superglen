@@ -92,8 +92,8 @@
   {
    "id": "bab6_nino_laporan",
    "speaker": "nino",
-   "template": "{nama}, ada laporan! Semua makanan di Gudang Pasar hilang!",
-   "delivery": "[urgent] {nama}, ada laporan! [worried] Semua makanan di Gudang Pasar hilang!",
+   "template": "{nama}, ada laporan! Semua makanan di Gudang Kota hilang!",
+   "delivery": "[urgent] {nama}, ada laporan! [worried] Semua makanan di Gudang Kota hilang!",
    "file": "src/world/kota/Bab6Data.ts",
    "clips": [
     "bab6_nino_laporan_g",
