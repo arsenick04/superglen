@@ -82,6 +82,7 @@ varying vec3 vSgPos;
 uniform vec4 uSgLook;
 uniform float uSgTime;
 uniform vec3 uSgEdge;
+uniform float uClosure;
 vec3 sgRgb2Hsv(vec3 c) {
   vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
   vec4 p = mix(vec4(c.bg, K.wz), vec4(c.gb, K.xy), step(c.b, c.g));
@@ -111,6 +112,12 @@ function fragment(kind: LookKind): string {
       : 'hsv.z > 0.12 && ((hsv.y > 0.5 && (hsv.x < 0.035 || hsv.x > 0.94)) || (hsv.y > 0.8 && hsv.x >= 0.035 && hsv.x < 0.052))';
   return /* glsl */ `
 #include <map_fragment>
+// Hide the bright tooth strip when the lips meet.
+if (uClosure > 0.72 && abs(vSgPos.x) < 0.10 && vSgPos.z > 0.115 &&
+    abs(vSgPos.y - ${kind === 'glen' ? '0.343' : '0.027'}) < 0.028) {
+  float teeth = smoothstep(0.18, 0.42, diffuseColor.b);
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.20, 0.045, 0.026), teeth * smoothstep(0.72, 0.92, uClosure));
+}
 vec3 sgHoloGlow = vec3(0.0);
 float sgMetal = 0.0;
 float sgRough = 1.0;
@@ -226,6 +233,7 @@ if (uSgLook.x > 0.5) {
 
 /** What a rig keeps to change the look later. */
 export interface LookHandle {
+  readonly closure: { value: number };
   set(id: string): void;
   readonly params: LookParams;
 }
@@ -234,6 +242,7 @@ export interface LookHandle {
 export function patchLookMaterial(mat: THREE.MeshStandardMaterial, kind: LookKind): LookHandle {
   const uniform = { value: new THREE.Vector4(0, 0, 1, 1) };
   const handle: LookHandle = {
+    closure: { value: 0.9 },
     params: { ...OFF },
     set(id: string): void {
       const p = lookParams(id);
@@ -243,11 +252,25 @@ export function patchLookMaterial(mat: THREE.MeshStandardMaterial, kind: LookKin
   };
   mat.onBeforeCompile = (shader): void => {
     shader.uniforms.uSgLook = uniform;
+    shader.uniforms.uClosure = handle.closure;
     shader.uniforms.uSgTime = holoTime;
     shader.uniforms.uSgEdge = edgeLight;
     shader.vertexShader = shader.vertexShader
-      .replace('#include <common>', '#include <common>\nvarying vec3 vSgPos;')
-      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvSgPos = position;');
+      .replace('#include <common>', '#include <common>\nvarying vec3 vSgPos;\nuniform float uClosure;')
+      .replace('#include <begin_vertex>', `#include <begin_vertex>
+      vSgPos = position;
+      // The mouth spans multiple UV islands. Fold the lips together in
+      // rest space before skinning, keeping cheeks, nose and chin anchored.
+      float lipX = position.x + ${kind === 'glen' ? '0.006' : '0.0'};
+      float lipY = position.y - ${kind === 'glen' ? '0.344' : '0.030'} - 1.5 * lipX * lipX;
+      if (position.z > 0.09 && abs(lipX) < 0.132 && lipY > -0.097 && lipY < 0.053) {
+        float weight = uClosure * (1.0 - smoothstep(0.084, 0.132, abs(lipX)))
+                       * smoothstep(-0.097, -0.060, lipY) * (1.0 - smoothstep(0.024, 0.053, lipY));
+        transformed.y -= lipY * weight;
+        // As the jaw closes, bring the recessed mouth forward with the lips.
+        float surface = ${kind === 'glen' ? '0.311' : '0.282'} - 3.4 * lipX * lipX;
+        transformed.z += max(0.0, surface - position.z) * weight;
+      }`);
     shader.fragmentShader = shader.fragmentShader
       .replace('#include <common>', `#include <common>\n${GLSL_COMMON}`)
       .replace('#include <map_fragment>', fragment(kind))

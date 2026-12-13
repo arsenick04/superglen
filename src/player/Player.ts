@@ -246,7 +246,7 @@ export class Player {
   private glowing = false;
   private glenFig!: Avatar;
   private superFig!: Avatar;
-  private figState = { drive: 0, bank: 0, touchdown: 0, speed: 0, airborne: false, vy: 0, flying: false, riding: false, shield: false, tuck: false, power: 0, swimming: false, swimWeight: 0, swimPhase: 0 };
+  private figState = { talking: false, drive: 0, bank: 0, touchdown: 0, speed: 0, airborne: false, vy: 0, flying: false, riding: false, shield: false, tuck: false, power: 0, swimming: false, swimWeight: 0, swimPhase: 0 };
   private shadow!: THREE.Mesh;
   private shadowMat!: THREE.MeshBasicMaterial;
   private aura!: THREE.Mesh;
@@ -1256,7 +1256,7 @@ export class Player {
   }
 
   /** Interpolate the visual between the last two physics states and run the cosmetic springs. */
-  updateVisual(alpha: number, dt = 0): void {
+  updateVisual(alpha: number, dt = 0, talking = false): void {
     this.visualPosition.lerpVectors(this.prevPos, this.currPos, alpha);
     this.object.position.copy(this.visualPosition);
     this.object.rotation.y = this.prevFacing + angleDelta(this.prevFacing, this.facing) * alpha;
@@ -1349,6 +1349,7 @@ export class Player {
         ? this.airHeight / -this.verticalVelocity : this.landEta;
       fs.touchdown = canLean && !this.grounded && !this.spinning && this.verticalVelocity < 0
         ? 1 - THREE.MathUtils.smoothstep(eta, 0, Parkour.fx.landPrepare) : 0;
+      fs.talking = talking;
       fs.speed = hSpeed;
       fs.airborne = !this.grounded;
       fs.vy = this.verticalVelocity;
