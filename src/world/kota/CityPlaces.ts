@@ -397,7 +397,7 @@ export function generatePlaces(L: CityLayout, k: PlacesKit): CityPlaces {
       const b = houses.find((h) => h.x === c.x && h.z === c.z) as CityBuilding;
       return { x: b.x, y: r2(roofTop(b) + 1.1), z: b.z, roof: b.roofId };
     });
-    const start = findFree(58, -30, 1.4, 8);
+    const start = findFree(72, -16, 1.4, 8);
     person('dimas', 'Kak Dimas', start, 0x3b8fe0, 0x6b3f1d, 'balon');
     missions.push({ id: 'balon', giver: 'dimas', icon: 'balloon', kind: 'collect', items: items.map(({ x, y, z }) => ({ x, y, z })), returns: false, offer: 'Ada 3 balon di atap! Carikan?', remind: 'Balonnya ada di atap rumah.', done: 'Hore! Semua balon ketemu!', reward: 9 });
     items.forEach((it, i) => reach.push({ id: `m.balon.${i}`, pos: [it.x, it.y, it.z], on: it.roof }));

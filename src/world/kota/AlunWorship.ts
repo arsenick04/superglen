@@ -102,6 +102,20 @@ export function mountAlunWorship(ctx: LevelContext): void {
   for (const s of WORSHIP_SITES) {
     const y0 = groundY(s.x, s.z);
     const P = makePlacer(s, y0);
+    const rot = { x: 0, y: Math.sin(s.yaw / 2), z: 0, w: Math.cos(s.yaw / 2) };
+    const cosY = Math.cos(s.yaw);
+    const sinY = Math.sin(s.yaw);
+    const worldAt = (lx: number, ly: number, lz: number) => ({
+      x: s.x + lx * cosY + lz * sinY,
+      y: y0 + ly,
+      z: s.z - lx * sinY + lz * cosY,
+    });
+    const addBox = (lx: number, ly: number, lz: number, hx: number, hy: number, hz: number) => {
+      ctx.physics.addFixedCuboid({ x: hx, y: hy, z: hz }, worldAt(lx, ly, lz), rot);
+    };
+    const addCyl = (lx: number, ly: number, lz: number, r: number, h: number) => {
+      ctx.physics.addFixedCylinder(h / 2, r, worldAt(lx, ly, lz));
+    };
 
     if (s.id === 'masjid') {
       // ---- 1. MASJID RAYA BOTANICA (NW Alun-Alun) ----
@@ -149,9 +163,16 @@ export function mountAlunWorship(ctx: LevelContext): void {
         P.add(glow, box1, 0xfff0b8, -3.84, 2.25, wz, 0.08, 1.6, 0.95);
         P.add(glow, box1, 0xfff0b8, 3.84, 2.25, wz, 0.08, 1.6, 0.95);
       }
-      // Static Rapier collider (rotated cleanly to match s.yaw!)
-      const rotM = { x: 0, y: Math.sin(s.yaw / 2), z: 0, w: Math.cos(s.yaw / 2) };
-      ctx.physics.addFixedCuboid({ x: 4.5, y: 2.3, z: 4.5 }, { x: s.x, y: y0 + 2.3, z: s.z }, rotM);
+      // Solid Rapier colliders: prayer hall + central drum/kubah (stepped cylinders) + tall minaret + corner domes!
+      addBox(0, 2.3, 0, 4.5, 2.3, 4.5);
+      addCyl(0, 5.05, -0.4, 2.45, 1.0);
+      addCyl(0, 6.05, -0.4, 2.32, 1.0);
+      addCyl(0, 6.95, -0.4, 1.85, 0.8);
+      addCyl(0, 7.55, -0.4, 1.15, 0.5);
+      addCyl(-4.05, 4.85, 3.85, 0.78, 9.7);
+      for (const [cx, cz] of [[-3.1, -3.4], [3.1, -3.4], [-3.1, 2.6], [3.1, 2.6]]) {
+        addCyl(cx, 4.95, cz, 0.72, 0.75);
+      }
     } else if (s.id === 'gereja') {
       // ---- 2. GEREJA BOTANICA (SW Alun-Alun — Bandung Heritage White Church) ----
       const SLATE = 0x4a6fa5;
@@ -185,8 +206,13 @@ export function mountAlunWorship(ctx: LevelContext): void {
         P.add(glow, box1, 0x9fe0ff, -3.64, 2.55, wz, 0.08, 2.05, 0.82);
         P.add(glow, box1, 0x9fe0ff, 3.64, 2.55, wz, 0.08, 2.05, 0.82);
       }
-      const rotG = { x: 0, y: Math.sin(s.yaw / 2), z: 0, w: Math.cos(s.yaw / 2) };
-      ctx.physics.addFixedCuboid({ x: 4.1, y: 2.4, z: 5.0 }, { x: s.x, y: y0 + 2.4, z: s.z }, rotG);
+      // Solid Rapier colliders: nave + pitched roof + bell tower + steeple!
+      addBox(0, 2.4, 0, 4.1, 2.4, 5.0);
+      addBox(0, 5.25, -0.4, 3.4, 0.65, 4.6);
+      addBox(0, 6.1, -0.4, 1.75, 0.5, 4.6);
+      addBox(0, 5.2, 3.4, 1.38, 2.95, 1.28);
+      addBox(0, 9.0, 3.4, 1.05, 0.85, 1.05);
+      addBox(0, 10.55, 3.4, 0.55, 0.75, 0.55);
     } else if (s.id === 'wihara') {
       // ---- 3. WIHARA DAMAI (NE Alun-Alun — Red & Gold Pagoda Pavilion) ----
       const CRIMSON = 0xc92a2a;
@@ -219,8 +245,11 @@ export function mountAlunWorship(ctx: LevelContext): void {
         P.add(glow, sph1, 0xff5a36, lx, 3.15, 3.65, 0.45, 0.56, 0.45);
         P.add(lit, box1, GOLD, lx, 3.46, 3.65, 0.22, 0.08, 0.22);
       }
-      const rotW = { x: 0, y: Math.sin(s.yaw / 2), z: 0, w: Math.cos(s.yaw / 2) };
-      ctx.physics.addFixedCuboid({ x: 4.1, y: 2.2, z: 3.9 }, { x: s.x, y: y0 + 2.2, z: s.z }, rotW);
+      // Solid Rapier colliders: sanctuary + Tier 1 pagoda roof + clerestory + Tier 2 pagoda roof!
+      addBox(0, 2.2, 0, 4.1, 2.2, 3.9);
+      addBox(0, 4.25, -0.1, 4.35, 0.65, 4.05);
+      addBox(0, 5.75, -0.1, 2.8, 0.9, 2.6);
+      addBox(0, 7.15, -0.1, 1.45, 0.65, 1.35);
     } else {
       // ---- 4. PURA TAMAN BOTANICA (SE Alun-Alun — Nusantara Balinese Candi Bentar & Meru) ----
       const TERRA = 0xc86446;
@@ -255,8 +284,12 @@ export function mountAlunWorship(ctx: LevelContext): void {
         P.add(lit, cyl1, GOLD, sd * 2.6, 1.9, 0.9, 0.08, 2.8, 0.08);
         P.add(glow, cone4, 0xffd43b, sd * 2.6, 3.35, 0.9, 1.1, 0.45, 1.1);
       }
-      const rotP = { x: 0, y: Math.sin(s.yaw / 2), z: 0, w: Math.cos(s.yaw / 2) };
-      ctx.physics.addFixedCuboid({ x: 3.9, y: 1.8, z: 3.7 }, { x: s.x, y: y0 + 1.8, z: s.z }, rotP);
+      // Solid Rapier colliders: courtyard + Candi Bentar split gate towers + 3-tiered Meru shrine!
+      addBox(0, 1.8, 0, 3.9, 1.8, 3.7);
+      for (const sd of [-1, 1]) addBox(sd * 2.05, 3.25, 3.35, 0.72, 1.75, 0.62);
+      addBox(0, 3.35, -1.15, 2.25, 0.78, 2.25);
+      addBox(0, 5.05, -1.15, 1.65, 0.8, 1.65);
+      addBox(0, 6.6, -1.15, 1.05, 0.72, 1.05);
     }
   }
 

@@ -259,6 +259,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     }
     pushGeo(lit, box1, 0xf2b632, gx, gy + 4.45, gz, 0.48, 0.62, 11.2);
     pushGeo(lit, box1, 0xd9432f, gx, gy + 4.82, gz, 0.56, 0.24, 11.6);
+    ctx.physics.addFixedCuboid({ x: 0.3, y: 0.42, z: 5.8 }, { x: gx, y: gy + 4.55, z: gz });
   }
   // Overhead festive triangular market bunting flags spanning across the gravel Pasar alleys!
   const buntingLines: [number, number, boolean][] = [
@@ -317,6 +318,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
       ctx.physics.addFixedCuboid({ x: 0.42, y: 1.9, z: 0.42 }, { x: gx + sd * 5.6, y: gy + 1.9, z: gz });
     }
     pushGeo(lit, box1, 0x2f7fd1, gx, gy + 3.62, gz, 10.42, 0.42, 0.42);
+    ctx.physics.addFixedCuboid({ x: 5.2, y: 0.55, z: 0.25 }, { x: gx, y: gy + 4.05, z: gz });
 
     // Crisp high-resolution CanvasTexture signboard: "LITTLE AVERY SCHOOL"
     const cvs = document.createElement('canvas');
@@ -384,6 +386,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     for (let k = -4; k <= 4; k++) {
       pushGeo(lit, box1, 0xb87b4b, gx, gy + 4.6, gz + k * 1.15, 1.25, 0.14, 0.16);
     }
+    ctx.physics.addFixedCuboid({ x: 0.6, y: 0.28, z: 5.7 }, { x: gx, y: gy + 4.45, z: gz });
   }
 
   // =========================================================================================================================
@@ -449,6 +452,8 @@ export function mountRegionalScenery(ctx: LevelContext): void {
       pushGeo(lit, cyl1, 0xf2e2c4, ux, uy + 1.25, uz, 0.09, 2.5, 0.09);
       pushGeo(lit, cone8, uCol, ux, uy + 2.45, uz, 2.8, 0.72, 2.8);
       pushGeo(lit, cone8, 0xfff8e7, ux, uy + 2.72, uz, 1.15, 0.34, 1.15);
+      ctx.physics.addFixedCylinder(1.25, 0.09, { x: ux, y: uy + 1.25, z: uz });
+      ctx.physics.addFixedCylinder(0.26, 1.35, { x: ux, y: uy + 2.42, z: uz });
       // Cozy wooden beach lounger beside the shade
       pushGeo(lit, box1, 0xd4a373, ux + 1.2, uy + 0.16, uz + 0.3, 0.9, 0.14, 1.85);
       pushGeo(lit, box1, 0xfff8e7, ux + 1.2, uy + 0.27, uz + 0.25, 0.74, 0.08, 1.55);
