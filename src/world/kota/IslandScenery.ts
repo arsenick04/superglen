@@ -728,6 +728,17 @@ export function buildMountainsAndIslets(): THREE.Mesh {
     envMapIntensity: 0.72,
   });
 
+  // Let high ridges rise above the haze. Retain the scene's fog colour and
+  // normal depth response at the coast, including the transition to night.
+  mat.onBeforeCompile = (shader) => {
+    shader.vertexShader = shader.vertexShader
+      .replace('#include <fog_pars_vertex>', '#include <fog_pars_vertex>\n#if defined(USE_FOG) && !defined(FOG_EXP2)\nuniform float fogFar;\n#endif')
+      .replace('#include <fog_vertex>', `#include <fog_vertex>
+        #if defined(USE_FOG) && !defined(FOG_EXP2)
+          float ridge = smoothstep(3.0, 50.0, position.y);
+          vFogDepth = min(vFogDepth, fogFar * mix(0.92, 0.61, ridge));
+        #endif`);
+  };
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'island-mountains';
   mesh.castShadow = false;

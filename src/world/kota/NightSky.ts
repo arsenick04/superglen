@@ -59,7 +59,7 @@ export function nightBackground(): THREE.DataTexture {
 
 export function sunsetBackground(): THREE.DataTexture {
   const data = new Uint8Array(W * H * 4);
-  const [su] = uv(SUNSET.sunOffset);
+  const [su, sv] = uv(SUNSET.sunOffset);
   const warmth = new Float32Array(W);
   // Wispy backlit cloud banks above the skyline. Integer frequencies wrap
   // seamlessly across the western seam. All trigonometry is per column.
@@ -77,9 +77,13 @@ export function sunsetBackground(): THREE.DataTexture {
     const base = mix(SUNSET.skyEast, SUNSET.skyTop, Math.sqrt(elev));
     const low = Math.exp(-elev * 3.5);
     const high = Math.exp(-elev * 1.65);
+    const dy = (v - sv) * Math.PI;
     // Bake a broad apricot band, leaving the sun itself to the animated billboard.
     for (let x = 0; x < W; x++) {
       const west = warmth[x];
+      // Warm scattering centred on the sun, baked once into the sky texture.
+      const dx = (1 - west) * SUNSET.bandWidth * 2 * Math.PI;
+      const glow = west * west / (1 + 22 * (dx * dx + dy * dy));
       const height = elev - cloudHeight[x];
       const density = THREE.MathUtils.smoothstep(cloudWidth[x] - Math.abs(height), -0.012, 0.038);
       const lining = THREE.MathUtils.smoothstep(height, -0.045, 0.025);
@@ -87,7 +91,8 @@ export function sunsetBackground(): THREE.DataTexture {
         const mid = THREE.MathUtils.lerp(base[i], SUNSET.bandOuter[i], high * west * west);
         const sky = THREE.MathUtils.lerp(mid, SUNSET.bandInner[i], low * west);
         const blush = THREE.MathUtils.lerp(SUNSET.bandInner[i], SUNSET.skyTop[i], lining * 0.68);
-        c[i] = THREE.MathUtils.lerp(sky, blush, density * 0.42);
+        const bank = THREE.MathUtils.lerp(sky, blush, density * 0.62);
+        c[i] = THREE.MathUtils.lerp(bank, i === 0 ? 1 : i === 1 ? 0.94 : 0.65, glow);
       }
       put(data, (y * W + x) * 4, c);
     }

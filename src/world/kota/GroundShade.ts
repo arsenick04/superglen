@@ -1,5 +1,5 @@
 import * as THREE from 'three';
-import type { CityLayout } from './CityData';
+import { showCityTree, type CityLayout } from './CityData';
 
 // One linear 1 MiB mask shared by the island, roads and plaza. No geometry, depth
 // pass or download. X/Z world projection keeps all overlapping paving layers aligned.
@@ -39,8 +39,16 @@ export function groundShade(city: CityLayout, light: THREE.Vector3, existing?: T
     }
   }
   for (const t of city.trees) {
+    if (!showCityTree(t)) continue;
     stamp(t.x, t.z, 0, 0, 1.24 * t.s, 0.88);
-    stamp(t.x + 2.7 * sx * t.s, t.z + 2.7 * sz * t.s, 0.35, 0.35, 2.15 * t.s, 0.49);
+    // Overlapping lobes approximate the crown even on mobile without prop shadows.
+    const r = t.s * (t.kind === 'pine' ? 0.78 : 1);
+    const x = t.x + 3.1 * sx * t.s, z = t.z + 3.1 * sz * t.s;
+    stamp(x, z, 0, 0, 2.6 * r, 0.52);
+    for (let i = 0; i < 5; i++) {
+      const a = t.x + t.z * 3 + i * 1.257;
+      stamp(x + Math.cos(a) * r, z + Math.sin(a) * r, 0, 0, 1.48 * r, 0.42);
+    }
   }
   for (const b of city.benches) stamp(b.x, b.z, b.alongX ? 0.8 : 0.2, b.alongX ? 0.2 : 0.8, 0.76, 0.64);
   for (const l of city.lamps) stamp(l.x, l.z, 0, 0, 0.76, 0.75);
