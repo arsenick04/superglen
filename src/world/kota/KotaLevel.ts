@@ -413,7 +413,7 @@ export class KotaLevel implements Level {
     this.riverLife = mountRiverLife(ctx, this.crowd);
     ctx.onDispose(() => { this.riverLife?.dispose(); this.riverLife = null; });
     const freeActivityOk = (): boolean =>
-      ctx.save.data.interlude === '' && !this.doorBeam && !(this.ch3?.active ?? false) && !(this.ch4?.active ?? false) && !(this.ch5?.active ?? false) && !(this.ch6?.active ?? false);
+      (ctx.save.data.interlude === '' || this.gate !== null) && !this.doorBeam && !(this.ch3?.active ?? false) && !(this.ch4?.active ?? false) && !(this.ch5?.active ?? false) && !(this.ch6?.active ?? false);
     const qs = new URLSearchParams(window.location.search);
     this.gateOpen = sandbox || ['ch9', 'ch10', 'ch11', 'ch12', 'ch13'].some((k) => qs.get(k) === '1');
     if (sandbox || bab1) {
@@ -893,7 +893,7 @@ export class KotaLevel implements Level {
     const spot = g && this.d3 ? this.d3.people.giverSpot(g.mission) : null;
     if (!spot || (this.d3 && this.d3.people.activeId !== '')) return;
     this.setGoal({ x: spot.x, z: spot.z });
-    this.ctx.objectives.set(new THREE.Vector3(spot.x, 0, spot.z));
+    this.ctx.objectives.set(new THREE.Vector3(spot.x, groundY(spot.x, spot.z), spot.z));
   }
 
   /** The residents' missions changed (started, dropped, done): release the waiting chapter hook or re-point the beam. */
