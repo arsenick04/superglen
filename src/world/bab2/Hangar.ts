@@ -1,4 +1,5 @@
-import { column, PoolBatch } from '../bab1/Round';
+import { arenaArt } from './ArenaArt';
+import { column } from '../bab1/Round';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { LevelContext } from '../Level';
@@ -6,9 +7,9 @@ import { Kit, C } from '../bab1/Kit';
 import { HALL, PADS, SCREEN } from './Layout';
 import { ICON, cellUV, makeIconAtlas, makeIdleScreen, makeMarketPicture } from './Paint';
 
-const WALL = 0xd4e6f8;
-const FLOOR = 0x9cc8ec;
-const SKY = 0x6fc0f5;
+const WALL = 0x17293f;
+const FLOOR = 0x253e58;
+
 /** Soft pulse of the alarm light (well below 1 Hz: no strobing). */
 const ALARM_HZ = 0.7;
 
@@ -62,7 +63,7 @@ export class Hangar {
 
     // ---- Shell ----
     kit.solid([W + 1.2, 0.5, L + 0.6], [0, -0.25, cz], FLOOR);
-    kit.solid([W + 1.2, 0.6, L + 1.2], [0, ceil + 0.3, cz - 0.3], 0xf4f8fd);
+    kit.solid([W + 1.2, 0.6, L + 1.2], [0, ceil + 0.3, cz - 0.3], 0x122539);
     for (const s of [-1, 1]) kit.solid([0.6, ceil, L + 1.2], [s * (maxX + 0.3), ceil / 2, cz - 0.3], WALL);
     kit.solid([W + 1.2, ceil, 0.6], [0, ceil / 2, minZ - 0.3], WALL);
     // Front wall with the corridor opening.
@@ -74,50 +75,16 @@ export class Hangar {
     const cl = HALL.corridorEnd - maxZ - 0.6;
     const cmid = maxZ + 0.6 + cl / 2;
     kit.solid([hw * 2, 0.5, cl + 0.5], [0, -0.25, cmid], FLOOR);
-    kit.solid([hw * 2, 0.4, cl + 0.5], [0, HALL.corridorH + 0.2, cmid], 0xf4f8fd);
+    kit.solid([hw * 2, 0.4, cl + 0.5], [0, HALL.corridorH + 0.2, cmid], 0x122539);
     for (const s of [-1, 1]) kit.solid([0.5, HALL.corridorH, cl + 0.5], [s * (HALL.corridorHalf + 0.25), HALL.corridorH / 2, cmid], WALL);
     kit.solid([hw * 2 + 0.5, HALL.corridorH, 0.5], [0, HALL.corridorH / 2, HALL.corridorEnd + 0.25], WALL);
     kit.glow.box([0.5, 0.1, cl], [0, HALL.corridorH - 0.02, cmid], 0xffffff);
     for (const s of [-1, 1]) kit.lit.box([0.1, 0.25, cl], [s * (HALL.corridorHalf - 0.02), 0.9, cmid], C.GOLD);
 
-    // ---- Gold trims, ribs, light panels, pillars ----
-    for (const s of [-1, 1]) {
-      kit.lit.box([0.1, 3.4, L], [s * (maxX - 0.1), 1.7, cz], 0x3f7fd0); // blue band
-      kit.lit.box([0.1, 0.5, L], [s * (maxX - 0.1), 4.4, cz], C.RED); // red-gold accent stripe
-      kit.lit.box([0.1, 0.18, L], [s * (maxX - 0.18), 4.75, cz], C.GOLD);
-      kit.lit.box([0.1, 0.35, L], [s * (maxX - 0.18), 3.4, cz], C.GOLD);
-      kit.lit.box([0.1, 0.18, L], [s * (maxX - 0.02), 7.2, cz], C.GOLD);
-      kit.glow.box([0.08, 0.12, L], [s * (maxX - 0.04), 12.4, cz], 0x6ff4ff);
-    }
-    // Timber-and-gold lower wall panels keep the training room in the same Barongsai world as the old building.
-    for (const s of [-1, 1]) {
-      for (let z = minZ + 2; z < maxZ; z += 4) {
-        kit.deco.box([0.08, 2.5, 3.65], [s * (maxX - 0.2), 1.45, z], (Math.round(z / 4) & 1) ? 0xb96d43 : 0x9f5939);
-        kit.deco.box([0.1, 2.75, 0.16], [s * (maxX - 0.15), 1.5, z - 1.9], C.GOLD);
-      }
-      kit.deco.box([0.1, 0.18, L], [s * (maxX - 0.14), 2.82, cz], C.GOLD);
-    }
-    kit.lit.box([W, 3.4, 0.1], [0, 1.7, minZ + 0.1], 0x3f7fd0);
-    kit.lit.box([W, 0.5, 0.1], [0, 4.4, minZ + 0.1], C.RED);
-    kit.lit.box([W, 0.35, 0.1], [0, 3.4, minZ + 0.18], C.GOLD);
-    kit.lit.box([SCREEN.w + 7, SCREEN.h + 4.5, 0.1], [SCREEN.x, SCREEN.y + 1.2, minZ + 0.1], 0x16264f); // dark backdrop: the screen stands out
-    for (let z = minZ + 4; z < maxZ; z += 8) kit.lit.box([W, 0.4, 0.6], [0, ceil - 0.2, z], C.GOLD);
-    // Deep roof trusses replace the flat-box silhouette without adding gameplay collision.
-    for (let z = minZ + 4; z < maxZ; z += 8) {
-      kit.deco.box([W - 1.4, 0.32, 0.34], [0, ceil - 1.0, z], 0x75442e);
-      for (const s of [-1, 1]) {
-        kit.deco.box([W * 0.52, 0.3, 0.34], [s * W * 0.235, ceil - 0.48, z], 0x75442e, [0, 0, s * 0.04]);
-        kit.deco.box([0.28, 0.9, 0.3], [s * 0.06, ceil - 0.52, z], C.GOLD, [0, 0, s * 0.08]);
-      }
-      kit.glow.box([3.8, 0.08, 0.48], [0, ceil - 1.18, z], 0xffefbd);
-    }
-    for (const x of [-9, 0, 9]) {
-      kit.lit.box([0.6, 0.4, L], [x, ceil - 0.2, cz], 0x8fb4e6);
-      kit.glow.box([5.2, 0.05, L - 2], [x + (x === 0 ? 0 : 4.5 * Math.sign(x)), ceil - 0.03, cz], 0xfff0c0);
-    }
+    arenaArt(root, kit);
     for (const s of [-1, 1]) {
       for (let z = minZ + 3; z < maxZ - 1; z += 8) {
-        column(kit.lit, s * (maxX - 0.6), z, 0, ceil - 0.35, 0.4, 0x8fb4e6, C.GOLD, 18); // round pillar with gold foot and capital
+        column(kit.lit, s * (maxX - 0.6), z, 0, ceil - 0.35, 0.4, 0x47607e, 0xf07a42, 18);
         // The wall pillars (with their wider gold feet) are solid: one collider as wide as the feet.
         kit.collider([1.0, ceil - 0.35, 1.1], [s * (maxX - 0.6), (ceil - 0.35) / 2, z]);
       }
@@ -138,44 +105,7 @@ export class Hangar {
       portalRedMat.dispose();
       portalGoldMat.dispose();
     });
-    // Red training pennants and round lanterns soften the industrial shell.
-    for (const s of [-1, 1]) for (let z = minZ + 7; z < maxZ - 2; z += 12) {
-      kit.deco.box([0.08, 2.2, 1.65], [s * (maxX - 0.16), 6.1, z], C.RED);
-      kit.deco.box([0.1, 0.12, 1.9], [s * (maxX - 0.12), 7.23, z], C.GOLD);
-      kit.deco.sph(0.42, [s * (maxX - 0.55), 7.8, z], 0xff684f, [0.8, 1.15, 0.8]);
-      kit.glow.sph(0.18, [s * (maxX - 0.48), 7.8, z], 0xffd46a);
-    }
-    // Five lightweight ceiling lanterns provide depth landmarks across the long room.
-    const hangarPools = new PoolBatch();
-    for (const z of [-4, -13, -22, -31, -40]) {
-      kit.deco.sph(0.48, [0, ceil - 1.85, z], C.RED, [0.82, 1.18, 0.82]);
-      kit.deco.cyl(0.2, 0.14, [0, ceil - 1.28, z], C.GOLD);
-      kit.deco.cyl(0.22, 0.12, [0, ceil - 2.43, z], C.GOLD);
-      kit.glow.sph(0.2, [0, ceil - 1.85, z], 0xffb347);
-      hangarPools.add(0, 0.03, z, 3.2, [0.3, 0.17, 0.05]);
-    }
-    hangarPools.build(ctx.root);
-
-    // ---- High windows (sky-blue glass) ----
-    for (const s of [-1, 1]) {
-      for (let z = minZ + 6; z < maxZ - 2; z += 8) {
-        kit.glow.box([0.14, 3.4, 4.6], [s * (maxX - 0.05), 9.9, z], SKY);
-        for (const dy of [-1.8, 1.8]) kit.lit.box([0.2, 0.2, 4.9], [s * (maxX - 0.08), 9.9 + dy, z], C.GOLD);
-        for (const dz of [-2.4, 0, 2.4]) kit.lit.box([0.2, 3.6, 0.18], [s * (maxX - 0.08), 9.9, z + dz], C.GOLD);
-      }
-    }
-    // ---- Floor: tile lines, station ring ----
-    for (let x = minX + 6; x < maxX; x += 6) kit.glow.box([0.06, 0.012, L], [x, 0.008, cz], 0xc3d3ea);
-    for (let z = minZ + 6; z < maxZ; z += 6) kit.glow.box([W, 0.012, 0.06], [0, 0.008, z], 0xc3d3ea);
-    kit.glow.box([0.4, 0.014, L], [0, 0.012, cz], 0x2ec4b6);
-    kit.glow.box([0.14, 0.014, L], [-0.9, 0.012, cz], 0xffc94d);
-    kit.glow.box([0.14, 0.014, L], [0.9, 0.012, cz], 0xffc94d);
     const sh = PADS.shield;
-    for (let i = 0; i < 36; i++) {
-      const a = (i / 36) * Math.PI * 2;
-      kit.glow.box([0.34, 0.014, 1.0], [sh.x + Math.cos(a) * sh.r, 0.014, sh.z + Math.sin(a) * sh.r], i % 2 ? 0x2ec4b6 : 0xffc94d, [0, -a + Math.PI / 2, 0]);
-    }
-
     // ---- Station icons (one merged quad mesh) ----
     const atlas = makeIconAtlas();
     const pads: THREE.BufferGeometry[] = [];

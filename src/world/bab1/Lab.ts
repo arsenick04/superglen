@@ -1,8 +1,9 @@
+import { Projections } from './Projections';
 import * as THREE from 'three';
 import type { LevelContext } from '../Level';
 import { ColorBatch } from './Batch';
 import { buildLionHead } from './LionHead';
-import { rbox, ball, ring, tube, column, lathe, PoolBatch } from './Round';
+import { rbox, ball, ring, tube, lathe, PoolBatch } from './Round';
 import { Kit, C, basic } from './Kit';
 import { Z, LAB, LAB_FLOOR, DOOR_HALF } from './Layout';
 import type { Sparkles } from './Fx';
@@ -11,27 +12,7 @@ import { figureMaterial } from '../../player/Figure';
 import { Avatar, type AvatarState } from '../../player/CharacterModels';
 
 const F = LAB_FLOOR;
-const WALL_C = 0xe8f0fa;
-const NAVY = 0x10203a;
-
-interface Screen {
-  x: number;
-  y: number;
-  z: number;
-  yaw: number;
-}
-
-const SCREENS: readonly Screen[] = [
-  { x: -6.93, y: 2.4, z: -65.5, yaw: Math.PI / 2 },
-  { x: -6.93, y: 2.4, z: -74.5, yaw: Math.PI / 2 },
-  { x: 6.93, y: 2.4, z: -65.5, yaw: -Math.PI / 2 },
-  { x: 6.93, y: 2.4, z: -70.5, yaw: -Math.PI / 2 },
-  { x: 6.93, y: 2.4, z: -75, yaw: -Math.PI / 2 },
-  { x: -5.6, y: 2.4, z: -75.95, yaw: 0 },
-  { x: 5.6, y: 2.4, z: -75.95, yaw: 0 },
-];
-const BARS_PER_SCREEN = 5;
-
+const WALL_C = 0x101f39;
 /** Abstract costume energy kept in the cabinet; the old mannequin-like suit was intentionally removed. */
 function makeCostumeDisplay(ctx: LevelContext): THREE.Group {
   const group = new THREE.Group();
@@ -55,7 +36,7 @@ function makeCostumeDisplay(ctx: LevelContext): THREE.Group {
 }
 
 /**
- * The laboratory: bright clean blue-gold tech room, the Barongsai-head computer with its big button, Nino's
+ * The laboratory: orbital command room, the Barongsai-head computer with its big button, Nino's
  * platform, the costume compartment and the practice poles. Everything animated is driven by small setters
  * that the story calls; `update` only does cheap per-frame shimmer.
  */
@@ -73,8 +54,7 @@ export class Lab {
   private readonly gemMat: THREE.MeshBasicMaterial;
   private readonly sweepMat: THREE.MeshBasicMaterial;
   private readonly sweepMesh: THREE.Mesh;
-  private readonly bars: THREE.InstancedMesh;
-  private readonly barData: { sx: number; sy: number; sz: number; w: number; h: number; q: THREE.Quaternion; phase: number }[] = [];
+  private readonly projections: Projections;
   private readonly button: THREE.Mesh;
   private readonly buttonMat: THREE.MeshStandardMaterial;
   private readonly compartment: THREE.Mesh;
@@ -93,10 +73,7 @@ export class Lab {
   private readonly coinMesh: THREE.Mesh[] = [];
   private readonly coinOn: boolean[] = [];
   private readonly coinEmitters: ReturnType<Sparkles['addEmitter']>[] = [];
-  private readonly m4 = new THREE.Matrix4();
-  private readonly pos = new THREE.Vector3();
-  private readonly scl = new THREE.Vector3();
-  private readonly col = new THREE.Color();
+
   private time = 0;
 
   boot = 0; // 0 dark .. 1 fully running
@@ -111,7 +88,7 @@ export class Lab {
   ) {
     const root = ctx.root;
     // --- Floor, walls, trim ---
-    kit.lit.box([14.8, 0.1, 14.8], [0, F - 0.06, (Z.labFront + Z.labBack) / 2], 0x7d8aa0); // dark seams under the rubber tiles
+    kit.lit.box([14.8, 0.1, 14.8], [0, F - 0.06, (Z.labFront + Z.labBack) / 2], 0x152037); // dark seams under the rubber tiles
     const midZ = (Z.labFront + Z.labBack) / 2;
     const len = Z.labFront - Z.labBack + 1.2;
     for (const s of [-1, 1]) {
@@ -136,56 +113,14 @@ export class Lab {
     kit.solid([entryW, 3.0, 0.6], [0, 4.95, Z.labFront - 0.3], WALL_C);
     const lidZ0 = Z.labFront + 0.3;
     const lidZ1 = Z.labBack - 0.6;
-    addRoofBox(kit, { id: 'labRoof', size: [15.2, 0.3, lidZ0 - lidZ1], pos: [0, F + 6.45 + 0.15, (lidZ0 + lidZ1) / 2], color: 0xdfe9f6 });
-    // Round pillars with gold capitals along the side walls for rhythm.
-    for (const s of [-1, 1]) for (const z of [-64, -68, -72]) column(kit.lit, s * 6.7, z, F, 4.9, 0.27, 0xd3deef, C.GOLD, 16);
-    // Warm timber ribs and plaster panels tie the technology back to the old Barongsai building.
-    for (const s of [-1, 1]) {
-      kit.lit.box([0.22, 5.7, len - 0.5], [s * 7.0, F + 2.85, midZ - 0.3], 0x8b5131);
-      for (const z of [-62.3, -66.2, -70.1, -74.0]) {
-        kit.deco.box([0.28, 5.6, 0.3], [s * 6.82, F + 2.8, z], 0x6f3c27);
-        kit.deco.box([0.32, 0.28, 3.55], [s * 6.8, F + 5.5, z + 1.72], C.GOLD);
-      }
-    }
-    for (const x of [-5.2, 0, 5.2]) {
-      kit.lit.box([0.34, 0.34, len - 0.7], [x, F + 6.18, midZ - 0.3], 0x7a442c);
-      kit.deco.box([0.24, 0.12, len - 1.1], [x, F + 5.98, midZ - 0.3], C.GOLD);
-    }
-
-    // A few rounded, warm details break up the rectangular shell without adding textures
-    // or separate model files. They stay in the existing batches, so the render cost is tiny.
-    for (const s of [-1, 1]) for (const z of [-66.1, -72.1]) {
-      kit.deco.sph(0.42, [s * 6.62, F + 3.55, z], C.RED, [0.72, 1.05, 0.72]);
-      kit.deco.cyl(0.22, 0.14, [s * 6.62, F + 4.02, z], C.GOLD);
-      kit.deco.cyl(0.24, 0.12, [s * 6.62, F + 3.08, z], C.GOLD);
-      kit.glow.sph(0.18, [s * 6.55, F + 3.55, z], 0xff5a32, [0.8, 1.2, 0.8]);
-    }
-    // Gold fan arch above the main Barongsai console: a strong curved silhouette made
-    // from only seven small batched pieces.
-    for (let i = 0; i < 7; i++) {
-      const a = Math.PI * (0.18 + 0.64 * (i / 6));
-      kit.deco.box(
-        [0.16, 0.6, 0.12],
-        [Math.cos(a) * 3.15, F + 3.7 + Math.sin(a) * 1.35, Z.labBack + 0.07],
-        C.GOLD,
-        [0, 0, a - Math.PI / 2],
-      );
-    }
-    // A restrained red runner visually leads from the entrance toward the console.
-    kit.deco.box([1.8, 0.018, 7.5], [0, F + 0.012, midZ + 1.45], 0xb52d28);
-    kit.deco.box([0.1, 0.022, 7.6], [-0.96, F + 0.014, midZ + 1.45], C.GOLD);
-    kit.deco.box([0.1, 0.022, 7.6], [0.96, F + 0.014, midZ + 1.45], C.GOLD);
+    addRoofBox(kit, { id: 'labRoof', size: [15.2, 0.3, lidZ0 - lidZ1], pos: [0, F + 6.45 + 0.15, (lidZ0 + lidZ1) / 2], color: 0x253554 });
+    this.projections = new Projections(root, kit);
 
     // --- Glowing floor lines (their own material: brightness follows the boot-up) ---
     this.floorGlow = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
     const fl = new ColorBatch(this.floorGlow, false, false);
     const y = F + 0.012;
-    fl.box([0.18, 0.02, 12.2], [0, y, midZ - 0.5], 0x2ec4b6);
-    for (const s of [-1, 1]) {
-      fl.box([0.1, 0.02, 12.8], [s * 2.6, y, midZ - 0.2], 0xffc94d);
-      fl.box([0.1, 0.02, 12.8], [s * 6.4, y, midZ - 0.2], 0x2ec4b6);
-    }
-    for (const zz of [-64.3, -67.5, -72.6]) fl.box([12.8, 0.02, 0.1], [0, y, zz], zz === -67.5 ? 0xffc94d : 0x2ec4b6);
+    for (const r of [1.85, 2.02]) ring(fl, r, 0.024, [LAB.button.x, y, LAB.button.z], 0x54cfff, [Math.PI / 2, 0, 0], Math.PI * 2, undefined, 6, 48);
     for (let i = 0; i < 16; i++) {
       const a = (i / 16) * Math.PI * 2;
       fl.box([0.24, 0.02, 0.55], [LAB.button.x + Math.cos(a) * 1.5, y + 0.002, LAB.button.z + Math.sin(a) * 1.5], 0xffc94d, [0, -a, 0]);
@@ -193,29 +128,12 @@ export class Lab {
     fl.build(root);
     this.floorGlow.color.setRGB(0.3, 0.34, 0.4);
 
-    // --- Wall screens with animated bars ---
-    for (const s of SCREENS) {
-      const q = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, s.yaw, 0));
-      kit.lit.box(s.yaw === 0 ? [3.4, 2.2, 0.12] : [0.12, 2.2, 3.4], [s.x, s.y, s.z], C.GOLD);
-      kit.glow.box(s.yaw === 0 ? [3.1, 1.9, 0.14] : [0.14, 1.9, 3.1], [s.x, s.y, s.z], NAVY);
-      for (let i = 0; i < BARS_PER_SCREEN; i++) {
-        const lx = -1.1 + i * 0.55; // local x on the screen
-        const off = new THREE.Vector3(lx, -0.8, 0.09).applyQuaternion(q);
-        this.barData.push({ sx: s.x + off.x, sy: s.y + off.y, sz: s.z + off.z, w: 0.34, h: 1.5, q, phase: this.barData.length * 1.7 });
-      }
-    }
-    const barGeo = new THREE.BoxGeometry(1, 1, 1);
-    this.bars = new THREE.InstancedMesh(barGeo, new THREE.MeshBasicMaterial({ toneMapped: false }), this.barData.length);
-    for (let i = 0; i < this.barData.length; i++) this.bars.setColorAt(i, this.col.setHex(i % 2 === 0 ? 0x2ec4b6 : 0xffc94d));
-    this.bars.frustumCulled = false;
-    root.add(this.bars);
-
     // --- The Barongsai-head computer ---
     this.eyeMat = basic(0x0c2a33);
     this.gemMat = basic(0x2ec4b6);
     const hz = LAB.head.z;
     const fz = hz + 1.25; // front of the face
-    kit.lit.box([4.4, 1.0, 2.6], [0, F + 0.5, hz], C.CREAM); // console base
+    rbox(kit.lit, [4.4, 1.0, 2.6], [0, F + 0.5, hz], 0x364966, 0.24); // console base
     kit.lit.box([4.5, 0.14, 2.7], [0, F + 1.0, hz], C.GOLD);
     kit.lit.box([3.2, 0.5, 0.6], [0, F + 0.85, hz + 1.5], 0x2b3548); // keyboard shelf
     kit.glow.box([2.8, 0.04, 0.4], [0, F + 1.12, hz + 1.5], 0x6ff4ff);
@@ -238,7 +156,7 @@ export class Lab {
     for (const p of [LAB.nino, LAB.costume]) {
       kit.solidCyl(1.1, 0.25, [p.x, F + 0.125, p.z], C.CREAM);
       kit.glow.add('cyl', [p.x, F + 0.26, p.z], [0.95, 0.03, 0.95], 0x6ff4ff);
-      kit.lit.add('cyl', [p.x, F + 0.275, p.z], [0.8, 0.03, 0.8], 0xdfe9f6);
+      kit.lit.add('cyl', [p.x, F + 0.275, p.z], [0.8, 0.03, 0.8], 0x253554);
     }
 
     // --- Glass costume cabinet in the left wall ---
@@ -339,13 +257,16 @@ export class Lab {
     root.add(this.costume);
 
     // --- Practice poles with gold coins ---
-    const poleColors = [C.RED, C.TEAL, C.ORANGE, C.PINK];
+    const poleColors = [0xff7060, 0x46f3de, 0xffb251];
     const coinGeo = new THREE.CylinderGeometry(0.3, 0.3, 0.07, 20);
     coinGeo.rotateX(Math.PI / 2);
     const coinMat = new THREE.MeshStandardMaterial({ color: 0xffd23f, emissive: 0xc88a00, emissiveIntensity: 0.8, roughness: 0.3, metalness: 0.4 });
     LAB.poles.forEach((p, i) => {
-      kit.solidCyl(LAB.poleRadius, p.h, [p.x, F + p.h / 2, p.z], poleColors[i]);
-      kit.lit.cyl(LAB.poleRadius + 0.05, 0.12, [p.x, F + p.h - 0.05, p.z], C.GOLD);
+      kit.solidCyl(LAB.poleRadius, p.h, [p.x, F + p.h / 2, p.z], 0x273c5a);
+      for (const offset of [0.16, 0.29]) {
+        kit.glow.cyl(LAB.poleRadius + 0.015, 0.04, [p.x, F + p.h - offset, p.z], poleColors[i]);
+      }
+      kit.lit.cyl(LAB.poleRadius + 0.05, 0.12, [p.x, F + p.h - 0.05, p.z], poleColors[i]);
       const coin = new THREE.Mesh(coinGeo, coinMat);
       coin.position.set(p.x, F + p.h + 0.95, p.z);
       coin.visible = false;
@@ -384,19 +305,19 @@ export class Lab {
     const tile = 14.8 / n;
     for (let i = 0; i < n; i++) {
       for (let j = 0; j < n; j++) {
-        const c = (i + j) % 2 ? 0xc9d6e8 : 0xd8e2f1;
+        const c = (i + j) % 2 ? 0x395474 : 0x3e5876;
         rbox(rubber, [tile - 0.05, 0.08, tile - 0.05], [-7.4 + tile * (i + 0.5), F - 0.04, midZ - 7.4 + tile * (j + 0.5)], c, 0.03, undefined, 1);
       }
     }
 
     // Curved coves where walls meet the roof, with a cyan rim light tube under each.
     for (const s of [-1, 1]) {
-      tube(kit.lit, [[s * 6.62, F + 6.1, Z.labFront + 0.1], [s * 6.62, F + 6.1, Z.labBack - 0.2]], 0.34, 0xeef3fb, 1, 14);
+      tube(kit.lit, [[s * 6.62, F + 6.1, Z.labFront + 0.1], [s * 6.62, F + 6.1, Z.labBack - 0.2]], 0.34, 0x354d68, 1, 14);
       tube(rimGlow, [[s * 6.3, F + 5.62, Z.labFront + 0.1], [s * 6.3, F + 5.62, Z.labBack - 0.2]], 0.045, 0x6ff4ff, 1, 6);
       // Base rim light along the floor edge.
       tube(rimGlow, [[s * 6.78, F + 0.16, Z.labFront - 0.3], [s * 6.78, F + 0.16, Z.labBack + 0.3]], 0.04, 0x6ff4ff, 1, 6);
     }
-    tube(kit.lit, [[-6.6, F + 6.1, Z.labBack + 0.3], [6.6, F + 6.1, Z.labBack + 0.3]], 0.34, 0xeef3fb, 1, 14);
+    tube(kit.lit, [[-6.6, F + 6.1, Z.labBack + 0.3], [6.6, F + 6.1, Z.labBack + 0.3]], 0.34, 0x354d68, 1, 14);
 
     // Pipes along both side walls with gold collars, bending down at the back corners.
     for (const s of [-1, 1]) {
@@ -426,12 +347,12 @@ export class Lab {
       const cs = Math.cos(yaw);
       const sn = Math.sin(yaw);
       const W = (lx: number, ly: number, lz: number): [number, number, number] => [x + lx * cs + lz * sn, F + ly, z - lx * sn + lz * cs];
-      rbox(metal, [0.9, 0.95, w], W(0, 0.475, 0), 0xe6edf8, 0.12, [0, yaw, 0], 3);
+      rbox(metal, [0.9, 0.95, w], W(0, 0.475, 0), 0x34496a, 0.12, [0, yaw, 0], 3);
       rbox(metal, [0.96, 0.1, w + 0.08], W(0.02, 0.98, 0), C.GOLD, 0.05, [0, yaw, 0], 2);
       // Sloped deck facing the room.
       rbox(metal, [0.55, 0.16, w - 0.2], W(0.18, 1.08, 0), 0x2b3548, 0.07, [0, yaw, 0.0 - 0.0], 2);
       kit.glow.box([0.02, 0.3, w - 0.5], W(-0.18, 1.34, 0), 0x0a1c30, [0, yaw, 0]);
-      rbox(metal, [0.1, 0.62, w - 0.3], W(-0.26, 1.34, 0), 0xe6edf8, 0.04, [0, yaw, 0], 2);
+      rbox(metal, [0.1, 0.62, w - 0.3], W(-0.26, 1.34, 0), 0x34496a, 0.04, [0, yaw, 0], 2);
       kit.glow.box([0.03, 0.46, w - 0.55], W(-0.2, 1.36, 0), accent, [0, yaw, 0]);
       for (let k = 0; k < 5; k++) ball(metal, [0.06, 0.035, 0.06], W(0.3, 1.18, (k - 2) * (w / 6.5)), k % 2 ? 0xff9f43 : 0x2ec4b6, undefined, 10, 7);
       kit.collider([0.95, 1.0, w], W(0, 0.5, 0), [0, yaw, 0]);
@@ -444,7 +365,7 @@ export class Lab {
     const hx = 4.5;
     const hz = -66.7;
     kit.physics.addFixedCylinder(0.5, 0.85, { x: hx, y: F + 0.5, z: hz });
-    lathe(metal, [[0.001, 0], [0.95, 0], [1.0, 0.05], [0.9, 0.12], [0.55, 0.2], [0.42, 0.45], [0.5, 0.78], [0.78, 0.88], [0.86, 0.97], [0.001, 0.97]], [hx, F, hz], 0xe6edf8, undefined, undefined, 28);
+    lathe(metal, [[0.001, 0], [0.95, 0], [1.0, 0.05], [0.9, 0.12], [0.55, 0.2], [0.42, 0.45], [0.5, 0.78], [0.78, 0.88], [0.86, 0.97], [0.001, 0.97]], [hx, F, hz], 0x34496a, undefined, undefined, 28);
     ring(metal, 0.82, 0.045, [hx, F + 0.93, hz], C.GOLD, [Math.PI / 2, 0, 0], Math.PI * 2, undefined, 8, 32);
     ring(rimGlow, 0.97, 0.025, [hx, F + 0.1, hz], 0x6ff4ff, [Math.PI / 2, 0, 0], Math.PI * 2, undefined, 6, 32);
     this.holo = new THREE.Group();
@@ -578,9 +499,6 @@ export class Lab {
     return new THREE.Vector3(p.x, F + p.h, p.z);
   }
 
-  private barsInit = false;
-
-  /** `near` = the player is in the hall or the lab (the street never sees the animated bars: skip their upload). */
   update(dt: number, near = true): void {
     this.time += dt;
     this.lastDt = dt;
@@ -589,26 +507,9 @@ export class Lab {
       this.holo.position.y = F + 1.65 + Math.sin(this.time * 1.6) * 0.04;
     }
     const t = this.time;
-    if (near || !this.barsInit) this.updateBars(t);
+    this.projections.setVisible(near);
+    if (near) this.projections.update(t, this.boot, this.chaos);
     this.updateDetails(t);
-  }
-
-  private updateBars(t: number): void {
-    this.barsInit = true;
-    // Bars: idle trickle, lively after boot, frantic in the funny ending.
-    const speed = 1.5 + 4 * this.boot + 10 * this.chaos;
-    const amp = 0.12 + 0.88 * this.boot;
-    for (let i = 0; i < this.barData.length; i++) {
-      const b = this.barData[i];
-      const v = 0.5 + 0.5 * Math.sin(t * speed + b.phase);
-      const h = Math.max(0.05, b.h * Math.min(1, amp * (0.25 + 0.75 * v)));
-      this.pos.set(b.sx, b.sy + h / 2 - 0.0, b.sz);
-      this.scl.set(b.w, h, 0.05);
-      if (Math.abs(b.q.y) > 0.5) this.scl.set(0.05, h, b.w); // screens on the side walls
-      this.m4.compose(this.pos, IDENTITY_Q, this.scl);
-      this.bars.setMatrixAt(i, this.m4);
-    }
-    this.bars.instanceMatrix.needsUpdate = true;
   }
 
   /** Nino waves or cheers for a moment. */
@@ -642,5 +543,3 @@ export class Lab {
     void this.compartmentOpen;
   }
 }
-
-const IDENTITY_Q = new THREE.Quaternion();

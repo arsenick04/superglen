@@ -1,3 +1,4 @@
+import { moonHall } from './MoonHall';
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { LevelContext } from '../Level';
@@ -12,7 +13,7 @@ import { rbox, ball, ring, lathe, tube, column, PoolBatch } from './Round';
 const SIDE = HALL_HALF + 0.3; // centre of the side walls
 const HALL_MID = (Z.facade + Z.hallBack) / 2;
 const HALL_LEN = Z.facade - Z.hallBack;
-const WALL = 0xb5432f;
+const WALL = 0x553137;
 const CEIL_Y = 4.4;
 
 /**
@@ -37,8 +38,8 @@ export class Hall {
     // --- Shell: side walls, back wall with the doorway, ceiling ---
     for (const s of [-1, 1]) kit.solid([0.6, 5, HALL_LEN + 0.6], [s * SIDE, 2.5, HALL_MID], WALL);
     const bw = SIDE - DOOR_HALF;
-    for (const s of [-1, 1]) kit.solid([bw + 0.3, 5, 0.6], [s * (DOOR_HALF + (bw + 0.3) / 2), 2.5, Z.hallBack - 0.3], 0x8e3328);
-    kit.solid([DOOR_HALF * 2, 1.6, 0.6], [0, 4.2, Z.hallBack - 0.3], 0x8e3328); // lintel over the door
+    for (const s of [-1, 1]) kit.solid([bw + 0.3, 5, 0.6], [s * (DOOR_HALF + (bw + 0.3) / 2), 2.5, Z.hallBack - 0.3], 0x492123);
+    kit.solid([DOOR_HALF * 2, 1.6, 0.6], [0, 4.2, Z.hallBack - 0.3], 0x492123); // lintel over the door
     kit.solid([SIDE * 2 + 0.6, 0.4, HALL_LEN], [0, CEIL_Y + 0.2, HALL_MID], 0x5a2a2a);
     // Curved timber beams: shallow arches spanning the hall with a gold inlay and rounded gold brackets at the walls.
     const rise = 0.8;
@@ -83,7 +84,7 @@ export class Hall {
     for (const px of [-4.3, 4.3]) {
       for (const pz of [-47, -53]) {
         kit.physics.addFixedCylinder(2.1, 0.45, { x: px, y: 2.1, z: pz });
-        column(kit.lit, px, pz, 0, 4.2, 0.42, C.RED, C.GOLD, 20);
+        column(kit.lit, px, pz, 0, 4.2, 0.42, 0x742525, 0xc78b46, 20);
       }
     }
     const drum = (x: number, z: number, r: number): void => {
@@ -184,15 +185,15 @@ export class Hall {
     this.lineMat.color.setRGB(0.22, 0.3, 0.34);
 
     // --- Door leaves (slide sideways into the wall) ---
-    const leafMat = new THREE.MeshStandardMaterial({ color: 0x7a1f1a, roughness: 0.7 });
+    const seal = moonHall(root, kit);
+    const leafMat = new THREE.MeshStandardMaterial({ color: 0x481d1d, roughness: 0.7 });
     const trimMat = new THREE.MeshStandardMaterial({ color: C.GOLD, roughness: 0.4, metalness: 0.2 });
     for (const s of [-1, 1]) {
       const leaf = new THREE.Mesh(new THREE.BoxGeometry(DOOR_HALF, 3.4, 0.5), leafMat);
       leaf.position.set(s * DOOR_HALF * 0.5, 1.7, Z.hallBack - 0.27);
       leaf.castShadow = false;
-      const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.5, 0.06, 20), trimMat);
-      disc.rotation.x = Math.PI / 2;
-      disc.position.set(-s * 0.2, 0.3, 0.27);
+      const disc = new THREE.Mesh(new THREE.CircleGeometry(1.22, 32, s < 0 ? Math.PI / 2 : -Math.PI / 2, Math.PI), seal);
+      disc.position.set(-s * DOOR_HALF / 2, 0, 0.26);
       leaf.add(disc);
       const rim = new THREE.Mesh(new THREE.BoxGeometry(DOOR_HALF - 0.1, 0.1, 0.56), trimMat);
       rim.position.set(0, 1.55, 0);
@@ -209,12 +210,12 @@ export class Hall {
     const t = 1.0;
     const mid = start - run / 2;
     const n = [Math.cos(th), -Math.sin(th)]; // surface normal (y, z); the ramp falls toward -Z
-    kit.solid([DOOR_HALF * 2, t, Math.hypot(run, -LAB_FLOOR)], [0, LAB_FLOOR / 2 - n[0] * (t / 2), mid - n[1] * (t / 2)], 0xd8e2f0, [-th, 0, 0]);
+    kit.solid([DOOR_HALF * 2, t, Math.hypot(run, -LAB_FLOOR)], [0, LAB_FLOOR / 2 - n[0] * (t / 2), mid - n[1] * (t / 2)], 0x435873, [-th, 0, 0]);
     for (const s of [-1, 1]) {
-      kit.solid([0.6, 5.2, run + 0.6], [s * (DOOR_HALF + 0.3), 1.65, mid], 0xdfe9f7);
+      kit.solid([0.6, 5.2, run + 0.6], [s * (DOOR_HALF + 0.3), 1.65, mid], 0x263852);
       kit.glow.box([0.05, 0.1, run], [s * (DOOR_HALF - 0.02), 0.7 + LAB_FLOOR / 2, mid], 0x5ef0e0, [-th, 0, 0]);
     }
-    kit.solid([DOOR_HALF * 2 + 1.2, 0.5, run + 0.6], [0, 3.7, mid], 0xdfe9f7);
+    kit.solid([DOOR_HALF * 2 + 1.2, 0.5, run + 0.6], [0, 3.7, mid], 0x263852);
   }
 
   private costumeHead(kit: Kit, x: number, z: number): void {

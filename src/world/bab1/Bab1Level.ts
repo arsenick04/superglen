@@ -326,7 +326,7 @@ export class Bab1Level implements Level {
     this.sparkles.update(dt);
     this.exterior.update(dt);
     this.hall.update(dt);
-    this.lab.update(dt, zone >= 1);
+    this.lab.update(dt, zone === 2 || (zone === 1 && this.hall.opened));
     this.door.update(dt);
     this.jump?.update(dt);
     this.funny.update(dt);
