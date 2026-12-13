@@ -211,7 +211,7 @@ function paint(c: number, a: number, b: number): number {
 
 /**
  * Visual push (m) of the blocks of the pieces of a building that wears a model: the data's footholds end flush with the facade, which
- * is also where the model's wall is, so the block's front face would share the wall's plane. 3 cm outward (towards the street)
+ * is also where the model's wall is, so the block's front face would share the wall's plane. 5 cm outward (towards the street)
  * separates them; the collider (and so the walkable top) is unchanged. Set per piece by `drawPiece`.
  */
 const blockShift: [number, number] = [0, 0];
@@ -337,7 +337,8 @@ function drawPiece(B: Builder, b: CityBuilding, p: CityPiece): void {
         // Coloured valance hanging off the outer edge (canopy edge).
         const pal = palette(b);
         const t = p.thick ?? 0.25;
-        B.ch.deco.boxNB(along ? [p.w + 0.04, 0.13, 0.05] : [0.05, 0.13, p.d + 0.04], [p.x + blockShift[0] + fx * (p.w / 2 + 0.01), p.top - t - 0.05, p.z + blockShift[1] + fz * (p.d / 2 + 0.01)], pal.accent2);
+        const lip: Vec3 = [p.x + blockShift[0] + fx * (p.w / 2 + 0.01), p.top - t - 0.035, p.z + blockShift[1] + fz * (p.d / 2 + 0.01)];
+        B.ch.deco.cyl(0.084, (along ? p.w : p.d) + 0.04, lip, pal.accent2, along ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]);
       }
       break;
     }
@@ -391,12 +392,19 @@ function drawPiece(B: Builder, b: CityBuilding, p: CityPiece): void {
         }
         break;
       }
-      // Shop door and window painted on its outer face (decals).
-      const ox = p.x + fx * (p.w / 2 + 0.04);
-      const oz = p.z + fz * (p.d / 2 + 0.04);
+      // The outer skin moves with the bay. Without its shift the door sits inside the wall.
+      const ox = p.x + blockShift[0] + fx * p.w / 2;
+      const oz = p.z + blockShift[1] + fz * p.d / 2;
+      const front = (depth: number, y: number): Vec3 => [ox + fx * depth, b.base + y, oz + fz * depth];
       const yaw = facadeYaw(b);
-      B.ch.deco.decal(old ? T.door0 : b.wallColor === 0xffffff ? T.door1 : T.door0, 1.0, 2.1, [ox, b.base + 1.05, oz], yaw);
-      B.ch.deco.decal(T.window0, 1.0, 1.2, [ox + fx * 0.03, b.base + 3.2, oz + fz * 0.03], yaw);
+      B.ch.deco.decal(b.wallColor === 0xffffff ? T.door1 : T.door0, 1, 2.1, front(0.025, 1.05), yaw);
+      B.ch.deco.decal(T.window0, 1, 1.2, front(0.026, 3.2), yaw);
+      B.ch.deco.box(fs(b, 1.26, 0.24, 0.1), front(0.09, 2.59), pal.trim);
+      B.ch.deco.box(fs(b, 1.55, 0.38, 0.13), front(0.16, 2.19), pal.accent);
+      for (const side of [-1, 1]) {
+        const off = side * 0.56;
+        B.ch.deco.boxNB(fs(b, 0.12, 0.15, 2.13), [ox - fz * off + fx * 0.06, b.base + 1.065, oz + fx * off + fz * 0.06], pal.trim);
+      }
       break;
     }
     case 'sign':
@@ -1589,10 +1597,46 @@ function drawGround(B: Builder, L: CityLayout): void {
 }
 
 /** Build every recipe and collider list of the city. */
+/** The Downtown kit uses three equal facade modules. Only dress its street side,
+ * in the existing streamed detail batch. Keep all projections behind the climb route. */
+function downtownTrim(B: Builder, b: CityBuilding, wall: number): void {
+  const shop = b.kind === 'ruko';
+  const half = facadeLen(b) / 2;
+  const trim = B.ch.deco;
+  const pal = palette(b);
+  const accent = hsh(b.x, b.z, 43) < 0.5 ? pal.accent : pal.accent2;
+  const top = b.base + wall;
+  const band = shop ? 0.5 / 7 : 0.16 / 3.6;
+  const cornice = top - wall * band;
+  trim.box(fs(b, half * 2 + 0.26, 0.29, 0.12), fp(b, 0, 0.08, cornice), pal.trim);
+  trim.box(fs(b, half * 2 + 0.15, 0.19, 0.085), fp(b, 0, 0.07, cornice - 0.10), accent);
+  for (const side of [-1, 1]) {
+    // A rounded pilaster softens the junction of the front and side walls.
+    const height = cornice - b.base - 0.13;
+    trim.cyl(0.135, height, fp(b, side * (half - 0.09), 0.012, b.base + height / 2), pal.trim);
+    // CityData.rukoRoute occupies the positive side of the facade up to the balcony.
+    if (shop && side > 0) continue;
+    const at = side * half * 2 / 3;
+    const y = b.base + wall * (shop ? 0.69 : 0.51);
+    const h = Math.min(1.48, wall * (shop ? 0.23 : 0.40));
+    const tile = hsh(b.x + side, b.z, 42) < 0.42 ? T.window2 : T.window0;
+    trim.box(fs(b, 1.27, 0.17, h + 0.12), fp(b, at, 0.06, y), pal.trim);
+    facadeDecal(trim, b, tile, at, 0.165, y, h, 1.16);
+    trim.box(fs(b, 1.43, 0.31, 0.105), fp(b, at, 0.13, y - h / 2 - 0.025), accent);
+  }
+  if (shop) return; // shop entrance is on the projecting bay
+  const doorH = Math.min(2.16, wall * 0.65);
+  trim.boxNB(fs(b, 1.24, 0.15, doorH + 0.08), fp(b, 0, 0.055, b.base + (doorH + 0.08) / 2), pal.trim);
+  facadeDecal(trim, b, T.door0, 0, 0.15, b.base + doorH / 2, doorH, 1.06);
+}
+
 /** The procedural parts a model does not replace: hip roofs of the shops, the towers' podium and style, flat-roof edges. */
 function drawDressed(B: Builder, b: CityBuilding, d: Dress): void {
   const top = b.base + b.wall;
   const body = dressedBody(d);
+  if (d.model.startsWith('dt_house_') || d.model.startsWith('dt_ruko_')) {
+    downtownTrim(B, b, body.max.y - b.base);
+  }
   const custom = d.model.startsWith('custom:');
   const [fx, fz] = FACE_VEC[b.face];
   const alongX = fz !== 0;
