@@ -38,18 +38,18 @@ html.from-title .start-overlay {
   inset: 0;
   margin: auto;
   max-width: 100%;
-  max-height: 100%;
+  max-height: 98%;
   width: auto;
   height: auto;
   object-fit: contain;
-  filter: drop-shadow(0 6px 10px rgba(120, 60, 0, 0.35));
-  animation: logo-pop 0.7s cubic-bezier(0.3, 1.4, 0.5, 1) both;
+  filter: drop-shadow(0 10px 22px rgba(84, 34, 0, 0.42)) drop-shadow(0 2px 4px rgba(0, 0, 0, 0.22));
+  animation: logo-pop 0.75s cubic-bezier(0.28, 1.4, 0.5, 1) both, logo-float 3.8s ease-in-out 0.75s infinite;
   -webkit-user-drag: none;
 }
 .title-body {
   position: relative;
   z-index: 2;
-  flex: 0 0 min(42vw, 360px);
+  flex: 0 0 min(42vw, 370px);
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -75,30 +75,41 @@ html.from-title .start-overlay {
 .title-buttons {
   display: flex;
   flex-direction: column;
-  gap: clamp(8px, 2.4vh, 18px);
+  gap: clamp(10px, 2.4vh, 18px);
 }
 
 .title-btn {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 12px;
+  gap: 14px;
   min-width: 80px;
   min-height: 80px;
-  padding: 6px 16px;
-  border: 4px solid #fff;
-  border-radius: 24px;
-  background: #3b82f6;
+  padding: 8px 20px;
+  border: 3.5px solid rgba(255, 255, 255, 0.92);
+  border-radius: 26px;
+  background: linear-gradient(180deg, #5aa4ff 0%, #2b6ef2 100%);
   color: #fff;
-  font: 800 clamp(20px, 6vh, 28px) / 1.1 system-ui, sans-serif;
-  box-shadow: 0 5px 0 rgba(0, 0, 0, 0.22);
+  font: 900 clamp(20px, 5.4vh, 27px) / 1.1 system-ui, sans-serif;
+  text-shadow: 0 2px 3px rgba(0, 0, 0, 0.28);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    0 6px 0 rgba(16, 42, 98, 0.42),
+    0 12px 24px rgba(10, 26, 56, 0.32);
   cursor: pointer;
   touch-action: manipulation;
+  transition: transform 0.14s ease, filter 0.14s ease, box-shadow 0.14s ease;
+}
+.title-btn:hover:not(:disabled):not(.off) {
+  transform: translateY(-2px);
+  filter: brightness(1.06);
 }
 .title-btn .menu-ico {
   flex: none;
   width: 44px;
   height: 44px;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.26));
 }
 .title-btn .menu-ico svg {
   width: 100%;
@@ -106,29 +117,57 @@ html.from-title .start-overlay {
   display: block;
 }
 .title-btn.big {
-  min-height: clamp(80px, 21vh, 104px);
+  min-height: clamp(80px, 21vh, 102px);
   justify-content: flex-start;
 }
 .title-btn.big.new {
-  background: #2fa84f;
+  background: linear-gradient(180deg, #43d168 0%, #1f9d45 100%);
+  border-color: #e6ffec;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    0 6px 0 #13682d,
+    0 12px 24px rgba(10, 48, 22, 0.34);
 }
 .title-btn.big.load {
-  background: #3b82f6;
+  background: linear-gradient(180deg, #56a8ff 0%, #2568e8 100%);
+  border-color: #e2f1ff;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    0 6px 0 #174199,
+    0 12px 24px rgba(14, 34, 82, 0.34);
 }
 .title-btn.big.prefs {
-  background: #f08a24;
+  background: linear-gradient(180deg, #ffb03a 0%, #e57514 100%);
+  border-color: #fff2cc;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    0 6px 0 #9e4b08,
+    0 12px 24px rgba(78, 36, 4, 0.34);
 }
 .title-btn.big.yes {
-  background: #e8453c;
+  background: linear-gradient(180deg, #ff6357 0%, #cf261f 100%);
+  border-color: #ffe3e0;
   justify-content: center;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    0 6px 0 #8a1612,
+    0 12px 24px rgba(72, 12, 10, 0.34);
 }
 .title-btn.big.no {
-  background: #2fa84f;
+  background: linear-gradient(180deg, #43d168 0%, #1f9d45 100%);
+  border-color: #e6ffec;
   justify-content: center;
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.45),
+    0 6px 0 #13682d,
+    0 12px 24px rgba(10, 48, 22, 0.34);
 }
 .title-btn:active {
   transform: translateY(3px);
-  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22);
+  box-shadow:
+    inset 0 2px 0 rgba(255, 255, 255, 0.32),
+    0 2px 0 rgba(0, 0, 0, 0.32),
+    0 6px 12px rgba(0, 0, 0, 0.25);
 }
 .title-btn:disabled,
 .title-btn.off,

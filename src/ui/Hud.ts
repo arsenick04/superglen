@@ -9,10 +9,26 @@ import { padGlyph } from './PadGlyphs';
 const PARENTS_HOLD_MS = 3000;
 
 const TAP_ICON =
-  '<svg viewBox="0 0 64 64" aria-hidden="true"><circle cx="32" cy="14" r="8" fill="none" stroke="#fff" stroke-width="3" opacity="0.8"/><circle cx="32" cy="14" r="13" fill="none" stroke="#fff" stroke-width="2" opacity="0.4"/><rect x="26" y="10" width="12" height="32" rx="6" fill="#fff"/><rect x="16" y="34" width="32" height="24" rx="10" fill="#fff"/></svg>';
+  '<svg viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="21" fill="rgba(255,255,255,0.2)" stroke="#ffe88a" stroke-width="2.5"/><path d="M19.5 14.5 L34.5 24 L19.5 33.5 Z" fill="#fff" stroke="#fff" stroke-width="2.4" stroke-linejoin="round"/></svg>';
 
 const ROTATE_ICON =
-  '<svg viewBox="0 0 64 64" aria-hidden="true"><g class="rotate-phone"><rect x="22" y="6" width="20" height="36" rx="5" fill="none" stroke="#fff" stroke-width="4"/><circle cx="32" cy="35" r="2" fill="#fff"/></g><path d="M10 54 Q32 66 54 54" fill="none" stroke="#ffd23f" stroke-width="4" stroke-linecap="round"/><path d="M54 54 L46 52 M54 54 L53 62" stroke="#ffd23f" stroke-width="4" stroke-linecap="round"/></svg>';
+  '<svg viewBox="0 0 120 120" aria-hidden="true">' +
+  '<defs>' +
+  '<linearGradient id="rp-screen" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38bdf8"/><stop offset="65%" stop-color="#7dd3fc"/><stop offset="100%" stop-color="#fde68a"/></linearGradient>' +
+  '<linearGradient id="rp-arc" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#ffe566"/><stop offset="100%" stop-color="#ff8c2b"/></linearGradient>' +
+  '</defs>' +
+  '<path class="rotate-arc" d="M24 88 A44 44 0 0 0 96 88" fill="none" stroke="url(#rp-arc)" stroke-width="4.5" stroke-linecap="round" stroke-dasharray="6 7"/>' +
+  '<path class="rotate-arrow" d="M90 80 L98 89 L87 94" fill="none" stroke="#ffd23f" stroke-width="4.5" stroke-linecap="round" stroke-linejoin="round"/>' +
+  '<g class="rotate-phone">' +
+  '<rect x="37" y="16" width="46" height="78" rx="11" fill="#0f172a" stroke="#e2e8f0" stroke-width="3.2"/>' +
+  '<rect x="42" y="22" width="36" height="66" rx="7" fill="url(#rp-screen)"/>' +
+  '<circle cx="67" cy="34" r="5" fill="#fff7b2" opacity="0.95"/>' +
+  '<path d="M42 74 Q54 63 66 72 T78 70 L78 88 L42 88 Z" fill="#34d399"/>' +
+  '<path d="M42 79 Q56 71 78 78 L78 88 L42 88 Z" fill="#10b981"/>' +
+  '<rect x="52" y="25" width="16" height="3.6" rx="1.8" fill="#0f172a"/>' +
+  '<path d="M45 27 L58 27 L45 50 Z" fill="#fff" opacity="0.22"/>' +
+  '</g>' +
+  '</svg>';
 
 /**
  * DOM HUD overlay: FPS meter, PC start/help card, touch start screen, rotate-phone screen.
@@ -103,10 +119,27 @@ export class Hud {
 
     // Rotate-phone screen: always in the DOM, CSS shows it only for touch UI in portrait.
     const rotate = el('div', 'rotate-overlay');
+    rotate.append(el('div', 'rotate-glow g1'), el('div', 'rotate-glow g2'));
+    const rCard = el('div', 'rotate-card');
+    const rBadge = el('div', 'rotate-badge');
+    const rAvatar = document.createElement('img');
+    rAvatar.className = 'rotate-avatar';
+    rAvatar.src = `${import.meta.env.BASE_URL}portraits/superglen.webp`;
+    rAvatar.alt = 'Superglen';
+    rAvatar.draggable = false;
+    rBadge.append(rAvatar, el('span', 'rotate-brand', 'SUPERGLEN'));
+    const rStage = el('div', 'rotate-stage');
     const ri = el('div', 'rotate-icon');
     ri.innerHTML = ROTATE_ICON;
-    rotate.appendChild(ri);
-    rotate.appendChild(el('div', 'rotate-text', 'Putar HP ke samping'));
+    rStage.append(el('div', 'rotate-ring'), ri);
+    rCard.append(
+      rBadge,
+      rStage,
+      el('div', 'rotate-text', 'Putar HP ke samping'),
+      el('div', 'rotate-sub', 'Miringkan layar agar petualangan lebih luas & seru!'),
+      el('div', 'rotate-pill'),
+    );
+    rotate.appendChild(rCard);
     root.appendChild(rotate);
 
     touchMode.onChange(() => this.syncMode());
@@ -212,6 +245,7 @@ export class Hud {
     });
     img.src = `${import.meta.env.BASE_URL}img/logo.webp`;
     const hint = el('div', 'start-hint');
+    hint.appendChild(el('span', 'start-shine'));
     const icon = el('div', 'start-icon');
     icon.innerHTML = TAP_ICON;
     hint.appendChild(icon);
@@ -222,13 +256,18 @@ export class Hud {
     (padText.firstChild as HTMLElement).innerHTML = padGlyph('cross');
     hint.appendChild(padText);
     const bg = el('div', 'start-bg');
-    bg.append(el('div', 'start-rays'));
-    for (const c of ['c1', 'c2', 'c3', 'c4']) bg.append(el('div', `start-cloud ${c}`));
+    const bgArt = document.createElement('img');
+    bgArt.className = 'start-bg-art';
+    bgArt.alt = '';
+    bgArt.draggable = false;
+    bgArt.setAttribute('aria-hidden', 'true');
+    bgArt.src = `${import.meta.env.BASE_URL}img/start-bg.webp`;
+    bg.append(bgArt, el('div', 'start-vignette'), el('div', 'start-rays'));
     for (const c of ['s1', 's2', 's3', 's4', 's5', 's6']) bg.append(el('div', `start-spark ${c}`));
-    bg.append(el('div', 'start-hill'), el('div', 'start-hill h2'));
     const stage = el('div', 'start-stage');
-    stage.append(img, fallback);
-    o.append(bg, stage, hint);
+    stage.append(el('div', 'start-logo-glow'), img, fallback);
+    const badge = el('div', 'start-badge', 'KOTA BOTANICA • PETUALANGAN 3D');
+    o.append(bg, badge, stage, hint);
     // Long-press on the logo (3 s): the parents' page. The release of such a press must not start the game.
     for (const target of [img, fallback]) {
       target.addEventListener('pointerdown', () => {

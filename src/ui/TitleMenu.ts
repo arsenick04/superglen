@@ -81,17 +81,21 @@ export class TitleMenu {
   ) {
     this.root = make('div', 'title-menu');
     const bg = make('div', 'start-bg');
-    bg.append(make('div', 'start-rays'));
-    for (const c of ['c1', 'c2', 'c3', 'c4']) bg.append(make('div', `start-cloud ${c}`));
+    const bgArt = document.createElement('img');
+    bgArt.className = 'start-bg-art';
+    bgArt.alt = '';
+    bgArt.draggable = false;
+    bgArt.setAttribute('aria-hidden', 'true');
+    bgArt.src = `${import.meta.env.BASE_URL}img/start-bg.webp`;
+    bg.append(bgArt, make('div', 'start-vignette'), make('div', 'start-rays'));
     for (const c of ['s1', 's2', 's3', 's4', 's5', 's6']) bg.append(make('div', `start-spark ${c}`));
-    bg.append(make('div', 'start-hill'), make('div', 'start-hill h2'));
     const stage = make('div', 'title-stage');
     const img = document.createElement('img');
     img.className = 'title-logo';
     img.alt = 'Superglen';
     img.draggable = false;
     img.src = `${import.meta.env.BASE_URL}img/logo.webp`;
-    stage.append(img);
+    stage.append(make('div', 'start-logo-glow'), img);
     this.body = make('div', 'title-body');
     this.scrollBox = make('div', 'title-scroll');
     this.body.append(this.scrollBox);
