@@ -154,6 +154,7 @@ export class AudioManager {
   private current: MusicPlay | null = null;
   private readonly fading = new Set<MusicPlay>();
   private sceneToken = 0;
+  private finishTransformationMusic: (() => void) | null = null;
   crossfades = 0;
 
   // ---- State ----
@@ -646,9 +647,35 @@ export class AudioManager {
     this.applyScene();
   }
 
+  /** Keep the story waiting for the tagline's actual media end, including buffering. */
+  private playTransformationMusic(): Promise<void> {
+    if (this.musicSilent || !this.ctx || !this.musicGain) return DONE;
+    this.finishTransformationMusic?.();
+    return new Promise<void>((resolve) => {
+      const timer = setTimeout(() => {
+        // Recover from streaming stalls or autoplay rejection without playing over the next line.
+        if (this.current?.scene === 'berubah') {
+          const play = this.current;
+          this.current = null;
+          this.releaseMusic(play);
+        }
+        if (this.wanted === 'berubah') this.setScene(this.returnScene, 0);
+        finish();
+      }, 15000);
+      const finish = () => {
+        clearTimeout(timer);
+        this.finishTransformationMusic = null;
+        resolve();
+      };
+      this.finishTransformationMusic = finish;
+      this.setScene('berubah', 0);
+    });
+  }
+
   /** `audio.music.setScene('latihan')`: the music lane as a small facade. */
   readonly music = {
     setScene: (scene: MusicScene | null, fadeSeconds?: number): void => this.setScene(scene, fadeSeconds),
+    playTransformation: (): Promise<void> => this.playTransformationMusic(),
   };
 
   get musicScene(): string {
@@ -693,6 +720,11 @@ export class AudioManager {
       this.startMusic(scene, key, url, entry.vol, this.sceneFade);
     } catch {
       // never break the game for music
+    } finally {
+      if (scene === 'berubah' && token === this.sceneToken && this.current?.scene !== scene && this.finishTransformationMusic) {
+        this.setScene(this.returnScene, 0);
+        this.finishTransformationMusic?.();
+      }
     }
   }
 
@@ -806,6 +838,7 @@ export class AudioManager {
     } catch {
       // ignore
     }
+    if (play.scene === 'berubah') this.finishTransformationMusic?.();
   }
 
   private async loadTracks(): Promise<void> {
