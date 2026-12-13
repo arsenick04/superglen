@@ -70,7 +70,7 @@ export class GorillaArena implements Level {
     this.alert=new THREE.Mesh(new THREE.CircleGeometry(C.hitRadius,48),new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.7,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2}));
     this.alert.rotation.x=-Math.PI/2;this.alert.visible=false;this.alert.renderOrder=3;ctx.root.add(this.alert);
     this.maxStars=ctx.save.data.settings.easyFight?C.starsEasy:C.stars;this.stars=this.maxStars;
-    this.target=ctx.targets.add({id:'gorilla',position:()=>this.aim,radius:C.targetRadius,enabled:false,onHit:()=>this.hit()});
+    this.target=ctx.targets.add({id:'gorilla',position:()=>this.aim,radius:C.targetRadius,enabled:false,ownHitFx:true,onHit:()=>this.hit()});
     ctx.game.setPlayerMode('superglen',false);ctx.game.setTransformAllowed(false);
     ctx.game.setSkills({fly:false,laser:true,shield:true});ctx.player.preferAirJump=true;ctx.player.levelSpeedScale=.76;
     const bounds={minX:-C.arenaRadius,maxX:C.arenaRadius,minZ:-C.arenaRadius,maxZ:C.arenaRadius};

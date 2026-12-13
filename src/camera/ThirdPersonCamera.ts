@@ -175,7 +175,6 @@ export class ThirdPersonCamera {
   private shakeAmp = 0;
   private shakeTime = 0;
   private shakeLen = 0;
-  private shakeClock = 0;
   private punchAmt = 0;
   private punchTime = 0;
   private punchLen = 0;
@@ -487,13 +486,12 @@ export class ThirdPersonCamera {
     }
     if (this.shakeTime > 0) {
       this.shakeTime = Math.max(0, this.shakeTime - dt);
-      this.shakeClock += dt;
       const k = this.shakeLeft();
       const a = this.shakeAmp * k * k;
-      const t = this.shakeClock;
-      this.camera.position.x += Math.sin(t * 61) * a;
-      this.camera.position.y += Math.sin(t * 47 + 1.3) * a * 0.8;
-      this.camera.position.z += Math.sin(t * 53 + 2.1) * a;
+      // One damped impulse in screen space, with no push along the view axis.
+      const phase = (1 - k) * Math.PI * 2;
+      this.camera.translateX(Math.sin(phase * 1.5) * a * 0.55);
+      this.camera.translateY(Math.sin(phase) * a);
     }
     let fov: number = c.fov as number;
     if (this.punchTime > 0) {

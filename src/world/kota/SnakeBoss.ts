@@ -337,6 +337,7 @@ export class SnakeBoss {
       enabled: false,
       priority: 1,
       assist: { ...Combat.snake.assist },
+      ownHitFx: true,
       onHit: (h) => this.laserHit(h),
     });
 
@@ -546,8 +547,7 @@ export class SnakeBoss {
     this.paintHud();
     ctx.synth.boing();
     ctx.sfx.pop();
-    ctx.fx.sparkles.burst(this.head.x, this.head.y, this.head.z, 12, 2.6, 0xffe14d, { gravity: 2, life: 0.6, up: 0.6 });
-    ctx.fx.flashes.spawn(this.head.x, this.head.y, this.head.z, 1.4 * this.scale, 0.4, 0xffd23f);
+    ctx.battle.bfx.hit(this.head.x, this.head.y, this.head.z, 0.85);
   }
 
   /** One star goes (a laser hit in the dizzy window; also the test hook). */

@@ -2,6 +2,14 @@
 
 ## Laporan Codex
 
+### Tahap 10 — Pertarungan lebih mudah dibaca — 13 Desember 2026
+
+[Curut saat tembakan dan sesudah benturan, versi lama di atas dan baru di bawah](docs/c2/battle-rhythm.jpg)
+
+Laser memakai satu berkas dengan spiral yang bergerak ke sasaran. Curut, Ular, Tikus, Elang dan Gorilla mengatur efek kontak sendiri sehingga tembakan yang dihindari atau ditolak tidak otomatis mengeluarkan ledakan emas. Curut tersentak mengikuti waktu benturan. Bintang pecah memberi dorongan kamera lebih kecil dan opsi kurangi guncangan juga mematikan kilatan layar saat itu. Aturan damage, waktu serangan dan jarak kamera tetap.
+
+Build, keterjangkauan dan validasi kuis lulus. Simulasi Chromium 844×390 di arena Curut dengan kamera tetap menunjukkan satu tembakan mengubah HP 5 ke 4. Uji terpisah dengan kurangi guncangan aktif memeriksa penghitung guncangan dan efek layar saat bintang pecah. Uji perangkat fisik dan permainan penuh masih di tangan pemain.
+
 ### Transisi gerakan Glen — 13 Desember 2026
 
 [Perbandingan enam pose, versi lama di atas dan baru di bawah](docs/c2/glen-transitions.jpg)

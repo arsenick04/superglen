@@ -319,6 +319,7 @@ export class RakusBoss {
       enabled: false,
       priority: 1,
       assist: { ...C.assist },
+      ownHitFx: true,
       onHit: (h) => this.laserHit(h),
     });
     // A landing stomp pops the glowing pile (one stomp, like a laser hit).
@@ -621,8 +622,7 @@ export class RakusBoss {
     this.paintHud();
     ctx.synth.boing();
     ctx.sfx.pop();
-    ctx.fx.sparkles.burst(this.aimPt.x, this.aimPt.y, this.aimPt.z, 12, 2.6, 0xffe14d, { gravity: 2, life: 0.6, up: 0.6 });
-    ctx.fx.flashes.spawn(this.aimPt.x, this.aimPt.y, this.aimPt.z, 1.4 * this.scaleNow, 0.4, 0xffd23f);
+    ctx.battle.bfx.hit(this.aimPt.x, this.aimPt.y, this.aimPt.z, 0.85);
   }
 
   /** One star goes (a laser hit while he is out of breath; also the test hook): he shrinks one step and burps food out. */

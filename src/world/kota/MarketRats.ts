@@ -311,6 +311,7 @@ export class MarketRats {
           position: () => this.aim[i],
           radius: RatConfig.aimRadius,
           assist: { range: Combat.laser.assistRange, near: Combat.laser.nearDist, nearConeDeg: Combat.laser.nearConeDeg, farConeDeg: Combat.laser.farConeDeg },
+          ownHitFx: true,
           onHit: (h) => this.laserHit(i, h),
         }),
       );
@@ -625,8 +626,6 @@ export class MarketRats {
       ctx.sfx.pop();
       this.aim[i].set(this.rx[i], 0.4 * Combat.rat.scale, this.rz[i]);
       ctx.fx.stars.show(this.aim[i], 0.75 * Combat.rat.scale, Combat.rat.stun + 0.2, 0.3);
-      ctx.fx.sparkles.burst(this.rx[i], 0.6, this.rz[i], 10, 2.4, 0xffe14d, { gravity: 2, life: 0.6, up: 0.8 });
-      ctx.fx.flashes.spawn(this.rx[i], 0.7, this.rz[i], 1.0, 0.4, 0xffd23f);
       ctx.battle?.bfx?.hit(this.rx[i], 0.6, this.rz[i], 0.9);
       return;
     }
@@ -1014,8 +1013,11 @@ export class MarketRats {
         } else if (s === ST_STUN) {
           const u = Math.min(1, this.timer[i] / Combat.rat.stun);
           y = Math.sin(Math.PI * u) * 0.25;
-          roll = Math.sin(t * 38 + i) * 0.3 * (1 - u); // hit: shakes its head
-          turn = Math.sin(t * 17 + i) * 0.25 * (1 - u);
+          // Recoil starts at contact, then settles before the next chase.
+          const kick = Math.sin(u * Math.PI * 2) * (1 - u);
+          lean = -0.5 * kick;
+          roll = (i % 2 ? 0.28 : -0.28) * kick;
+          turn = Math.sin(u * Math.PI * 3) * 0.25 * (1 - u);
         } else if (s === ST_DIZZY) {
           const u = Math.min(1, this.timer[i] / RatConfig.dizzyTime);
           y = Math.sin(Math.PI * Math.min(1, u * 2)) * 0.5;

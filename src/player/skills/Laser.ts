@@ -18,7 +18,7 @@ export const LaserConfig = {
   repeat: 0.45,
   /** A fresh press fires again after this short gap (button mashing is fine, spamming is not). */
   minGap: 0.2,
-  beamLife: 0.12,
+  beamLife: 0.16,
   /** Wrist offset from the capsule centre: right, forward, up (m). */
   wristRight: 0.3,
   wristForward: 0.28,
@@ -218,9 +218,11 @@ export class Laser {
       const dz = tz - wz;
       const dist = Math.max(0.01, Math.hypot(dx, dy, dz));
       this.spawnBeam(wx, wy, wz, tx, ty, tz);
-      this.fx.sparkles.burst(tx, ty, tz, 14, 4.5, 0xffd23f, { up: 0.3, life: 0.7, gravity: 2 });
-      this.fx.sparkles.burst(tx, ty, tz, 8, 3.5, 0xff5a4a, { up: 0.3, life: 0.6, gravity: 2 });
-      this.fx.flashes.spawn(tx, ty, tz, 0.9, 0.35, 0xffd23f);
+      if (!target.ownHitFx) {
+        this.fx.sparkles.burst(tx, ty, tz, 14, 4.5, 0xffd23f, { up: 0.3, life: 0.7, gravity: 2 });
+        this.fx.sparkles.burst(tx, ty, tz, 8, 3.5, 0xff5a4a, { up: 0.3, life: 0.6, gravity: 2 });
+        this.fx.flashes.spawn(tx, ty, tz, 0.9, 0.35, 0xffd23f);
+      }
       hub.stats.laserHits++;
       hub.emit('laserFire', s);
       hub.emit('laserHit', s);
@@ -307,11 +309,12 @@ export class Laser {
     b.len = len;
     b.group.lookAt(x1, y1, z1);
     b.group.scale.set(1, 1, len);
-    b.glow.scale.set(0.22, 0.22, 1);
+    b.glow.scale.set(0.16, 0.16, 1);
     b.core.scale.set(0.075, 0.075, 1);
     b.helix.rotation.z = Math.random() * Math.PI * 2;
-    b.helix.scale.set(1, 1, 1);
-    b.muzzle.scale.set(1.15, 1.15, 1.15 / len);
+    b.helix.position.z = 0;
+    b.helix.scale.set(1, 1, 0.35);
+    b.muzzle.scale.set(0.74, 0.74, 0.74 / len);
     b.glowMat.opacity = 0.88;
     b.coreMat.opacity = 1;
     b.helixMat.opacity = 0.92;
@@ -330,12 +333,14 @@ export class Laser {
         continue;
       }
       const w = 1 - t * 0.6;
-      b.glow.scale.set(0.22 * w, 0.22 * w, 1);
+      b.glow.scale.set(0.16 * w, 0.16 * w, 1);
       b.core.scale.set(0.075 * w, 0.075 * w, 1);
       b.helix.rotation.z += dt * 28;
       const hw = 0.75 + 0.55 * (1 - t);
-      b.helix.scale.set(hw, hw, 1);
-      const ms = (1.25 - t * 0.85) * (1 + 0.12 * Math.sin(b.age * 45));
+      const span = 0.35 + 0.2 * Math.sin(t * Math.PI);
+      b.helix.position.z = t * (1 - span);
+      b.helix.scale.set(hw, hw, span);
+      const ms = (0.8 - t * 0.55) * (1 + 0.12 * Math.sin(b.age * 45));
       b.muzzle.scale.set(ms, ms, ms / b.len);
       b.glowMat.opacity = 0.88 * (1 - t);
       b.coreMat.opacity = 1 - t * t;
