@@ -242,7 +242,7 @@ export class Player {
   private glowing = false;
   private glenFig!: Avatar;
   private superFig!: Avatar;
-  private figState = { speed: 0, airborne: false, vy: 0, flying: false, riding: false, shield: false, tuck: false, power: 0, swimming: false, swimWeight: 0, swimPhase: 0 };
+  private figState = { drive: 0, bank: 0, touchdown: 0, speed: 0, airborne: false, vy: 0, flying: false, riding: false, shield: false, tuck: false, power: 0, swimming: false, swimWeight: 0, swimPhase: 0 };
   private shadow!: THREE.Mesh;
   private shadowMat!: THREE.MeshBasicMaterial;
   private aura!: THREE.Mesh;
@@ -1318,11 +1318,11 @@ export class Player {
 
     // Flight visuals: flames, trail, lean and hover bob (the spin flip shares the same group).
     const F = this.flight;
-    F.updateVisual(dt, this.visualPosition, this.velocity.x, this.velocity.z, this.object.rotation.y, this.verticalVelocity);
+    const yawNow = this.object.rotation.y;
+    const dYaw = dt > 0 ? angleDelta(this.lastVisualYaw, yawNow) / Math.max(dt, 1 / 120) : 0;
+    F.updateVisual(dt, this.visualPosition, this.velocity.x, this.velocity.z, yawNow, this.verticalVelocity, dYaw);
     const hSpeed = Math.hypot(this.velocity.x, this.velocity.z);
     if (dt > 0) {
-      const yawNow = this.object.rotation.y;
-      const dYaw = angleDelta(this.lastVisualYaw, yawNow) / Math.max(dt, 1 / 120);
       this.lastVisualYaw = yawNow;
       const canLean = !this.externalDrive && !isFly && !this.mantle.active && this.extSwim < 0.1;
       const spdFrac = Math.min(1, hSpeed / 5.5);
@@ -1331,13 +1331,23 @@ export class Player {
       // velocity so a wall, a turn or a partial stick release all settle naturally.
       const accel = (hSpeed - this.lastStrideSpeed) / Math.max(dt, 1 / 120);
       this.lastStrideSpeed = hSpeed;
-      const leanTarget = canLean && this.grounded && !this.ride
-        ? 0.085 * spdFrac + THREE.MathUtils.clamp(accel * 0.0038, -0.17, 0.10) : 0;
-      const kTilt = 1 - Math.exp(-Math.min(dt, 0.05) * 10);
-      this.turnBank += (bankTarget - this.turnBank) * kTilt;
-      this.runLean += (leanTarget - this.runLean) * kTilt;
-
       const fs = this.figState;
+      const ground = canLean && this.grounded && !this.ride;
+      const h = Math.min(dt, 0.05);
+      // Load the leading foot quickly, release more slowly once the stick settles.
+      const drive = ground ? THREE.MathUtils.clamp(accel / C.acceleration, -1, 1) : 0;
+      const response = Math.abs(drive) > Math.abs(fs.drive) ? 18 : 9;
+      fs.drive += (drive - fs.drive) * (1 - Math.exp(-h * response));
+      const leanTarget = ground ? 0.085 * spdFrac + Math.min(0.10, drive * 0.19) : 0;
+      this.turnBank += (bankTarget - this.turnBank) * (1 - Math.exp(-h * 10));
+      this.runLean += (leanTarget - this.runLean) * (1 - Math.exp(-h * (drive < 0 ? 15 : 10)));
+      fs.bank = ground ? this.turnBank / 0.22 : 0;
+      // A soft fall after jet release deliberately has no rhythm landing ETA.
+      // Estimate its remaining time visually without opening a jump window.
+      const eta = F.afterFlight && this.hasGround && this.verticalVelocity < 0
+        ? this.airHeight / -this.verticalVelocity : this.landEta;
+      fs.touchdown = canLean && !this.grounded && !this.spinning && this.verticalVelocity < 0
+        ? 1 - THREE.MathUtils.smoothstep(eta, 0, Parkour.fx.landPrepare) : 0;
       fs.speed = hSpeed;
       fs.airborne = !this.grounded;
       fs.vy = this.verticalVelocity;
@@ -1445,6 +1455,7 @@ export class Player {
     this.turnBank = 0;
     this.runLean = 0;
     this.lastStrideSpeed = 0;
+    this.figState.drive = this.figState.bank = this.figState.touchdown = 0;
     this.shotLeft = this.reactionLeft = 0;
     this.lastVisualYaw = this.facing;
     this.crouch = 0;

@@ -2,6 +2,14 @@
 
 ## Laporan Codex
 
+### Transisi gerakan Glen — 13 Desember 2026
+
+[Perbandingan enam pose, versi lama di atas dan baru di bawah](docs/c2/glen-transitions.jpg)
+
+Glen menekuk lutut, mengayun lengan dan menyeimbangkan bahu sesuai percepatan, pengereman dan belokan. Ia menyiapkan kedua kaki menjelang pendaratan. Superglen mengangkat dada ketika jet mulai mendorong dan miring mengikuti arah belok di udara.
+
+Uji gerakan di kota memakai emulasi sentuh 844 × 390 kualitas rendah. Pada uji terpisah dengan arah kontrol terkunci, 17 sampel sebelum dan sesudah cocok hingga empat desimal untuk posisi, tinggi kaki dan kecepatan. Status di tanah, terbang dan klip juga sama. Build, pemeriksaan jalur dan validasi kuis lulus. Belum diuji pada iPhone fisik.
+
 ### Air Botanica — 13 Desember 2026
 
 [Pantai siang dan senja, arus sungai, renang, selam dan matahari terbenam](docs/c2/botanica-water.jpg)
