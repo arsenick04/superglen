@@ -12,31 +12,42 @@ interface Course {
   start: { x: number; z: number };
   radius: number;
   color: number;
+  /** Dialog line played when advancing to the NEXT course (ignored on the last). */
+  nextLine?: { id: string; speaker: 'nino'; text: string };
   steps: readonly { x: number; z: number; top: number }[];
 }
+
+const JUMP_LINES = {
+  intro: { id: 'jump_nino_intro', speaker: 'nino' as const, text: 'Mulai dari lintasan mudah: pijakannya besar. Setelah itu menengah dan sulit!' },
+  toMenengah: { id: 'jump_nino_menengah', speaker: 'nino' as const, text: 'Lintasan mudah selesai! Sekarang ayo coba lintasan menengah.' },
+  toSulit: { id: 'jump_nino_sulit', speaker: 'nino' as const, text: 'Lintasan menengah selesai! Sekarang lintasan terakhir, pakai lompat ganda, ya!' },
+  done: { id: 'jump_nino_done', speaker: 'nino' as const, text: 'Hebat! Pijakan kecil dan lompat ganda berhasil! Latihan selesai!' },
+} as const;
 
 const COURSES: readonly Course[] = [
   {
     name: 'mudah', start: { x: -10, z: -3 }, radius: 1.7, color: C.MINT,
+    nextLine: JUMP_LINES.toMenengah,
     steps: [
       { x: -10, z: -8, top: 0.65 }, { x: -10, z: -13, top: 1.0 },
       { x: -10, z: -18, top: 1.35 }, { x: -10, z: -23, top: 1.7 },
     ],
   },
   {
-    name: 'menengah', start: { x: 0, z: -3 }, radius: 1.05, color: C.ORANGE,
+    name: 'menengah', start: { x: 0, z: -3 }, radius: 1.25, color: C.ORANGE,
+    nextLine: JUMP_LINES.toSulit,
     steps: [
-      { x: -1.2, z: -8, top: 0.8 }, { x: 1.2, z: -13, top: 1.55 },
-      { x: -1.2, z: -18, top: 2.3 }, { x: 1.2, z: -23, top: 3.05 },
-      { x: 0, z: -28, top: 3.8 },
+      { x: -1.0, z: -7.6, top: 0.8 }, { x: 1.0, z: -12.2, top: 1.55 },
+      { x: -1.0, z: -16.8, top: 2.3 }, { x: 1.0, z: -21.4, top: 3.05 },
+      { x: 0, z: -26, top: 3.8 },
     ],
   },
   {
-    name: 'sulit', start: { x: 10, z: -3 }, radius: 0.62, color: C.RED,
-    // The 4.1 m rises cannot be cleared by the normal jump alone; use the air jump.
+    name: 'sulit', start: { x: 10, z: -3 }, radius: 1.15, color: C.RED,
+    // Kid-friendly ~1.85 m rises: teaches double jump (level 0 + air jump reaches 2.8 m) with generous 1.15 m landing pads.
     steps: [
-      { x: 10, z: -9, top: 1.2 }, { x: 8.5, z: -15, top: 5.3 },
-      { x: 11, z: -21, top: 9.4 }, { x: 9, z: -27, top: 10.4 },
+      { x: 10, z: -7.5, top: 1.0 }, { x: 9.2, z: -12, top: 2.85 },
+      { x: 10.8, z: -16.5, top: 4.75 }, { x: 10, z: -21, top: 6.6 },
     ],
   },
 ] as const;
@@ -89,7 +100,7 @@ export class JumpTrainingLevel implements Level {
     this.setGoal();
     ctx.seq.run(async () => {
       await ctx.seq.waitUntil(() => startGate.started);
-      await ctx.dialog.say({ speaker: 'nino', text: 'Mulai dari lintasan mudah: pijakannya besar. Setelah itu menengah dan sulit!' }, { lockControls: true });
+      await ctx.dialog.say(JUMP_LINES.intro, { lockControls: true });
     });
     ctx.game.debugInfo.jumpTrainingStage = 1;
     ctx.game.debugInfo.jumpTrainingCourse = COURSES[0].name;
@@ -120,7 +131,7 @@ export class JumpTrainingLevel implements Level {
       this.stage++;
       if (this.stage < COURSES.length) {
         const next = COURSES[this.stage];
-        await ctx.dialog.say({ speaker: 'nino', text: `Lintasan ${course.name} selesai! Berikutnya ${next.name}.` }, { lockControls: true });
+        await ctx.dialog.say(course.nextLine ?? JUMP_LINES.toSulit, { lockControls: true });
         ctx.player.placeAt(next.start.x, 0, next.start.z, Math.PI);
         ctx.cameraRig.snapBehind(Math.PI);
         this.courseStarted = false;
@@ -132,7 +143,7 @@ export class JumpTrainingLevel implements Level {
         return;
       }
       ctx.objectives.clear();
-      await ctx.dialog.say({ speaker: 'nino', text: 'Hebat! Pijakan kecil dan double jump pun berhasil. Latihan selesai!' }, { lockControls: true });
+      await ctx.dialog.say(JUMP_LINES.done, { lockControls: true });
       ctx.save.setInterlude('');
       await travel(ctx.game, 'lab', 'labFromHangar');
     });

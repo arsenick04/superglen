@@ -2805,5 +2805,33 @@
     "lang": "id",
     "text": "Kota Botanica selalu aman dan ceria karena ada kamu, {nama}. Ayo main dan belajar lagi kapan saja!",
     "delivery": "[happy, warm] Kota Botanica selalu aman dan ceria karena ada kamu, {nama}. [cheerful] Ayo main dan belajar lagi kapan saja!"
+  },
+  {
+    "id": "jump_nino_intro",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Mulai dari lintasan mudah: pijakannya besar. Setelah itu menengah dan sulit!",
+    "delivery": "[cheerful] Mulai dari lintasan mudah, pijakannya besar. [excited] Setelah itu menengah dan sulit!"
+  },
+  {
+    "id": "jump_nino_menengah",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lintasan mudah selesai! Sekarang ayo coba lintasan menengah.",
+    "delivery": "[happy] Lintasan mudah selesai! [cheerful] Sekarang ayo coba lintasan menengah."
+  },
+  {
+    "id": "jump_nino_sulit",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lintasan menengah selesai! Sekarang lintasan terakhir, pakai lompat ganda, ya!",
+    "delivery": "[happy] Lintasan menengah selesai! [encouraging] Sekarang lintasan terakhir, pakai lompat ganda, ya!"
+  },
+  {
+    "id": "jump_nino_done",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Hebat! Pijakan kecil dan lompat ganda berhasil! Latihan selesai!",
+    "delivery": "[excited] Hebat! Pijakan kecil dan lompat ganda berhasil! [proud] Latihan selesai!"
   }
 ]

@@ -3159,6 +3159,42 @@
     "category": "lainnya"
   },
   {
+    "id": "jump_nino_intro",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Mulai dari lintasan mudah: pijakannya besar. Setelah itu menengah dan sulit!",
+    "tts": "[cheerful] Mulai dari lintasan mudah, pijakannya besar. [excited] Setelah itu menengah dan sulit!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "jump_nino_menengah",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lintasan mudah selesai! Sekarang ayo coba lintasan menengah.",
+    "tts": "[happy] Lintasan mudah selesai! [cheerful] Sekarang ayo coba lintasan menengah.",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "jump_nino_sulit",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Lintasan menengah selesai! Sekarang lintasan terakhir, pakai lompat ganda, ya!",
+    "tts": "[happy] Lintasan menengah selesai! [encouraging] Sekarang lintasan terakhir, pakai lompat ganda, ya!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
+    "id": "jump_nino_done",
+    "speaker": "nino",
+    "lang": "id",
+    "text": "Hebat! Pijakan kecil dan lompat ganda berhasil! Latihan selesai!",
+    "tts": "[excited] Hebat! Pijakan kecil dan lompat ganda berhasil! [proud] Latihan selesai!",
+    "source": "audio/dialog.json",
+    "category": "lainnya"
+  },
+  {
     "id": "quiz_hitung_001",
     "speaker": "nino",
     "lang": "id",
