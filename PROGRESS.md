@@ -2,6 +2,14 @@
 
 ## Laporan Codex
 
+### Atmosfer Botanica — 13 Desember 2026
+
+[Perbandingan siang dan senja, versi lama di kiri dan baru di kanan](docs/c2/botanica-atmosphere.jpg)
+
+Kabut biru siang dan jingga senja memisahkan jalan dari latar jauh. Puncak gunung tetap bertekstur di atas kabut. Semburat matahari dibuat saat tekstur langit senja dibangun. Bayangan tajuk memakai peta bayangan tanah yang sudah ada. Pohon, semak dan rumput merespons angin sesuai tinggi model. Arah angin memperhitungkan rotasi tiap tanaman.
+
+Build, pemeriksaan jalur, kuis dan uji waktu serta cache material angin lulus. Perbandingan render menggunakan skrip city-look-shots pada kualitas low, tampilan sentuh 844 × 390, rumah, alun-alun dan arah barat. Lima dari enam tampilan memiliki jumlah draw call dan segitiga yang sama. Tampilan barat siang berubah dari 281 ke 282 draw call dan 501283 ke 501503 segitiga. FPS di perangkat fisik belum diukur.
+
 ### Warga dan kendaraan Botanica — 13 Desember 2026
 
 [Perbandingan jalan sebelum dan sesudah perubahan](docs/c2/street-life.jpg)

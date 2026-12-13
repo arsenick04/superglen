@@ -158,14 +158,19 @@ export class CityNature {
     for (const p of GREEN_PLAN) add(p);
     // Shape the foliage in vertex colours, keeping the shared forest materials unchanged.
     const foliage = material?.clone();
-    if (foliage) {
+    const canopy = material?.clone();
+    if (foliage && canopy) {
       foliage.vertexColors = true;
-      addWindSway(foliage, { amp: 0.085, speed: 1.7, minH: 0.28, maxH: 2.75 });
+      canopy.vertexColors = true;
+      // MegaKit trees are ~7.3 units tall before instancing, ground cover only 1.9–2.6.
+      addWindSway(canopy, { amp: 0.21, speed: 1.25, minH: 2.2, maxH: 7.3 });
+      addWindSway(foliage, { amp: 0.14, speed: 2.2, minH: 0.12, maxH: 1.95 });
+      ctx.onDispose(() => canopy.dispose());
       ctx.onDispose(() => foliage.dispose());
     }
     for (const [id, list] of items) {
       const a = assets.get(id);
-      const mat = id === 'rock' ? (rockMaterial ?? material) : foliage;
+      const mat = id === 'rock' ? (rockMaterial ?? material) : CASTS.has(id) ? canopy : foliage;
       if (!a || !mat) continue;
       if (id !== 'rock' && !a.geometry.hasAttribute('color')) {
         const pos = a.geometry.getAttribute('position');

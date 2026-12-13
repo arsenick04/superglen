@@ -37,16 +37,22 @@ export function addWindSway(
             #else
               vec2 wAnchor = modelMatrix[3].xz;
             #endif
-            float wPhase = uWindTime * ${speed} + wAnchor.x * 0.19 + wAnchor.y * 0.15 + position.x * 0.7 + position.z * 0.6;
+            // Broad gusts travel across the street. Only the tips ripple locally.
+            float wPhase = uWindTime * ${speed} - dot(wAnchor, vec2(0.19, 0.15));
             float wGust = 0.72 + 0.28 * sin(uWindTime * 0.55 + (wAnchor.x - wAnchor.y) * 0.06);
             float wAmt = ${amp} * wH * wGust;
-            transformed.x += sin(wPhase) * wAmt + sin(wPhase * 2.13 + position.y) * (wAmt * 0.22);
-            transformed.z += cos(wPhase * 0.87 + 1.1) * (wAmt * 0.65);
+            float ripple = sin(wPhase * 2.4 + dot(position, vec3(1.7, 1.1, 1.3)));
+            vec2 bend = vec2(0.8, 0.6) * (0.35 + sin(wPhase) * 0.85) + vec2(0.18, -0.24) * ripple;
+            #ifdef USE_INSTANCING
+              // Undo each plant's random yaw so adjacent crowns lean together.
+              bend = vec2(dot(bend, normalize(instanceMatrix[0].xz)), dot(bend, normalize(instanceMatrix[2].xz)));
+            #endif
+            transformed.xz += bend * wAmt;
           }
         }`,
       );
   };
-  mat.customProgramCacheKey = () => `${prevKey()}|wind-${amp}-${speed}`;
+  mat.customProgramCacheKey = () => `${prevKey()}|wind-${amp}-${speed}-${minH}-${maxH}`;
   mat.needsUpdate = true;
 }
 
