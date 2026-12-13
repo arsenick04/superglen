@@ -220,7 +220,8 @@ export class CityNature {
       if (shadowFlip) mesh.castShadow = CASTS.has(id) && Quality.propShadows;
       if (!moved && mesh.castShadow) continue;
       const solid = CASTS.has(id) || id === 'rock';
-      const R = Math.max(solid ? 25 : 0, RADIUS[id] * Quality.natureRadius);
+      const crownRange = CASTS.has(id) ? Quality.chunkScale : 1;
+      const R = Math.max(solid ? 25 : 0, RADIUS[id] * Quality.natureRadius * crownRange);
       if (moved) {
         const cap = Math.max(1, Math.round(nearby.length * Quality.natureDensity));
         group.count = 0;

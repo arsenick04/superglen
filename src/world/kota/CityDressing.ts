@@ -447,8 +447,9 @@ export class CityDressing {
     if (!mesh) return;
     if (!force && this.tick++ % 8 !== 0) return;
     // Hysteresis: an instance only changes LOD when it clearly crosses the threshold (no flip-flopping at the boundary).
-    const far2 = (LOD_FAR + 4) * (LOD_FAR + 4);
-    const near2 = (LOD_FAR - 4) * (LOD_FAR - 4);
+    const range = LOD_FAR * Quality.chunkScale;
+    const far2 = (range + 4) ** 2;
+    const near2 = (range - 4) ** 2;
     for (let i = 0; i < this.inst.length; i++) {
       const it = this.inst[i];
       const dx = it.x - px;
