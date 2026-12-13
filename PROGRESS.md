@@ -2,6 +2,14 @@
 
 ## Laporan Codex
 
+### Tahap 12 — Cahaya dan kedalaman Kota Botanica — 13 Desember 2026
+
+[Sudut kamera yang sama, pagi dan siang di atas, senja dan malam di bawah](docs/c2/botanica-light.jpg)
+
+Saat keluar rumah setelah tidur, Glen mendapat sinar pagi hangat dengan bayangan sejuk. Preset ini juga tersedia di `?level=kota&free=1&tod=morning`. Siang, senja dan malam memakai warna tepi karakter dan jarak kabut masing-masing. Radius filter bayangan menyesuaikan resolusi peta bayangan. Tidak ada lampu, tekstur atau tahap render tambahan saat bermain.
+
+Build, keterjangkauan dan kuis lulus. Perbandingan visual memakai Chromium 844×390 pada kualitas rendah. FPS perangkat fisik dan alur cerita penuh belum diuji.
+
 ### Tahap 11 — Gerak Kota Botanica — 13 Desember 2026
 
 [Simulasi tiga pose motor berputar dan warga menyapa](docs/c2/botanica-motion.jpg)

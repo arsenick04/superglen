@@ -3,7 +3,8 @@ import { CityDressing } from './CityDressing';
 import { CityNature } from './CityNature';
 import { applySky } from './Sky';
 import { nightBackground, sunsetBackground, StarField } from './NightSky';
-import { DAY, NIGHT, SUNSET } from '../../config/sky';
+import { setGlenEdge } from '../../player/CostumeLook';
+import { DAY, MORNING, NIGHT, SUNSET } from '../../config/sky';
 import { WorldAtmosphere } from '../../fx/WorldAtmosphere';
 import type { Level, LevelContext } from '../Level';
 import { makeMaterials } from '../bab1/Batch';
@@ -255,7 +256,12 @@ export class KotaLevel implements Level {
     ctx.player.flight.bounds = box;
     ctx.player.flight.groundBounds = box;
 
-    // Bright morning: sky, a long fog (the far layer is cheap), one shadow-casting sun that follows the player.
+    const tod = new URLSearchParams(window.location.search).get('tod');
+    const morning = tod === 'morning' || (!tod && arrival === 'homeMorning');
+    const daylight = morning ? MORNING : DAY;
+    setGlenEdge(morning ? 0xffdfa8 : 0xfff6dc, 0.46);
+    ctx.onDispose(() => setGlenEdge());
+    // Bright daylight: sky, a long fog (the far layer is cheap), one shadow-casting sun that follows the player.
     scene.userData.cityDaylight = true;
     ctx.onDispose(() => { delete scene.userData.cityDaylight; });
     const sky = 0x5ab8ff;
@@ -263,15 +269,15 @@ export class KotaLevel implements Level {
     // Physical fog distances keep the same colour on touch and desktop; draw distance can still follow the preset.
     // Start the atmospheric perspective before the skyline: distant blocks
     // recede while the player and nearby NPCs remain crisp.
-    scene.fog = new THREE.Fog(DAY.fog, DAY.near * Quality.fogScale, DAY.far * Quality.fogScale);
-    const hemi = new THREE.HemisphereLight(DAY.hemiSky, DAY.hemiGround, 1.36);
+    scene.fog = new THREE.Fog(daylight.fog, daylight.near * Quality.fogScale, daylight.far * Quality.fogScale);
+    const hemi = new THREE.HemisphereLight(daylight.hemiSky, daylight.hemiGround, 1.36);
     this.hemi = hemi;
     root.add(hemi);
-    this.sun = new THREE.DirectionalLight(DAY.lightColor, DAY.lightIntensity);
+    this.sun = new THREE.DirectionalLight(daylight.lightColor, daylight.lightIntensity);
     // Keep a stronger fallback fill on devices without the environment map.
     applySky(scene, () => {
-      hemi.intensity = DAY.hemiIntensity;
-      scene.environmentIntensity = 0.41;
+      hemi.intensity = daylight.hemiIntensity;
+      scene.environmentIntensity = morning ? MORNING.envIntensity : 0.41;
     });
     this.atmo = new WorldAtmosphere(ctx, 'kota', { fountains: CITY_LAYOUT.ponds.map((p) => ({ ...p, y: groundY(p.x, p.z) })) });
     // Pulau Botanica surroundings: animated tropical ocean + sculpted layered mountains & offshore islets (2 draw calls total).
@@ -304,7 +310,6 @@ export class KotaLevel implements Level {
     ctx.onDispose(() => { this.river = null; });
     this.riverSwim = new RiverSwim(ctx, () => ctx.dialog.active || !ctx.game.controlsEnabled);
     ctx.onDispose(() => { this.riverSwim = null; });
-    const tod = new URLSearchParams(window.location.search).get('tod'); // debug: ?tod=night|sunset
     if (tod === 'night') this.setNight();
     else if (tod === 'sunset') this.setSunset();
     else if (!sandbox && ctx.save.data.interlude === 'forest_home') this.setSunset();
@@ -316,8 +321,7 @@ export class KotaLevel implements Level {
       s.camera.near = 8;
       s.camera.far = 100;
       // Soft, light shadows (storybook look): wider PCF kernel, slightly transparent.
-      s.radius = Quality.isTouch ? 2.2 : 3;
-      s.intensity = 0.9;
+      s.intensity = 0.82;
       this.applyShadowQuality();
       this.follower = new ShadowFollower(this.sun, this.sunOffset, Quality.shadowArea, Quality.shadowMapSize);
       // The quality tier can change while playing (Otomatis): a new map size and shadow distance.
@@ -601,13 +605,14 @@ export class KotaLevel implements Level {
   /** Evening lasts until Glen enters his house; a fresh city scene restores daylight in the morning. */
   private setNight(): void {
     const { scene } = this.ctx;
+    setGlenEdge(0xaccfff, 0.56);
     const bg = nightBackground();
     scene.background = bg;
     this.ctx.onDispose(() => bg.dispose());
     if (scene.fog instanceof THREE.Fog) {
       scene.fog.color.setHex(NIGHT.fog);
-      scene.fog.near = 155 * Quality.fogScale;
-      scene.fog.far = 420 * Quality.fogScale;
+      scene.fog.near = NIGHT.near * Quality.fogScale;
+      scene.fog.far = NIGHT.far * Quality.fogScale;
     }
     scene.environmentIntensity = NIGHT.envIntensity;
     this.hemi.color.setHex(NIGHT.hemiSky);
@@ -651,6 +656,8 @@ export class KotaLevel implements Level {
     s.camera.bottom = -a;
     s.camera.updateProjectionMatrix();
     const texel = (a * 2) / Quality.shadowMapSize;
+    // Keep the penumbra about 8 cm wide as the automatic quality tier changes.
+    s.radius = THREE.MathUtils.clamp(0.08 / texel, 2, 3.4);
     // Normal offset scales with the texel: kills acne / blocky shadow steps on walls seen at grazing light.
     s.normalBias = Math.max(0.03, texel * 3);
     this.fitShadowBias();
@@ -674,6 +681,7 @@ export class KotaLevel implements Level {
   /** Warm late-afternoon light after the forest quiz: the sun sits low in the WEST (-x), purple-blue toward the east. */
   private setSunset(): void {
     const { scene } = this.ctx;
+    setGlenEdge(0xffb575, 0.62);
     const bg = sunsetBackground();
     scene.background = bg;
     this.ctx.onDispose(() => bg.dispose());
