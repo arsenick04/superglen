@@ -1,4 +1,4 @@
-import { homeStyle } from './BotanicaHomes';
+import { homeStyle, isInGlenGardenVerge, isInGlenShowcaseBlock } from './BotanicaHomes';
 import * as THREE from 'three';
 import { C } from '../bab1/Kit';
 import { EDGE_COLOR } from '../kits/ParkourKit';
@@ -891,7 +891,7 @@ function drawProps(B: Builder, L: CityLayout): void {
   const lampK = cityModels.template('road_light-curved');
   for (const t of L.trees) {
     // Keep Little Avery School front entrance & signboard view unobstructed from sidewalk trees!
-    if (!showCityTree(t)) continue;
+    if (!showCityTree(t) || isInGlenShowcaseBlock(t.x, t.z)) continue;
     const ch = B.at(t.x, t.z);
     const s = t.s;
     const hv = hsh(t.x, t.z, 2);
@@ -967,6 +967,7 @@ function drawProps(B: Builder, L: CityLayout): void {
     }
   }
   for (const l of L.lamps) {
+    if (isInGlenShowcaseBlock(l.x, l.z)) continue;
     const ch = B.at(l.x, l.z);
     const ly = roadGroundY(l.x, l.z);
     if (lampK >= 0) {
@@ -1093,7 +1094,8 @@ function scatterGreen(B: Builder, L: CityLayout): void {
     onRiverBridge(x, z, 1.2) ||
     inUnderpass(x, z, 1.8) ||
     inWorshipSite(x, z, 1.4) ||
-    inSawahZone(x, z, 1.2);
+    inSawahZone(x, z, 1.2) ||
+    isInGlenGardenVerge(x, z);
   const onRoad = (x: number, z: number, m = 0.6): boolean =>
     L.roads.some((r) => x > r.x0 - m && x < r.x1 + m && z > r.z0 - m && z < r.z1 + m);
   const onHill = (x: number, z: number): boolean =>
@@ -1770,7 +1772,7 @@ export function buildCity(L: CityLayout, coast: readonly Solid[] = []): BuiltCit
     B.at(b.x, b.z);
     drawFoundation(B, b);
     if (homeStyle(b)) {
-      for (const p of b.pieces) drawPiece(B, b, p);
+      for (const p of b.pieces) if (p.type !== 'ac' && p.type !== 'awning') drawPiece(B, b, p);
       continue;
     }
     // L18: buildings dressed with a model (CityDressing.ts) keep only what the model does not show (climbing pieces always).

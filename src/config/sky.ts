@@ -1,9 +1,9 @@
 /** City lighting. Offsets point towards the visible sun or moon. */
 export const DAY = {
   sunOffset: [38, 34, 23] as const,
-  fog: 0xb3dafa, near: 8, far: 138,
-  hemiSky: 0xabcfff, hemiGround: 0xe5bcac, hemiIntensity: 0.94,
-  lightColor: 0xffe5bf, lightIntensity: 2.53,
+  fog: 0xbfeaf4, near: 12, far: 148,
+  hemiSky: 0x9ce2f5, hemiGround: 0xe8c4ad, hemiIntensity: 0.96,
+  lightColor: 0xffe8c6, lightIntensity: 2.55,
 };
 
 // Warm sunlight over a cooler, misty street after sleeping at home.

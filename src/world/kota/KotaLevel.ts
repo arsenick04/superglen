@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { CityDressing } from './CityDressing';
 import { CityNature } from './CityNature';
 import { applySky } from './Sky';
+import { buildSkyClouds, type SkyCloudsHandle } from './SkyClouds';
 import { nightBackground, sunsetBackground, StarField } from './NightSky';
 import { setGlenEdge } from '../../player/CostumeLook';
 import { DAY, MORNING, NIGHT, SUNSET } from '../../config/sky';
@@ -158,6 +159,7 @@ export class KotaLevel implements Level {
   private atmo!: WorldAtmosphere;
   private ocean: OceanHandle | null = null;
   private skySun: SkySunHandle | null = null;
+  private skyClouds: SkyCloudsHandle | null = null;
   private river: RiverVisualsHandle | null = null;
   private riverLife: RiverLifeHandle | null = null;
   private riverSwim: RiverSwim | null = null;
@@ -311,6 +313,9 @@ export class KotaLevel implements Level {
     this.skySun = buildSkySun();
     root.add(this.skySun.mesh);
     ctx.onDispose(() => { this.skySun?.dispose(); this.skySun = null; });
+    this.skyClouds = buildSkyClouds();
+    root.add(this.skyClouds.mesh);
+    ctx.onDispose(() => { this.skyClouds?.dispose(); this.skyClouds = null; });
     // Alun-Alun 4 Houses of Worship (Masjid, Gereja, Wihara, Pura) + Regional Sawah Terasering & Metropolitan Skyline!
     mountAlunWorship(ctx);
     mountRegionalScenery(ctx);
@@ -674,6 +679,7 @@ export class KotaLevel implements Level {
     this.ocean?.setMood('day');
     this.river?.setMood('day');
     this.skySun?.setMood('day');
+    this.skyClouds?.setMood('day');
   }
 
   /** Evening lasts until Glen enters his house; a fresh city scene restores daylight in the morning. */
@@ -719,6 +725,7 @@ export class KotaLevel implements Level {
     this.ocean?.setMood('night');
     this.river?.setMood('night');
     this.skySun?.setMood('night');
+    this.skyClouds?.setMood('night');
   }
 
   /** Shadow map size and distance of the current quality tier (also runs when the tier changes: the old map is released). */
@@ -788,6 +795,7 @@ export class KotaLevel implements Level {
     this.ocean?.setMood('sunset');
     this.river?.setMood('sunset');
     this.skySun?.setMood('sunset');
+    this.skyClouds?.setMood('sunset');
   }
 
   /** Story pauses that require Glen to walk home before the next morning. */
@@ -1133,6 +1141,7 @@ export class KotaLevel implements Level {
     this.trees.update(p.x, p.z); T = PF('trees', T);
     this.atmo.update(dt, p.x, p.y, p.z);
     this.ocean?.update(dt);
+    this.skyClouds?.update(dt);
     this.skySun?.update(dt, this.sunOffset, this.ctx.cameraRig.camera);
     this.river?.update(dt);
     this.riverSwim?.update(dt);
