@@ -80,9 +80,9 @@ export function buildIslandTerrainMesh(mat: THREE.Material): THREE.Mesh {
   const invM = 1 / ATLAS_TILES[T.grass].meters;
   const step = TERRAIN_SIZE / n;
 
-  const cMeadow = new THREE.Color(0x61ae66);
-  const cHighland = new THREE.Color(0x408769);
-  const cSunny = new THREE.Color(0xa2cf63);
+  const cMeadow = new THREE.Color(0x72be5b);
+  const cHighland = new THREE.Color(0x4c915c);
+  const cSunny = new THREE.Color(0xa8d669);
   const cSand = new THREE.Color(0xedd59e);
   const cWetSand = new THREE.Color(0xcba86e);
   const cSeabed = new THREE.Color(0x479da0);
