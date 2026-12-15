@@ -45,6 +45,8 @@ export interface SettingsDeps {
   openWardrobe: () => void;
   /** Buku Stiker & Sahabat Botanica. */
   openAlbum?: () => void;
+  /** Papan Trofi & Rekor Mini-Game. */
+  openTrophies?: () => void;
   /** Mode Foto & Pose Superglen. */
   openPhoto?: () => void;
   /** Optional interactive time-of-day selector (Kota Botanica: Pagi / Senja / Malam). */
@@ -270,12 +272,18 @@ export class SettingsMenu {
     const btnWardrobe = this.button('menu-btn set-wardrobe', MenuIcons.wardrobe, 'Lemari', () => deps.openWardrobe());
     btnWardrobe.dataset.act = 'wardrobe';
     const icoStar = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.5z" fill="#ffd23f" stroke="#fff" stroke-width="1.4" stroke-linejoin="round"/></svg>';
+    const icoTrophy = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v3a6 6 0 0 1-12 0V4zm-3 1h3v3a3 3 0 0 1-3-3zm15 0h3a3 3 0 0 1-3 3V5zm-7 9h2v4h3v2H8v-2h3v-4z" fill="currentColor"/></svg>';
     const icoCam = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l-1.5 2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2.5L15 4H9zm3 4.5A4.5 4.5 0 1 1 7.5 13 4.5 4.5 0 0 1 12 8.5z" fill="#fff"/></svg>';
     const btnAlbum = this.button('menu-btn set-album', icoStar, 'Album Stiker', () => {
       this.close();
       deps.openAlbum?.();
     });
     btnAlbum.dataset.act = 'album';
+    const btnTrophies = this.button('menu-btn set-trophies', icoTrophy, 'Papan Trofi', () => {
+      this.close();
+      deps.openTrophies?.();
+    });
+    btnTrophies.dataset.act = 'trophies';
     const btnPhoto = this.button('menu-btn set-photo', icoCam, 'Mode Foto', () => {
       this.close();
       deps.openPhoto?.();
@@ -290,7 +298,7 @@ export class SettingsMenu {
       }),
     );
     this.btnMenu.dataset.act = 'menu';
-    grid.append(this.btnMap, this.btnHome, btnAlbum, btnPhoto, btnWardrobe, btnTips, this.btnRestart, this.btnSave, this.btnLoad, btnZoom, this.btnMenu);
+    grid.append(this.btnMap, this.btnHome, btnAlbum, btnTrophies, btnPhoto, btnWardrobe, btnTips, this.btnRestart, this.btnSave, this.btnLoad, btnZoom, this.btnMenu);
 
     this.slotsView = make('div', 'settings-slots');
 

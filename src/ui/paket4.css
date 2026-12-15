@@ -1,0 +1,561 @@
+/* Paket 4: Parents Learning Dashboard enhancements + Trophy & Mini-Game Record Board */
+
+/* ---- 1. Parents Learning Dashboard (.parents) ---- */
+.parents {
+  background: linear-gradient(165deg, #eef4ff 0%, #f8fbff 55%, #eef2ff 100%);
+}
+.parents-head-left {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.parents-tabs {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 3px;
+  border-radius: 999px;
+  background: rgba(30, 58, 138, 0.08);
+  border: 1px solid rgba(30, 58, 138, 0.14);
+}
+.parents .parents-tab {
+  min-height: 32px;
+  border: 0;
+  background: transparent;
+  color: #334155;
+  font: inherit;
+  font-size: 0.78em;
+  font-weight: 800;
+  padding: 4px 12px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background 0.14s ease, color 0.14s ease, box-shadow 0.14s ease;
+}
+.parents .parents-tab.on {
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.35);
+}
+
+/* Inline mini accuracy bar inside Ringkasan table */
+.p-rate-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.p-rate-val {
+  min-width: 34px;
+  font-weight: 700;
+}
+.p-rate-bar {
+  display: inline-block;
+  width: 44px;
+  height: 7px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.1);
+  overflow: hidden;
+  flex: none;
+}
+.p-rate-fill {
+  display: block;
+  height: 100%;
+  border-radius: 999px;
+}
+.p-rate-fill.lancar,
+.p-chart-fill.lancar {
+  background: linear-gradient(90deg, #22c55e 0%, #16a34a 100%);
+}
+.p-rate-fill.latih,
+.p-chart-fill.latih {
+  background: linear-gradient(90deg, #f59e0b 0%, #ea580c 100%);
+}
+.p-rate-fill.none,
+.p-chart-fill.none {
+  background: linear-gradient(90deg, #60a5fa 0%, #3b82f6 100%);
+}
+
+/* Compact phone landscape guard (844x390 and 844x281 smoke check: zero overflow & zero scroll on Summary tab) */
+@media (max-height: 430px) {
+  .parents[data-tab='summary'] {
+    gap: 4px;
+    padding-top: max(6px, env(safe-area-inset-top));
+    padding-bottom: max(6px, env(safe-area-inset-bottom));
+  }
+  .parents[data-tab='summary'] .parents-body {
+    padding-bottom: 4px;
+    gap: 10px;
+  }
+  .parents[data-tab='summary'] .parents-col {
+    gap: 4px;
+  }
+  .parents[data-tab='summary'] .toggle {
+    padding: 3px 8px;
+  }
+  .parents[data-tab='summary'] .parents-actions {
+    gap: 5px;
+  }
+  .parents[data-tab='summary'] .parents-actions button {
+    min-height: 32px;
+    padding: 4px 10px;
+    font-size: 0.88em;
+  }
+  .parents[data-tab='summary'] .parents-tab {
+    min-height: 26px;
+    padding: 2px 9px;
+  }
+  .parents[data-tab='summary'] .parents-close {
+    min-height: 30px;
+    padding: 3px 12px;
+  }
+}
+@media (max-height: 340px) {
+  .parents[data-tab='summary'] {
+    font-size: 11.5px;
+  }
+  .parents[data-tab='summary'] .parents-col {
+    gap: 3px;
+  }
+  .parents[data-tab='summary'] .toggle {
+    padding: 2px 7px;
+  }
+  .parents[data-tab='summary'] .switch {
+    min-height: 24px;
+    height: 24px;
+  }
+  .parents[data-tab='summary'] .parents-actions button {
+    min-height: 28px;
+    padding: 2px 9px;
+  }
+  .parents[data-tab='summary'] .p-rate-bar {
+    display: none;
+  }
+}
+
+/* ---- Detail & Level Dashboard Tab ---- */
+.parents-body-detail {
+  padding-bottom: 18px;
+}
+.p-sec-title {
+  margin: 0 0 6px;
+  font-size: 0.96em;
+  font-weight: 900;
+  color: #1e3a8a;
+}
+.p-topic-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.p-topic-card {
+  background: #fff;
+  border: 1.5px solid rgba(59, 130, 246, 0.16);
+  border-radius: 14px;
+  padding: 9px 12px;
+  box-shadow: 0 4px 12px rgba(15, 23, 42, 0.05);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.p-topic-top,
+.p-topic-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.p-topic-name {
+  font-size: 0.94em;
+  color: #0f172a;
+}
+.p-chart-track {
+  width: 100%;
+  height: 9px;
+  border-radius: 999px;
+  background: #e2e8f0;
+  overflow: hidden;
+}
+.p-chart-fill {
+  height: 100%;
+  border-radius: 999px;
+  transition: width 0.25s ease;
+}
+.p-topic-meta {
+  font-size: 0.78em;
+  font-weight: 700;
+  color: #475569;
+}
+.p-lv-group {
+  display: inline-flex;
+  gap: 5px;
+}
+.parents .p-lv-btn {
+  min-height: 30px;
+  border: 1.5px solid #cbd5e1;
+  background: #f1f5f9;
+  color: #334155;
+  border-radius: 9px;
+  padding: 4px 10px;
+  font: inherit;
+  font-size: 0.74em;
+  font-weight: 800;
+  cursor: pointer;
+}
+.parents .p-lv-btn.on {
+  border-color: #2563eb;
+  background: linear-gradient(180deg, #3b82f6 0%, #2563eb 100%);
+  color: #fff;
+  box-shadow: 0 2px 6px rgba(37, 99, 235, 0.32);
+}
+.p-insight-card {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border: 1.5px solid #fcd34d;
+  border-radius: 14px;
+  padding: 10px 12px;
+  margin-bottom: 10px;
+}
+.p-insight-text {
+  margin: 0;
+  font-size: 0.85em;
+  font-weight: 700;
+  color: #78350f;
+  line-height: 1.4;
+}
+.p-rec-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+.p-rec-item {
+  background: #fff;
+  border: 1.5px solid rgba(59, 130, 246, 0.14);
+  border-radius: 12px;
+  padding: 7px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.p-rec-k {
+  font-size: 0.72em;
+  font-weight: 700;
+  color: #64748b;
+}
+.p-rec-v {
+  font-size: 0.9em;
+  font-weight: 900;
+  color: #1e293b;
+}
+
+/* ---- 2. Settings Trophy Button & Quick-Fun Dock Trophy Button ---- */
+.menu-btn.set-trophies {
+  background: linear-gradient(180deg, #fde047 0%, #eab308 55%, #ca8a04 100%);
+  color: #422006;
+  border-color: rgba(255, 255, 255, 0.65);
+  box-shadow: 0 5px 0 #a16207, 0 8px 16px rgba(161, 98, 7, 0.3);
+}
+.fun-btn.fun-trophy {
+  color: #fcd34d;
+}
+
+/* ---- 3. Papan Trofi & Rekor Modal (.trophy-overlay) ---- */
+.trophy-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 76;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: max(10px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
+  box-sizing: border-box;
+  background: rgba(12, 24, 52, 0.74);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  pointer-events: auto;
+  touch-action: none;
+  font-family: ui-rounded, 'SF Pro Rounded', 'Nunito', system-ui, sans-serif;
+}
+.trophy-overlay[hidden] {
+  display: none;
+}
+.trophy-shell {
+  position: relative;
+  width: min(920px, 96vw);
+  height: min(620px, 92vh);
+  display: flex;
+  flex-direction: column;
+  border-radius: 28px;
+  border: 2.5px solid rgba(255, 226, 106, 0.58);
+  background: linear-gradient(175deg, rgba(255, 253, 244, 0.96) 0%, rgba(238, 246, 255, 0.95) 100%);
+  box-shadow: 0 26px 64px rgba(0, 0, 0, 0.5), inset 0 1px 0 rgba(255, 255, 255, 0.7);
+  overflow: hidden;
+  color: #1e293b;
+}
+.trophy-head {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 18px 12px;
+  background: linear-gradient(180deg, rgba(254, 243, 199, 0.85) 0%, rgba(255, 255, 255, 0.55) 100%);
+  border-bottom: 1.5px solid rgba(245, 158, 11, 0.25);
+}
+.trophy-title-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0;
+}
+.trophy-title {
+  margin: 0;
+  font-size: clamp(19px, 3vw, 25px);
+  font-weight: 900;
+  color: #92400e;
+  letter-spacing: -0.01em;
+}
+.trophy-prog-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.trophy-count {
+  font-size: 13px;
+  font-weight: 800;
+  color: #b45309;
+  white-space: nowrap;
+}
+.trophy-bar {
+  width: min(210px, 42vw);
+  height: 10px;
+  border-radius: 999px;
+  background: rgba(180, 83, 9, 0.16);
+  overflow: hidden;
+}
+.trophy-bar-fill {
+  height: 100%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #facc15 0%, #f59e0b 55%, #ef4444 100%);
+  transition: width 0.3s ease;
+}
+.trophy-close {
+  flex: none;
+  width: 46px;
+  height: 46px;
+  padding: 10px;
+  border-radius: 15px;
+  border: 2px solid rgba(255, 255, 255, 0.65);
+  background: linear-gradient(180deg, #f87171 0%, #ef4444 55%, #dc2626 100%);
+  color: #fff;
+  box-shadow: 0 4px 0 #991b1b, 0 8px 16px rgba(153, 27, 27, 0.32);
+  cursor: pointer;
+}
+.trophy-close:active {
+  transform: translateY(2px);
+}
+.trophy-body-wrap {
+  flex: 1 1 0;
+  min-height: 0;
+  display: flex;
+  position: relative;
+}
+.trophy-body {
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 14px 18px 22px;
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  box-sizing: border-box;
+}
+.trophy-sec-head {
+  margin: 0 0 10px;
+  font-size: 15px;
+  font-weight: 900;
+  color: #1e3a8a;
+  letter-spacing: 0.01em;
+}
+.trophy-rec-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+  gap: 10px;
+}
+.trophy-rec-card {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 18px;
+  background: #fff;
+  border: 2px solid color-mix(in srgb, var(--accent) 40%, #fff);
+  box-shadow: 0 6px 16px rgba(15, 23, 42, 0.08);
+}
+.trophy-rec-card.tier-gold {
+  background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%);
+  border-color: #f59e0b;
+}
+.trophy-rec-img {
+  width: 50px;
+  height: 50px;
+  border-radius: 14px;
+  object-fit: cover;
+  border: 2px solid var(--accent);
+  background: #f1f5f9;
+  flex: none;
+}
+.trophy-rec-meta {
+  min-width: 0;
+  flex: 1;
+}
+.trophy-rec-name {
+  font-size: 13px;
+  font-weight: 800;
+  color: #475569;
+}
+.trophy-rec-val {
+  font-size: 16.5px;
+  font-weight: 900;
+  color: #0f172a;
+  line-height: 1.2;
+  white-space: nowrap;
+}
+.trophy-rec-sub {
+  font-size: 11px;
+  font-weight: 700;
+  color: #64748b;
+}
+.trophy-medal {
+  width: 30px;
+  height: 30px;
+  flex: none;
+}
+.trophy-medal.tier-gold {
+  color: #eab308;
+}
+.trophy-medal.tier-silver {
+  color: #94a3b8;
+}
+.trophy-medal.tier-bronze {
+  color: #d97706;
+}
+.trophy-medal.tier-none {
+  color: #cbd5e1;
+  opacity: 0.55;
+}
+
+.trophy-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 10px;
+}
+.trophy-card {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 18px;
+  border: 2px solid rgba(148, 163, 184, 0.35);
+  background: #fff;
+  cursor: pointer;
+  font-family: inherit;
+  transition: transform 0.12s ease, box-shadow 0.14s ease;
+}
+.trophy-card:hover {
+  transform: translateY(-2px);
+}
+.trophy-card:active {
+  transform: scale(0.97);
+}
+.trophy-card.unlocked {
+  border-color: color-mix(in srgb, var(--accent) 55%, #facc15);
+  background: linear-gradient(140deg, #ffffff 0%, #fffbeb 100%);
+  box-shadow: 0 6px 18px rgba(245, 158, 11, 0.16);
+}
+.trophy-card.locked {
+  background: rgba(241, 245, 249, 0.9);
+  opacity: 0.78;
+}
+.trophy-avatar-wrap {
+  position: relative;
+  width: 52px;
+  height: 52px;
+  flex: none;
+}
+.trophy-avatar {
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  object-fit: cover;
+  border: 2.5px solid var(--accent);
+  background: #e2e8f0;
+}
+.trophy-card.locked .trophy-avatar {
+  filter: grayscale(1) brightness(0.75);
+  border-color: #94a3b8;
+}
+.trophy-lock {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: rgba(15, 23, 42, 0.42);
+  border-radius: 50%;
+}
+.trophy-lock svg {
+  width: 24px;
+  height: 24px;
+}
+.trophy-card-info {
+  min-width: 0;
+  flex: 1;
+}
+.trophy-card-title {
+  font-size: 14.5px;
+  font-weight: 900;
+  color: #0f172a;
+}
+.trophy-card-desc {
+  font-size: 12px;
+  font-weight: 600;
+  color: #475569;
+  line-height: 1.3;
+  margin-top: 2px;
+}
+.trophy-toast {
+  position: absolute;
+  left: 50%;
+  bottom: 14px;
+  transform: translateX(-50%);
+  max-width: min(560px, 90%);
+  padding: 9px 16px;
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.9);
+  color: #fef08a;
+  font-size: 13px;
+  font-weight: 800;
+  text-align: center;
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
+}
+.trophy-toast[hidden] {
+  display: none;
+}
+
+@media (max-height: 440px) {
+  .trophy-head {
+    padding: 9px 14px;
+  }
+  .trophy-body {
+    padding: 10px 14px 16px;
+    gap: 10px;
+  }
+  .trophy-close {
+    width: 40px;
+    height: 40px;
+    padding: 8px;
+  }
+}

@@ -422,6 +422,11 @@ export class QuizEngine {
     });
   }
 
+  /** Parents' page: manually tune difficulty level (1 = Pemula, 2 = Sedang, 3 = Mahir) for a category. */
+  setCategoryLevel(cat: Category, level: number): void {
+    this.deps.save.setQuizLevel(cat, level);
+  }
+
   // ---------------------------------------------------------------------------------------------------------------
   // Test handle
   // ---------------------------------------------------------------------------------------------------------------

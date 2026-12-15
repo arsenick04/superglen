@@ -125,7 +125,20 @@ function registerPwa(): void {
   window.addEventListener(
     'load',
     () => {
-      navigator.serviceWorker.register(`${import.meta.env.BASE_URL}sw.js`).catch(() => undefined);
+      navigator.serviceWorker
+        .register(`${import.meta.env.BASE_URL}sw.js`)
+        .then(() => navigator.serviceWorker.ready)
+        .then((reg) => {
+          const conn = (navigator as unknown as { connection?: { saveData?: boolean } }).connection;
+          if (conn?.saveData) return;
+          const schedule = () => reg.active?.postMessage({ type: 'WARM_LEVELS' });
+          window.setTimeout(() => {
+            const ric = (window as unknown as { requestIdleCallback?: (cb: () => void, opts?: { timeout: number }) => void }).requestIdleCallback;
+            if (typeof ric === 'function') ric(schedule, { timeout: 5000 });
+            else schedule();
+          }, 6000);
+        })
+        .catch(() => undefined);
     },
     { once: true },
   );
