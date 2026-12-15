@@ -605,7 +605,11 @@ export class CityLife {
     const lampGeo = cityModels.get('light_lamp')?.geo;
     if (poleGeo && lampGeo && this.lightDefs.length > 0) {
       const n = this.lightDefs.length;
-      const poles = new THREE.InstancedMesh(poleGeo.clone(), new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.6 }), n);
+      const poles = new THREE.InstancedMesh(
+        poleGeo.clone(),
+        new THREE.MeshStandardMaterial({ vertexColors: true, color: 0xa0c6d2, roughness: 0.82, metalness: 0 }),
+        n,
+      );
       const lampMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
       lampMat.onBeforeCompile = (sh) => {
         sh.vertexShader = sh.vertexShader.replace('#include <common>', '#include <common>\nattribute float aLamp;\nattribute float aState;').replace(

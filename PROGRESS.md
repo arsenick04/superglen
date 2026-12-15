@@ -2,6 +2,14 @@
 
 ## Laporan Antigravity / Codex
 
+### Tahap 3 Visual Kota Botanica — Jalan, Trotoar, Halaman & Furnitur Kota — 15 Desember 2026
+
+[Panduan visual](BOTANICA_HOMES.md) · [Pratinjau Tahap 3](docs/c2/stage3-roads-furniture.jpg) · [Uji depan rumah Glen](https://arsenick04.github.io/superglen/?level=kota&free=1&spot=rumah-glen)
+
+- **Jalan, trotoar, marka & halaman seluruh kota** ([CityBuilder.ts](src/world/kota/CityBuilder.ts), [IslandScenery.ts](src/world/kota/IslandScenery.ts)): memperhalus aspal menjadi biru-abu lembut (`#647680` feel) agar kendaraan, sepeda, dan kostum Glen makin kontras; trotoar paving madu hangat (`#E7C79D`), zebra cross krem terang (`#FFFBF0`), marka tengah kuning lembut (`#FFE885`), kerb batu pasir madu di tepi aspal + garis tepi trotoar-rumput di jalan utama, serta rona rumput pulau lebih hangat menyatu dengan vegetasi Tahap 2.
+- **Furnitur kota seragam & ramah anak (300 × 300 m)** ([StorybookFurniture.ts](src/world/kota/StorybookFurniture.ts), [Signposts.ts](src/world/kota/Signposts.ts), [CityLife.ts](src/world/kota/CityLife.ts), [KotaLevel.ts](src/world/kota/KotaLevel.ts)): seluruh lampu jalan luar blok Glen kini memakai **lampu lentera membulat toska-krem** (`InstancedMesh`, otomatis menghadap ke arah jalan & menyala hangat saat Senja/Malam); seluruh bangku taman diganti **bangku kayu oak + rangka toska + pot terakota berbunga** (`InstancedMesh` sesuai collider 1,8 × 0,6 m); ditambah **Halte Kota Botanica** di tepi trotoar jalan utama (bebas dari cabang pohon, jalan, & pintu), batu pijakan halaman depan rumah warga (melindungi `rumah_glen.glb` & blok contoh Tahap 1), kolam air mancur batu pasir berpinggiran krem, pagar kayu bertutup bola krem, tiang rambu penunjuk arah berplinth batu pasir + mahkota emas, dan tiang lampu lalu lintas matte slate-teal.
+- **Pengukuran (Chromium SwiftShader, pasca-muat penuh):** `spot=rumah-glen` desktop `1280 × 720`: `133` calls / `538.204` segitiga (**`16 FPS`** SwiftShader, naik dari `15 FPS` di Tahap 2); Halte & Alun-Alun `135` calls / `535.864` segitiga; seluler `844 × 390`: `138` calls / `542.369` segitiga (`14 FPS` SwiftShader). Uji jalan kaki ke pintu rumah Glen, kendaraan, lampu malam, dan minimap lulus; `npm run build`, `npm run check:reach` (0 error, 0 warning), `npm run check:quiz` (0 warning), serta Playwright **0 console/page error**. FPS perangkat fisik belum diukur.
+
 ### Tahap 2 Visual Kota Botanica — Langit Biru Cerah + Pepohonan, Semak, Bunga & Taman Seluruh Kota — 15 Desember 2026
 
 [Panduan visual](BOTANICA_HOMES.md) · [Pratinjau Tahap 2](docs/c2/stage2-city-nature.jpg) · [Uji depan rumah Glen](https://arsenick04.github.io/superglen/?level=kota&free=1&spot=rumah-glen)

@@ -50,9 +50,9 @@ export interface BuiltCity {
   globalSolids: Solid[];
 }
 
-const SIDEWALK = 0xeadcbf;
-const MARK = 0xfff3b0;
-const STONE = 0xe8d9b5;
+const SIDEWALK = 0xf0dab8;
+const MARK = 0xffe885;
+const STONE = 0xebd9bc;
 /**
  * Visual heights of the flat layers (relative to `terrainHeight(x, z)`, staying within +-2.5 cm of the collider surface).
  * Every flat item that overlaps an item of a different look gets its own level: a small height step plus a polygonOffset of
@@ -71,14 +71,14 @@ const FLAT_ROAD = 10;
 const FLAT_TILE = 11;
 const FLAT_MARK = 12;
 const GROUND_COLOR: Record<GroundKind, number> = {
-  grass: 0x69bc61,
-  field: 0x5bb04f,
-  flowers: 0x7dc86b,
-  sand: 0xf0d9a4,
-  dirt: 0xc9a46f,
-  plaza: 0xf3dfb0,
-  paving: 0xe9dcc0,
-  water: 0x6fc3e8,
+  grass: 0x77c25e,
+  field: 0x67b654,
+  flowers: 0x88cc6a,
+  sand: 0xefd7a6,
+  dirt: 0xd3ad7c,
+  plaza: 0xf4e3be,
+  paving: 0xe9cf9f,
+  water: 0x66d2de,
 };
 
 class Builder {
@@ -886,13 +886,10 @@ function drawProps(B: Builder, L: CityLayout): void {
     canopy: envModels.shape('canopy'),
     trunk: envModels.shape('trunk'),
     pine: envModels.shape('pine'),
-    lamp: envModels.shape('lamp'),
-    bench: envModels.shape('bench'),
   };
   // L18: Kenney nature kit trees (CC0) when loaded: [model, height at s = 1].
   const ROUND = KENNEY_ROUND.map(([n, h]) => [cityModels.template(n), h] as const).filter(([id]) => id >= 0);
   const PINES = KENNEY_PINE.map(([n, h]) => [cityModels.template(n), h] as const).filter(([id]) => id >= 0);
-  const lampK = cityModels.template('road_light-curved');
   for (const t of L.trees) {
     // Keep Little Avery School front entrance & signboard view unobstructed from sidewalk trees!
     if (!showCityTree(t) || isInGlenShowcaseBlock(t.x, t.z)) continue;
@@ -970,71 +967,29 @@ function drawProps(B: Builder, L: CityLayout): void {
       ch.lit.ball(0.6 * s, [t.x + 0.1 * s, t.base + 2.95 * s, t.z + 0.1 * s], lc);
     }
   }
-  for (const l of L.lamps) {
-    if (isInGlenShowcaseBlock(l.x, l.z)) continue;
-    const ch = B.at(l.x, l.z);
-    const ly = roadGroundY(l.x, l.z);
-    if (lampK >= 0) {
-      // Kenney curved street light, 3.7 m, arm turned to +x; the bulb stays in the glow layer.
-      ch.deco.add(lampK as Sh, [l.x, ly, l.z], [5.5, 5.5, 5.5], 0xffffff, [0, -Math.PI / 2, 0]);
-      ch.glow.ball(0.16, [l.x + 1.0, ly + 3.62, l.z], 0xffe9a0);
-      continue;
-    }
-    if (E.lamp >= 0) {
-      // Env model: rounded plinth, tapered pole, curved arm, golden hood; the bulb stays in the glow layer.
-      ch.deco.add(E.lamp as Sh, [l.x, ly, l.z], [1, 1, 1], 0xffffff);
-      ch.glow.ball(0.2, [l.x + 0.42, ly + 3.36, l.z], 0xffe9a0);
-      continue;
-    }
-    // Teal pole on a base, a short arm with a golden cap and a glowing lantern.
-    ch.deco.boxNB([0.3, 0.35, 0.3], [l.x, ly + 0.175, l.z], 0x3d7f8a);
-    ch.deco.trunk(0.07, 3.1, [l.x, ly + 1.9, l.z], 0x3d7f8a);
-    ch.deco.boxNB([0.5, 0.07, 0.07], [l.x + 0.2, ly + 3.4, l.z], 0x3d7f8a);
-    ch.deco.cone(0.26, 0.2, [l.x + 0.4, ly + 3.62, l.z], C.GOLD);
-    ch.glow.ball(0.22, [l.x + 0.4, ly + 3.38, l.z], 0xffe9a0);
-  }
-  for (const b of L.benches) {
-    const ch = B.at(b.x, b.z);
-    const by = roadGroundY(b.x, b.z);
-    const [w, d] = b.alongX ? [1.8, 0.6] : [0.6, 1.8];
-    const bs = envModels.size('bench');
-    if (E.bench >= 0 && bs) {
-      // Poly Haven painted bench (CC0), fitted to the old 1.8 x 0.6 footprint; its backrest is on local -z (turned to -x across).
-      ch.deco.add(E.bench as Sh, [b.x, by, b.z], [1.8 / bs.x, 0.85 / bs.y, 0.62 / bs.z], 0xffffff, b.alongX ? undefined : [0, Math.PI / 2, 0]);
-    } else {
-      ch.deco.box([w, 0.1, d], [b.x, by + 0.45, b.z], 0xffffff, undefined, T.wood);
-      ch.deco.boxNB(b.alongX ? [1.8, 0.5, 0.08] : [0.08, 0.5, 1.8], [b.x - (b.alongX ? 0 : 0.26), by + 0.75, b.z - (b.alongX ? 0.26 : 0)], 0xffffff, undefined, T.wood);
-      for (const s of [-1, 1]) ch.deco.boxNB([b.alongX ? 0.1 : 0.62, 0.42, b.alongX ? 0.62 : 0.1], [b.x + (b.alongX ? s * 0.8 : 0), by + 0.21, b.z + (b.alongX ? 0 : s * 0.8)], 0x3d7f8a);
-    }
-    // A flower pot at one end.
-    const px = b.x + (b.alongX ? 1.15 : 0);
-    const pz = b.z + (b.alongX ? 0 : 1.15);
-    const py = groundY(px, pz);
-    // Downtown City MegaKit planter (concrete box with soil) when loaded; the bush on top stays.
-    const planter = cityModels.template('dt_prop_planter');
-    const pm = cityModels.get('dt_prop_planter');
-    if (planter >= 0 && pm) {
-      ch.deco.add(planter as Sh, [px, py, pz], [0.52 / (pm.max.x - pm.min.x), 0.3 / (pm.max.y - pm.min.y), 0.52 / (pm.max.z - pm.min.z)], 0xffffff);
-      ch.deco.ball(0.2, [px, py + 0.4, pz], 0x4f9f3a, [1, 0.85, 1]);
-    } else {
-      ch.deco.boxNB([0.3, 0.28, 0.3], [px, py + 0.14, pz], 0xd9632f);
-      ch.deco.ball(0.22, [px, py + 0.46, pz], 0x4f9f3a, [1, 0.85, 1]);
-    }
-  }
+  // Stage 3: streetlamps (outside Glen's block) and park benches + planters are rendered via lean InstancedMeshes in StorybookFurniture.ts.
+  // Warm storybook sandstone park fountains & turquoise ponds (exact walkable rim & fountain heights preserved).
   for (const p of L.ponds) {
     const ch = B.at(p.x, p.z);
     const py = groundY(p.x, p.z);
-    const t = 0.5;
-    ch.lit.box([p.r * 2 + t, 0.45, t], [p.x, py + 0.225, p.z - p.r], 0xcfc6b5);
-    ch.lit.box([p.r * 2 + t, 0.45, t], [p.x, py + 0.225, p.z + p.r], 0xcfc6b5);
-    ch.lit.box([t, 0.45, p.r * 2 - t], [p.x - p.r, py + 0.225, p.z], 0xcfc6b5);
-    ch.lit.box([t, 0.45, p.r * 2 - t], [p.x + p.r, py + 0.225, p.z], 0xcfc6b5);
-    ch.deco.quad(p.r * 2 - t, p.r * 2 - t, [p.x, py + 0.2, p.z], 0x6fc3e8);
-    ch.lit.cyl(0.6, 1.6, [p.x, py + 0.8, p.z], 0xe8e0d0);
-    ch.lit.cyl(0.9, 0.2, [p.x, py + 1.55, p.z], C.GOLD);
-    ch.glow.sph(0.35, [p.x, py + 1.9, p.z], 0xbfeaff, [1, 1.4, 1]);
+    const t = 0.52;
+    const basinCol = 0xe8d5b5;
+    const trimCol = 0xfff2cf;
+    ch.lit.add(Sh.Body, [p.x, py + 0.22, p.z - p.r], [p.r * 2 + t, 0.44, t], basinCol);
+    ch.lit.add(Sh.Body, [p.x, py + 0.22, p.z + p.r], [p.r * 2 + t, 0.44, t], basinCol);
+    ch.lit.add(Sh.Body, [p.x - p.r, py + 0.22, p.z], [t, 0.44, p.r * 2 - t], basinCol);
+    ch.lit.add(Sh.Body, [p.x + p.r, py + 0.22, p.z], [t, 0.44, p.r * 2 - t], basinCol);
+    // Warm cream corner finials softening the pond coping rim
+    for (const sx of [-1, 1]) for (const sz of [-1, 1]) {
+      ch.deco.ball(0.24, [p.x + sx * p.r, py + 0.48, p.z + sz * p.r], trimCol);
+    }
+    ch.deco.quad(p.r * 2 - t, p.r * 2 - t, [p.x, py + 0.22, p.z], 0x5fd0dc);
+    ch.lit.cyl(0.68, 1.55, [p.x, py + 0.78, p.z], trimCol);
+    ch.lit.cyl(0.95, 0.22, [p.x, py + 1.52, p.z], 0xe8a44c);
+    ch.glow.sph(0.36, [p.x, py + 1.92, p.z], 0xd6f8ff, [1, 1.38, 1]);
     edge(B, p.x, p.z, 1.2, 1.2, py + 1.6);
   }
+  // Storybook warm oak hillside & park fences with rounded cream finial post caps.
   for (const f of L.fences) {
     const len = Math.hypot(f.x1 - f.x0, f.z1 - f.z0);
     const n = Math.max(1, Math.floor(len / 2.2));
@@ -1046,14 +1001,15 @@ function drawProps(B: Builder, L: CityLayout): void {
       const y = f.base0 + (f.base1 - f.base0) * u;
       const ch = B.at(x, z);
       const tilt = f.broken && k % 4 === 2 ? 0.14 : 0;
-      ch.deco.boxNB([0.14, 1.12, 0.14], [x, y + 0.56, z], 0xd9a870, [tilt, yaw, 0], T.wood);
+      ch.deco.boxNB([0.15, 1.10, 0.15], [x, y + 0.55, z], 0xb87849, [tilt, yaw, 0], T.wood);
+      ch.deco.ball(0.105, [x, y + 1.14, z], 0xf0dbb8);
       if (k < n) {
         const x2 = f.x0 + (f.x1 - f.x0) * ((k + 0.5) / n);
         const z2 = f.z0 + (f.z1 - f.z0) * ((k + 0.5) / n);
         const y2 = f.base0 + (f.base1 - f.base0) * ((k + 0.5) / n);
         const segLen = len / n + 0.04;
-        ch.deco.boxNB([0.07, 0.11, segLen], [x2, y2 + 0.86, z2], 0xebb97f, [0, yaw, 0], T.wood);
-        ch.deco.boxNB([0.07, 0.10, segLen], [x2, y2 + 0.44, z2], 0xdfad72, [0, yaw, 0], T.wood);
+        ch.deco.boxNB([0.08, 0.11, segLen], [x2, y2 + 0.86, z2], 0xd99e66, [0, yaw, 0], T.wood);
+        ch.deco.boxNB([0.08, 0.10, segLen], [x2, y2 + 0.44, z2], 0xc88c56, [0, yaw, 0], T.wood);
       }
     }
   }
@@ -1377,7 +1333,7 @@ function drawGround(B: Builder, L: CityLayout): void {
         const key = `${ax}:${x.toFixed(2)}:${z.toFixed(2)}`;
         if (crossingKeys.has(key)) continue;
         crossingKeys.add(key);
-        for (let a = -half + 0.55; a < half - 0.2; a += 1.05) addFlat(FLAT_MARK, x + (ax ? 0 : a), z + (ax ? a : 0), ax ? 2.2 : 0.58, ax ? 0.58 : 2.2, 0xfff9df, 0, 1.0);
+        for (let a = -half + 0.55; a < half - 0.2; a += 1.05) addFlat(FLAT_MARK, x + (ax ? 0 : a), z + (ax ? a : 0), ax ? 2.2 : 0.58, ax ? 0.58 : 2.2, 0xfffbf0, 0, 1.0);
       }
     }
   }
@@ -1409,12 +1365,12 @@ function drawGround(B: Builder, L: CityLayout): void {
     const cz = (r.z0 + r.z1) / 2;
     const w = r.x1 - r.x0;
     const d = r.z1 - r.z0;
-    // Distinct road & sidewalk materials per district so Pasar, Sekolah, Perumahan & Metropolitan feel completely different!
+    // Storybook road & sidewalk materials per district (BOTANICA_HOMES.md: honey paving #E7C79D, blue-slate asphalt #647680).
     const isPasarStreet = !r.main && cx > 55 && cz > -45;
     const isSekolahStreet = !r.main && cz < -55;
     const isBandungStreet = !r.main && cx < -55 && cz > -45;
-    const walkCol = isPasarStreet ? 0xd9c29c : isBandungStreet ? 0xe5d6bc : SIDEWALK;
-    const roadCol = isPasarStreet ? 0xc2a67a : isSekolahStreet ? 0xf4f7ff : isBandungStreet ? 0xe9e6df : 0xd1d3d9;
+    const walkCol = isPasarStreet ? 0xe6cb9e : isBandungStreet ? 0xf0d9b5 : isSekolahStreet ? 0xf4e3c4 : SIDEWALK;
+    const roadCol = isPasarStreet ? 0xd9b887 : isSekolahStreet ? 0xd6e9f5 : isBandungStreet ? 0xd5e3ea : 0xc8e0ec;
     const roadTile = isPasarStreet ? T.paving : T.asphalt;
     const half = r.main ? CITY.main.road : CITY.local.road;
     const fullHalf = r.main ? CITY.main.half : CITY.local.half;
@@ -1504,11 +1460,12 @@ function drawGround(B: Builder, L: CityLayout): void {
     }
   }
   layerFlat(B, flat);
-  // L18: raised kerbs along the asphalt (visual only, 12 cm), following the undulating terrain & broken at crossings and T-junctions.
+  // Warm honey-sandstone kerbs along the asphalt + soft low lawn-border edging along the outer sidewalk edge (visual only, following terrain & broken cleanly at crossings).
   for (const r of L.roads) {
     const alongX = r.x1 - r.x0 > r.z1 - r.z0;
     const len = alongX ? r.x1 - r.x0 : r.z1 - r.z0;
     const half = r.main ? CITY.main.road : CITY.local.road;
+    const fullHalf = r.main ? CITY.main.half : CITY.local.half;
     const cx = (r.x0 + r.x1) / 2;
     const cz = (r.z0 + r.z1) / 2;
     const seg = 2.5;
@@ -1537,7 +1494,32 @@ function drawGround(B: Builder, L: CityLayout): void {
           ? (roadGroundY(x + seg * 0.5, z) - roadGroundY(x - seg * 0.5, z)) / seg
           : (roadGroundY(x, z + seg * 0.5) - roadGroundY(x, z - seg * 0.5)) / seg;
         const rot: Vec3 | undefined = Math.abs(slope) > 0.005 ? (alongX ? [0, 0, Math.atan(slope)] : [-Math.atan(slope), 0, 0]) : undefined;
-        F.boxNB(alongX ? [seg + 0.04, 0.14, 0.2] : [0.2, 0.14, seg + 0.04], [x, ky + 0.05, z], 0xd9d6cf, rot);
+        // Inner road-to-sidewalk warm honey-sandstone kerb
+        F.boxNB(alongX ? [seg + 0.04, 0.14, 0.22] : [0.22, 0.14, seg + 0.04], [x, ky + 0.05, z], 0xefe1c8, rot);
+        // Subtle low outer sidewalk-to-grass border strip on main avenues (every 5 m, skips Glen's showcase block & intersections)
+        if (r.main && Math.round((t - seg / 2) / seg) % 2 === 0 && t + seg < len) {
+          const ox = alongX ? r.x0 + t + seg * 0.5 : cx + sd * (fullHalf - 0.06);
+          const oz = alongX ? cz + sd * (fullHalf - 0.06) : r.z0 + t + seg * 0.5;
+          if (!isInGlenShowcaseBlock(ox, oz) && !onRiverBridge(ox, oz, 2.2) && !inRiverChannel(ox, oz, 2.2) && !inUnderpass(ox, oz, 2.5)) {
+            let skipOuter = false;
+            for (const o of L.roads) {
+              if (o === r) continue;
+              const oAlongX = o.x1 - o.x0 > o.z1 - o.z0;
+              if (oAlongX === alongX) continue;
+              const oh = (o.main ? CITY.main.half : CITY.local.half) + seg + 0.4;
+              const ocx = (o.x0 + o.x1) / 2;
+              const ocz = (o.z0 + o.z1) / 2;
+              if (oAlongX ? Math.abs(oz - ocz) < oh && ox > o.x0 - 2 && ox < o.x1 + 2 : Math.abs(ox - ocx) < oh && oz > o.z0 - 2 && oz < o.z1 + 2) {
+                skipOuter = true;
+                break;
+              }
+            }
+            if (!skipOuter) {
+              const oy = roadGroundY(ox, oz);
+              F.boxNB(alongX ? [seg * 2 + 0.04, 0.085, 0.16] : [0.16, 0.085, seg * 2 + 0.04], [ox, oy + 0.032, oz], 0xe6d4b7, rot);
+            }
+          }
+        }
       }
     }
   }

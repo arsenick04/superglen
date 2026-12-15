@@ -225,15 +225,25 @@ export class Signposts {
         drawBoard(g, 0, i * CELL_H, d, false);
         drawBoard(g, CELL_W, i * CELL_H, d, true);
       });
-      g.fillStyle = '#7a5230';
+      g.fillStyle = '#965c39';
       g.fillRect(0, 7 * CELL_H, CELL_W, CELL_H);
+      g.fillStyle = '#e4cca6';
+      g.fillRect(CELL_W, 7 * CELL_H, CELL_W / 2, CELL_H);
+      g.fillStyle = '#f2c86e';
+      g.fillRect(CELL_W + CELL_W / 2, 7 * CELL_H, CELL_W / 2, CELL_H);
     }
     this.tex = new THREE.CanvasTexture(canvas);
     this.tex.colorSpace = THREE.SRGBColorSpace;
     this.tex.anisotropy = 2;
-    this.mat = new THREE.MeshStandardMaterial({ map: this.tex, roughness: 0.85, metalness: 0 });
+    this.mat = new THREE.MeshStandardMaterial({ map: this.tex, roughness: 0.88, metalness: 0 });
     const wood = cellUv(0, 7);
     const midWood: [number, number, number, number] = [(wood[0] + wood[2]) / 2, (wood[1] + wood[3]) / 2, (wood[0] + wood[2]) / 2, (wood[1] + wood[3]) / 2];
+    const baseCell = cellUv(1, 7);
+    const uStone = baseCell[0] + (baseCell[2] - baseCell[0]) * 0.25;
+    const uGold = baseCell[0] + (baseCell[2] - baseCell[0]) * 0.75;
+    const vMid = (baseCell[1] + baseCell[3]) / 2;
+    const stoneUv: [number, number, number, number] = [uStone, vMid, uStone, vMid];
+    const goldUv: [number, number, number, number] = [uGold, vMid, uGold, vMid];
 
     const m = new Mesher();
     for (const s of signs) {
@@ -241,8 +251,11 @@ export class Signposts {
       m.ox = s.x;
       m.oy = groundY(s.x, s.z);
       m.oz = s.z;
+      // Warm sandstone base plinth + storybook oak post + golden-cream finial cap
+      m.box(0, 0.14, 0, 0.34, 0.28, 0.34, stoneUv);
       m.box(0, POLE_H / 2, 0, 0.16, POLE_H, 0.16, midWood);
-      m.box(0, POLE_H + 0.06, 0, 0.26, 0.12, 0.26, midWood);
+      m.box(0, POLE_H + 0.05, 0, 0.28, 0.10, 0.28, stoneUv);
+      m.box(0, POLE_H + 0.15, 0, 0.18, 0.12, 0.18, goldUv);
       s.arms.forEach((di, k) => {
         const d = dests[di];
         let dx = d.x - s.x;

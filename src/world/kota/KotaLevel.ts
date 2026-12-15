@@ -3,6 +3,7 @@ import { CityDressing } from './CityDressing';
 import { CityNature } from './CityNature';
 import { applySky } from './Sky';
 import { buildSkyClouds, type SkyCloudsHandle } from './SkyClouds';
+import { mountStorybookFurniture, type StorybookFurnitureHandle } from './StorybookFurniture';
 import { nightBackground, sunsetBackground, StarField } from './NightSky';
 import { setGlenEdge } from '../../player/CostumeLook';
 import { DAY, MORNING, NIGHT, SUNSET } from '../../config/sky';
@@ -160,6 +161,7 @@ export class KotaLevel implements Level {
   private ocean: OceanHandle | null = null;
   private skySun: SkySunHandle | null = null;
   private skyClouds: SkyCloudsHandle | null = null;
+  private furniture: StorybookFurnitureHandle | null = null;
   private river: RiverVisualsHandle | null = null;
   private riverLife: RiverLifeHandle | null = null;
   private riverSwim: RiverSwim | null = null;
@@ -384,6 +386,9 @@ export class KotaLevel implements Level {
     this.dressing.update(this.spawn.x, this.spawn.z, true);
     this.trees = new CityNature(ctx);
     this.trees.update(this.spawn.x, this.spawn.z);
+    this.furniture = mountStorybookFurniture(CITY_LAYOUT, root);
+    this.furniture.setMood(this.mood);
+    ctx.onDispose(() => { this.furniture?.dispose(); this.furniture = null; });
     this.parkedCar = mountGlenHomeCar(ctx);
     // The spawn's neighbourhood is complete before the player is placed (LevelManager refreshes the queries after build).
     const sp = this.spawn;
@@ -680,6 +685,7 @@ export class KotaLevel implements Level {
     this.river?.setMood('day');
     this.skySun?.setMood('day');
     this.skyClouds?.setMood('day');
+    this.furniture?.setMood('day');
   }
 
   /** Evening lasts until Glen enters his house; a fresh city scene restores daylight in the morning. */
@@ -726,6 +732,7 @@ export class KotaLevel implements Level {
     this.river?.setMood('night');
     this.skySun?.setMood('night');
     this.skyClouds?.setMood('night');
+    this.furniture?.setMood('night');
   }
 
   /** Shadow map size and distance of the current quality tier (also runs when the tier changes: the old map is released). */
@@ -796,6 +803,7 @@ export class KotaLevel implements Level {
     this.river?.setMood('sunset');
     this.skySun?.setMood('sunset');
     this.skyClouds?.setMood('sunset');
+    this.furniture?.setMood('sunset');
   }
 
   /** Story pauses that require Glen to walk home before the next morning. */
