@@ -1,6 +1,14 @@
 # PROGRESS Superglen
 
-## Laporan Codex
+## Laporan Antigravity / Codex
+
+### Tahap 1 Visual Kota Botanica — Blok Rumah Glen Utuh + Langit Toska & Awan 3D Gembul — 15 Desember 2026
+
+[Panduan visual diperbarui](BOTANICA_HOMES.md) · [Pratinjau Tahap 1](docs/c2/stage1-glen-block.jpg) · [Uji depan rumah Glen](https://arsenick04.github.io/superglen/?level=kota&free=1&spot=rumah-glen)
+
+- **Langit & awan dimajukan ke Tahap 1** ([Sky.ts](src/world/kota/Sky.ts), [SkyClouds.ts](src/world/kota/SkyClouds.ts), [sky.ts](src/config/sky.ts), [KotaLevel.ts](src/world/kota/KotaLevel.ts)): gradasi biru langit ke toska-mint (`#83D5E7` → cakrawala cerah) dengan bank awan kumulus krim + cincin **20 awan 3D gembul** (`InstancedMesh`, 1 draw call) yang bergerak pelan dan ikut berubah warna saat Pagi/Senja/Malam.
+- **Blok contoh Rumah Glen + 3 tetangga utuh** ([BotanicaHomes.ts](src/world/kota/BotanicaHomes.ts), [CityBuilder.ts](src/world/kota/CityBuilder.ts), [CityNature.ts](src/world/kota/CityNature.ts)): rumah asli Glen (`b.glen` / `rumah_glen.glb`) tetap 100% dilindungi; 3 rumah tetangga memakai dinding krem hangat + atap genteng coral/sage-teal/aprikot ala `IMG_3900`; kotak AC & awning garis lama diganti beranda kayu rak bunga & kanopi lengkung berpinggiran krim di koordinat collider yang sama; dilengkapi pohon bercabang bertajuk bulat (hijau + aksen sakura/jingga) dengan dahan panjat membulat, batu pijakan setapak krem & abu hangat, semak bunga, batu taman, tepi rumput membulat, serta lampu lentera membulat.
+- **Pengukuran (1280 × 720, Chromium SwiftShader, `spot=rumah-glen`):** sebelum `106` draw calls / `468.165` segitiga → sesudah `108` draw calls (+2) / `502.136` segitiga (+34k). `npm run build`, `npm run check:reach` (0 error, 0 warning), `npm run check:quiz` (0 warning), dan Playwright 0 error (desktop 1280 × 720, seluler 844 × 390, arah balik utara→selatan, dan mode Senja). FPS perangkat fisik belum diukur.
 
 ### Koreksi brief visual Kota Botanica untuk Sol
 

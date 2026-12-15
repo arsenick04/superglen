@@ -3,6 +3,7 @@ import { Quality } from '../../core/Quality';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
 import type { LevelContext } from '../Level';
 import { CITY_LAYOUT, showCityTree, treePlatforms, type CityTree } from './CityData';
+import { isInGlenShowcaseBlock } from './BotanicaHomes';
 import { addWindSway } from './TreeMaterial';
 
 /**
@@ -139,7 +140,7 @@ export class CityNature {
     const items = new Map<NatureId, NaturePut[]>();
     const add = (p: NaturePut): void => { (items.get(p.id) ?? items.set(p.id, []).get(p.id))?.push(p); };
     for (const tree of CITY_LAYOUT.trees) {
-      if (!showCityTree(tree)) continue;
+      if (!showCityTree(tree) || isInGlenShowcaseBlock(tree.x, tree.z)) continue;
       const crown = treePlatforms(tree)[4];
       const baseHeight = crown ? crown.center[1] + crown.size[1] / 2 - tree.base : (tree.kind === 'pine' ? 4.6 : 4.5) * tree.s;
       // Solid climbable trees keep exact collider height; decorative shade/forest trees grow tall and graceful (Bandung canopy!).

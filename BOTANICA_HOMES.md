@@ -32,18 +32,26 @@ Ilustrasi asli ada di pesan koreksi pemilik di chat. Deskripsi ini merangkum ara
 
 Palet adalah titik awal untuk pengujian siang, senja, malam dan hujan. Periksa warna akhir di layar HP, termasuk kontras pemain, kendaraan, objek interaksi dan permukaan yang bisa diinjak.
 
-## Pekerjaan berikutnya • satu area lengkap dahulu
+## Pekerjaan berikutnya • satu area lengkap dahulu (revisi disetujui pemilik)
 
-**PR berikut untuk Sol adalah contoh lingkungan utuh di blok rumah Glen.** Mulai dari halaman rumah, trotoar sepanjang tiga tetangga, taman kecil dan pandangan ke arah langit. Bangun satu komposisi dengan pohon bercabang bertajuk bulat, semak, kelompok bunga, rumput bervariasi, tepi batu, jalur hangat, lampu jalan membulat dan bayangan kontak. Cek bahwa semua unsur tampak menyatu dari kamera pemain. Batasi percobaan ke blok ini. Kirim gambar sebelum dan sesudah serta link uji lalu tunggu penilaian pemilik sebelum perluasan.
+**PR berikut (Tahap 1) adalah contoh lingkungan utuh di blok rumah Glen sekaligus pembaruan langit & awan sejak awal.** Mulai dari halaman rumah Glen (`b.glen` tetap dilindungi), trotoar sepanjang tiga tetangga (`perumahan-house-57/56/55`), taman kecil, dan pandangan ke arah langit.
+
+Revisi tambahan yang disetujui pemilik untuk Tahap 1 dan seterusnya:
+- **Langit & awan gembul dimajukan ke Tahap 1** — gradasi biru langit ke toska lembut (`#83D5E7` → mint cakrawala) plus awan kumulus 3D putih-krim gembul (`InstancedMesh`, 1 draw call) agar suasana cerita anak langsung menyatu sejak blok contoh pertama.
+- **Elemen parkour di blok contoh diselaraskan** — tidak ada kotak AC putih atau awning garis kaku yang menabrak jendela lengkung/bundar; diganti beranda kayu/rak bunga & kanopi melengkung lembut di koordinat collider yang sama (tetap 100% lulus `check:reach`), serta dahan pohon panjat berbentuk organik membulat.
+- **Palet rumah tetangga lebih tenang ala `IMG_3900`** — dinding krem/putih susu & pastel lembut yang harmonis, sementara atap genteng coral/terakota, sage-teal, dan aprikot menjadi aksen cerah.
+- **Anggaran performa & LOD untuk perluasan 90 rumah** — saat nanti diperluas di Tahap 6, jaga di bawah `KOTA_TRI_MAX = 480k` dan `KOTA_CALL_MAX = 70` memakai instancing / LOD ringan jarak jauh (hindari puluhan sphere per jendela untuk semua kavling).
+
+Batasi percobaan lingkungan darat ke blok ini terlebih dahulu. Kirim gambar sebelum & sesudah (`1280×720` dan `844×390`), perbandingan draw calls/segitiga, serta link uji lalu tunggu penilaian pemilik sebelum perluasan.
 
 | Urutan berikut | PR kecil | Kriteria selesai |
 | --- | --- | --- |
-| 1 | Blok contoh lengkap di atas | Rumah Glen langsung dikenali, pintu dan jalur jelas. Tampilan dari kedua arah jalan dan saat melompat sama baiknya. |
-| 2 | Pepohonan, semak, bunga dan taman | Sebarkan variasi yang disetujui per kawasan. Daun tampak dari atas dan bawah, pijakan dahan serta tajuk sesuai, batang dan batu solid. |
+| 1 | Blok contoh lengkap di depan Rumah Glen + Langit & Awan 3D gembul | Rumah Glen langsung dikenali & dilindungi; 3 tetangga tanpa AC/awning menabrak jendela; pohon bercabang bertajuk bulat (hijau + aksen sakura/jingga), semak, bunga, batu pijakan setapak, lampu membulat, dan langit toska + awan gembul menyatu dari kedua arah jalan & saat melompat. |
+| 2 | Pepohonan, semak, bunga dan taman seluruh kota | Sebarkan variasi yang disetujui per kawasan. Daun tampak dari atas dan bawah, pijakan dahan serta tajuk sesuai, batang dan batu solid. |
 | 3 | Jalan, trotoar, halaman dan furnitur kota | Sambungan mulus, ukuran benda konsisten. Uji kendaraan, akses rumah, jalan kaki dan minimap. |
-| 4 | Sungai, jembatan, pantai, bukit dan tebing | Tepi air dan batu dapat dibaca. Cek jalan masuk laut, menyelam, batas bawah jembatan dan lokasi keluar sungai. Pisah pesisir bila perlu. |
-| 5 | Langit, awan, cahaya, bayangan dan cuaca | Cek siang, jingga senja, lampu malam, hujan dan transisi jam cerita. Pastikan latar jauh terbaca tanpa efek kamera. |
-| 6 | Rumah umum, toko, pasar dan fasilitas publik | Variasikan fasad dan taman secara bersamaan. Bedakan sekolah, bank dan rumah sakit berdasarkan siluet. Pisahkan per distrik. Lindungi aset khusus dan simbol tempat ibadah. |
+| 4 | Sungai, jembatan, pantai, bukit dan tebing | Air toska berbusa putih + batu pijakan dangkal; tebing tanah liat hangat berlumut hijau. Cek jalan masuk laut, menyelam, batas bawah jembatan dan lokasi keluar sungai. |
+| 5 | Pencahayaan, bayangan, transisi senja/malam dan cuaca | Cek siang, jingga senja, lampu malam, hujan dan transisi jam cerita (termasuk warna awan 3D saat senja/malam). |
+| 6 | Rumah umum, toko, pasar dan fasilitas publik | Variasikan fasad dan taman memakai LOD/instancing agar hemat segitiga. Bedakan sekolah, bank dan rumah sakit berdasarkan siluet. Lindungi aset khusus dan simbol tempat ibadah. |
 | 7 | Kendaraan, sepeda, warga dan animasi sekitar | Jaga skala, keterbacaan dan kontak tanah. Uji jalur lalu lintas, tabrakan dan kerumunan. |
 | 8 | Penyelarasan seluruh kota dan optimasi | Bandingkan lintas distrik dengan berjalan dan terbang. Periksa perubahan tingkat detail, objek hilang, memori, kebocoran saat pindah level dan FPS fisik. |
 
@@ -51,11 +59,11 @@ Perkiraan lama untuk mengganti fasad saja sudah kedaluwarsa. Estimasi ulang sesu
 
 ## Panduan teknis dan data contoh
 
-Baca AGENTS.md, CLAUDE.md, D6_PLAN.md dan PAKET_P1_PARKOUR.md dari main terbaru. Cek pekerjaan Antigravity yang masuk sebelum memulai. Pertahankan susunan jalan, arah hadap, pintu, jalur misi, minimap, lokasi objek interaksi dan mekanik permainan.
+Baca AGENTS.md, CLAUDE.md, D6_PLAN.md dan PAKET_P1_PARKOUR.md dari main terbaru. Cek pekerjaan terbaru di main sebelum memulai. Pertahankan susunan jalan, arah hadap, pintu, jalur misi, minimap, lokasi objek interaksi dan mekanik permainan.
 
 - [CityData.ts](src/world/kota/CityData.ts) mengatur posisi, arah, ukuran, pijakan dan collision. [CityBuilder.ts](src/world/kota/CityBuilder.ts) menggambar struktur, fondasi, jalan dan detail. [CityDressing.ts](src/world/kota/CityDressing.ts) memilih model. Pastikan hanya satu model menempati tiap kavling.
-- [BotanicaHomes.ts](src/world/kota/BotanicaHomes.ts) berisi contoh tiga tetangga timur pada X −63. Nomor 57 di Z −19,8 berwarna persik dengan atap teal berpuncak dua. Nomor 56 di Z −28,2 biru muda beratap ungu dengan jendela bundar. Nomor 55 di Z −36,6 hijau pucat dengan atap jingga. Satukan detail per blok, pakai ulang atlas genteng 512 × 512. Hitung sumbu lokal dan proyeksi kanopi dari FACE_VEC sebelum memperluas ke orientasi lain.
-- [CityNature.ts](src/world/kota/CityNature.ts), [TreeMaterial.ts](src/world/kota/TreeMaterial.ts), [CityTerrain.ts](src/world/kota/CityTerrain.ts), [CityRiver.ts](src/world/kota/CityRiver.ts) dan [IslandScenery.ts](src/world/kota/IslandScenery.ts) menjadi titik awal alam dan air. Tinjau [Sky.ts](src/world/kota/Sky.ts), [NightSky.ts](src/world/kota/NightSky.ts), [StreetShadows.ts](src/world/kota/StreetShadows.ts) untuk suasana dan [CityLife.ts](src/world/kota/CityLife.ts) untuk pergerakan warga.
+- [BotanicaHomes.ts](src/world/kota/BotanicaHomes.ts) berisi contoh blok rumah Glen & tiga tetangga timur pada X −63 (`perumahan-house-57` Z −19,8, `56` Z −28,2, `55` Z −36,6) beserta taman setapak, pohon bercabang bulat, lampu membulat, dan pijakan beranda/kanopi terintegrasi. Satukan detail per blok, pakai ulang atlas genteng 512 × 512. Hitung sumbu lokal dan proyeksi kanopi dari FACE_VEC sebelum memperluas ke orientasi lain.
+- [Sky.ts](src/world/kota/Sky.ts) dan [SkyClouds.ts](src/world/kota/SkyClouds.ts) mengatur langit biru-toska & awan kumulus 3D (1 draw call `InstancedMesh`, sinkron dengan Pagi/Senja/Malam). [CityNature.ts](src/world/kota/CityNature.ts), [TreeMaterial.ts](src/world/kota/TreeMaterial.ts), [CityTerrain.ts](src/world/kota/CityTerrain.ts), [CityRiver.ts](src/world/kota/CityRiver.ts) dan [IslandScenery.ts](src/world/kota/IslandScenery.ts) menjadi titik awal alam dan air.
 - Gunakan [ChunkStreamer.ts](src/world/kota/ChunkStreamer.ts) untuk detail dekat, model ringan untuk jarak jauh dan material bersama untuk bentuk berulang. Hindari objek per helai daun atau genteng. Gunakan tekstur dan warna vertex untuk detail halus. Jaga variasi deterministik. Periksa sambungan antarblok saat terbang.
 - Setiap PR menyertakan tangkapan 844 × 390 dan desktop dari posisi sebanding. Bandingkan draw calls, segitiga, waktu frame dan FPS sesudah semua aset dimuat. Target proyek 30 FPS HP dan 60 FPS desktop. Bedakan pengukuran perangkat fisik dari emulasi.
 - Jalankan npm run build, npm run check:reach dan npm run check:quiz. Jika IPC tsx diblokir, jalankan node --import tsx scripts/reachability.ts. Pemeriksaan rute membaca fisika. Cek juga pijakan visual dan rute peti → atap rumah Glen. Pemilik menguji permainan penuh sesuai kesepakatan.
