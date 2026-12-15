@@ -389,6 +389,8 @@ export class CityDressing {
         const m = c as THREE.Mesh;
         if (!m.isMesh) return;
         const inst = new THREE.InstancedMesh(m.geometry, lotMaterial(m.material as THREE.MeshStandardMaterial, lot, b.kind === 'oldBarongsai' ? b.base + 0.5 : undefined), count);
+        // Warm the cloned material slightly while retaining the family home's original finish.
+        if (b.glen) (inst.material as THREE.MeshStandardMaterial).color.multiplyScalar(1.04).multiply(new THREE.Color(0xfffcf6));
         inst.castShadow = Quality.propShadows;
         inst.receiveShadow = true;
         for (let i = 0; i < count; i++) {
