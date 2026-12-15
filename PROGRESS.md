@@ -2,6 +2,10 @@
 
 ## Laporan Codex
 
+### Pajangan hologram kosong
+
+[Gambar dari pemilik di lab](docs/c2/empty-hologram.jpg). Proyeksi 2D mengikuti kamera di atas dudukan 3D. Build, pemeriksaan akses dan kuis lulus. Tampilan dicek di Chromium sentuh 844 × 390, belum di iPhone.
+
 ### Tahap 16B — Hologram kostum dan urutan transformasi — 13 Desember 2026
 
 Panorama lorong dan hanggar memakai pegunungan tanpa bulan berulang. Pintu lab memakai ukiran Barongsai. Pajangan kostum memakai model Superglen merah-emas dengan bukaan helm gelap dan cahaya proyektor. Tagline dimulai setelah sinematik dan dialog menunggu klip selesai.

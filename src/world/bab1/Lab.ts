@@ -218,7 +218,7 @@ export class Lab {
     this.nino.visible = false;
     root.add(this.nino);
 
-    this.costumeDisplay = new CostumeDisplay(ctx);
+    this.costumeDisplay = new CostumeDisplay();
     this.costume.add(this.costumeDisplay.root);
     this.costume.position.copy(this.costumePos);
     this.costume.visible = false;
