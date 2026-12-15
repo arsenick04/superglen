@@ -1134,12 +1134,13 @@ export class Game {
     } else {
       const plan = startPlanFor(this.save);
       if (plan.arrival) setArrival(plan.level, plan.arrival);
-      this.levels.loadInstant(plan.level);
       const sl = plan.slot;
-      if (sl && this.levels.currentId === sl.level) {
-        this.levels.teleport(sl.x, sl.y + 0.3, sl.z, sl.yaw);
-        if (this.transformAllowed) this.setPlayerMode(sl.mode);
-      }
+      this.levels.loadInstant(plan.level, () => {
+        if (sl && this.levels.currentId === sl.level) {
+          this.levels.teleport(sl.x, sl.y + 0.3, sl.z, sl.yaw);
+          if (this.transformAllowed) this.setPlayerMode(sl.mode);
+        }
+      });
     }
 
     // Live getters (a load finishes in real time even while the loop is paused for tests).

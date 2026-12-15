@@ -9,6 +9,7 @@ import type { Objectives } from '../gameplay/Objectives';
 import { Sequence } from '../gameplay/Sequence';
 import type { Fade } from '../ui/Fade';
 import type { Level, LevelContext, LevelFactory } from './Level';
+import { levelLoadLabel } from './levels';
 import { StaticProps } from './StaticProps';
 import { perfMark, PerfMark } from '../core/PerfMarks';
 
@@ -95,18 +96,45 @@ export class LevelManager {
     return this._loading;
   }
 
-  /** Swap levels immediately (first load). */
-  loadInstant(id: string): void {
-    this.swap(id);
+  /** Swap levels immediately (first load). Supports both synchronous (`kota`) and lazy async (`Promise<Level>`) factories. */
+  loadInstant(id: string, onReady?: () => void): void {
+    const factory = this.factories.get(id);
+    if (!factory) {
+      console.warn(`LevelManager: unknown level "${id}"`);
+      return;
+    }
+    const res = factory();
+    if (res instanceof Promise) {
+      this._loading = true;
+      this.deps.onLoadingChange(true);
+      this.loadingPromise = (async () => {
+        try {
+          await this.deps.fade.out(levelLoadLabel(id));
+          const level = await res;
+          this.mount(id, level);
+          onReady?.();
+          await this.deps.fade.in();
+        } finally {
+          this._loading = false;
+          this.loadingPromise = null;
+          this.deps.onLoadingChange(false);
+        }
+      })();
+      return;
+    }
+    this.mount(id, res);
+    onReady?.();
   }
 
   /**
-   * Fade out, swap, fade in. A request made while another load runs is ignored (returns the running one).
+   * Fade out with animated Superglen loading screen, lazy-load chunk if needed, swap, fade in.
+   * A request made while another load runs is ignored (returns the running one).
    * Unknown ids are ignored with a warning.
    */
   load(id: string): Promise<void> {
     if (this.loadingPromise) return this.loadingPromise;
-    if (!this.factories.has(id)) {
+    const factory = this.factories.get(id);
+    if (!factory) {
       console.warn(`LevelManager: unknown level "${id}"`);
       return Promise.resolve();
     }
@@ -114,8 +142,11 @@ export class LevelManager {
     this.deps.onLoadingChange(true);
     this.loadingPromise = (async () => {
       try {
-        await this.deps.fade.out();
-        this.swap(id);
+        // Start fetching lazy level chunk in parallel with the fade-out transition!
+        const levelPromise = Promise.resolve(factory());
+        await this.deps.fade.out(levelLoadLabel(id));
+        const level = await levelPromise;
+        this.mount(id, level);
         await this.deps.fade.in();
       } finally {
         this._loading = false;
@@ -148,18 +179,12 @@ export class LevelManager {
 
   // ---------------------------------------------------------------------------------------------
 
-  private swap(id: string): void {
-    const factory = this.factories.get(id);
-    if (!factory) {
-      console.warn(`LevelManager: unknown level "${id}"`);
-      return;
-    }
+  private mount(id: string, level: Level): void {
     perfMark(PerfMark.LOAD);
     this.unload();
     const d = this.deps;
     d.onBeforeBuild();
 
-    const level = factory();
     const root = new THREE.Group();
     root.name = `level:${id}`;
     this.scene.add(root);
