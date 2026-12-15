@@ -26,8 +26,8 @@ export function buildSkyClouds(): SkyCloudsHandle {
   ];
 
   const geos: THREE.BufferGeometry[] = [];
-  const topCol = new THREE.Color(0xfff9ea);
-  const botCol = new THREE.Color(0xcde3f5);
+  const topCol = new THREE.Color(0xffffff);
+  const botCol = new THREE.Color(0xdcedfa);
   const tmpCol = new THREE.Color();
 
   for (const [px, py, pz, rx, ry, rz] of puffs) {
@@ -63,21 +63,22 @@ export function buildSkyClouds(): SkyCloudsHandle {
     depthWrite: false,
   });
 
-  const COUNT = 20;
+  // 14 well-spaced sculptural cumulus puffs so generous vivid blue sky shines between every cloud.
+  const COUNT = 14;
   const mesh = new THREE.InstancedMesh(merged, mat, COUNT);
   mesh.frustumCulled = false;
   mesh.renderOrder = -1;
 
   const dummy = new THREE.Object3D();
   for (let i = 0; i < COUNT; i++) {
-    const angle = (i / COUNT) * Math.PI * 2 + (i % 2 ? 0.08 : -0.04);
-    const ring = i % 3;
-    const radius = ring === 0 ? 155 : ring === 1 ? 190 : 225;
-    const height = ring === 0 ? 34 + (i % 4) * 5 : ring === 1 ? 46 + (i % 3) * 7 : 56 + (i % 4) * 6;
-    const sc = (ring === 0 ? 3.2 : ring === 1 ? 4.3 : 5.4) * (0.85 + ((i * 37) % 10) * 0.032);
+    const angle = (i / COUNT) * Math.PI * 2 + (i % 2 ? 0.1 : -0.05);
+    const ring = i % 2;
+    const radius = ring === 0 ? 164 : 212;
+    const height = ring === 0 ? 44 + (i % 3) * 8 : 58 + (i % 3) * 9;
+    const sc = (ring === 0 ? 2.65 : 3.55) * (0.86 + ((i * 37) % 10) * 0.03);
     dummy.position.set(Math.cos(angle) * radius, height, Math.sin(angle) * radius);
     dummy.rotation.set(0, -angle + Math.PI / 2, 0);
-    dummy.scale.set(sc * 1.12, sc * 0.92, sc);
+    dummy.scale.set(sc * 1.1, sc * 0.9, sc);
     dummy.updateMatrix();
     mesh.setMatrixAt(i, dummy.matrix);
   }

@@ -1,8 +1,8 @@
 /** City lighting. Offsets point towards the visible sun or moon. */
 export const DAY = {
   sunOffset: [38, 34, 23] as const,
-  fog: 0xbfeaf4, near: 12, far: 148,
-  hemiSky: 0x9ce2f5, hemiGround: 0xe8c4ad, hemiIntensity: 0.96,
+  fog: 0x8ad1f2, near: 24, far: 174,
+  hemiSky: 0x7fd2f7, hemiGround: 0xe8c4ad, hemiIntensity: 0.96,
   lightColor: 0xffe8c6, lightIntensity: 2.55,
 };
 

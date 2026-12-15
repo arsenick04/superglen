@@ -2,6 +2,14 @@
 
 ## Laporan Antigravity / Codex
 
+### Tahap 2 Visual Kota Botanica — Langit Biru Cerah + Pepohonan, Semak, Bunga & Taman Seluruh Kota — 15 Desember 2026
+
+[Panduan visual](BOTANICA_HOMES.md) · [Pratinjau Tahap 2](docs/c2/stage2-city-nature.jpg) · [Uji depan rumah Glen](https://arsenick04.github.io/superglen/?level=kota&free=1&spot=rumah-glen)
+
+- **Perbaikan langit biru cerah (masukan pemilik)** ([Sky.ts](src/world/kota/Sky.ts), [sky.ts](src/config/sky.ts), [SkyClouds.ts](src/world/kota/SkyClouds.ts)): memperdalam gradasi langit siang menjadi biru cerita anak yang jelas (`#248FEB` zenit → `#45B8F2` tengah → `#8AD9F5` cakrawala tanpa kabut putih susu), menyelaraskan kabut siang ke biru langit (`0x8ad1f2`, `near 24..far 174`), mengurangi awan lukis latar menjadi 6 aksen ringan, dan menata **14 awan 3D putih gembul** dengan jarak lapang agar 75–80% langit tetap biru bersih (serta tetap serasi saat Senja & Malam).
+- **Pepohonan, pinus, semak, bunga, batu & setapak taman seluruh kota (300 × 300 m)** ([StorybookNature.ts](src/world/kota/StorybookNature.ts), [CityNature.ts](src/world/kota/CityNature.ts), [CityBuilder.ts](src/world/kota/CityBuilder.ts)): mengganti seluruh vegetasi kota dengan bentuk membulat gaya tanah liat yang ringan via `InstancedMesh` (memisah batang + tajuk pohon dan daun + kelopak bunga agar warna sakura merah muda `#F095AA` dan jingga marigold `#F6AF53` tidak menodai batang kayu), pengelompokan palet bunga & pohon aksen per kawasan (`perumahan`, `alun`, `sekolah`, `pasar`, `bank`, `bukit`), pinus 3 tingkat membulat di bukit/pinggir kota, batu bulat halus sesuai hull fisika, dahan panjat pohon berlumut lembut (`branchLook`), dan batu pijakan taman madu & abu hangat di seluruh taman distrik, tepi kolam, serta sudut Alun-Alun dalam 1 draw call. `rumah_glen.glb` dan blok contoh Tahap 1 tetap utuh & dilindungi; `natureAsset()` untuk level lain tidak terganggu.
+- **Pengukuran (Chromium SwiftShader, pasca-muat penuh):** `spot=rumah-glen` desktop `1280 × 720`: `130` calls / `502.424` segitiga (`15 FPS` SwiftShader, naik dari `12 FPS` di Tahap 1; delta segitiga hanya `+288` dibanding `502.136` di Tahap 1 untuk seluruh vegetasi 300 × 300 m!); Alun-Alun `453.539` segitiga; Bukit & Sungai `64` calls / `409.330` segitiga; seluler `844 × 390`: `510.175` segitiga (`15 FPS` SwiftShader). `npm run build`, `npm run check:reach` (0 error, 0 warning), `npm run check:quiz` (0 warning), dan Playwright 0 console/page error. FPS perangkat fisik belum diukur.
+
 ### Tahap 1 Visual Kota Botanica — Blok Rumah Glen Utuh + Langit Toska & Awan 3D Gembul — 15 Desember 2026
 
 [Panduan visual diperbarui](BOTANICA_HOMES.md) · [Pratinjau Tahap 1](docs/c2/stage1-glen-block.jpg) · [Uji depan rumah Glen](https://arsenick04.github.io/superglen/?level=kota&free=1&spot=rumah-glen)

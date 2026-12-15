@@ -443,26 +443,30 @@ function drawPiece(B: Builder, b: CityBuilding, p: CityPiece): void {
  * Tree platform branch: bark-coloured limb (the exact walkable box), a mossy top strip, a slanted support strut to the trunk and a leaf
  * tuft at the tip. Everything stays at or below the walkable top, or beyond the edge, so the visible top is the collider top.
  */
-function branchLook(r: Recipe, t: { x: number; z: number; s: number; base: number }, center: Vec3, size: Vec3, leaf: number, _leafDark: number): void {
+function branchLook(r: Recipe, t: { x: number; z: number; s: number; base: number }, center: Vec3, size: Vec3, _leaf: number, _leafDark: number): void {
   const alongX = size[0] >= size[2];
   const u = Math.sign(alongX ? center[0] - t.x : center[2] - t.z) || 1;
   const len = alongX ? size[0] : size[2];
   const top = center[1] + size[1] / 2;
-  r.add(Sh.Body, center, size, 0x9a6a44);
-  // Moss strip: flat green quad just above the top face, inset from the bark rim.
-  r.quad(alongX ? size[0] - 0.14 : size[0] * 0.62, alongX ? size[2] * 0.62 : size[2] - 0.14, [center[0], top + 0.03, center[2]], leaf);
-  // Support strut (12 triangles), top at 0.55 of the limb, leaning in to the trunk.
-  const L = 0.8 * t.s;
-  const th = 0.6;
-  const dTop = Math.abs(alongX ? center[0] - t.x : center[2] - t.z) - len * 0.2;
+  // Warm storybook oak limb (exact walkable top height).
+  r.add(Sh.Body, center, size, 0x8f5e3c);
+  // Plush storybook moss pad + sunlit lime inner highlight so climbable limbs are cheerful & easy to spot.
+  r.quad(alongX ? size[0] - 0.10 : size[0] * 0.72, alongX ? size[2] * 0.72 : size[2] - 0.10, [center[0], top + 0.025, center[2]], 0x82b958);
+  r.quad(alongX ? size[0] - 0.28 : size[0] * 0.44, alongX ? size[2] * 0.44 : size[2] - 0.28, [center[0], top + 0.036, center[2]], 0xb2d874);
+  // Sturdy tapered support branch curving in toward the trunk.
+  const L = 0.85 * t.s;
+  const th = 0.58;
+  const dTop = Math.abs(alongX ? center[0] - t.x : center[2] - t.z) - len * 0.18;
   const bx = (alongX ? t.x + u * (dTop - (L * Math.sin(th)) / 2) : center[0]);
   const bz = (alongX ? center[2] : t.z + u * (dTop - (L * Math.sin(th)) / 2));
   const by = center[1] - size[1] / 2 - (L * Math.cos(th)) / 2 + 0.02;
-  r.boxNB([0.1 * t.s, L, 0.1 * t.s], [bx, by, bz], 0x84583a, alongX ? [0, 0, -u * th] : [u * th, 0, 0]);
-  // Leaf tuft at the outer tip (beyond the edge).
-  const tx = alongX ? center[0] + u * (len / 2 + 0.03) : center[0];
-  const tz = alongX ? center[2] : center[2] + u * (len / 2 + 0.03);
-  r.ball(0.2 * t.s, [tx, center[1] + 0.02, tz], leaf);
+  r.boxNB([0.14 * t.s, L, 0.14 * t.s], [bx, by, bz], 0x7d5134, alongX ? [0, 0, -u * th] : [u * th, 0, 0]);
+  // Clustered 3-puff storybook foliage tuft at the outer branch tip (beyond the walkable edge).
+  const tx = alongX ? center[0] + u * (len / 2 + 0.05) : center[0];
+  const tz = alongX ? center[2] : center[2] + u * (len / 2 + 0.05);
+  r.ball(0.24 * t.s, [tx, center[1] + 0.03, tz], 0x82b958);
+  r.ball(0.17 * t.s, [tx + (alongX ? 0.05 * u : 0.12) * t.s, center[1] + 0.14 * t.s, tz + (alongX ? 0.12 : 0.05 * u) * t.s], 0xb2d874);
+  r.ball(0.16 * t.s, [tx - (alongX ? 0.03 * u : 0.11) * t.s, center[1] - 0.03 * t.s, tz - (alongX ? 0.11 : 0.03 * u) * t.s], 0x5c9650);
 }
 
 // ---- Buildings -------------------------------------------------------------------------------------------------------------------
