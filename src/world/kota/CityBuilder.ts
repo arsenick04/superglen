@@ -1,3 +1,4 @@
+import { homeStyle } from './BotanicaHomes';
 import * as THREE from 'three';
 import { C } from '../bab1/Kit';
 import { EDGE_COLOR } from '../kits/ParkourKit';
@@ -252,6 +253,8 @@ interface Palette {
 
 /** Piece colours that follow the building's own pastel: the wall hue of its Downtown model, else a hash of the position. */
 function palette(b: CityBuilding): Palette {
+  const style = homeStyle(b);
+  if (style) return { body: style.wall, accent: style.roof, accent2: style.trim, rail: 0xfff2cf, trim: 0xfff2cf };
   const dress = dressOf(b);
   const h = dress && dress.color.w > 0 ? dress.color.w : hsh(b.x, b.z, 9);
   return {
@@ -1766,6 +1769,10 @@ export function buildCity(L: CityLayout, coast: readonly Solid[] = []): BuiltCit
   for (const b of L.buildings) {
     B.at(b.x, b.z);
     drawFoundation(B, b);
+    if (homeStyle(b)) {
+      for (const p of b.pieces) drawPiece(B, b, p);
+      continue;
+    }
     // L18: buildings dressed with a model (CityDressing.ts) keep only what the model does not show (climbing pieces always).
     const dress = dressOf(b);
     if (dress) {
