@@ -157,4 +157,4 @@ export interface LevelContext {
   onDispose(fn: () => void): void;
 }
 
-export type LevelFactory = () => Level;
+export type LevelFactory = () => Level | Promise<Level>;
