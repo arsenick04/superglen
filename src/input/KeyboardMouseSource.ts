@@ -183,6 +183,11 @@ export class KeyboardMouseSource implements InputSource {
       e.preventDefault(); // a TV browser's cursor mode (pad / remote as a mouse): no pointer lock, no clicks for the game
       return;
     }
+    if (document.documentElement.classList.contains('photo-mode')) {
+      e.preventDefault();
+      this.mouseButtons.add(e.button);
+      return;
+    }
     if (this.canLock && !this.pointerLocked) {
       // First click only captures the mouse; it does not fire an action.
       e.preventDefault();
@@ -199,7 +204,8 @@ export class KeyboardMouseSource implements InputSource {
   };
 
   private readonly onMouseMove = (e: MouseEvent): void => {
-    if (!this.pointerLocked) return;
+    const photoDrag = !this.pointerLocked && document.documentElement.classList.contains('photo-mode') && this.mouseButtons.has(0);
+    if (!this.pointerLocked && !photoDrag) return;
     if (e.isTrusted && padHub.mouseSuppressed()) return;
     const dx = e.movementX || 0;
     const dy = e.movementY || 0;
@@ -208,8 +214,9 @@ export class KeyboardMouseSource implements InputSource {
       return;
     }
     if (Math.abs(dx) > MAX_MOUSE_EVENT_DELTA || Math.abs(dy) > MAX_MOUSE_EVENT_DELTA) return;
-    this.lookX += dx * this.sensitivity;
-    this.lookY += dy * this.sensitivity;
+    const mult = photoDrag ? 1.5 : 1;
+    this.lookX += dx * this.sensitivity * mult;
+    this.lookY += dy * this.sensitivity * mult;
   };
 
   private readonly onContextMenu = (e: Event): void => e.preventDefault();

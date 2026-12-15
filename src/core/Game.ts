@@ -38,7 +38,7 @@ import { HealLines } from '../gameplay/healLines';
 import { Interactions } from '../gameplay/Interactions';
 import { Objectives } from '../gameplay/Objectives';
 import { LevelManager } from '../world/LevelManager';
-import type { LevelGame } from '../world/Level';
+import type { LevelGame, TimeOfDay } from '../world/Level';
 import { LEVELS } from '../world/levels';
 import { flow, migrateSave, practice, setArrival, startPlanFor } from '../world/progress';
 import { SaveStore, coinCheatFromUrl, setActiveSlot } from './Save';
@@ -48,6 +48,8 @@ import { GamepadSource } from '../input/GamepadSource';
 import { padHub, PadConfig } from '../input/GamepadHub';
 import { PadUi } from '../input/PadUi';
 import { initShopPanel, type ShopPanel } from '../ui/ShopPanel';
+import { StickerAlbum } from '../ui/StickerAlbum';
+import { PhotoMode } from '../ui/PhotoMode';
 import { tvPerf } from './TvPerf';
 import { tvDebug } from './TvDebug';
 import { TvControls, type TvRadialItem } from '../input/TvControls';
@@ -196,6 +198,12 @@ export interface DebugHandle {
   ambient: Record<string, unknown>;
   /** Gentle tactile feedback counters (see audio/Haptics.ts). */
   haptics: Record<string, unknown>;
+  /** Buku Stiker & Sahabat Botanica (see ui/StickerAlbum.ts). */
+  album: Record<string, unknown>;
+  /** Mode Foto & Pose Superglen (see ui/PhotoMode.ts). */
+  photo: Record<string, unknown>;
+  /** Switch Kota Botanica live between Pagi ('day'), Senja ('sunset'), and Malam ('night'). */
+  setTimeOfDay: (mood: TimeOfDay) => void;
   /** The parents' page (long-press on the start logo). */
   parents: { open: boolean; show: () => void; close: () => void };
   /** Settings panel (gear): state and test helpers. `frames` counts rendered game frames, `frozen` = the loop is paused. */
@@ -360,6 +368,12 @@ export class Game {
   readonly settings: SettingsMenu;
   /** Toko Mainan / wardrobe overlay (pauses like the settings panel). */
   readonly shopPanel: ShopPanel;
+  /** Buku Stiker & Sahabat Botanica overlay. */
+  readonly album: StickerAlbum;
+  /** Mode Foto & Pose Superglen overlay. */
+  readonly photo: PhotoMode;
+  private photoLocked = false;
+  private funTodBtn: HTMLButtonElement | null = null;
   readonly maps: MapView;
   /** The settings panel is open: the game loop is paused (audio keeps playing so a volume slider can be heard). */
   private menuOpen = false;
@@ -430,6 +444,9 @@ export class Game {
     sfx: {},
     ambient: {},
     haptics: {},
+    album: {},
+    photo: {},
+    setTimeOfDay: (mood: TimeOfDay) => this.applyTimeOfDay(mood),
     parents: undefined as unknown as DebugHandle['parents'],
     settings: {},
     health: {},
@@ -713,19 +730,67 @@ export class Game {
     this.shopPanel = initShopPanel({
       ui: uiRoot,
       save: this.save,
-      onOpenChange: (open) => this.syncMenuOpen(open || this.settings.opened),
+      onOpenChange: (open) => this.syncMenuOpen(open || this.settings.opened || this.album.openState),
       coinsChanged: () => this.quiz.coinsChanged(),
       sfx: { coin: () => this.sfx.coin(), bling: () => this.sfx.bling(), pop: () => this.sfx.pop() },
       hasSuperglen: () => this.save.isChapterDone('bab1') || this.player.mode === 'superglen',
       playVoice: (id) => { void this.audio.playVoice(id); },
       stopVoice: () => this.audio.stopVoice(),
     });
+    this.album = new StickerAlbum({
+      ui: uiRoot,
+      save: this.save,
+      audio: this.audio,
+      sfx: this.sfx,
+      haptics: this.haptics,
+      canOpen: () => startGate.started && !this.quizLocked && !this.fading && !this.parents.open && !this.shopPanel.opened && !this.photo.openState && !this.battle.active,
+      onOpenChange: (open) => this.syncMenuOpen(open || this.settings.opened || this.shopPanel.opened),
+    });
+    this.debug.album = this.album.debugHandle();
+    this.photo = new PhotoMode({
+      ui: uiRoot,
+      sfx: this.sfx,
+      haptics: this.haptics,
+      canOpen: () => startGate.started && !this.quizLocked && !this.fading && !this.parents.open && !this.shopPanel.opened && !this.album.openState && !this.battle.active && !this.dialogLocked,
+      onOpenChange: (open) => {
+        this.photoLocked = open;
+        if (open) {
+          this.input.reset();
+          if (document.pointerLockElement && typeof document.exitPointerLock === 'function') document.exitPointerLock();
+        }
+        this.updateControls();
+      },
+      captureCanvas: () => {
+        this.renderer.renderFrame(this.scene, this.cameraRig.camera);
+        return this.renderer.canvas;
+      },
+      onPose: (pose) => {
+        if (pose === 'hop') {
+          this.player.smallHop();
+          this.player.triggerExternalFlip();
+          this.sfx.jump(this.player.mode === 'superglen');
+        } else {
+          this.player.emote(pose, 1.8);
+        }
+      },
+      canTransform: () => this.transformAllowed || flow.free || flow.sandbox || this.save.isChapterDone('bab1'),
+      onToggleMode: () => this.setPlayerMode(this.player.mode === 'superglen' ? 'glen' : 'superglen'),
+      hasTimeOfDay: () => typeof this.levels.current?.setTimeOfDay === 'function',
+      getTimeOfDay: () => this.levels.current?.getTimeOfDay?.() ?? 'day',
+      setTimeOfDay: (mood) => this.applyTimeOfDay(mood),
+    });
+    this.debug.photo = this.photo.debugHandle();
     this.settings = new SettingsMenu({
       ui: uiRoot,
       save: this.save,
-      canOpen: () => startGate.started && !this.quizLocked && !this.fading && !this.parents.open && !this.shopPanel.opened,
-      onOpenChange: (open) => this.syncMenuOpen(open || this.shopPanel.opened),
+      canOpen: () => startGate.started && !this.quizLocked && !this.fading && !this.parents.open && !this.shopPanel.opened && !this.album.openState && !this.photo.openState,
+      onOpenChange: (open) => this.syncMenuOpen(open || this.shopPanel.opened || this.album.openState),
       openWardrobe: () => this.shopPanel.open('wardrobe'),
+      openAlbum: () => this.album.open(),
+      openPhoto: () => this.photo.open(),
+      hasTimeOfDay: () => typeof this.levels.current?.setTimeOfDay === 'function',
+      getTimeOfDay: () => this.levels.current?.getTimeOfDay?.() ?? 'day',
+      setTimeOfDay: (mood) => this.applyTimeOfDay(mood),
       tipsList: () => this.tips.seenList(),
       replayTip: (id) => this.tips.replay(id),
       onVolumes: () => {
@@ -746,6 +811,7 @@ export class Game {
       },
       resetZoom: () => this.resetZoom(),
     });
+    this.mountFunDock(uiRoot);
     startGate.onStart(() => this.maps.setShown(true));
     this.padUi = new PadUi({
       settings: this.settings,
@@ -1017,6 +1083,8 @@ export class Game {
         this.updateControls();
       },
       onBeforeUnload: () => {
+        this.album.close();
+        this.photo.close();
         this.battle.reset();
         this.quiz.cancel();
         this.sfx.stopAll(); // the jet loop and any voice belong to the level that is going away
@@ -1036,6 +1104,7 @@ export class Game {
       },
       onAfterBuild: () => {
         this.applyLevelAudioDefaults(this.levels.currentId);
+        this.syncFunTod();
         // A practice fight lasts only while its own level (or the training room) is loaded.
         if (practice.level && this.levels.currentId !== practice.level && this.levels.currentId !== 'training-room') practice.level = '';
         this.hud?.setStoryHelp(this.levels.currentId !== 'test');
@@ -1527,9 +1596,9 @@ export class Game {
     this.touch?.setLayout(defs);
   }
 
-  /** Controls are live unless a level, a fade or a locked dialog says otherwise. */
+  /** Controls are live unless a level, a fade, photo mode or a locked dialog says otherwise. */
   get controlsEnabled(): boolean {
-    return this.levelControls && !this.fading && !this.dialogLocked && !this.quizLocked;
+    return this.levelControls && !this.fading && !this.dialogLocked && !this.quizLocked && !this.photoLocked;
   }
 
   private updateControls(): void {
@@ -1537,10 +1606,91 @@ export class Game {
     this.refreshTransform();
   }
 
+  /** Compact top-left Quick-Fun Dock: Mode Foto (P), Album Stiker (B), and Pagi/Senja/Malam switcher (T, Kota only). */
+  private mountFunDock(uiRoot: HTMLElement): void {
+    const dock = document.createElement('div');
+    dock.className = 'fun-dock';
+    const mkBtn = (cls: string, label: string, svg: string, onTap: () => void): HTMLButtonElement => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `fun-btn ${cls}`;
+      b.setAttribute('aria-label', label);
+      b.title = label;
+      b.innerHTML = svg;
+      b.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        e.stopPropagation();
+        onTap();
+      });
+      return b;
+    };
+    const icoPhoto =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l-1.5 2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2.5L15 4H9zm3 4.5A4.5 4.5 0 1 1 7.5 13 4.5 4.5 0 0 1 12 8.5zm0 2a2.5 2.5 0 1 0 2.5 2.5A2.5 2.5 0 0 0 12 10.5z" fill="currentColor"/></svg>';
+    const icoAlbum =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.5z" fill="currentColor"/></svg>';
+    const btnPhoto = mkBtn('fun-photo', 'Mode Foto (P)', icoPhoto, () => this.photo.open());
+    const btnAlbum = mkBtn('fun-album', 'Album Stiker (B)', icoAlbum, () => this.album.open());
+    const btnTod = mkBtn('fun-tod', 'Ganti Suasana: Pagi / Senja / Malam (T)', '', () => this.cycleTimeOfDay());
+    this.funTodBtn = btnTod;
+    dock.append(btnPhoto, btnAlbum, btnTod);
+    uiRoot.appendChild(dock);
+
+    window.addEventListener('keydown', (e) => {
+      if (!startGate.started || this.menuOpen || this.quizLocked || this.fading || this.dialogLocked || this.battle.active) return;
+      if (e.code === 'KeyP' && !this.album.openState) {
+        if (this.photo.openState) this.photo.close();
+        else this.photo.open();
+      } else if (e.code === 'KeyB' && !this.photo.openState) {
+        if (this.album.openState) this.album.close();
+        else this.album.open();
+      } else if (e.code === 'KeyT' && !this.album.openState) {
+        this.cycleTimeOfDay();
+      }
+    });
+  }
+
+  private cycleTimeOfDay(): void {
+    const lv = this.levels.current;
+    if (!lv?.setTimeOfDay) return;
+    const cur = lv.getTimeOfDay?.() ?? 'day';
+    const next: TimeOfDay = cur === 'day' ? 'sunset' : cur === 'sunset' ? 'night' : 'day';
+    this.applyTimeOfDay(next);
+    this.sfx.blip();
+    this.haptics.play('tap');
+  }
+
+  private applyTimeOfDay(mood: TimeOfDay): void {
+    const lv = this.levels.current;
+    if (!lv?.setTimeOfDay) return;
+    lv.setTimeOfDay(mood);
+    this.syncFunTod();
+  }
+
+  private syncFunTod(): void {
+    const btn = this.funTodBtn;
+    if (!btn) return;
+    const lv = this.levels.current;
+    const has = typeof lv?.setTimeOfDay === 'function';
+    btn.hidden = !has;
+    if (!has) return;
+    const mood = lv?.getTimeOfDay?.() ?? 'day';
+    btn.dataset.mood = mood;
+    if (mood === 'night') {
+      btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" fill="currentColor"/></svg>';
+      btn.setAttribute('aria-label', 'Suasana Malam (ketuk untuk ganti ke Pagi)');
+    } else if (mood === 'sunset') {
+      btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16v2H4v-2zm8-11l2.2 2.2-1.2 1.2V12h-2V9.4L9.8 8.2 12 6zm-5 9a5 5 0 0 1 10 0H7z" fill="currentColor"/></svg>';
+      btn.setAttribute('aria-label', 'Suasana Senja (ketuk untuk ganti ke Malam)');
+    } else {
+      btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M19.1 4.9 17 7m-10 10-2.1 2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
+      btn.setAttribute('aria-label', 'Suasana Pagi (ketuk untuk ganti ke Senja)');
+    }
+  }
+
   /** Tips wait for this: nothing else is asking for the child's attention (no fight, cinematic, dialog, quiz, menu, fade or load). */
   private tipsCalm(): boolean {
     const id = this.levels.currentId;
-    return startGate.started && !this.menuOpen && !this.shopPanel.opened && !this.parents.open && !this.quizLocked && !this.fading && this.levelControls
+    return startGate.started && !this.menuOpen && !this.shopPanel.opened && !this.album.openState && !this.photo.openState && !this.parents.open && !this.quizLocked && !this.fading && this.levelControls
       && !this.dialogLocked && !this.dialog.active && !this.battle.active && !this.levels.loading && !this.health.resting && !this.resting
       && !/^(battle-|practice-)/.test(id) && id !== 'ending' && !document.querySelector('.care-panel:not([hidden])');
   }
