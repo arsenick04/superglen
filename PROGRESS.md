@@ -2,6 +2,12 @@
 
 ## Laporan Codex
 
+### Prototipe rumah Botanica untuk Sol
+
+[Rencana dan referensi](BOTANICA_HOMES.md) · [Perbandingan empat rumah](docs/c2/botanica-homes.jpg) · [Uji di depan rumah Glen](https://arsenick04.github.io/superglen/?level=kota&free=1&spot=rumah-glen)
+
+Empat rumah pada satu blok memakai palet dan fasad baru. Build, reachability dan kuis lulus. Tangkapan terisolasi Chromium sentuh 844 × 390 kualitas rendah siang. Pada posisi kamera rumah Glen, total adegan 125 → 133 panggilan gambar dan 445.214 → 469.659 segitiga. Posisi awal berbeda dan detail kota dimuat bertahap sehingga angka ini hanya indikatif. Belum mengukur FPS fisik atau menjalankan uji bermain penuh. Sebelum ekspansi, periksa pijakan dan siapkan versi jarak jauh.
+
 ### Tahap 16B — Hologram kostum dan urutan transformasi — 13 Desember 2026
 
 Panorama lorong dan hanggar memakai pegunungan tanpa bulan berulang. Pintu lab memakai ukiran Barongsai. Pajangan kostum memakai model Superglen merah-emas dengan bukaan helm gelap dan cahaya proyektor. Tagline dimulai setelah sinematik dan dialog menunggu klip selesai.

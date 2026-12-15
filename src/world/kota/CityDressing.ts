@@ -1,3 +1,4 @@
+import { homeStyle, addBotanicaHomes } from './BotanicaHomes';
 import * as THREE from 'three';
 import { Quality } from '../../core/Quality';
 import { FACE_VEC, type CityBuilding, type CityLayout } from './CityData';
@@ -176,6 +177,7 @@ if (${groundOnly > -1e5 ? `vLotY < ${groundOnly.toFixed(3)} && ` : ''}(vLotXZ.x 
 
 /** How a building is dressed (null: procedural as before). Pure: same answer for CityBuilder and CityDressing. */
 export function dressOf(b: CityBuilding): Dress | null {
+  if (homeStyle(b)) return null;
   if (!cityModels.ready) return null;
   const [fx, fz] = FACE_VEC[b.face];
   const yaw = Math.atan2(fx, fz);
@@ -360,6 +362,7 @@ export class CityDressing {
   tris = 0;
 
   constructor(L: CityLayout, root: THREE.Object3D) {
+    addBotanicaHomes(L, root);
     const dresses: { b: CityBuilding; d: Dress }[] = [];
     for (const b of L.buildings) {
       const d = dressOf(b);
