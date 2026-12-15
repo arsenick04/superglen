@@ -49,6 +49,7 @@ import { padHub, PadConfig } from '../input/GamepadHub';
 import { PadUi } from '../input/PadUi';
 import { initShopPanel, type ShopPanel } from '../ui/ShopPanel';
 import { StickerAlbum } from '../ui/StickerAlbum';
+import { TrophyBoard } from '../ui/TrophyBoard';
 import { PhotoMode } from '../ui/PhotoMode';
 import { tvPerf } from './TvPerf';
 import { tvDebug } from './TvDebug';
@@ -200,12 +201,14 @@ export interface DebugHandle {
   haptics: Record<string, unknown>;
   /** Buku Stiker & Sahabat Botanica (see ui/StickerAlbum.ts). */
   album: Record<string, unknown>;
+  /** Papan Trofi & Rekor Mini-Game (see ui/TrophyBoard.ts). */
+  trophies: Record<string, unknown>;
   /** Mode Foto & Pose Superglen (see ui/PhotoMode.ts). */
   photo: Record<string, unknown>;
   /** Switch Kota Botanica live between Pagi ('day'), Senja ('sunset'), and Malam ('night'). */
   setTimeOfDay: (mood: TimeOfDay) => void;
   /** The parents' page (long-press on the start logo). */
-  parents: { open: boolean; show: () => void; close: () => void };
+  parents: { open: boolean; show: () => void; close: () => void; setTab: (tab: 'summary' | 'detail') => void };
   /** Settings panel (gear): state and test helpers. `frames` counts rendered game frames, `frozen` = the loop is paused. */
   settings: Record<string, unknown>;
   /** Glen's hearts (gameplay/Health.ts): counts and test helpers. */
@@ -370,6 +373,8 @@ export class Game {
   readonly shopPanel: ShopPanel;
   /** Buku Stiker & Sahabat Botanica overlay. */
   readonly album: StickerAlbum;
+  /** Papan Trofi & Rekor Mini-Game overlay. */
+  readonly trophies: TrophyBoard;
   /** Mode Foto & Pose Superglen overlay. */
   readonly photo: PhotoMode;
   private photoLocked = false;
@@ -445,6 +450,7 @@ export class Game {
     ambient: {},
     haptics: {},
     album: {},
+    trophies: {},
     photo: {},
     setTimeOfDay: (mood: TimeOfDay) => this.applyTimeOfDay(mood),
     parents: undefined as unknown as DebugHandle['parents'],
@@ -723,6 +729,7 @@ export class Game {
       },
       show: () => parentsPage.show(),
       close: () => parentsPage.close(),
+      setTab: (tab: 'summary' | 'detail') => parentsPage.setTab(tab),
     };
     this.maps = new MapView(uiRoot);
     this.maps.onMiniOpen = () => this.settings.toggleMap();
@@ -730,7 +737,7 @@ export class Game {
     this.shopPanel = initShopPanel({
       ui: uiRoot,
       save: this.save,
-      onOpenChange: (open) => this.syncMenuOpen(open || this.settings.opened || this.album.openState),
+      onOpenChange: (open) => this.syncMenuOpen(open || this.settings.opened || this.album.openState || this.trophies.openState),
       coinsChanged: () => this.quiz.coinsChanged(),
       sfx: { coin: () => this.sfx.coin(), bling: () => this.sfx.bling(), pop: () => this.sfx.pop() },
       hasSuperglen: () => this.save.isChapterDone('bab1') || this.player.mode === 'superglen',
@@ -743,15 +750,23 @@ export class Game {
       audio: this.audio,
       sfx: this.sfx,
       haptics: this.haptics,
-      canOpen: () => startGate.started && !this.quizLocked && !this.fading && !this.parents.open && !this.shopPanel.opened && !this.photo.openState && !this.battle.active,
-      onOpenChange: (open) => this.syncMenuOpen(open || this.settings.opened || this.shopPanel.opened),
+      canOpen: () => startGate.started && !this.quizLocked && !this.fading && !this.parents.open && !this.shopPanel.opened && !this.photo.openState && !this.trophies.openState && !this.battle.active,
+      onOpenChange: (open) => this.syncMenuOpen(open || this.settings.opened || this.shopPanel.opened || this.trophies.openState),
     });
     this.debug.album = this.album.debugHandle();
+    this.trophies = new TrophyBoard(uiRoot, {
+      save: this.save,
+      sfx: this.sfx,
+      haptics: this.haptics,
+      canOpen: () => startGate.started && !this.quizLocked && !this.fading && !this.parents.open && !this.shopPanel.opened && !this.album.openState && !this.photo.openState && !this.battle.active,
+      onOpenChange: (open) => this.syncMenuOpen(open || this.settings.opened || this.shopPanel.opened || this.album.openState),
+    });
+    this.debug.trophies = this.trophies.debugHandle();
     this.photo = new PhotoMode({
       ui: uiRoot,
       sfx: this.sfx,
       haptics: this.haptics,
-      canOpen: () => startGate.started && !this.quizLocked && !this.fading && !this.parents.open && !this.shopPanel.opened && !this.album.openState && !this.battle.active && !this.dialogLocked,
+      canOpen: () => startGate.started && !this.quizLocked && !this.fading && !this.parents.open && !this.shopPanel.opened && !this.album.openState && !this.trophies.openState && !this.battle.active && !this.dialogLocked,
       onOpenChange: (open) => {
         this.photoLocked = open;
         if (open) {
@@ -783,10 +798,11 @@ export class Game {
     this.settings = new SettingsMenu({
       ui: uiRoot,
       save: this.save,
-      canOpen: () => startGate.started && !this.quizLocked && !this.fading && !this.parents.open && !this.shopPanel.opened && !this.album.openState && !this.photo.openState,
-      onOpenChange: (open) => this.syncMenuOpen(open || this.shopPanel.opened || this.album.openState),
+      canOpen: () => startGate.started && !this.quizLocked && !this.fading && !this.parents.open && !this.shopPanel.opened && !this.album.openState && !this.trophies.openState && !this.photo.openState,
+      onOpenChange: (open) => this.syncMenuOpen(open || this.shopPanel.opened || this.album.openState || this.trophies.openState),
       openWardrobe: () => this.shopPanel.open('wardrobe'),
       openAlbum: () => this.album.open(),
+      openTrophies: () => this.trophies.open(),
       openPhoto: () => this.photo.open(),
       hasTimeOfDay: () => typeof this.levels.current?.setTimeOfDay === 'function',
       getTimeOfDay: () => this.levels.current?.getTimeOfDay?.() ?? 'day',
@@ -1629,22 +1645,28 @@ export class Game {
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l-1.5 2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-2.5L15 4H9zm3 4.5A4.5 4.5 0 1 1 7.5 13 4.5 4.5 0 0 1 12 8.5zm0 2a2.5 2.5 0 1 0 2.5 2.5A2.5 2.5 0 0 0 12 10.5z" fill="currentColor"/></svg>';
     const icoAlbum =
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.5l2.9 5.9 6.5.9-4.7 4.6 1.1 6.5L12 17.3l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-.9L12 2.5z" fill="currentColor"/></svg>';
+    const icoTrophy =
+      '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 4h12v3a6 6 0 0 1-12 0V4zm-3 1h3v3a3 3 0 0 1-3-3zm15 0h3a3 3 0 0 1-3 3V5zm-7 9h2v4h3v2H8v-2h3v-4z" fill="currentColor"/></svg>';
     const btnPhoto = mkBtn('fun-photo', 'Mode Foto (P)', icoPhoto, () => this.photo.open());
     const btnAlbum = mkBtn('fun-album', 'Album Stiker (B)', icoAlbum, () => this.album.open());
+    const btnTrophy = mkBtn('fun-trophy', 'Papan Trofi & Rekor (Y)', icoTrophy, () => this.trophies.open());
     const btnTod = mkBtn('fun-tod', 'Ganti Suasana: Pagi / Senja / Malam (T)', '', () => this.cycleTimeOfDay());
     this.funTodBtn = btnTod;
-    dock.append(btnPhoto, btnAlbum, btnTod);
+    dock.append(btnPhoto, btnAlbum, btnTrophy, btnTod);
     uiRoot.appendChild(dock);
 
     window.addEventListener('keydown', (e) => {
       if (!startGate.started || this.menuOpen || this.quizLocked || this.fading || this.dialogLocked || this.battle.active) return;
-      if (e.code === 'KeyP' && !this.album.openState) {
+      if (e.code === 'KeyP' && !this.album.openState && !this.trophies.openState) {
         if (this.photo.openState) this.photo.close();
         else this.photo.open();
-      } else if (e.code === 'KeyB' && !this.photo.openState) {
+      } else if (e.code === 'KeyB' && !this.photo.openState && !this.trophies.openState) {
         if (this.album.openState) this.album.close();
         else this.album.open();
-      } else if (e.code === 'KeyT' && !this.album.openState) {
+      } else if (e.code === 'KeyY' && !this.photo.openState && !this.album.openState) {
+        if (this.trophies.openState) this.trophies.close();
+        else this.trophies.open();
+      } else if (e.code === 'KeyT' && !this.album.openState && !this.trophies.openState) {
         this.cycleTimeOfDay();
       }
     });
@@ -1691,7 +1713,7 @@ export class Game {
   /** Tips wait for this: nothing else is asking for the child's attention (no fight, cinematic, dialog, quiz, menu, fade or load). */
   private tipsCalm(): boolean {
     const id = this.levels.currentId;
-    return startGate.started && !this.menuOpen && !this.shopPanel.opened && !this.album.openState && !this.photo.openState && !this.parents.open && !this.quizLocked && !this.fading && this.levelControls
+    return startGate.started && !this.menuOpen && !this.shopPanel.opened && !this.album.openState && !this.trophies.openState && !this.photo.openState && !this.parents.open && !this.quizLocked && !this.fading && this.levelControls
       && !this.dialogLocked && !this.dialog.active && !this.battle.active && !this.levels.loading && !this.health.resting && !this.resting
       && !/^(battle-|practice-)/.test(id) && id !== 'ending' && !document.querySelector('.care-panel:not([hidden])');
   }

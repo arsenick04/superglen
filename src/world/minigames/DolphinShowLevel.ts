@@ -911,6 +911,8 @@ export class DolphinShowLevel implements Level {
     if (first) coins += D.coinsFirst;
     this.coinsWon = coins;
     ctx.save.addCoins(coins);
+    ctx.save.recordBestScore('dolphinStars', this.stars);
+    ctx.save.recordBestScore('dolphinRings', this.ringsGot);
     if (first) {
       ctx.save.markChapterDone('bab13-ribbon');
       ctx.save.markChapterDone('bab13');

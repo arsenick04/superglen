@@ -245,7 +245,7 @@ export interface SaveData {
   /** Shown on the slot card: when this was last written and how long the child has played (seconds). */
   meta: { savedAt: number; playSec: number };
   /** Mini-game personal bests (times in seconds, scores as integers; 0 = no record yet). */
-  records: { cheetahSec: number; giraffeBest: number; sharkSec: number };
+  records: { cheetahSec: number; giraffeBest: number; sharkSec: number; dolphinRings: number; dolphinStars: number };
 }
 
 /** Equipment slots: Superglen costume, Glen outfit, Glen's own bike paint, and which vehicle the ride button uses. */
@@ -381,7 +381,7 @@ function defaults(): SaveData {
     hearts: Combat.hearts.max,
     tips: [],
     meta: { savedAt: 0, playSec: 0 },
-    records: { cheetahSec: 0, giraffeBest: 0, sharkSec: 0 },
+    records: { cheetahSec: 0, giraffeBest: 0, sharkSec: 0, dolphinRings: 0, dolphinStars: 0 },
   };
 }
 
@@ -491,6 +491,8 @@ function sanitize(raw: unknown): SaveData {
       out.records.sharkSec = Math.round(rec.sharkSec * 100) / 100;
     }
     out.records.giraffeBest = nat(rec.giraffeBest, 9999);
+    out.records.dolphinRings = nat(rec.dolphinRings, 999);
+    out.records.dolphinStars = nat(rec.dolphinStars, 3);
   }
   if (Array.isArray(r.tips)) out.tips = [...new Set(r.tips.filter((x): x is string => typeof x === 'string' && x.length < 40))].slice(0, 100);
   if (typeof r.hearts === 'number' && Number.isInteger(r.hearts) && r.hearts >= 1 && r.hearts <= Combat.hearts.max) out.hearts = r.hearts;
@@ -805,12 +807,24 @@ export class SaveStore {
   }
 
   /** Save a higher mini-game score. Returns true when a new personal best is set. */
-  recordBestScore(key: 'giraffeBest', score: number): boolean {
-    const clean = Math.max(0, Math.min(9999, Math.floor(score)));
+  recordBestScore(key: 'giraffeBest' | 'dolphinRings' | 'dolphinStars', score: number): boolean {
+    const cap = key === 'dolphinStars' ? 3 : 9999;
+    const clean = Math.max(0, Math.min(cap, Math.floor(score)));
     if (clean <= 0 || clean <= this.data.records[key]) return false;
     this.data.records[key] = clean;
     this.persist();
     return true;
+  }
+
+  /** Parents' dashboard: manually set quiz difficulty level (1..3) for a category and reset adaptive streak. */
+  setQuizLevel(cat: Category, level: number): void {
+    const clean = Math.max(1, Math.min(3, Math.floor(level)));
+    const entry = this.data.quiz.cats[cat];
+    if (!entry || entry.level === clean) return;
+    entry.level = clean;
+    entry.streak = 0;
+    entry.recent = [];
+    this.persist();
   }
 
   /** Parents' page: easy jump mode (default on). */
