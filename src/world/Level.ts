@@ -40,6 +40,8 @@ import type { CinematicId, CinematicOptions } from '../ui/CinematicPlayer';
  * sequences/dialogs/objectives/interactables, resets fog and background, and puts the player on the
  * next spawn. Do not keep timers: use `ctx.seq`.
  */
+export type TimeOfDay = 'day' | 'sunset' | 'night';
+
 export interface Level {
   readonly id: string;
   /** Where the player appears: feet position and optional facing yaw (0 = +Z; default faces -Z). */
@@ -50,6 +52,9 @@ export interface Level {
   map?: MapSource;
   /** The player is about to be put at (x, z) far from here (respawn, load): make sure colliders exist there. */
   prepareTeleport?(x: number, z: number): void;
+  /** Optional interactive time-of-day switcher (e.g. Kota Botanica: Pagi / Senja / Malam Lampion). */
+  setTimeOfDay?(mood: TimeOfDay): void;
+  getTimeOfDay?(): TimeOfDay;
   build(ctx: LevelContext): void;
   update(dt: number): void;
   fixedUpdate?(dt: number): void;
