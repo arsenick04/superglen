@@ -10,13 +10,14 @@ const cream = 0xfff2cf;
 const oak = 0x985336;
 const glass = 0x39738c;
 const homes = new Map([
-  ['perumahan-house-58', { wall: 0xffdc98, roof: 0xe05442, trim: 0x258f88, door: 0xd14b31, peaks: 1 }],
   ['perumahan-house-57', { wall: 0xffc5a4, roof: 0x398a84, trim: 0x39777c, door: 0x9e4f39, peaks: 2 }],
   ['perumahan-house-56', { wall: 0xc2e3e6, roof: 0x9d6593, trim: 0x64558c, door: 0x4579a2, peaks: 0 }],
   ['perumahan-house-55', { wall: 0xe3ebbb, roof: 0xd77a42, trim: 0x528366, door: 0x48896b, peaks: 1 }],
 ]);
 
 export function homeStyle(b: CityBuilding) {
+  // The family home has its own model. Its generated lot ID may change.
+  if (b.glen) return undefined;
   return b.kind === 'house' && b.face === 2 ? homes.get(b.id) : undefined;
 }
 
@@ -114,7 +115,7 @@ function cottage(b: CityBuilding, style: NonNullable<ReturnType<typeof homeStyle
   }
   porthole(door, 1.86, front + 0.29, 0.32);
   for (const s of [-1, 1]) {
-    const x = s * (b.glen ? 1.8 : s < 0 ? 2.06 : 1.44);
+    const x = s * (s < 0 ? 2.06 : 1.44);
     const y = 1.03;
     if (style.peaks === 0) porthole(x, 1.77, front + 0.05, 0.67);
     else {
@@ -147,20 +148,7 @@ function cottage(b: CityBuilding, style: NonNullable<ReturnType<typeof homeStyle
     add(new THREE.ExtrudeGeometry(peak, { depth: 2.55, bevelEnabled: false }), cream, x, h - 0.18, front - 2.28);
     for (const s of [-1, 1])
       add(new RoundedBoxGeometry(1.93, 0.19, 2.75, 1, 0.08), style.roof, x + s * 0.61, h + 0.45, front - 0.88, -s * 0.81);
-    if (b.glen) {
-      add(cyl(0.34, 0.34, 0.08, 24).rotateX(Math.PI / 2), style.trim, x, h + 0.26, front + 0.32);
-    } else porthole(x, h + 0.26, front + 0.29, 0.28);
-  }
-  if (b.glen) {
-    const star = new THREE.Shape();
-    for (let i = 0; i < 10; i++) {
-      const a = (i * Math.PI) / 5,
-        r = i % 2 ? 0.146 : 0.29;
-      if (i === 0) star.moveTo(0, r);
-      else star.lineTo(r * Math.sin(a), r * Math.cos(a));
-    }
-    star.closePath();
-    add(new THREE.ExtrudeGeometry(star, { depth: 0.05, bevelEnabled: false }), 0xffc42b, 0, h + 0.26, front + 0.36);
+    porthole(x, h + 0.26, front + 0.29, 0.28);
   }
   const [fx, fz] = FACE_VEC[b.face];
   const model = merge(parts);
