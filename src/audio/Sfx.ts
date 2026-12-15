@@ -49,13 +49,17 @@ export type SfxId =
   | 'thump'
   | 'ouch'
   | 'ollie'
-  | 'roll';
+  | 'roll'
+  | 'step'
+  | 'splash';
+
+export type FootSurface = 'asphalt' | 'grass' | 'sand' | 'wood' | 'water';
 
 export const SFX_IDS: readonly SfxId[] = [
   'coin', 'coinDone', 'laserFire', 'laserHit', 'laserMiss', 'targetFlip', 'jetStart', 'shieldUp', 'shieldDown', 'shieldBlock',
   'ballHit', 'jump', 'jumpSuper', 'doubleJump', 'land', 'wallKick', 'mantle', 'ringPass', 'pop', 'quizTap', 'blip', 'bling',
   'transformUp', 'transformDown', 'fanfare', 'quizWrong', 'quizRight', 'sparkle', 'bell', 'alarm', 'battleStart',
-  'thump', 'ouch', 'ollie', 'roll',
+  'thump', 'ouch', 'ollie', 'roll', 'step', 'splash',
 ];
 
 /** Every tuning number of the effects. Seconds, Hz and linear gains. */
@@ -71,14 +75,14 @@ export const SfxConfig = {
     coin: 0.05, coinDone: 0.5, laserFire: 0.1, laserHit: 0.08, laserMiss: 0.2, targetFlip: 0.15, jetStart: 0.25,
     shieldUp: 0.15, shieldDown: 0.15, shieldBlock: 0.1, ballHit: 0.2, jump: 0.08, jumpSuper: 0.08, doubleJump: 0.15,
     land: 0.12, wallKick: 0.1, mantle: 0.2, ringPass: 0.2, pop: 0.06, quizTap: 0.06, blip: 0.08, bling: 0.3,
-    transformUp: 0.4, transformDown: 0.4, fanfare: 1, quizWrong: 0.2, quizRight: 0.2, sparkle: 0.5, bell: 0.25, alarm: 1, battleStart: 1, thump: 0.3, ouch: 0.4, ollie: 0.12, roll: 0.07,
+    transformUp: 0.4, transformDown: 0.4, fanfare: 1, quizWrong: 0.2, quizRight: 0.2, sparkle: 0.5, bell: 0.25, alarm: 1, battleStart: 1, thump: 0.3, ouch: 0.4, ollie: 0.12, roll: 0.07, step: 0.18, splash: 0.15,
   } as Record<SfxId, number>,
   /** Per sound: trim on top of `level` (1 = as designed). */
   trim: {
     coin: 0.9, coinDone: 0.9, laserFire: 0.9, laserHit: 0.9, laserMiss: 0.8, targetFlip: 0.9, jetStart: 0.9,
     shieldUp: 0.9, shieldDown: 0.8, shieldBlock: 1, ballHit: 1, jump: 0.7, jumpSuper: 0.85, doubleJump: 0.9,
     land: 0.9, wallKick: 0.9, mantle: 0.8, ringPass: 1, pop: 0.8, quizTap: 0.8, blip: 0.7, bling: 0.8,
-    transformUp: 1, transformDown: 0.9, fanfare: 1, quizWrong: 0.9, quizRight: 1, sparkle: 0.8, bell: 0.9, alarm: 0.8, battleStart: 0.9, thump: 1, ouch: 0.9, ollie: 0.9, roll: 0.8,
+    transformUp: 1, transformDown: 0.9, fanfare: 1, quizWrong: 0.9, quizRight: 1, sparkle: 0.8, bell: 0.9, alarm: 0.8, battleStart: 0.9, thump: 1, ouch: 0.9, ollie: 0.9, roll: 0.8, step: 0.42, splash: 0.72,
   } as Record<SfxId, number>,
   /** C major pentatonic from C5: coins, rings and twinkles pick their notes from here (they fit the drum notes). */
   pentatonic: [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093, 2349.32, 2637.02] as readonly number[],
@@ -128,6 +132,8 @@ export interface SfxOptions {
   getOut: () => AudioNode | null;
   /** ?mute=1 or Sound off. */
   isMuted: () => boolean;
+  /** Optional gentle tactile callback for key gameplay events. */
+  onHaptic?: (kind: 'tap' | 'rhythm' | 'laser' | 'shield' | 'splash' | 'hit' | 'fanfare') => void;
 }
 
 interface Voice {
@@ -179,6 +185,7 @@ export class Sfx {
 
   private coinStreak = 0;
   private coinLast = -1e9;
+  private stepAlt = false;
 
   private jet: JetGraph | null = null;
   private jetCtx: AudioContext | null = null;
@@ -446,6 +453,7 @@ export class Sfx {
     if (!v) return;
     this.coinStreak = step;
     this.coinLast = this.clock;
+    this.opts.onHaptic?.('tap');
     this.tone(v, 'triangle', f * 0.94, f, 0, 0.24, 0.42, 0.03);
     this.tone(v, 'sine', f * 2, f * 2, 0.055, 0.2, 0.26);
     this.tone(v, 'sine', f * 3, f * 3, 0.055, 0.08, 0.06);
@@ -568,6 +576,7 @@ export class Sfx {
   ouch(): void {
     const v = this.open('ouch');
     if (!v) return;
+    this.opts.onHaptic?.('hit');
     this.wobble(v, 'triangle', [620, 880, 420], 0, 0.34, 0.3);
     this.tone(v, 'sine', 1240, 700, 0.05, 0.12, 0.1, 0.08);
   }
@@ -684,6 +693,7 @@ export class Sfx {
   transform(toSuper: boolean): void {
     const v = this.open(toSuper ? 'transformUp' : 'transformDown');
     if (!v) return;
+    this.opts.onHaptic?.(toSuper ? 'fanfare' : 'tap');
     if (toSuper) {
       this.tone(v, 'triangle', 200, 1760, 0, 0.55, 0.32, 0.5);
       this.tone(v, 'sine', 400, 3520, 0, 0.5, 0.1, 0.45);
@@ -698,6 +708,7 @@ export class Sfx {
   fanfare(): void {
     const v = this.open('fanfare');
     if (!v) return;
+    this.opts.onHaptic?.('fanfare');
     [0, 2, 3].forEach((n, i) => this.tone(v, 'triangle', this.note(n), this.note(n), i * 0.13, 0.3, 0.3));
     [5, 7, 8].forEach((n) => {
       this.tone(v, 'triangle', this.note(n), this.note(n), 0.4, 0.8, 0.26);
@@ -741,6 +752,44 @@ export class Sfx {
     if (!v) return;
     [6, 8, 7, 9, 8, 10, 9, 11, 12].forEach((n, i) => this.tone(v, 'sine', this.note(n), this.note(n), i * 0.045, 0.16, 0.16));
     this.tone(v, 'triangle', this.note(12), this.note(12), 0.42, 0.3, 0.16);
+  }
+
+  /** Surface-aware footstep (asphalt, grass, sand, wood, water) with gentle left/right pitch alternation. */
+  footstep(surface: FootSurface = 'asphalt', speedRatio = 1): void {
+    const v = this.open('step');
+    if (!v) return;
+    this.stepAlt = !this.stepAlt;
+    const p = this.stepAlt ? 1.06 : 0.94;
+    const s = 0.65 + 0.35 * Math.max(0, Math.min(1, speedRatio));
+    if (surface === 'grass') {
+      this.puff(v, 'bandpass', 1150 * p, 680 * p, 1.4, 0, 0.06, 0.22 * s);
+      this.tone(v, 'sine', 118 * p, 68, 0, 0.045, 0.14 * s, 0.04);
+    } else if (surface === 'sand') {
+      this.puff(v, 'bandpass', 1950 * p, 1250 * p, 1.2, 0, 0.075, 0.24 * s);
+      this.tone(v, 'sine', 96 * p, 58, 0, 0.045, 0.1 * s, 0.04);
+    } else if (surface === 'wood') {
+      this.tone(v, 'triangle', 235 * p, 130 * p, 0, 0.055, 0.22 * s, 0.045);
+      this.puff(v, 'bandpass', 980 * p, 620 * p, 2.2, 0, 0.032, 0.12 * s);
+    } else if (surface === 'water') {
+      this.puff(v, 'bandpass', 1200 * p, 2250 * p, 1.3, 0, 0.095, 0.24 * s);
+      this.tone(v, 'sine', 460 * p, 720 * p, 0.015, 0.065, 0.11 * s, 0.055);
+    } else {
+      // Crisp, light sneaker tap on city asphalt / pavement / roof
+      this.tone(v, 'triangle', 160 * p, 92 * p, 0, 0.04, 0.2 * s, 0.035);
+      this.puff(v, 'bandpass', 2400 * p, 1500 * p, 1.6, 0, 0.032, 0.14 * s);
+    }
+  }
+
+  /** Playful water splash with bubbly droplets (entering/exiting river or ocean, surfacing from a dive). */
+  splash(strength = 0.7): void {
+    const v = this.open('splash');
+    if (!v) return;
+    const s = Math.max(0.25, Math.min(1, strength));
+    if (s >= 0.45) this.opts.onHaptic?.('splash');
+    this.puff(v, 'bandpass', 780, 1950, 1.0, 0, 0.18 + s * 0.1, 0.34 * s);
+    this.puff(v, 'highpass', 2300, 1200, 0.8, 0.02, 0.14 + s * 0.08, 0.18 * s);
+    this.tone(v, 'sine', 380, 860, 0.02, 0.11, 0.16 * s, 0.09);
+    this.tone(v, 'sine', 580, 1180, 0.065, 0.1, 0.12 * s, 0.08);
   }
 
   // ---------------------------------------------------------------------------------------------------------------
@@ -918,6 +967,8 @@ export class Sfx {
       alarm: () => self.alarm(),
       ollie: () => self.ollie(),
       roll: (a) => self.roll(a || 0.5),
+      step: () => self.footstep('asphalt', 1),
+      splash: (a) => self.splash(a ? Math.min(1, a / 8) : 0.7),
     };
     return {
       /** The most recent sounds, oldest first: { id, hz, t } (t = game seconds). */

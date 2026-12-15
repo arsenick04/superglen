@@ -18,7 +18,8 @@ import type { BillboardRings } from '../fx/BillboardRings';
 import type { DizzyStars } from '../fx/DizzyStars';
 import type { Sparkles } from './bab1/Fx';
 import type { DrumSynth } from '../audio/DrumSynth';
-import type { Sfx } from '../audio/Sfx';
+import type { FootSurface, Sfx } from '../audio/Sfx';
+import type { Haptics } from '../audio/Haptics';
 import type { AudioManager } from '../audio/AudioManager';
 import type { QuizEngine } from '../quiz/QuizEngine';
 import type { MapSource } from './MapSource';
@@ -129,6 +130,12 @@ export interface LevelContext {
   readonly synth: DrumSynth;
   /** Procedural sound effects (coin ting, fanfare, ...): `ctx.sfx.coin()`. Silent when muted or before the first tap. */
   readonly sfx: Sfx;
+  /** Gentle tactile feedback for Android touch & gamepads (safe no-op where unsupported). */
+  readonly haptics: Haptics;
+  /** Steer the spatial procedural ambient soundscape (0..1 per layer; zero allocations). */
+  setAmbientMix(ocean: number, river: number, nature: number, underwater?: number): void;
+  /** Optional per-level ground surface resolver for surface-aware footsteps (reset automatically on level unload). */
+  setSurfaceResolver(fn: ((x: number, y: number, z: number) => FootSurface) | null): void;
   /**
    * Voice / sfx / music files. `ctx.audio.music.setScene('jelajah')` picks the looping music (it starts with the first tap and
    * crossfades); `ctx.audio.preload(ids)` loads the chapter's voice lines in the background.

@@ -13,8 +13,10 @@ import { BillboardRings } from '../fx/BillboardRings';
 import { DizzyStars } from '../fx/DizzyStars';
 import { RhythmFx } from '../fx/RhythmFx';
 import { DrumSynth } from '../audio/DrumSynth';
-import { Sfx } from '../audio/Sfx';
+import { Sfx, type FootSurface } from '../audio/Sfx';
 import { wireSfx } from '../audio/SfxWiring';
+import { AmbientAudio } from '../audio/AmbientAudio';
+import { Haptics } from '../audio/Haptics';
 import { MAX_LEVEL } from '../config/parkour';
 import { DrumIcons } from '../ui/DrumIcons';
 import { Sparkles } from '../world/bab1/Fx';
@@ -190,6 +192,10 @@ export interface DebugHandle {
   audio: Record<string, unknown>;
   /** Procedural sound effects: log of what played, counters and test helpers (see audio/Sfx.ts). */
   sfx: Record<string, unknown>;
+  /** Spatial procedural ambient soundscape (see audio/AmbientAudio.ts). */
+  ambient: Record<string, unknown>;
+  /** Gentle tactile feedback counters (see audio/Haptics.ts). */
+  haptics: Record<string, unknown>;
   /** The parents' page (long-press on the start logo). */
   parents: { open: boolean; show: () => void; close: () => void };
   /** Settings panel (gear): state and test helpers. `frames` counts rendered game frames, `frozen` = the loop is paused. */
@@ -344,6 +350,11 @@ export class Game {
   readonly synth: DrumSynth;
   readonly audio: AudioManager;
   readonly sfx: Sfx;
+  readonly ambient: AmbientAudio;
+  readonly haptics: Haptics;
+  private surfaceResolver: ((x: number, y: number, z: number) => FootSurface) | null = null;
+  private defaultSurface: FootSurface = 'asphalt';
+  private stepDist = 0;
   readonly quiz: QuizEngine;
   readonly parents: ParentsPage;
   readonly settings: SettingsMenu;
@@ -417,6 +428,8 @@ export class Game {
     quiz: {},
     audio: {},
     sfx: {},
+    ambient: {},
+    haptics: {},
     parents: undefined as unknown as DebugHandle['parents'],
     settings: {},
     health: {},
@@ -556,14 +569,30 @@ export class Game {
     this.synth.setVolume(this.save.data.settings.sfxVol);
     startGate.onStart(() => this.audio.unlock());
     this.debug.audio = this.audio.debugHandle();
+    this.haptics = new Haptics(() => !this.audio.silent);
+    this.debug.haptics = this.haptics.debugHandle();
     // Procedural effects: same context, the sfx lane gain, silent when muted.
-    this.sfx = new Sfx({ getContext: () => this.synth.audioContext, getOut: () => this.audio.sfxOut, isMuted: () => this.audio.silent });
+    this.sfx = new Sfx({
+      getContext: () => this.synth.audioContext,
+      getOut: () => this.audio.sfxOut,
+      isMuted: () => this.audio.silent,
+      onHaptic: (kind) => this.haptics.play(kind),
+    });
     this.debug.sfx = this.sfx.debugHandle();
-    wireSfx(this.sfx, this.player);
+    wireSfx(this.sfx, this.player, this.haptics);
+    // Spatial procedural ambient soundscape (ocean surf, river flow, nature breeze & birds, underwater rumble).
+    this.ambient = new AmbientAudio({
+      getContext: () => this.synth.audioContext,
+      getOut: () => this.audio.sfxOut,
+      isMuted: () => this.audio.silent,
+      isVoicePlaying: () => this.audio.voicePlaying,
+    });
+    this.debug.ambient = this.ambient.debugHandle();
     this.rings = new GroundRings(this.scene);
     this.player.onStomp((e) => {
       this.rings.spawn(e.x, e.y, e.z, e.radius, 0.4, 0xffc400);
       this.cameraRig.bump();
+      this.haptics.play('hit');
     });
     this.cameraRig = new ThirdPersonCamera(this.physics, this.input, this.player.collider);
     this.renderer.attachCamera(this.cameraRig.camera);
@@ -593,6 +622,7 @@ export class Game {
     }, (playing) => {
       this.audio.setCinematicMuted(playing);
       this.synth.setCinematicMuted(playing);
+      if (playing) this.ambient.stop();
       if (!playing) {
         // iOS may suspend or interrupt Web Audio while an HTML video owns the audio session.
         this.synth.unlock();
@@ -930,6 +960,13 @@ export class Game {
         game: this.api,
         synth: this.synth,
         sfx: this.sfx,
+        haptics: this.haptics,
+        setAmbientMix: (ocean: number, river: number, nature: number, underwater = 0) => {
+          this.ambient.setMix(ocean, river, nature, underwater);
+        },
+        setSurfaceResolver: (fn: ((x: number, y: number, z: number) => FootSurface) | null) => {
+          this.surfaceResolver = fn;
+        },
         audio: this.audio,
         quiz: this.quiz,
         health: this.health,
@@ -944,6 +981,9 @@ export class Game {
       objectives: this.objectives,
       fade,
       onBeforeBuild: () => {
+        this.surfaceResolver = null;
+        this.defaultSurface = 'asphalt';
+        this.stepDist = 0;
         this.levelControls = true;
         this.profile.legacyTest = false;
         this.transformAllowed = false;
@@ -980,6 +1020,9 @@ export class Game {
         this.battle.reset();
         this.quiz.cancel();
         this.sfx.stopAll(); // the jet loop and any voice belong to the level that is going away
+        this.ambient.stop();
+        this.surfaceResolver = null;
+        this.stepDist = 0;
         // Targets, balls, rings and subscribers belong to the level that is going away.
         this.targets.clear();
         this.projectiles.clear();
@@ -992,6 +1035,7 @@ export class Game {
         this.testTargets.length = 0;
       },
       onAfterBuild: () => {
+        this.applyLevelAudioDefaults(this.levels.currentId);
         // A practice fight lasts only while its own level (or the training room) is loaded.
         if (practice.level && this.levels.currentId !== practice.level && this.levels.currentId !== 'training-room') practice.level = '';
         this.hud?.setStoryHelp(this.levels.currentId !== 'test');
@@ -1206,10 +1250,69 @@ export class Game {
     this.player.fixedUpdate(dt, this.cameraRig.steeringYaw);
     this.physics.step();
     this.player.postStep();
+    this.stepFootsteps(dt);
     this.projectiles.fixedUpdate(dt);
     this.health.fixedUpdate(dt);
     this.tips.update(dt);
     this.input.endFixedStep();
+  }
+
+  /** Zero-allocation stride accumulator that plays surface-aware footsteps while walking/running on foot. */
+  private stepFootsteps(dt: number): void {
+    const pl = this.player;
+    if (!pl.grounded || pl.ride || pl.flight.jetsOn || pl.isExternalDrive || pl.isSwimming) {
+      this.stepDist = 0;
+      return;
+    }
+    const speed = Math.hypot(pl.velocity.x, pl.velocity.z);
+    if (speed < 0.7) {
+      this.stepDist = 0;
+      return;
+    }
+    this.stepDist += speed * dt;
+    const stride = speed > 4.2 ? 1.9 : 1.55;
+    if (this.stepDist >= stride) {
+      this.stepDist -= stride;
+      const p = pl.visualPosition;
+      const surf = this.surfaceResolver ? this.surfaceResolver(p.x, p.y, p.z) : this.defaultSurface;
+      this.sfx.footstep(surf, Math.min(1, speed / 6));
+    }
+  }
+
+  /** Default ambient bed & ground surface for non-Kota levels (Kota overrides dynamically per frame). */
+  private applyLevelAudioDefaults(id: string): void {
+    if (id === 'kota') return;
+    if (id === 'pantai' || id === 'shark-swim') {
+      this.defaultSurface = id === 'shark-swim' ? 'water' : 'sand';
+      this.ambient.setMix(0.85, 0, 0.22, 0);
+    } else if (id === 'dolphin-show') {
+      this.defaultSurface = 'water';
+      this.ambient.setMix(0.42, 0.28, 0.35, 0);
+    } else if (id === 'kebun-binatang') {
+      this.defaultSurface = 'grass';
+      this.ambient.setMix(0, 0.24, 0.72, 0);
+    } else if (
+      id === 'savana' ||
+      id === 'cheetah-race' ||
+      id === 'kebun-buah' ||
+      id === 'forest-training' ||
+      id === 'forest-rescue' ||
+      id === 'battle-gorilla' ||
+      id === 'forest-firefight' ||
+      id === 'practice-gorilla'
+    ) {
+      this.defaultSurface = 'grass';
+      this.ambient.setMix(0, 0.08, 0.68, 0);
+    } else if (id === 'bab1street') {
+      this.defaultSurface = 'asphalt';
+      this.ambient.setMix(0, 0, 0.32, 0);
+    } else if (id === 'lab' || id === 'bab2' || id === 'jump-training' || id === 'flight-training' || id === 'training-room') {
+      this.defaultSurface = 'wood';
+      this.ambient.setMix(0, 0, 0, 0);
+    } else {
+      this.defaultSurface = 'asphalt';
+      this.ambient.setMix(0, 0, 0.2, 0);
+    }
   }
 
   /** Per rendered frame: skill visuals (particles, rings, balls, beams, dome) and the touch "jets" button state. */
@@ -1234,6 +1337,7 @@ export class Game {
       if (jets) this.sfx.jetUpdate(dt, this.player.flight.vy);
       else this.sfx.jetStop();
     }
+    this.ambient.update(dt);
   }
 
   private warmSkillFx(on: boolean): void {
@@ -1282,8 +1386,11 @@ export class Game {
     this.audio.refresh();
     this.sfx.refresh();
     if (!on) {
+      this.ambient.stop();
       this.audio.setExternalVoiceActive(false);
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+    } else {
+      this.applyLevelAudioDefaults(this.levels.currentId);
     }
   }
 
@@ -1492,11 +1599,13 @@ export class Game {
     if (open) {
       versionGuard.applyIfPending();
       this.sfx.stopAll();
+      this.ambient.stop();
       this.input.reset();
       this.menuReleasedLock = !!document.pointerLockElement && typeof document.exitPointerLock === 'function';
       if (this.menuReleasedLock) document.exitPointerLock();
     } else {
       if (this.player.flight.jetsOn) this.sfx.jetStart(false);
+      this.applyLevelAudioDefaults(this.levels.currentId);
       this.accumulator = 0;
       this.clock.reset();
       if (this.menuReleasedLock) {
@@ -1623,8 +1732,13 @@ export class Game {
   private setPaused(on: boolean): void {
     this.paused = on;
     this.audio.setGamePaused(on);
-    if (on) this.sfx.stopAll();
-    else if (this.player.flight.jetsOn) this.sfx.jetStart(false);
+    if (on) {
+      this.sfx.stopAll();
+      this.ambient.stop();
+    } else {
+      if (this.player.flight.jetsOn) this.sfx.jetStart(false);
+      this.applyLevelAudioDefaults(this.levels.currentId);
+    }
     if (!on) {
       this.accumulator = 0;
       this.clock.reset();

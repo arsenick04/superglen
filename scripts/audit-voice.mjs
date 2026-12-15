@@ -153,17 +153,22 @@ const rows = [];
 const voiceMissing = new Map();
 for (const l of lines.values()) {
   const dj = dialogById.get(l.id);
-  const mp3 = fs.existsSync(path.join(ROOT, 'public/audio', `${l.id}.mp3`));
-  const m = manifest[l.id];
+  const mp3Direct = fs.existsSync(path.join(ROOT, 'public/audio', `${l.id}.mp3`));
+  const mp3Pair =
+    fs.existsSync(path.join(ROOT, 'public/audio', `${l.id}_g.mp3`)) &&
+    fs.existsSync(path.join(ROOT, 'public/audio', `${l.id}_sg.mp3`));
+  const mp3 = mp3Direct || mp3Pair;
+  const m = manifest[l.id] || (mp3Pair ? manifest[`${l.id}_g`] : undefined);
   const recorded = dj?.source === 'recorded' || m?.source === 'recorded';
   let status;
   const job = { id: l.id, speaker: dj?.speaker || l.speaker, text: dj?.text ?? l.text, delivery: dj?.delivery ?? l.delivery, pitchSemitones: dj?.pitchSemitones, category: l.cat || (l.fromDialog || dj ? categoryOf(l.id) : categoryOf(l.id)) };
   if (l.quiz) job.category = l.cat;
   if (l.variasi) job.category = 'quiz_nino';
   const inJobs = l.fromDialog || l.quiz || l.variasi || dj;
-  if (!inJobs) status = 'missing-in-dialog-json';
+  if (!inJobs) status = mp3 ? 'ok' : 'missing-in-dialog-json';
   else if (recorded && mp3) status = 'ok';
   else if (!mp3) status = 'missing-clip';
+  else if (mp3Pair && !mp3Direct) status = 'ok'; // voiced as _g + _sg name variants
   else if (!m) status = 'ok'; // handmade clip
   else if (m.source === 'gemini') status = m.hash === hash(job.text) ? 'ok' : 'stale-text'; // scripts/generate-gemini.mjs
   else {

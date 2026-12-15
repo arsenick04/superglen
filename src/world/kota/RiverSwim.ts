@@ -496,7 +496,7 @@ export class RiverSwim {
     this.setJumpIcon(true);
     this.positionDiveButton();
     this.showSplash(x, waterY, z, true);
-    this.ctx.sfx.land(0.45);
+    this.ctx.sfx.splash(0.88);
   }
 
   private waterYAt(x: number, z: number): number {
@@ -528,7 +528,7 @@ export class RiverSwim {
     this.hintEl.classList.remove('show');
     this.setJumpIcon(false);
     this.spawnRipple(this.sx, wy, this.sz, 0.45, 1.8, 0.8, 0.48);
-    this.ctx.sfx.land(0.22);
+    this.ctx.sfx.splash(0.42);
   }
 
   private exitTo(x: number, y: number, z: number, yaw: number): void {
@@ -783,7 +783,7 @@ export class RiverSwim {
     if (submergedNow !== this.lastSubmerged) {
       this.lastSubmerged = submergedNow;
       this.showSplash(this.sx, wyAfter, this.sz, true);
-      if (!submergedNow) this.ctx.sfx.land(0.32);
+      if (!submergedNow) this.ctx.sfx.splash(0.62);
     }
 
     const nearSurface = this.sy > -0.42;
@@ -900,6 +900,7 @@ export class RiverSwim {
       if (this.rippleT <= 0) {
         const isMoving = mk > 0.35;
         this.rippleT = isMoving ? 0.30 : 0.84;
+        if (isMoving) this.ctx.sfx.footstep('water', 0.55);
         const fxDir = Math.sin(this.yaw);
         const fzDir = Math.cos(this.yaw);
         this.spawnRipple(

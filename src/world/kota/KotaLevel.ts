@@ -30,7 +30,9 @@ import { mountAlunWorship } from './AlunWorship';
 import { mountRegionalScenery } from './RegionalScenery';
 import { mountRiverVisuals, type RiverVisualsHandle } from './RiverVisuals';
 import { mountRiverLife, type RiverLifeHandle } from './RiverLife';
+import { RIVER_DOCKS, onRiverBridge, riverSample } from './CityRiver';
 import { RiverSwim } from './RiverSwim';
+import type { FootSurface } from '../../audio/Sfx';
 import { CityHud } from './CityHud';
 import { CityMap } from './CityMap';
 import type { MapSource } from '../MapSource';
@@ -311,6 +313,20 @@ export class KotaLevel implements Level {
     ctx.onDispose(() => { this.river = null; });
     this.riverSwim = new RiverSwim(ctx, () => ctx.dialog.active || !ctx.game.controlsEnabled);
     ctx.onDispose(() => { this.riverSwim = null; });
+    ctx.setSurfaceResolver((x, y, z): FootSurface => {
+      for (let i = 0; i < RIVER_DOCKS.length; i++) {
+        const d = RIVER_DOCKS[i];
+        if (Math.abs(x - d.x) <= d.length * 0.62 && Math.abs(z - d.z) <= d.width * 0.62) return 'wood';
+      }
+      if (z >= 140 || (Math.abs(x) >= 142 && z >= 60)) return 'sand';
+      if (onRiverBridge(x, z, 0.5) || y > groundY(x, z) + 0.55) return 'asphalt';
+      const roads = CITY_LAYOUT.roads;
+      for (let i = 0; i < roads.length; i++) {
+        const r = roads[i];
+        if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return 'asphalt';
+      }
+      return 'grass';
+    });
     if (tod === 'night') this.setNight();
     else if (tod === 'sunset') this.setSunset();
     else if (!sandbox && ctx.save.data.interlude === 'forest_home') this.setSunset();
@@ -1052,6 +1068,18 @@ export class KotaLevel implements Level {
     this.skySun?.update(dt, this.sunOffset, this.ctx.cameraRig.camera);
     this.river?.update(dt);
     this.riverSwim?.update(dt);
+    // Spatial procedural ambient soundscape: Pantai waves, Sungai Botanica flow, Bukit/Alun-Alun breeze & birds, underwater rumble.
+    const southOcean = Math.max(0, Math.min(1, (p.z - 126) / 34));
+    const sideOcean = p.z > 40 ? Math.max(0, Math.min(1, (Math.abs(p.x) - 130) / 32)) : 0;
+    const oceanAmt = southOcean > sideOcean ? southOcean : sideOcean;
+    let riverAmt = 0;
+    if (p.z > -180 && p.z < 164) {
+      const rv = riverSample(p.x, p.z);
+      riverAmt = Math.max(0, 1 - Math.max(0, rv.dist - rv.halfW) / 22);
+    }
+    const natureAmt =
+      p.z < -58 && p.x > 35 ? 0.85 : Math.abs(p.x) < 42 && Math.abs(p.z) < 42 ? 0.58 : oceanAmt > 0.5 ? 0.28 : 0.36;
+    this.ctx.setAmbientMix(oceanAmt, riverAmt, natureAmt, this.riverSwim?.underwater ? 1 : 0);
     if (this.follower) this.follower.follow(p);
     else {
       this.sun.position.copy(p).add(this.sunOffset);
