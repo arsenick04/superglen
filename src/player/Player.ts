@@ -447,6 +447,14 @@ export class Player {
   private extSwimPhase = 0;
   private extRoll = 0;
 
+  get isExternalDrive(): boolean {
+    return this.externalDrive;
+  }
+
+  get isSwimming(): boolean {
+    return this.extSwim > 0.25;
+  }
+
   /**
    * Drive the player's pose directly from a mini-game (skipping the Rapier character controller)
    * while preserving 60 Hz interpolation, Avatar running/jumping/flying animations, aura, and ground shadow.
