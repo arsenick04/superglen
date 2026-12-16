@@ -176,6 +176,10 @@ if (${groundOnly > -1e5 ? `vLotY < ${groundOnly.toFixed(3)} && ` : ''}(vLotXZ.x 
 }
 
 /** How a building is dressed (null: procedural as before). Pure: same answer for CityBuilder and CityDressing. */
+export function storybookLot(b: CityBuilding): boolean {
+  return !b.glen && !homeStyle(b) && ['house', 'ruko', 'kiosk', 'school', 'bank', 'hospital', 'pasar'].includes(b.kind);
+}
+
 export function dressOf(b: CityBuilding): Dress | null {
   if (homeStyle(b)) return null;
   if (!cityModels.ready) return null;
@@ -365,6 +369,7 @@ export class CityDressing {
     addBotanicaHomes(L, root);
     const dresses: { b: CityBuilding; d: Dress }[] = [];
     for (const b of L.buildings) {
+      if (storybookLot(b)) continue;
       const d = dressOf(b);
       if (d) dresses.push({ b, d });
     }

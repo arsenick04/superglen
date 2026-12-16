@@ -356,7 +356,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     const bSignGeo = new THREE.BoxGeometry(9.2, 1.32, 0.22);
     const bSignMesh = new THREE.Mesh(bSignGeo, [backMat, backMat, backMat, backMat, signMat, backMat]);
     bSignMesh.name = 'little-avery-school-facade-sign';
-    bSignMesh.position.set(schoolBld.x - 2.0, schoolBld.base + 3.98, schoolBld.z + schoolBld.d / 2 + 0.38);
+    bSignMesh.position.set(schoolBld.x, schoolBld.base + 3.98, schoolBld.z + schoolBld.d / 2 + 0.38);
     ctx.root.add(bSignMesh);
     // 2) Double-sided campus gate banner right over the welcoming blue-and-white School Gate!
     const gSignGeo = new THREE.BoxGeometry(8.0, 1.15, 0.22);
@@ -398,15 +398,17 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     tex.colorSpace = THREE.SRGBColorSpace;
     tex.anisotropy = 4;
     const frontMat = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.4, metalness: 0.06 });
-    const sideMat = new THREE.MeshStandardMaterial({ color: botCol, roughness: 0.55 });
-    const geo = new THREE.BoxGeometry(11.4, 2.15, 0.28);
-    const mesh = new THREE.Mesh(geo, [sideMat, sideMat, sideMat, sideMat, frontMat, frontMat]);
-    // Both big buildings in cell [1,1] have face=1 (facing -Z toward the avenue).
-    mesh.position.set(b.x, b.base + yOff, b.z - b.d / 2 - 0.36);
+    const geo = new THREE.PlaneGeometry(8.5, 1.45);
+    const mesh = new THREE.Mesh(geo, frontMat);
+    mesh.rotation.y = Math.PI;
+    // These south district buildings have face=1 (facing -Z toward the avenue).
+    mesh.position.set(b.x, b.base + yOff, b.z - b.d / 2 - 0.06);
     ctx.root.add(mesh);
-    schoolDisposables.push(tex, frontMat, sideMat, geo);
+    schoolDisposables.push(tex, frontMat, geo);
     ctx.onDispose(() => ctx.root.remove(mesh));
   };
+  addFacadeSign(bankBld, 'BANK BOTANICA', '#217e8b', '#154460', 4.1);
+  addFacadeSign(hospBld, 'RUMAH SAKIT', '#d54c5b', '#9c344f', 4.1);
   addFacadeSign(CITY_LAYOUT.buildings.find((b) => b.kind === 'pasar'), '★  MALL BOTANICA  ★', '#7950f2', '#4c2db3', 4.25);
   addFacadeSign(CITY_LAYOUT.buildings.find((b) => b.kind === 'gudang'), 'GUDANG KOTA', '#d9632f', '#9c3f18', 4.25);
 

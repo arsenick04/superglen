@@ -2,6 +2,26 @@
 
 ## Laporan Antigravity / Codex
 
+### Tahap 6 Visual Kota Botanica — Rumah, ruko, pasar dan fasilitas publik
+
+[Perbandingan desktop](docs/c2/stage6-desktop.jpg) · [Perbandingan sentuh](docs/c2/stage6-mobile.jpg) · [Contoh bangunan](docs/c2/stage6-city.jpg)
+
+- CityDressing melewatkan kavling yang digambar CityBuilder. Atap dan badan masuk lapisan jauh. Detail jendela lengkung, bingkai krem, kanopi, balkon dan kios disatukan di layer chunk yang sudah ada. RegionalScenery menempatkan papan nama. Rumah Glen, blok contoh, rumah ibadah, koordinat CityData, kamera dan logika permainan tetap.
+- Playwright Chromium SwiftShader, siang, preset low, DPR 1, adaptive mati di spot rumah-glen. Sampel setelah muat dari main 7c65808 → Tahap 6. FPS dipengaruhi beban CPU dan belum diuji pada perangkat fisik.
+
+| Layar | Draw calls | Segitiga | Tekstur | FPS |
+| --- | --- | --- | --- | --- |
+| 1280 × 720 | 133 → 134 | 541.096 → 541.050 | 30 → 30 | 12 → 12 |
+| 844 × 390 sentuh | 137 → 137 | 541.675 → 540.648 | 30 → 30 | 11 → 10 |
+
+Angka ini mewakili satu posisi kamera. Target 480 ribu segitiga dan 70 panggilan gambar masih untuk Tahap 8. Tangkapan perbandingan memakai kamera inspeksi tetap dengan HUD disembunyikan, kiri sebelum dan kanan sesudah.
+
+Build, check:reach (0 error, 0 warning) dan check:quiz (0 warning) lulus. Uji terpisah memakai fungsi hop dan glenMode mengonfirmasi tanah → step0 → step1 → step2 → atap perumahan-house-58.
+
+Playwright tanpa error konsol atau halaman di kedua ukuran. Smoke care dan care-touch standar pada iterasi awal masing-masing 5/12. Petunjuk kios muncul sebelum pembelian kedua. Masalah sama terulang di main pada sentuh, sedangkan desktop main timeout saat memuat. Uji tambahan build akhir memakai salinan sementara skenario dengan petunjuk ditandai sudah dibaca, semua pemeriksaan asli tetap aktif. Hasil 12/12 pada desktop dan 12/12 pada sentuh. Tes repo dan alur petunjuk tidak diubah. Jembatan di depan RS masih membatasi pandangan dari beberapa sudut.
+
+Tinjau tampilan dari jalan dan cek pintu, kios dan pijakan sebelum merge. Tunggu persetujuan pemilik untuk Tahap 7.
+
 ### Tahap 5 Visual Kota Botanica — Pencahayaan, Bayangan, Transisi Senja/Malam & Cuaca — 16 Desember 2026
 
 [Panduan visual](BOTANICA_HOMES.md) · [Pratinjau Tahap 5](docs/c2/stage5-lighting-weather.jpg) · [Uji depan rumah Glen](https://arsenick04.github.io/superglen/?level=kota&free=1&spot=rumah-glen)
