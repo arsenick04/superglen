@@ -6,7 +6,7 @@ import { Parkour } from '../../config/parkour';
 import { Recipe, Sh, type Vec3 } from './CityMesher';
 import { ATLAS_TILES, T } from './CityAtlas';
 import { envModels } from './EnvModels';
-import { dressedBody, dressOf, type Dress } from './CityDressing';
+import { dressedBody, dressOf, storybookLot, type Dress } from './CityDressing';
 import { cityModels } from './CityModels';
 import { GREEN_PLAN, hasCityTree, natureAsset, natureReady, natureSize, type NatureId, type NaturePut } from './CityNature';
 import { CHUNKS, CITY, FACE_VEC, OLD_PATH_X, chunkIndex, districtById, hillSurfaceY, showCityTree, treePlatforms, isEdgeHill, type CityBuilding, type CityLayout, type CityPiece, type GroundKind, type Solid } from './CityData';
@@ -1757,6 +1757,7 @@ export function buildCity(L: CityLayout, coast: readonly Solid[] = []): BuiltCit
   for (const b of L.buildings) {
     B.at(b.x, b.z);
     drawFoundation(B, b);
+    if (storybookLot(b)) { drawStorybook(B, b); continue; }
     if (homeStyle(b)) {
       for (const p of b.pieces) if (p.type !== 'ac' && p.type !== 'awning') drawPiece(B, b, p);
       continue;
@@ -1785,4 +1786,149 @@ export function buildCity(L: CityLayout, coast: readonly Solid[] = []): BuiltCit
   B.flat.trim();
   for (const r of B.flatLayers) r.trim();
   return { far: B.farCells, flat: B.flat, flatLayers: B.flatLayers, drapedLayers: B.drapedLayers, chunks: B.chunks, globalSolids: B.globalSolids };
+}
+// Only the shell lives in the skyline. ChunkStreamer batches all joinery and climbable details.
+function drawStorybook(B: Builder, b: CityBuilding): void {
+  const k = b.kind;
+  const house = k === 'house',
+    shop = k === 'ruko',
+    stall = k === 'kiosk';
+  const civic = !house && !shop && !stall;
+  const i = Math.floor(hsh(b.x, b.z, 37) * 4) % 4;
+  const cream = 0xfff2cf;
+  const roof =
+    k === 'school'
+      ? 0x578bd4
+      : k === 'bank'
+        ? 0x257e83
+        : k === 'hospital'
+          ? 0xef7973
+          : k === 'pasar'
+            ? 0x9973cc
+            : [0xe56853, 0x489d91, 0xf5a357, 0x74a6df][i];
+  const wall = civic ? 0xfff1d8 : [0xffe1bf, 0xf9edd6, 0xffdabf, 0xd5efe6][Math.floor(hsh(b.x, b.z, 6) * 4) % 4];
+  const door =
+    k === 'bank'
+      ? 0x174f68
+      : k === 'hospital'
+        ? 0xc74157
+        : k === 'school'
+          ? 0xdc782e
+          : k === 'pasar'
+            ? 0x713997
+            : [0xb94c39, 0x227576, 0x9e562f, 0x4067a6][i];
+  const top = b.base + b.wall,
+    r = B.ch.lit;
+  const box = (a: number, y: number, o: number, w: number, h: number, d: number, c: number) => r.box(fs(b, w, d, h), fp(b, a, o, b.base + y), c);
+  const w = facadeLen(b);
+  B.far.add(Sh.Body, [b.x, b.base + (b.wall - 0.18) / 2, b.z], [b.w, b.wall - 0.18, b.d], wall, undefined, T.plaster);
+  B.far.box([b.w + 0.22, 0.18, b.d + 0.22], [b.x, top - 0.09, b.z], roof);
+  if (b.roof === 'hip') B.far.pyr(b.roofW, b.roofH, b.roofD, [b.x, top + b.roofH / 2, b.z], roof, T.roofTerra);
+  // Rolled fascia and a narrow shadow line.
+  r.cyl(0.105, w + 0.22, fp(b, 0, 0.11, top - 0.11), cream, b.face < 2 ? [0, 0, Math.PI / 2] : [Math.PI / 2, 0, 0]);
+  // Flat paint and muntins share the chunk material, two triangles per detail.
+  const panel = (a: number, y: number, o: number, width: number, h: number, c: number) =>
+    r.add(Sh.VQuad, fp(b, a, o, b.base + y), [width, h, 1], c, [0, facadeYaw(b), 0]);
+  panel(0, 0.18, 0.015, w - 0.1, 0.36, roof);
+  const round = (a: number, y: number, o: number, radius: number, color: number) =>
+    r.cyl(radius, 0.04, fp(b, a, o, b.base + y), color, b.face < 2 ? [Math.PI / 2, 0, 0] : [0, 0, Math.PI / 2]);
+  function opening(a: number, y: number, width: number, height: number, entry = false, out = 0) {
+    const paint = entry ? door : 0x39738c;
+    const cap = width * 0.5;
+    round(a, y + height - cap, out + 0.06, cap, cream);
+    round(a, y + height - cap, out + 0.11, cap - 0.12, paint);
+    box(a, y + (height - cap) / 2, out + 0.06, width, height - cap, 0.1, cream);
+    box(a, y + (height - cap) / 2, out + 0.13, width - 0.24, height - cap, 0.06, paint);
+    panel(a, y + height - cap, out + 0.17, width - 0.16, 0.08, cream);
+    if (!entry || civic) panel(a, y + height / 2, out + 0.18, 0.07, height - 0.1, cream);
+    if (entry) box(a - 0.27, y + 0.84, out + 0.2, 0.11, 0.17, 0.08, 0xffc142);
+    else box(a, y, out + 0.12, width + 0.13, 0.13, 0.29, cream);
+  }
+  if (stall) {
+    box(0.4, 1.35, 0.06, 2.16, 1.35, 0.12, cream);
+    box(0.4, 1.35, 0.14, 1.94, 1.16, 0.08, 0x483a46);
+    box(0.4, 0.81, 0.21, 2.18, 0.16, 0.45, door);
+    for (let n = -2; n <= 2; n++) r.ball(0.15, fp(b, 0.4 + n * 0.33, 0.26, b.base + 1.02), n % 2 ? 0xffb938 : 0x98cd62);
+    facadeDecal(B.ch.deco, b, T.signApple, 0, 0.08, b.base + 2.54, 0.52);
+  } else if (house) {
+    opening(0.42, 0, 1.24, 2.29, true);
+    opening(2, 1, 1.16, 1.36);
+    opening(-2, 1.99, 1.04, 1.08);
+  } else if (shop) {
+    opening(-1.67, 0.62, 1.82, 2.19);
+    opening(-1.8, 3.24, 1.12, 1.34);
+    facadeDecal(B.ch.deco, b, [T.signBread, T.signCup, T.signBowl, T.signBag][i], -1.64, 0.12, b.base + 2.99, 0.42);
+  } else {
+    opening(0, 0, 2.4, 3, true);
+    // Keep upper windows clear of the climb route on the negative side.
+    box(0, 3.06, 0.06, w, 0.16, 0.16, roof);
+    for (const a of [-9.5, -4, -2.25, 2.25, 4, 6, 8, 9.5]) {
+      facadeDecal(B.ch.deco, b, T.window1, a, 0.08, b.base + 5.59, 1.15, 1.46);
+      box(a, 4.98, 0.12, 1.5, 0.12, 0.28, roof);
+    }
+    if (k === 'school') {
+      for (const a of [-8, 8]) B.far.pyr(4, 1.3, 3, fp(b, a, -1.4, top + 0.65), roof, T.roofTerra);
+    } else if (k === 'bank') {
+      for (const a of [2.95, 4.76]) r.cyl(0.18, 3, fp(b, a, 0.26, b.base + 1.5), cream);
+
+    }
+    for (const a of [-9.6, -4, -2.3, 2.3, 4, 6, 8, 9.7]) opening(a, 0.55, 1.35, 2.15);
+    for (const a of [-1.6, 1.6]) r.cyl(k === 'bank' ? 0.24 : 0.14, 3.06, fp(b, a, 0.22, b.base + 1.53), k === 'bank' ? 0xffc562 : roof);
+    box(0, 3.04, 0.33, 4.1, 0.19, 0.8, roof);
+    if (k === 'hospital') {
+      box(0, 5.56, 0.19, 1.25, 0.36, 0.14, door);
+      box(0, 5.56, 0.2, 0.36, 1.25, 0.16, door);
+    } else if (k === 'bank' || k === 'school') {
+      B.far.pyr(5.6, 0.98, 1.4, fp(b, 0, -0.32, top + 0.49), roof, T.roofTerra);
+      round(0, b.wall - 0.17, 0.42, 0.46, cream);
+      round(0, b.wall - 0.17, 0.47, 0.34, k === 'bank' ? 0xffb62b : door);
+    } else {
+      for (const a of [-4, 0, 4]) round(a, b.wall + 0.01, 0.15, 0.39, roof);
+    }
+  }
+  if (!stall) {
+    // Atlas windows keep secondary elevations cheap at street level.
+    const depth = b.face < 2 ? b.d : b.w;
+    const [fx, fz] = FACE_VEC[b.face];
+    for (const side of [-1, 1])
+      for (const t of [0.27, 0.73]) {
+        const at = side * (w / 2 + 0.035);
+        const y = b.base + 1.65;
+        r.decal(T.window1, 1.62, 1.42, fp(b, at, -depth * t, y), Math.atan2(-fz * side, fx * side));
+        if (shop || civic) r.decal(T.window1, 1.62, 1.42, fp(b, at, -depth * t, y + 2.6), Math.atan2(-fz * side, fx * side));
+        if (t === 0.27) r.decal(T.window0, 1.2, 1.46, fp(b, side * w * 0.26, -depth - 0.035, y), facadeYaw(b) + Math.PI);
+      }
+  }
+  for (const p of b.pieces) {
+    if (p.type === 'crate') {
+      drawPiece(B, b, p);
+      continue;
+    }
+    const [fx, fz] = FACE_VEC[b.face];
+    const at = (p.z - b.z) * fx - (p.x - b.x) * fz;
+    const len = b.face < 2 ? p.w : p.d,
+      depth = b.face < 2 ? p.d : p.w;
+    const y = p.top - b.base,
+      h = p.thick ?? y;
+    // Split the original volume into a contrasting lip and a recessed base. Keep the top exact.
+    r.box([p.w, 0.1, p.d], [p.x, p.top - 0.05, p.z], cream);
+    r.box([p.w - 0.02, h - 0.1, p.d - 0.02], [p.x, p.top - (h + 0.1) / 2, p.z], p.type === 'ac' ? 0xb7734c : roof);
+    if (p.type === 'ac') {
+      for (const side of [-1, 1]) box(at + side * 0.4, (y - h) / 2, depth - 0.22, 0.12, y - h, 0.12, 0x985336);
+      box(at, y - 0.42, depth, len, 0.1, 0.08, cream);
+    }
+    if (p.type === 'bay') {
+      if (shop) opening(at, 0, 1.49, 2.68, true, depth);
+      else opening(at, 0.58, 1.42, 2.08, false, depth);
+      if (shop) {
+        facadeDecal(B.ch.deco, b, T.window1, at, depth + 0.04, b.base + y - 0.98, 1.05, 1.52);
+        box(at, y - 1.55, depth + 0.08, 1.65, 0.14, 0.24, cream);
+        facadeDecal(B.ch.deco, b, T.window0, at, 0.04, b.base + y + 0.67, 0.94, 0.89);
+      }
+      box(at, y - 0.38, depth, len, 0.16, 0.12, cream);
+    } else if (p.type === 'awning') {
+      for (let j = 0; j < 7; j++) panel(at + (len * (j - 3)) / 7, y - h / 2, depth + 0.012, len / 7, h, j % 2 ? cream : roof);
+    }
+    edge(B, p.x, p.z, p.w, p.d, p.top);
+  }
 }
