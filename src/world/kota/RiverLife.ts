@@ -73,14 +73,23 @@ function makeSeededRand(seed: number): () => number {
 
 function makeBoatModel(hullHex: number): { group: THREE.Group; oar: THREE.Mesh } {
   const group = new THREE.Group();
+  // Revolve a continuous shell, then raise both ends above the waterline.
+  const shell = (...profile: [number, number][]): THREE.BufferGeometry => {
+    const geo = new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), 20);
+    const pos = geo.getAttribute('position');
+    for (let i = 0; i < pos.count; i++) {
+      const z = pos.getZ(i);
+      pos.setXYZ(i, pos.getX(i) * 0.62, pos.getY(i) + 0.19 * z ** 4, z * 2.06);
+    }
+    geo.computeVertexNormals();
+    return geo;
+  };
   const parts: Part[] = [
-    // Curved sampan wooden hull (pointed bow + stern)
-    { g: box(1.16, 0.34, 2.95), c: hullHex, p: [0, 0.14, 0] },
-    { g: box(0.78, 0.32, 0.74), c: hullHex, p: [0, 0.17, 1.7] },
-    { g: box(0.78, 0.32, 0.74), c: hullHex, p: [0, 0.17, -1.7] },
-    { g: box(1.1, 0.08, 2.85), c: 0x6b4423, p: [0, 0.32, 0] }, // dark rim gunwale
+    { g: shell([0, -0.09], [0.72, -0.06], [0.92, 0.1], [1, 0.31]), c: hullHex },
+    { g: shell([1, 0.31], [1.02, 0.35], [0.99, 0.38], [0.9, 0.36]), c: 0xffda91 },
+    { g: shell([0.9, 0.36], [0.78, 0.13], [0, 0.1]), c: 0x885032 },
     // Flat wooden floorboards & front bench seat
-    { g: box(0.96, 0.06, 2.15), c: 0xb88450, p: [0, 0.14, -0.05] },
+    { g: box(0.76, 0.06, 2.15), c: 0xb88450, p: [0, 0.14, -0.05] },
     { g: box(0.98, 0.08, 0.36), c: 0xc9965c, p: [0, 0.28, 0.65] },
     // Traditional Indonesian woven bamboo caping hat perched cleanly on the standing sampan boatman's head!
     { g: cyl(0.05, 0.34, 0.16, 12), c: 0xe6c473, p: [0, 1.72, -0.34] },
@@ -291,7 +300,7 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
         const cx = riverCenterX(b.z);
         const slope = riverSlopeDXDZ(b.z);
         const wy = riverWaterY(b.z);
-        const bob = Math.sin(t * 2.4 + b.phase) * 0.035;
+        const bob = Math.sin(t * 1.8 + b.phase) * 0.022;
         const bx = cx + b.latOff;
         b.group.position.set(bx, wy + bob, b.z);
         const yaw = Math.atan2(slope * b.dir, b.dir);
@@ -318,14 +327,14 @@ export function mountRiverLife(ctx: LevelContext, crowd: Crowd): RiverLifeHandle
         // Always simulate the hull. Hide its rider and oar together at distance.
         b.group.visible = (pp.x - bx) ** 2 + (pp.z - b.z) ** 2 < range2;
         if (!b.group.visible) continue;
-        const stroke = Math.sin(t * 2.6 + b.phase);
-        b.oar.rotation.set(stroke * 0.38, 0, -0.26 + Math.cos(t * 2.6 + b.phase) * 0.14);
+        const stroke = Math.sin(t * 1.9 + b.phase);
+        b.oar.rotation.set(stroke * 0.38, 0, -0.26 + Math.cos(t * 1.9 + b.phase) * 0.14);
 
         b.ct += dt * crowd.natural(b.variant, Clip.idle);
         if (b.ct >= 1) b.ct -= Math.floor(b.ct);
         const rx = bx - Math.sin(yaw) * 0.34;
         const rz = b.z - Math.cos(yaw) * 0.34;
-        crowd.add(b.variant, b.look, rx, wy + bob + 0.16, rz, yaw, 1.06, crowd.row(b.variant, Clip.idle, b.ct), 0, 0);
+        crowd.add(b.variant, b.look, rx, wy + bob + 0.17, rz, yaw, 1.06, crowd.row(b.variant, Clip.idle, b.ct), 0, 0);
       }
 
       // 2) Animate all 6 standing fishermen (natural breathing/shifting idle + friendly wave when Glen walks close + swaying rod & fish nibbles!).

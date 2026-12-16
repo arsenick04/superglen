@@ -23,12 +23,8 @@ export const CrowdConfig = {
   fade: 0.2,
 } as const;
 
-/**
- * Natural stylized human proportions (The Sims 4 / Goat Simulator 3 / Spider-Man citizen feel):
- * realistic limbs, neck, shoulders and head ratio (~1.65-1.72 m adults next to 1.2 m 5-year-old Glen),
- * removing the old bobblehead/stubby-leg distortion.
- */
-export const Cartoon = { head: 1.05, neck: 1.0, torso: 1.0, legLen: 1.0, legThick: 1.0, armLen: 1.0, armThick: 1.0, hands: 1.0, scale: 0.96 } as const;
+/** Softer silhouettes while retaining stride length and the grip positions of riders. */
+export const Cartoon = { head: 1.19, neck: 1.0, torso: 1.0, legLen: 1.0, legThick: 1.13, armLen: 1.0, armThick: 1.13, hands: 1.04, scale: 0.96 } as const;
 
 export const Clip = { idle: 0, walk: 1, run: 2, wave: 3, ride: 4 } as const;
 /** The static seated riding pose (one baked frame, made from the idle pose by aiming bones, see `bake`): hands on the bars, feet on the pegs. */
@@ -108,7 +104,7 @@ interface GenderBake {
   walkSpeed: number;
   runSpeed: number;
   /** Per-variant extra vertical lift (m) measured across ALL skinned animation frames so every variant stays flush above ground. */
-  variantLifts: Map<string, number>;
+  variantLifts: Map<string, Float32Array>;
 }
 
 const GLSL_COMMON = `
@@ -198,7 +194,7 @@ export class CrowdModels {
   readonly sources: THREE.BufferGeometry[] = [];
   readonly gender: GenderBake[] = [];
   /** Per-variant vertical offset (m, at scale 1) normalizing sole height differences across variants of the same skeleton. */
-  readonly variantLift: number[] = [];
+  readonly variantLift: Float32Array[] = [];
 
   load(): Promise<void> {
     if (this.loading) return this.loading;
@@ -249,8 +245,8 @@ export class CrowdModels {
       g.setAttribute('aWeights', src.getAttribute('skinWeight'));
       g.setAttribute('aZone', src.getAttribute('_zone'));
       this.sources.push(g);
-      // Use exact skinned worst-case animation foot lift computed across idle/walk/run/wave so EVERY variant (especially male_shirt!) stays flush above ground!
-      this.variantLift.push(bakes[v.gender].variantLifts.get(v.name) ?? 0);
+      // Use exact skinned per-pose foot lift computed across idle/walk/run/wave so EVERY variant (especially male_shirt!) stays flush above ground!
+      this.variantLift.push(bakes[v.gender].variantLifts.get(v.name)!);
     }
     this.gender.push(...bakes);
     this.ready = true;
@@ -388,41 +384,30 @@ export class CrowdModels {
       }
       scene.updateMatrixWorld(true);
     };
-    // Lift each clip uniformly so the reference mesh's lowest foot-sole sits crisply at +3.2 cm above ground plane!
-    const GROUND_Y = 0.032;
     clips.forEach((c, ci) => {
       if (!c) return;
-      let clipMinY = Infinity;
       for (let f = 0; f < frames[ci]; f++) {
         setFrame(c, f);
         writeRow(row0[ci] + f, 0, 0);
-        const my = rowMinFootY(repFeet, row0[ci] + f);
-        if (my < clipMinY) clipMinY = my;
-      }
-      if (Number.isFinite(clipMinY)) {
-        const lift = GROUND_Y - clipMinY;
-        for (let f = 0; f < frames[ci]; f++) {
-          const row = row0[ci] + f;
-          for (let b = 0; b < bones.length; b++) {
-            data[(row * width + b * 3 + 1) * 4 + 3] += lift;
-          }
-        }
       }
     });
-    // Now measure EVERY variant mesh against the lifted baked bone rows across ALL 4 clips (`idle`, `walk`, `run`, `wave`)
-    // so variants with lower shoes/weights (e.g. `male_shirt` dipping -5 cm below `male_casual` in walk/run!) get exact extra lift!
-    const variantLifts = new Map<string, number>();
+    // Measure each shoe against its own pose once. Preserve the airborne phase
+    // of running and leave the seated row at zero (anchored by the saddle).
+    const variantLifts = new Map<string, Float32Array>();
     for (const vm of groupMeshes) {
-      const vFeet = vm === repMesh ? repFeet : collectFeet(vm);
-      let worstMinY = Infinity;
-      for (let ci = 0; ci < clips.length; ci++) {
-        if (!clips[ci]) continue;
-        for (let f = 0; f < frames[ci]; f++) {
-          const my = rowMinFootY(vFeet, row0[ci] + f);
-          if (my < worstMinY) worstMinY = my;
+      const feet = vm === repMesh ? repFeet : collectFeet(vm);
+      const lifts = new Float32Array(rows);
+      clips.forEach((clip, ci) => {
+        if (!clip) return;
+        let peak = -Infinity;
+        for (let row = row0[ci]; row < row0[ci] + frames[ci]; row++) {
+          const y = rowMinFootY(feet, row);
+          if (Number.isFinite(y)) lifts[row] = -y;
+          peak = Math.max(peak, lifts[row]);
         }
-      }
-      variantLifts.set(vm.name, Number.isFinite(worstMinY) ? Math.max(0, GROUND_Y - worstMinY) : 0);
+        if (ci === Clip.run) lifts.fill(peak, row0[ci], row0[ci] + frames[ci]);
+      });
+      variantLifts.set(vm.name, lifts);
     }
     // Riding pose: idle frame 0, then aim bones (their local +Y runs along the limb) in model space (+Z forward, +X left).
     {
@@ -598,7 +583,8 @@ export class Crowd {
     m[o + 10] = c;
     m[o + 11] = 0;
     m[o + 12] = x;
-    m[o + 13] = y + (crowdModels.variantLift[variant] ?? 0) * scale;
+    const lift = crowdModels.variantLift[variant];
+    m[o + 13] = y + (lift[rowA] + (lift[rowB] - lift[rowA]) * blend) * scale;
     m[o + 14] = z;
     m[o + 15] = 1;
     const p = this.poses[variant].array as Float32Array;

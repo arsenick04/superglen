@@ -663,8 +663,7 @@ export class CityPeople {
       const gy = charGroundY(p.data.x, p.data.z);
       if (p.mesh) {
         const s = Math.sin(this.t * 2.2 + p.phase);
-        p.mesh.position.y = gy + Math.abs(s) * 0.035;
-        p.mesh.rotation.z = Math.sin(this.t * 1.3 + p.phase) * 0.04;
+        p.mesh.position.y = gy;
         p.mesh.scale.y = 1 + s * 0.012;
       }
       if (d2 < PeopleConfig.faceRadius * PeopleConfig.faceRadius) {

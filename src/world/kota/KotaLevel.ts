@@ -1183,6 +1183,7 @@ export class KotaLevel implements Level {
     this.streamer.update(p.x, p.z); T = PF('streamer', T);
     const car = this.parkedCar;
     if (car) car.visible = (p.x - car.position.x) ** 2 + (p.z - car.position.z) ** 2 < (90 * Quality.chunkScale) ** 2;
+    this.furniture?.update(this.ctx.cameraRig.camera, p.x, p.z);
     this.dressing.update(p.x, p.z); T = PF('dressing', T);
     this.trees.update(p.x, p.z); T = PF('trees', T);
     this.atmo.update(dt, p.x, p.y, p.z);

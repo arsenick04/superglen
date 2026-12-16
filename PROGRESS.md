@@ -2,6 +2,33 @@
 
 ## Laporan Antigravity / Codex
 
+### Tahap 7 — Warga, lalu lintas dan sampan
+
+[Desktop](docs/c2/stage7-desktop.jpg) · [Sentuh](docs/c2/stage7-mobile.jpg). Kiri #247, kanan Tahap 7. Kendaraan dan warga bergerak sehingga posisi dapat berbeda.
+
+- Sudut kabin mobil lebih lembut, skuter lebih berisi, sepeda berkeranjang. Kemiringan mengikuti posisi dua as roda tiap model. Batas gerak memperhitungkan garis berhenti dan ruang 85 cm antarbamper.
+- Proporsi warga lebih bulat. Tinggi sol diukur per model dan pose saat pemuatan. Gerakan polisi dan anak yang bersorak lebih tenang. Sampan berhaluan melengkung dengan bibir keemasan dan kayuhan lebih lambat.
+- Build lulus, reach 0 error dan 0 warning termasuk pemeriksaan terpisah peti hingga atap Glen, kuis 0 warning. Playwright Chromium SwiftShader di taman selatan, siang, kualitas rendah, adaptif mati, setelah pemuatan. Kedua versi menghasilkan angka berikut pada kamera awal. FPS perangkat fisik belum diukur.
+
+| Layar | Calls | Segitiga | Tekstur | FPS |
+| --- | ---: | ---: | ---: | ---: |
+| 1280×720 | 280 | 563439 | 44 | 12 |
+| 844×390 | 375 | 583550 | 49 | 10 |
+
+#### Tindak lanjut PR #248
+
+- Sudut collider mobil membulat mengikuti bumper. Uji kini menempatkan Glen di atas permukaan jalan dan memastikan ia mendarat sebelum berjalan. Jarak dari pusat mobil 1,32 m, dan Glen tetap dapat berdiri di atap.
+- Jarak tampil warga di kualitas rendah diperluas. Pada titik tersibuk, 23 agen terlihat di kedua layar (sebelumnya 12). Batas simulasi tetap sama.
+- Bangku dan lampu mengirim instance yang terlihat kamera atau dekat batas bayangan. Buffer matriks diperbarui jika daftar instance berubah.
+- Playwright Chromium SwiftShader menyelesaikan 8 dari 9 pemeriksaan di setiap layar dengan nol error konsol dan halaman. Batas render merupakan satu-satunya pemeriksaan yang masih gagal. Angka ini berasal dari titik tersibuk dalam skenario kota-life, bukan pengukuran perangkat fisik.
+
+| Layar | Calls sebelum → sesudah | Segitiga sebelum → sesudah |
+| --- | ---: | ---: |
+| 1280×720 | 163 → 165 | 522626 → 517453 |
+| 844×390 | 170 → 176 | 527138 → 523713 |
+
+[Titik uji desktop](docs/c2/stage7-traffic-desktop.jpg) · [Titik uji sentuh](docs/c2/stage7-traffic-mobile.jpg)
+
 ### Tahap 6B — Contoh taman selatan dan tiga rumah
 
 [Desktop](docs/c2/stage6b-desktop.jpg) · [Sentuh](docs/c2/stage6b-mobile.jpg) · [Kamera pemain](docs/c2/stage6b-play.jpg)

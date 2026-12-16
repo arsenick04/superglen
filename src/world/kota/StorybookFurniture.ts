@@ -18,6 +18,7 @@ const CORAL = 0xdf6b59;
 const SKY_SIGN = 0x56b4e6;
 
 export interface StorybookFurnitureHandle {
+  update(camera: THREE.Camera, px: number, pz: number): void;
   setMood(mood: 'day' | 'sunset' | 'night', weather?: 'clear' | 'rain'): void;
   dispose(): void;
 }
@@ -256,6 +257,22 @@ export function mountStorybookFurniture(layout: CityLayout, root: THREE.Object3D
   const meshes: THREE.Object3D[] = [];
   const dummy = new THREE.Object3D();
 
+  const batches: { matrices: Float32Array; slots: Int32Array; meshes: THREE.InstancedMesh[]; radius: number }[] = [];
+  const viewProjection = new THREE.Matrix4();
+  const frustum = new THREE.Frustum();
+  const bounds = new THREE.Sphere();
+  const matrix = new THREE.Matrix4();
+
+  function addBatch(radius: number, ...instances: THREE.InstancedMesh[]): void {
+    const matrices = new Float32Array(instances[0].instanceMatrix.array);
+    for (const mesh of instances) {
+      mesh.frustumCulled = false;
+      mesh.instanceMatrix.setUsage(THREE.DynamicDrawUsage);
+    }
+    const slots = Int32Array.from({ length: matrices.length / 16 }, (_, i) => i * 16);
+    batches.push({ matrices, slots, meshes: instances, radius });
+  }
+
   const clayMat = new THREE.MeshStandardMaterial({
     vertexColors: true,
     roughness: 0.88,
@@ -298,6 +315,7 @@ export function mountStorybookFurniture(layout: CityLayout, root: THREE.Object3D
     root.add(poleMesh, globeMesh);
     meshes.push(poleMesh, globeMesh);
     disposables.push(poleMesh, globeMesh);
+    addBatch(4, poleMesh, globeMesh);
   }
 
   // 2. City-wide rounded oak park benches + terracotta flower pots (exact 1.8 x 0.6 collider footprint).
@@ -320,6 +338,7 @@ export function mountStorybookFurniture(layout: CityLayout, root: THREE.Object3D
     root.add(benchMesh);
     meshes.push(benchMesh);
     disposables.push(benchMesh);
+    addBatch(2, benchMesh);
   }
 
   // 3. Cozy Halte Kota Botanica shelters along wide main-avenue sidewalks (clear of all roads/doors/props).
@@ -354,6 +373,35 @@ export function mountStorybookFurniture(layout: CityLayout, root: THREE.Object3D
   }
 
   return {
+    update(camera, px, pz): void {
+      frustum.setFromProjectionMatrix(viewProjection.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse));
+      const shadowReach = Quality.propShadows ? Quality.shadowArea * 2 + 8 : 0;
+      for (let b = 0; b < batches.length; b++) {
+        const { matrices, slots, meshes, radius } = batches[b];
+        let dirty = false;
+        let count = 0;
+        bounds.radius = radius;
+        for (let i = 0; i < matrices.length; i += 16) {
+          const x = matrices[i + 12];
+          const z = matrices[i + 14];
+          bounds.center.set(x, matrices[i + 13] + radius * 0.45, z);
+          if ((x - px) ** 2 + (z - pz) ** 2 > shadowReach ** 2 && !frustum.intersectsSphere(bounds)) continue;
+          if (slots[count] !== i) {
+            slots[count] = i;
+            matrix.fromArray(matrices, i);
+            for (let m = 0; m < meshes.length; m++) meshes[m].setMatrixAt(count, matrix);
+            dirty = true;
+          }
+          count++;
+        }
+        for (let m = 0; m < meshes.length; m++) {
+          const mesh = meshes[m];
+          mesh.count = count;
+          mesh.visible = count > 0;
+          if (dirty) mesh.instanceMatrix.needsUpdate = true;
+        }
+      }
+    },
     setMood(mood: 'day' | 'sunset' | 'night', weather: 'clear' | 'rain' = 'clear'): void {
       if (mood === 'night') globeMat.color.setHex(0xffde78);
       else if (mood === 'sunset' || weather === 'rain') globeMat.color.setHex(0xffe596);
