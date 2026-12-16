@@ -2,6 +2,31 @@
 
 ## Laporan Antigravity / Codex
 
+### Tahap 6B — Contoh taman selatan dan tiga rumah
+
+[Desktop](docs/c2/stage6b-desktop.jpg) · [Sentuh](docs/c2/stage6b-mobile.jpg) · [Kamera pemain](docs/c2/stage6b-play.jpg)
+
+Untuk menguji setelah merge, buka [taman selatan](https://arsenick04.github.io/superglen/?level=kota&free=1&spot=taman-selatan). Ikuti jalur batu, lalu balik arah dan seberangi jalan ke rumah 74–76. Tangkapan perbandingan menempatkan main di kiri dan contoh di kanan.
+
+- Grove dan CityNature memakai dua batch pohon khusus taman dengan pangkal melebar, batang bercabang, tajuk 12 rumpun, tekstur daun dan gradasi warna per simpul. Bayangan kontak dan butir rumput dilukis sekali ke tekstur yang mengikuti tanah. Bayangan ini statis sepanjang hari.
+- StorybookNature memvariasikan bentuk batu setapak. CityBuilder menambah batas bunga, atap depan menonjol, jendela loteng bulat, tiang teras dan kotak bunga. KotaLevel menyediakan titik masuk mode bebas. Rumah keluarga, blok contoh 55–57, tempat ibadah, data fisika dan kamera tetap.
+- Build, check:reach (0 error dan 0 warning), check:quiz (0 warning) dan pemeriksaan terpisah tiap lompatan dari peti sampai atap Glen lulus.
+
+Playwright Chromium SwiftShader preset low, DPR 1, siang, film pembuka sudah ditonton. Masuk langsung lewat tautan contoh, lompat dan mendarat kembali via sentuh dan spasi berhasil. Nol error halaman atau konsol pada pengambilan gambar akhir. Perbandingan posisi kamera sama sesudah pemuatan dan pemanasan, urutan main b6814a7 → 6B. FPS merupakan sampel mesin virtual dengan beban CPU bervariasi, belum diukur di perangkat fisik.
+
+| Layar dan sudut | Calls | Segitiga | Tekstur | FPS |
+| --- | --- | --- | --- | --- |
+| 844 × 390 jalur | 484 → 485 | 595233 → 604650 | 53 → 55 | 12 → 10 |
+| 844 × 390 rumah | 57 → 60 | 443790 → 464078 | 53 → 55 | 14 → 10 |
+| 844 × 390 pohon | 103 → 109 | 512219 → 525312 | 53 → 55 | 15 → 12 |
+| 1280 × 720 jalur | 370 → 369 | 567070 → 574448 | 53 → 49 | 15 → 15 |
+| 1280 × 720 rumah | 57 → 58 | 441026 → 461122 | 53 → 49 | 10 → 10 |
+| 1280 × 720 pohon | 103 → 105 | 511798 → 524603 | 53 → 49 | 14 → 17 |
+
+Perhatian sebelum perluasan. Jumlah tekstur renderer bergantung pada aset yang sedang terlihat dan termuat. Contoh menambah dua tekstur. Sudut jalur sudah melampaui anggaran di main dan biaya detail bertambah. Jangan perluas dahulu.
+
+Smoke kota-touch standar 4/5, Glen tetap di awal saat pembuka. Satu HTTP 404 pada run awal tidak terulang. Uji tambahan dengan pembuka sudah ditonton mencapai tujuan 100 m di kedua versi. Keduanya mencatat 407 collider aktif, melewati batas 400. Tes repo dan ambang tetap. Tunggu penilaian pemilik sebelum merge atau Tahap 7.
+
 ### Tahap 6 Visual Kota Botanica — Rumah, ruko, pasar dan fasilitas publik
 
 [Perbandingan desktop](docs/c2/stage6-desktop.jpg) · [Perbandingan sentuh](docs/c2/stage6-mobile.jpg) · [Contoh bangunan](docs/c2/stage6-city.jpg)

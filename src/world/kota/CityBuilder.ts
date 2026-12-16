@@ -1112,6 +1112,24 @@ function scatterGreen(B: Builder, L: CityLayout): void {
   const GRASS_TINT = [0xffffff, 0xf2ffd6, 0xe6ffc8];
   const TALL_LEAF_TINT = [0xffffff, 0xebffdb, 0xdcf7c6, 0xf8f3c8, 0xe3f4d8];
   const TALL_PINE_TINT = [0xd8f5e0, 0xc8ebd6, 0xe4f8e0, 0xc0e4ce];
+  // Low scalloped borders, with clusters of flowers set back from the walking line.
+  for (const side of [-1, 1]) {
+    for (let j = 0; j < 11; j++) {
+      const z = 60 + j * 2.44;
+      if (Math.abs(z - 72.5) < 2 || Math.abs(z - 72.5 - side * 2.2) < 1.5) continue;
+      const x = -72.5 + side * (1.94 + Math.sin(j * 1.6) * 0.39);
+      const y = groundY(x, z);
+      const r = B.at(x, z).lit;
+      r.ball(0.51, [x, y + 0.04, z], 0x6daa47, [0.95, 0.47, 1.25]);
+      r.ball(0.31, [x + 0.25 * side, y + 0.16, z + 0.24], 0x96c83f, [1, 0.76, 1]);
+      for (let k = -1; k <= 1; k++) {
+        const h = 0.31 + 0.07 * Math.cos(j + k * 2);
+        const px = x + 0.19 * k, pz = z + 0.2 * k;
+        r.ball(0.105, [px, y + h, pz], j % 2 ? 0xff798f : 0xffbf3c, [1.18, 0.84, 1.12]);
+        r.ball(0.053, [px, y + h + 0.066, pz + 0.035], 0xffec8b);
+      }
+    }
+  }
   // Front gardens: a bush at both front corners, flowers between.
   for (const b of L.buildings) {
     if (b.kind === 'oldBarongsai' || (b.kind !== 'house' && b.kind !== 'ruko' && b.kind !== 'kiosk')) continue;
@@ -1851,6 +1869,42 @@ function drawStorybook(B: Builder, b: CityBuilding): void {
     for (let n = -2; n <= 2; n++) r.ball(0.15, fp(b, 0.4 + n * 0.33, 0.26, b.base + 1.02), n % 2 ? 0xffb938 : 0x98cd62);
     facadeDecal(B.ch.deco, b, T.signApple, 0, 0.08, b.base + 2.54, 0.52);
   } else if (house) {
+    if (b.id === 'perumahan-house-74' || b.id === 'perumahan-house-75' || b.id === 'perumahan-house-76') {
+      // A projecting gable, round attic light and timber porch within the original canopy footprint.
+      const a = b.id.endsWith('75') ? 0.5 : b.id.endsWith('74') ? -1.1 : 1.18;
+      const slope = 0.72;
+      for (let j = 0; j < 12; j++) box(a, b.wall + 0.05 + j * 0.1, 0.055, 2.78 - j * 0.225, 0.1, 0.24, wall);
+      for (const side of [-1, 1]) {
+        const mid = fp(b, a + side * 0.78, 0.03, top + 0.59);
+        const rot: Vec3 = [0, 0, -side * slope];
+        r.box([2.16, 0.2, 1.2], mid, roof, rot, T.roofTerra);
+        r.box([2.18, 0.14, 0.11], fp(b, a + side * 0.78, 0.66, top + 0.58), cream, rot);
+        r.cyl(0.082, 2.35, fp(b, 0.6 + side * 1.04, 1.45, b.base + 1.175), cream);
+        box(0.6 + side * 1.04, 0.24, 1.45, 0.25, 0.48, 0.25, door);
+        box(0.6 + side * 1.04, 2.21, 1.45, 0.31, 0.15, 0.32, door);
+        for (let j = 0; j < 3; j++) {
+          const u = side * (2.32 + 0.19 * j);
+          r.ball(0.33, fp(b, u, 0.49, b.base + 0.27), j % 2 ? 0x589548 : 0x88b958);
+          r.ball(0.1, fp(b, u, 0.67, b.base + 0.55), j % 2 ? 0xffadb2 : 0xffce66);
+        }
+      }
+      round(a, b.wall + 0.45, 0.21, 0.425, cream);
+      round(a, b.wall + 0.45, 0.26, 0.32, 0x245374);
+      box(a, b.wall + 0.45, 0.3, 0.62, 0.058, 0.05, cream);
+      box(a, b.wall + 0.45, 0.31, 0.058, 0.62, 0.05, cream);
+      box(0.6, 2.29, 0.13, 2.38, 0.12, 0.25, 0x965538);
+      box(0.6, 0.055, 0.57, 1.62, 0.11, 1.13, 0xb67951);
+      for (let j = 0; j < 7; j++) round(0.6 + ((j - 3) * 2.4) / 7, 2.38, 1.72, 0.17, j % 2 ? cream : roof);
+      for (const at of [-2, 2]) {
+        box(at, at < 0 ? 1.81 : 0.84, at < 0 ? 1.41 : 0.26, 1.31, 0.24, 0.21, 0x995943);
+        for (let j = -2; j <= 2; j++) {
+          const out = at < 0 ? 1.49 : 0.36,
+            y = at < 0 ? 1.94 : 0.98;
+          r.ball(0.13, fp(b, at + j * 0.224, out, b.base + y), 0x66a24a);
+          r.ball(0.079, fp(b, at + j * 0.224, out + 0.07, b.base + y + 0.11), j % 2 ? 0xff7681 : 0xffcc4f);
+        }
+      }
+    }
     opening(0.42, 0, 1.24, 2.29, true);
     opening(2, 1, 1.16, 1.36);
     opening(-2, 1.99, 1.04, 1.08);

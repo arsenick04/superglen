@@ -329,13 +329,24 @@ export function buildCityParkSteppingStones(layout: CityLayout): THREE.Mesh | nu
     }
     placed.push([x, z]);
     const h = hash2(x, z, 17);
-    const sw = 0.72 + h * 0.2;
+    const garden = Math.abs(x + 72.5) < 12 && Math.abs(z - 72.5) < 12;
+    const sw = garden ? 0.88 + h * 0.28 : 0.72 + h * 0.2;
     const sd = 0.54 + hash2(x, z, 23) * 0.16;
-    const yaw = yawBias + (hash2(x, z, 31) - 0.5) * 0.36;
+    const yaw = yawBias + (hash2(x, z, 31) - 0.5) * (garden ? 0.85 : 0.36);
     const y = groundY(x, z);
     const col = idx % 2 === 0 ? 0xe7c79d : 0xb7aea2;
     push(cyl(Math.max(sw, sd) * 0.58, Math.max(sw, sd) * 0.62, 0.025, 8), 0x497c4c, x, y + 0.014, z);
-    push(new RoundedBoxGeometry(sw, 0.11, sd, 1, 0.045), col, x, y + 0.052, z, [0, yaw, 0]);
+    const stone = new RoundedBoxGeometry(sw, 0.11, sd, 1, 0.045);
+    if (garden) {
+      // Soften corners and vary the outline without lifting the walkable surface.
+      const pos = stone.getAttribute('position');
+      for (let v = 0; v < pos.count; v++) {
+        const u = pos.getX(v), w = pos.getZ(v);
+        pos.setX(v, u * (1 - 1.34 * w * w + (h - 0.5) * w));
+        pos.setZ(v, w * (1 - 0.48 * u * u) + u * 0.08);
+      }
+    }
+    push(stone, col, x, y + 0.052, z, [0, yaw, 0]);
   };
 
   let idx = 0;
