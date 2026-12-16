@@ -107,14 +107,14 @@ void main() {
   float flecks = smoothstep(0.88, 0.99, riffle) * smoothstep(0.46, 0.72, n1);
   water += uGlint * (spec * (0.24 + n1 * 0.6) + flecks * 0.34 * (1.0 - bankT));
 
-  // Delicate organic white foam hugging both riverbanks.
+  // Crisp organic creamy-white foam hugging both riverbanks (IMG_3901 storybook stream!).
   float foamNoise = vnoise(vec2(vFlowUv.x * 6.0, vFlowUv.y * 0.28 - t * 0.65));
-  float edgeFoam = smoothstep(0.78, 0.98, across + (foamNoise - 0.5) * 0.14);
-  water = mix(water, vec3(0.95, 0.99, 1.0), edgeFoam * (0.18 + 0.46 * foamNoise));
+  float edgeFoam = smoothstep(0.74, 0.97, across + (foamNoise - 0.5) * 0.16);
+  water = mix(water, vec3(0.97, 0.995, 1.0), edgeFoam * (0.28 + 0.54 * foamNoise));
 
-  // Semi-transparent near banks so sandy pebble riverbed shows through, and melt seamlessly into coastal ocean at z=152..168!
+  // Semi-transparent near banks so warm pebble riverbed & shallow stones show through, melting cleanly into coastal ocean at z=152..168!
   float estuaryFade = 1.0 - smoothstep(152.0, 168.0, vWorld.z);
-  float alpha = mix(0.86, 0.68, bankT) * estuaryFade;
+  float alpha = mix(0.84, 0.62, bankT) * estuaryFade;
   gl_FragColor = vec4(water, alpha);
   #include <colorspace_fragment>
 }
@@ -191,11 +191,11 @@ function buildRiverRibbon(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
     side: THREE.DoubleSide,
     uniforms: {
       uTime: { value: 0 },
-      uShallow: { value: new THREE.Color(0x40d8d8) },
-      uCenter: { value: new THREE.Color(0x1697b8) },
+      uShallow: { value: new THREE.Color(0x77dfd5) },
+      uCenter: { value: new THREE.Color(0x389cc2) },
       uSunDir: { value: new THREE.Vector3(...DAY.sunOffset).normalize() },
-      uGlint: { value: new THREE.Color(0xfff4cd) },
-      uSky: { value: new THREE.Color(0x7acbff) },
+      uGlint: { value: new THREE.Color(0xfff5d4) },
+      uSky: { value: new THREE.Color(0x6ecff7) },
     },
   });
 
@@ -257,13 +257,13 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
     return baseY + Math.max(0, b.crownY - baseY) * k;
   };
 
-  // Zonal color palette.
+  // Warm storybook zonal bridge palette (harmonizes with Stage 3 honey curbs & teal/cream lantern streetlamps).
   const isFly = !!b.flyover;
-  const deckCol = isFly ? 0xd5dce3 : b.style === 'alun' ? 0xebdcc0 : b.style === 'metro' ? 0xd9e1e8 : 0xe4d7bf;
-  const trimCol = isFly ? 0xeef3f8 : b.style === 'alun' ? 0xd9432f : b.style === 'metro' ? 0xf5f9fc : 0xcabca4;
-  const pierCol = isFly ? 0x9aa5b1 : b.style === 'alun' ? 0xc4a47c : 0x8f9a8e;
-  const accentCol = b.style === 'bukit' ? 0x5c8a5e : b.style === 'alun' ? 0xf2b632 : b.style === 'metro' ? 0x2ec4b6 : 0x7c8d84;
-  const railCol = isFly ? 0xffffff : b.style === 'alun' ? 0xf2b632 : b.style === 'metro' ? 0xffffff : 0xf4ede0;
+  const deckCol = isFly ? 0xe4dfd4 : b.style === 'alun' ? 0xf0dfc2 : b.style === 'metro' ? 0xe5e6e0 : 0xebdcc2;
+  const trimCol = isFly ? 0xfff4df : b.style === 'alun' ? 0xdf6b59 : b.style === 'metro' ? 0xf8f3e8 : 0xdfcca9;
+  const pierCol = isFly ? 0xc2b6a4 : b.style === 'alun' ? 0xcfa982 : 0xb5aa98;
+  const accentCol = b.style === 'bukit' ? 0x76b856 : b.style === 'alun' ? 0xf2b632 : b.style === 'metro' ? 0x4b9a96 : 0x7ba084;
+  const railCol = isFly ? 0xfff7e6 : b.style === 'alun' ? 0xf4c24d : b.style === 'metro' ? 0xfff7e6 : 0xf6ebd6;
 
   // 1) Smoothly curved elevated flyover / bridge deck (high segment count -> < 1 mm chord error!) + exact Rapier colliders!
   const segs = isFly ? 24 : 18;
@@ -291,7 +291,7 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
       // Side girder fascia strictly outside road width and below deck surface.
       addBox(parts, lxm, yMid - 0.34, sd * (b.width / 2 + 0.24), hyp, isFly ? 0.58 : 0.42, 0.3, trimCol, rx, rz);
       if (isFly) {
-        // Low concrete highway parapet curb strictly along outer flyover edge.
+        // Low warm-sandstone highway parapet curb strictly along outer flyover edge.
         addBox(parts, lxm, yMid + 0.32, sd * (b.width / 2 + 0.06), hyp, 0.52, 0.26, trimCol, rx, rz);
       }
     }
@@ -368,7 +368,7 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
     }
   }
 
-  // 3) Scenic railings, highway lampposts & glowing lanterns along both sides.
+  // 3) Scenic railings, pastel-teal storybook lampposts & warm glowing lanterns along both sides.
   const railZ = b.width / 2 - 0.14;
   const posts = isFly ? 8 : 6;
   for (const sd of [-1, 1]) {
@@ -381,14 +381,16 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
         addBox(parts, lx, py + postH / 2, sd * railZ, isLamp ? 0.32 : 0.2, postH, isLamp ? 0.32 : 0.2, trimCol);
       }
       if (isLamp) {
-        // Tall curved-feel highway lamp on flyovers, cozy globe lantern on scenic bridges!
+        // Harmonized pastel-teal & gold storybook lamps matching Stage 3 streetlamps!
         const poleH = isFly ? 3.2 : 0.36;
-        addCyl(parts, lx, py + postH + poleH / 2, sd * railZ, isFly ? 0.08 : 0.05, poleH, isFly ? 0x7a8896 : trimCol);
+        addCyl(parts, lx, py + postH + poleH / 2, sd * railZ, isFly ? 0.08 : 0.055, poleH, isFly ? 0x4b8f96 : 0x4b8f96);
         if (isFly) {
-          addBox(parts, lx, py + postH + poleH - 0.05, sd * (railZ - 0.48), 0.14, 0.1, 1.0, 0x7a8896);
-          addSph(glowParts, lx, py + postH + poleH - 0.16, sd * (railZ - 0.88), 0.22, 0xfff3c4);
+          addBox(parts, lx, py + postH + poleH - 0.05, sd * (railZ - 0.48), 0.14, 0.1, 1.0, 0x4b8f96);
+          addCyl(parts, lx, py + postH + poleH + 0.05, sd * (railZ - 0.88), 0.22, 0.14, 0xe8a44c);
+          addSph(glowParts, lx, py + postH + poleH - 0.16, sd * (railZ - 0.88), 0.22, 0xfff2c2);
         } else {
-          addSph(glowParts, lx, py + postH + poleH + 0.22, sd * railZ, 0.22, b.style === 'metro' ? 0xd8f8ff : 0xffe896);
+          addCyl(parts, lx, py + postH + poleH + 0.38, sd * railZ, 0.22, 0.12, 0xe8a44c);
+          addSph(glowParts, lx, py + postH + poleH + 0.20, sd * railZ, 0.22, 0xfff0b2);
         }
       }
       if (i < posts) {
@@ -448,11 +450,11 @@ function buildUnderpassParts(u: CityUnderpass, parts: Part[], glowParts: Part[],
     target.push({ g: box(sx, sy, sz), c: color, p: [wx, ly, wz], r: [0, yaw, 0] });
   };
 
-  const CONCRETE = 0xd6dce2;
-  const WALL_TRIM = 0xf4f7fa;
-  const DARK_STRIPE = 0x2d3436;
-  const WARN_YELLOW = 0xffc928;
-  const PARK_GRASS = 0x67bd5b;
+  const CONCRETE = 0xe7dfd0;
+  const WALL_TRIM = 0xfaf2e1;
+  const DARK_STRIPE = 0x3b4852;
+  const WARN_YELLOW = 0xffcf40;
+  const PARK_GRASS = 0x7bc25c;
 
   // 1) Concrete retaining walls flanking both sides of the sunken trench (underground walls continuous; ground-level guard parapets open cleanly at the central park bridge!).
   const wingLen = Math.max(1, (u.span - 2 - u.roofSpan) * 0.5);
@@ -486,7 +488,7 @@ function buildUnderpassParts(u: CityUnderpass, parts: Part[], glowParts: Part[],
   addBox(parts, 0, roofY - roofThick * 0.5, 0, u.roofSpan, roofThick, u.width + 1.8, CONCRETE);
   // Crisp pedestrian walkway paving + twin lush green garden planter strips on the roof bridge!
   const walkW = u.roofSpan - 3.2;
-  addBox(parts, 0, roofY + 0.04, 0, walkW, 0.1, u.width + 2.0, 0xeee1c4);
+  addBox(parts, 0, roofY + 0.04, 0, walkW, 0.1, u.width + 2.0, 0xf2e0be);
   for (const sx of [-1, 1]) {
     const px = sx * (u.roofSpan * 0.5 - 0.85);
     addBox(parts, px, roofY + 0.26, 0, 1.5, 0.44, u.width + 1.6, WALL_TRIM);
@@ -498,11 +500,13 @@ function buildUnderpassParts(u: CityUnderpass, parts: Part[], glowParts: Part[],
       { x: alongX ? 0.75 : (u.width + 1.6) * 0.5, y: 0.275, z: alongX ? (u.width + 1.6) * 0.5 : 0.75 },
       { x: pwx, y: roofY + 0.275, z: pwz },
     );
-    // Cute rounded green shrubs lining the overhead park bridge!
+    // Cute rounded storybook shrubs with tiny blossoms lining the overhead park bridge!
+    let bi = 0;
     for (let pz = -u.width * 0.36; pz <= u.width * 0.36; pz += 3.2) {
       const wx = u.x + px * cosY + pz * sinY;
       const wz = u.z - px * sinY + pz * cosY;
-      parts.push({ g: sph(0.55, 8, 6), c: 0x4ca640, p: [wx, roofY + 0.82, wz] });
+      parts.push({ g: sph(0.55, 7, 5), c: 0x7dc256, p: [wx, roofY + 0.80, wz] });
+      parts.push({ g: sph(0.16, 5, 4), c: bi++ % 2 === 0 ? 0xf092a8 : 0xf6af53, p: [wx, roofY + 1.28, wz] });
     }
     // Signature yellow-and-black striped safety portal clearance beams at both tunnel mouths!
     const mouthX = sx * (u.roofSpan * 0.5 + 0.08);
@@ -521,7 +525,7 @@ function buildUnderpassParts(u: CityUnderpass, parts: Part[], glowParts: Part[],
       const topY = groundRef + (roofY - groundRef) * frac + 0.04;
       const h = Math.max(0.14, topY - (groundRef - 0.12));
       const lz = sd * (stepBaseZ + (st + 0.5) * stepRun);
-      addBox(parts, 0, topY - h * 0.5, lz, walkW + 0.3, h, stepRun + 0.04, st % 2 === 0 ? 0xf2e8d0 : 0xe5d7b8);
+      addBox(parts, 0, topY - h * 0.5, lz, walkW + 0.3, h, stepRun + 0.04, st % 2 === 0 ? 0xf4e8ce : 0xe7d6b6);
       const swx = u.x + lz * sinY;
       const swz = u.z + lz * cosY;
       physics.addFixedCuboid(
@@ -574,24 +578,25 @@ function buildUnderpassParts(u: CityUnderpass, parts: Part[], glowParts: Part[],
 
 function buildDockParts(d: RiverDock, parts: Part[], glowParts: Part[], physics: LevelContext['physics']): void {
   const dir = -d.side; // +1 if on west bank (extending east into river), -1 if on east bank
-  const wood = 0xb88450;
-  const darkWood = 0x7c5332;
+  const wood = 0xc98f58;
+  const darkWood = 0x8d5c38;
+  const creamCap = 0xfff2cf;
   const waterY = riverWaterY(d.z);
 
-  // Main timber dock platform.
+  // Main warm honey-oak dock platform.
   parts.push({ g: box(d.length, 0.24, d.width), c: wood, p: [d.x, d.deckY - 0.12, d.z] });
-  // Plank grooves (subtle dark trim beams along edges).
+  // Plank edge trim beams.
   for (const sz of [-1, 1]) {
     parts.push({ g: box(d.length + 0.1, 0.16, 0.16), c: darkWood, p: [d.x, d.deckY - 0.04, d.z + sz * (d.width / 2 - 0.08)] });
   }
-  // Pilings into riverbed.
+  // Pilings into riverbed + rounded cream bollard caps.
   for (const sx of [-0.42, 0.42]) {
     for (const sz of [-0.42, 0.42]) {
       const px = d.x + sx * d.length;
       const pz = d.z + sz * d.width;
-      parts.push({ g: cyl(0.14, 0.16, d.deckY + 2.3, 8), c: darkWood, p: [px, (d.deckY - 2.1) / 2, pz] });
-      // Corner bollards rising above deck.
-      parts.push({ g: cyl(0.15, 0.15, 0.55, 8), c: darkWood, p: [px, d.deckY + 0.27, pz] });
+      parts.push({ g: cyl(0.14, 0.16, d.deckY + 2.3, 7), c: darkWood, p: [px, (d.deckY - 2.1) / 2, pz] });
+      parts.push({ g: cyl(0.15, 0.15, 0.52, 7), c: darkWood, p: [px, d.deckY + 0.26, pz] });
+      parts.push({ g: sph(0.15, 6, 4), c: creamCap, p: [px, d.deckY + 0.55, pz] });
     }
   }
   // Inviting wooden stairs stepping right down into the river water!
@@ -599,16 +604,107 @@ function buildDockParts(d: RiverDock, parts: Part[], glowParts: Part[], physics:
   parts.push({ g: box(1.1, 0.18, 2.2), c: wood, p: [stepX, (d.deckY + waterY) / 2, d.z] });
   parts.push({ g: box(1.0, 0.16, 2.0), c: wood, p: [stepX + dir * 0.75, waterY - 0.05, d.z] });
 
-  // Lifebuoy post + cheerful dock lantern so kids spot the swimming dock immediately!
+  // Storybook teal lantern post + bright red-and-white lifebuoy so kids spot the swimming exit immediately!
   const postX = d.x + dir * (d.length / 2 - 0.4);
   const postZ = d.z - d.width / 2 + 0.35;
-  parts.push({ g: cyl(0.08, 0.08, 2.1, 8), c: darkWood, p: [postX, d.deckY + 1.05, postZ] });
-  parts.push({ g: box(0.45, 0.45, 0.14), c: 0xff5a5f, p: [postX, d.deckY + 1.15, postZ + 0.12] });
-  parts.push({ g: box(0.22, 0.22, 0.18), c: 0xffffff, p: [postX, d.deckY + 1.15, postZ + 0.12] });
-  glowParts.push({ g: sph(0.22, 8, 6), c: 0xffe896, p: [postX, d.deckY + 2.25, postZ] });
+  parts.push({ g: cyl(0.08, 0.095, 2.1, 7), c: 0x4b8f96, p: [postX, d.deckY + 1.05, postZ] });
+  parts.push({ g: cyl(0.24, 0.24, 0.10, 8), c: 0xe8a44c, p: [postX, d.deckY + 2.38, postZ] });
+  parts.push({ g: sph(0.24, 7, 5), c: 0xef5a52, p: [postX, d.deckY + 1.15, postZ + 0.12], s: [1, 1, 0.45] });
+  parts.push({ g: sph(0.12, 6, 4), c: 0xffffff, p: [postX, d.deckY + 1.15, postZ + 0.15], s: [1, 1, 0.5] });
+  glowParts.push({ g: sph(0.21, 7, 5), c: 0xfff0b2, p: [postX, d.deckY + 2.20, postZ] });
 
   // Solid Rapier deck collider.
   physics.addFixedCuboid({ x: d.length / 2, y: 0.2, z: d.width / 2 }, { x: d.x, y: d.deckY - 0.2, z: d.z });
+}
+
+/**
+ * Smooth rounded clay riverbank boulders & shallow waterline stepping stones hugging Sungai Botanica (IMG_3901).
+ * Kept cleanly along the sloping banks & shallow edges so swimming channels, docks, and bridges remain 100% open!
+ */
+function buildRiverbankStones(parts: Part[]): void {
+  const hash1 = (v: number): number => {
+    const s = Math.sin(v * 12.9898 + 4.1414) * 43758.5453;
+    return s - Math.floor(s);
+  };
+  const nearBridgeOrDock = (x: number, z: number): boolean => {
+    for (const b of RIVER_BRIDGES) {
+      if (Math.hypot(x - b.x, z - b.z) < Math.max(b.span, b.width) * 0.55 + 3.2) return true;
+    }
+    for (const d of RIVER_DOCKS) {
+      if (Math.hypot(x - d.x, z - d.z) < 5.6) return true;
+    }
+    return false;
+  };
+
+  const stoneColors = [0xc9c0b4, 0xbab1a4, 0xd8c3a8, 0xc79a7e];
+  // Clustered rounded clay stones hugging both riverbanks from highland Bukit down to the coastal estuary.
+  for (let z = -126; z <= 134; z += 7.5) {
+    const cx = riverCenterX(z);
+    const hw = riverHalfWidth(z);
+    const wy = riverWaterY(z);
+    for (const side of [-1, 1] as const) {
+      const h = hash1(z * 1.7 + side * 31.3);
+      if (h > 0.72) continue;
+      const lat = side * (hw * (0.94 + h * 0.24));
+      const x = cx + lat;
+      const zz = z + (hash1(z + side * 9) - 0.5) * 3.0;
+      if (nearBridgeOrDock(x, zz)) continue;
+      const y = Math.max(wy - 0.18, terrainHeight(x, zz));
+      const r = 0.55 + hash1(z * 3.1 + side * 7) * 0.52;
+      const col = stoneColors[Math.floor(hash1(z * 2.3 + side * 19) * stoneColors.length)];
+      // Main smooth rounded riverbank boulder + cozy companion pebble
+      parts.push({
+        g: sph(1, 6, 4),
+        c: col,
+        p: [x, y + r * 0.24, zz],
+        r: [0, h * Math.PI, 0],
+        s: [r * 1.25, r * 0.62, r * 1.0],
+      });
+      if (h < 0.45) {
+        const r2 = r * 0.56;
+        parts.push({
+          g: sph(1, 5, 4),
+          c: stoneColors[(Math.floor(h * 11) + 1) % stoneColors.length],
+          p: [x - side * r * 0.65, y + r2 * 0.16, zz + 0.65],
+          s: [r2 * 1.15, r2 * 0.55, r2 * 0.95],
+        });
+      }
+      // Occasional velvety moss tuft hugging the upper boulder shoulder (IMG_3901!)
+      if (h < 0.34) {
+        parts.push({
+          g: sph(1, 5, 4),
+          c: 0x7cc057,
+          p: [x + side * r * 0.35, y + r * 0.48, zz - 0.2],
+          s: [r * 0.65, r * 0.36, r * 0.62],
+        });
+      }
+    }
+  }
+
+  // Shallow scenic stepping stone clusters right beside the clear turquoise water edge near Alun-Alun & Bukit banks!
+  const shallowZones: [number, number, -1 | 1][] = [
+    [19, 26, -1],
+    [-26, -18, 1],
+    [-76, -68, -1],
+  ];
+  for (const [z0, z1, side] of shallowZones) {
+    let idx = 0;
+    for (let z = z0; z <= z1; z += 1.65) {
+      const cx = riverCenterX(z);
+      const hw = riverHalfWidth(z);
+      const wy = riverWaterY(z);
+      const wobble = Math.sin(z * 1.2) * 0.35;
+      const x = cx + side * (hw * 0.80 + wobble);
+      if (nearBridgeOrDock(x, z)) continue;
+      parts.push({
+        g: cyl(0.46, 0.52, 0.28, 7),
+        c: idx++ % 2 === 0 ? 0xe7c79d : 0xc0b7ab,
+        p: [x, wy - 0.04, z],
+        r: [0, idx * 0.45, 0],
+        s: [1.15, 1, 0.88],
+      });
+    }
+  }
 }
 
 export interface RiverVisualsHandle {
@@ -627,9 +723,10 @@ export function mountRiverVisuals(ctx: LevelContext): RiverVisualsHandle {
   for (const b of RIVER_BRIDGES) buildBridgeParts(b, solidParts, glowParts, physics);
   for (const d of RIVER_DOCKS) buildDockParts(d, solidParts, glowParts, physics);
   for (const u of CITY_UNDERPASSES) buildUnderpassParts(u, solidParts, glowParts, physics);
+  buildRiverbankStones(solidParts);
 
   const solidGeo = merge(solidParts);
-  const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.82, metalness: 0.04 });
+  const solidMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0.02 });
   const solidMesh = new THREE.Mesh(solidGeo, solidMat);
   solidMesh.name = 'river-bridges-docks';
   solidMesh.castShadow = false;
@@ -656,17 +753,17 @@ export function mountRiverVisuals(ctx: LevelContext): RiverVisualsHandle {
     },
     setMood(mode: 'day' | 'sunset' | 'night') {
       waterMat.uniforms.uSunDir.value.set(...(mode === 'night' ? NIGHT.sunOffset : mode === 'sunset' ? SUNSET.discOffset : DAY.sunOffset)).normalize();
-      waterMat.uniforms.uGlint.value.setHex(mode === 'night' ? 0x799acc : mode === 'sunset' ? 0xff812a : 0xfff4cd);
-      waterMat.uniforms.uSky.value.setHex(mode === 'night' ? 0x162544 : mode === 'sunset' ? 0xf5a96b : 0x7acbff);
+      waterMat.uniforms.uGlint.value.setHex(mode === 'night' ? 0x799acc : mode === 'sunset' ? 0xff812a : 0xfff5d4);
+      waterMat.uniforms.uSky.value.setHex(mode === 'night' ? 0x162544 : mode === 'sunset' ? 0xf5a96b : 0x6ecff7);
       if (mode === 'night') {
         waterMat.uniforms.uShallow.value.setHex(0x1f5c78);
         waterMat.uniforms.uCenter.value.setHex(0x0f3252);
       } else if (mode === 'sunset') {
-        waterMat.uniforms.uShallow.value.setHex(0x4ca9ad);
-        waterMat.uniforms.uCenter.value.setHex(0x28678c);
+        waterMat.uniforms.uShallow.value.setHex(0x52b6b8);
+        waterMat.uniforms.uCenter.value.setHex(0x2c6e91);
       } else {
-        waterMat.uniforms.uShallow.value.setHex(0x40d8d8);
-        waterMat.uniforms.uCenter.value.setHex(0x1697b8);
+        waterMat.uniforms.uShallow.value.setHex(0x77dfd5);
+        waterMat.uniforms.uCenter.value.setHex(0x389cc2);
       }
     },
     dispose() {

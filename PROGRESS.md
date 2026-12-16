@@ -2,6 +2,14 @@
 
 ## Laporan Antigravity / Codex
 
+### Tahap 4 Visual Kota Botanica — Sungai, Jembatan, Pantai, Bukit & Tebing — 16 Desember 2026
+
+[Panduan visual](BOTANICA_HOMES.md) · [Pratinjau Tahap 4](docs/c2/stage4-river-beach-hills.jpg) · [Uji depan rumah Glen](https://arsenick04.github.io/superglen/?level=kota&free=1&spot=rumah-glen)
+
+- **Sungai Botanica, jembatan, underpass & dermaga** ([RiverVisuals.ts](src/world/kota/RiverVisuals.ts)): menyelaraskan air sungai ke gradasi toska jernih `#77DFD5` → `#389CC2` dengan busa putih tepian yang lembut; menambahkan **batu tepi sungai membulat berlumut** serta **batu pijakan dangkal** (0 draw call tambahan, tetap menyisakan alur renang & perahu 100% lapang); menghangatkan seluruh 5 jembatan/flyover (trim batu pasir krem, tiang lampu toska-emas selaras Tahap 3, jarak kolong & collider tetap), kedua underpass (beton krem hangat & semak berbunga di taman atas), serta kedua dermaga renang kayu madu berpinggiran bola krem + pelampung merah-putih.
+- **Pantai, laut toska, bukit membulat & tebing tanah liat berlumut** ([IslandScenery.ts](src/world/kota/IslandScenery.ts), [CityBuilder.ts](src/world/kota/CityBuilder.ts)): mempercerah laguna dangkal laut ke `#6ADFD6` → `#2E94C4` dengan busa ombak putih krim di pasir emas hangat `#F4DCA8` dan karang batu kapur madu; mengubah siluet gunung lancip latar belakang menjadi **bukit-bukit membulat bergelombang** ala `IMG_3901` berlumut hijau dengan lereng tebing tanah liat persik (`#D99B7C`) dan kabut jauh biru pucat; serta menghangatkan seluruh tebing pantai barat-laut/timur-laut & batu cagar utara menjadi batu tanah liat hangat berlumut hijau (collider fisik tidak berubah).
+- **Pengukuran & uji fungsi (Chromium SwiftShader, pasca-muat penuh):** `spot=rumah-glen` desktop `1280 × 720`: `118–133` calls / `535.790–541.096` segitiga (`14–15 FPS` SwiftShader); Sungai & Dermaga Alun-Alun: `162` calls / `479.912` segitiga; Pantai Selatan: `38–40` calls / `378.973–379.345` segitiga (menyelam `37 FPS`); seluler `844 × 390` di Sungai Botanica: `138` calls / `545.261` segitiga (`14 FPS`). Uji jalan masuk laut, menyelam (`KeyC` turun dari `-0.16` ke `-0.47` dengan terumbu karang & bintang laut terlihat jelas), renang di sungai & kolong jembatan, serta keluar lewat dermaga lulus. `npm run build`, `npm run check:reach` (0 error, 0 warning), `npm run check:quiz` (0 warning), dan Playwright **0 console/page error**. FPS perangkat fisik belum diukur.
+
 ### Tahap 3 Visual Kota Botanica — Jalan, Trotoar, Halaman & Furnitur Kota — 15 Desember 2026
 
 [Panduan visual](BOTANICA_HOMES.md) · [Pratinjau Tahap 3](docs/c2/stage3-roads-furniture.jpg) · [Uji depan rumah Glen](https://arsenick04.github.io/superglen/?level=kota&free=1&spot=rumah-glen)

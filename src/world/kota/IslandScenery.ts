@@ -83,12 +83,12 @@ export function buildIslandTerrainMesh(mat: THREE.Material): THREE.Mesh {
   const cMeadow = new THREE.Color(0x72be5b);
   const cHighland = new THREE.Color(0x4c915c);
   const cSunny = new THREE.Color(0xa8d669);
-  const cSand = new THREE.Color(0xedd59e);
-  const cWetSand = new THREE.Color(0xcba86e);
-  const cSeabed = new THREE.Color(0x479da0);
-  const cRiverBank = new THREE.Color(0x9a9c7a);
-  const cRiverBed = new THREE.Color(0x4f938f);
-  const cRock = new THREE.Color(0x7d7a72);
+  const cSand = new THREE.Color(0xf4dca8);
+  const cWetSand = new THREE.Color(0xd8b77c);
+  const cSeabed = new THREE.Color(0x55bbb8);
+  const cRiverBank = new THREE.Color(0xcab690);
+  const cRiverBed = new THREE.Color(0x5cb3b0);
+  const cRock = new THREE.Color(0xc8967a);
 
   const roads = CITY_LAYOUT.roads;
   const underRoadCorridor = (x: number, z: number): boolean => {
@@ -404,8 +404,8 @@ void main() {
   float front = vCoast + uTime * 1.28 + 0.48 * ripple + 0.14 * chop.y;
   float crest = abs(fract(front / 4.6) - 0.5);
   float shoreBand = smoothstep(2.0, 6.0, vCoast) * (1.0 - smoothstep(7.5, 15.0, vCoast));
-  float foam = shoreBand * (1.0 - smoothstep(0.025, 0.17, crest)) * (0.72 + 0.28 * chop.x);
-  water = mix(water, mix(uSky, vec3(1.0), 0.65), foam * 0.90);
+  float foam = shoreBand * (1.0 - smoothstep(0.02, 0.19, crest)) * (0.76 + 0.24 * chop.x);
+  water = mix(water, mix(uSky, vec3(1.0), 0.82), foam * 0.92);
 
   // Horizon atmospheric blend so ocean melts seamlessly into the blue sky.
   float dist = length(vWorld.xz);
@@ -414,7 +414,7 @@ void main() {
 
   if (!gl_FrontFacing) {
     // Shimmering sunlit turquoise ocean ceiling when diving underwater!
-    vec3 ceilCol = mix(vec3(0.42, 0.90, 0.98), vec3(0.86, 0.99, 1.0), smoothstep(0.08, 0.86, ripple * 0.5 + 0.5));
+    vec3 ceilCol = mix(vec3(0.46, 0.92, 0.97), vec3(0.88, 0.99, 1.0), smoothstep(0.08, 0.86, ripple * 0.5 + 0.5));
     ceilCol += vec3(0.96, 1.0, 1.0) * smoothstep(0.25, 0.95, foam) * 0.36;
     float uwDist = length(cameraPosition - vWorld);
     float uwFade = 1.0 - smoothstep(10.0, 48.0, uwDist);
@@ -426,7 +426,7 @@ void main() {
   }
 
   // Translucent shallow turquoise reef near shore so golden seabed, colorful corals & submerged legs remain clearly visible!
-  float alpha = mix(0.55, 0.96, depthT) + foam * 0.38;
+  float alpha = mix(0.56, 0.96, depthT) + foam * 0.38;
   gl_FragColor = vec4(water, alpha);
   #include <colorspace_fragment>
 }
@@ -466,11 +466,11 @@ export function buildOcean(): OceanHandle {
     side: THREE.DoubleSide,
     uniforms: {
       uTime: { value: 0 },
-      uShallow: { value: new THREE.Color(0x28c7d4) },
-      uDeep: { value: new THREE.Color(0x1278c4) },
-      uSky: { value: new THREE.Color(0x7acbff) },
+      uShallow: { value: new THREE.Color(0x6adfd6) },
+      uDeep: { value: new THREE.Color(0x2e94c4) },
+      uSky: { value: new THREE.Color(0x6ecff7) },
       uSunDir: { value: new THREE.Vector3(...DAY.sunOffset).normalize() },
-      uGlint: { value: new THREE.Color(0xfff4cd) },
+      uGlint: { value: new THREE.Color(0xfff5d4) },
     },
   });
 
@@ -488,19 +488,19 @@ export function buildOcean(): OceanHandle {
     },
     setMood(mode: 'day' | 'sunset' | 'night') {
       mat.uniforms.uSunDir.value.set(...(mode === 'night' ? NIGHT.sunOffset : mode === 'sunset' ? SUNSET.discOffset : DAY.sunOffset)).normalize();
-      mat.uniforms.uGlint.value.setHex(mode === 'night' ? 0x799acc : mode === 'sunset' ? 0xff812a : 0xfff4cd);
+      mat.uniforms.uGlint.value.setHex(mode === 'night' ? 0x799acc : mode === 'sunset' ? 0xff812a : 0xfff5d4);
       if (mode === 'night') {
         mat.uniforms.uShallow.value.setHex(0x19476b);
         mat.uniforms.uDeep.value.setHex(0x0b1f3b);
         mat.uniforms.uSky.value.setHex(0x162544);
       } else if (mode === 'sunset') {
-        mat.uniforms.uShallow.value.setHex(0x3a9fa8);
-        mat.uniforms.uDeep.value.setHex(0x24538a);
+        mat.uniforms.uShallow.value.setHex(0x49b2b4);
+        mat.uniforms.uDeep.value.setHex(0x285a8f);
         mat.uniforms.uSky.value.setHex(0xf5a96b);
       } else {
-        mat.uniforms.uShallow.value.setHex(0x28c7d4);
-        mat.uniforms.uDeep.value.setHex(0x1278c4);
-        mat.uniforms.uSky.value.setHex(0x7acbff);
+        mat.uniforms.uShallow.value.setHex(0x6adfd6);
+        mat.uniforms.uDeep.value.setHex(0x2e94c4);
+        mat.uniforms.uSky.value.setHex(0x6ecff7);
       }
     },
     dispose() {
@@ -537,12 +537,12 @@ function appendSculptedPeak(
   const cosY = Math.cos(yaw);
   const sinY = Math.sin(yaw);
 
-  const cForest = new THREE.Color(0x3a7a42);
-  const cMidGrass = new THREE.Color(0x55984b);
-  const cHighRidge = new THREE.Color(0x6faa57);
-  const cRock = new THREE.Color(0x787670);
-  const cSand = new THREE.Color(0xe8d09a);
-  const cMist = new THREE.Color(0x6fa8c9);
+  const cForest = new THREE.Color(0x5fa654);
+  const cMidGrass = new THREE.Color(0x82be5d);
+  const cHighRidge = new THREE.Color(0xa6d26c);
+  const cRock = new THREE.Color(0xd99b7c);
+  const cSand = new THREE.Color(0xf2d9a4);
+  const cMist = new THREE.Color(0x84caf0);
 
   // Build ring vertices from outer skirt (r = 1) up to a smooth rounded summit ring (never r = 0 so normals stay valid!).
   const gridX: number[][] = [];
@@ -558,24 +558,24 @@ function appendSculptedPeak(
       const a = (si / segs) * Math.PI * 2;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      // Organic star-ridge profile instead of circular cone/sphere!
+      // Gentle rolling storybook hill contour (no sharp spikes!).
       const radNoise =
         1 +
-        0.22 * Math.sin(a * 3 + seed * 1.7) +
-        0.14 * Math.cos(a * 5 - seed * 2.3) +
-        0.08 * Math.sin(a * 7 + seed * 0.9);
-      // Keep top ring at >= 5% radius so tangent vectors never collapse to zero (fixes black peaks!).
-      const rFrac = (0.05 + 0.95 * (1 - t)) * radNoise;
+        0.16 * Math.sin(a * 3 + seed * 1.7) +
+        0.10 * Math.cos(a * 5 - seed * 2.3) +
+        0.05 * Math.sin(a * 7 + seed * 0.9);
+      // Keep top ring rounded & plump so hills read as soft storybook mounds rather than pointed cones.
+      const rFrac = (0.09 + 0.91 * (1 - t)) * radNoise;
       const lx = ca * rx * rFrac;
       const lz = sa * rz * rFrac;
       const wx = cx + lx * cosY - lz * sinY;
       const wz = cz + lx * sinY + lz * cosY;
 
-      // Ridged elevation profile: natural concave foothills + lush rounded tropical peak.
-      const ridge = ridgedFbm(wx * 0.022 + seed * 3.1, wz * 0.022 - seed * 2.7);
-      const profile = Math.pow(t, 1.24) * (1 - 0.1 * Math.pow(t, 3));
-      const detail = t * (1 - t * 0.55) * (ridge - 0.35) * height * 0.52;
-      const skew = Math.sin(a + seed) * t * (1 - t) * height * 0.14;
+      // Pillowy rounded hill dome with gentle grounded foothills & sandy islet beach slope (IMG_3901!).
+      const ridge = ridgedFbm(wx * 0.018 + seed * 3.1, wz * 0.018 - seed * 2.7);
+      const profile = Math.pow(Math.sin(t * Math.PI * 0.5), 1.38);
+      const detail = t * (1 - t * 0.65) * (ridge - 0.38) * height * 0.28;
+      const skew = Math.sin(a + seed) * t * (1 - t) * height * 0.10;
       const wy = baseY + Math.max(0, profile * height + detail + skew);
 
       rowX.push(wx);
@@ -636,22 +636,22 @@ function appendSculptedPeak(
         const ox = wx - cx;
         const oz = wz - cz;
         const ol = Math.hypot(ox, oz) || 1;
-        nx = (ox / ol) * 0.25;
-        ny = 0.968;
-        nz = (oz / ol) * 0.25;
+        nx = (ox / ol) * 0.22;
+        ny = 0.975;
+        nz = (oz / ol) * 0.22;
       }
       buf.nrm.push(nx, ny, nz);
 
-      // Altitude & slope-driven natural tropical Indonesian mountain shading (lush green summit, never black!).
+      // Storybook mossy green slopes hugging warm peach-clay cliff faces (IMG_3901) + paler sky-blue distant mist!
       const altT = clamp01((wy - baseY) / Math.max(1, height));
       const slope = 1 - ny;
       tmpCol.copy(cForest);
-      tmpCol.lerp(cMidGrass, smoothstep(0.16, 0.62, altT));
-      tmpCol.lerp(cHighRidge, smoothstep(0.58, 0.96, altT) * 0.78);
-      const rockT = smoothstep(0.32, 0.64, slope) * smoothstep(0.18, 0.5, altT) * (1 - smoothstep(0.82, 0.98, altT) * 0.5);
-      tmpCol.lerp(cRock, rockT * 0.55);
+      tmpCol.lerp(cMidGrass, smoothstep(0.14, 0.58, altT));
+      tmpCol.lerp(cHighRidge, smoothstep(0.55, 0.95, altT) * 0.72);
+      const rockT = smoothstep(0.20, 0.48, slope) * smoothstep(0.12, 0.42, altT) * (1 - smoothstep(0.74, 0.95, altT) * 0.72);
+      tmpCol.lerp(cRock, rockT * 0.72);
       if (baseY < 0 && wy < 1.1) {
-        // Sandy cove skirt on offshore tropical islets.
+        // Warm golden sandy cove skirt on offshore tropical islets.
         tmpCol.lerp(cSand, smoothstep(1.1, -0.3, wy));
       }
       if (mist > 0) tmpCol.lerp(cMist, mist);
@@ -659,12 +659,12 @@ function appendSculptedPeak(
     }
   }
 
-  // Add closed summit center vertex so there is zero opening at the peak!
+  // Add closed smooth dome summit center vertex so there is zero opening or spike at the peak!
   const apexIdx = buf.pos.length / 3;
-  const apexY = topAvgY + height * 0.045;
+  const apexY = topAvgY + height * 0.018;
   buf.pos.push(cx, apexY, cz);
   buf.nrm.push(0, 1, 0);
-  tmpCol.copy(cMidGrass).lerp(cHighRidge, 0.8);
+  tmpCol.copy(cMidGrass).lerp(cHighRidge, 0.75);
   if (mist > 0) tmpCol.lerp(cMist, mist);
   buf.col.push(tmpCol.r, tmpCol.g, tmpCol.b);
 
@@ -733,7 +733,7 @@ export function buildMountainsAndIslets(): THREE.Mesh {
     [228, 118, 36, 28, 15, 0.6, 27.4],
   ];
   for (const [cx, cz, rx, rz, h, yaw, seed] of islets) {
-    appendSculptedPeak(buf, cx, cz, rx, rz, h, yaw, seed, 0.16, -2.2, 8, 18);
+    appendSculptedPeak(buf, cx, cz, rx, rz, h, yaw, seed, 0.16, -4.0, 9, 18);
   }
 
   const geo = new THREE.BufferGeometry();
@@ -1360,16 +1360,14 @@ export function mountMapBoundariesAndReef(ctx: LevelContext, coast?: Solid[]): v
     const totalH = (SEA_LEVEL + topAboveSea) - (bedY - 0.7);
     const rx = 2.4 + hash2(i * 2.9, 15.2) * 1.9;
     const rz = 2.2 + hash2(i * 4.7, 8.8) * 1.8;
-    appendBoulder(coast, buf, x, bedY - 0.7, z, rx, totalH, rz, i + 11, 0x8a8275, 0xb8af9a, true);
+    appendBoulder(coast, buf, x, bedY - 0.7, z, rx, totalH, rz, i + 11, 0xb8a38d, 0xd8cab2, true);
     // Companion lower reef boulder right beside the main sea stack
     const ca = ang + 0.045 * (i % 2 === 0 ? 1 : -1);
     const cr = r + (i % 2 === 0 ? 1.8 : -1.2);
     const cx2 = Math.cos(ca) * cr;
     const cz2 = Math.sin(ca) * cr;
     const bed2 = terrainHeight(cx2, cz2);
-    appendBoulder(coast, buf, cx2, bed2 - 0.6, cz2, rx * 0.65, totalH * 0.66, rz * 0.65, i + 77, 0x76746a, 0x9aa482, true);
-
-
+    appendBoulder(coast, buf, cx2, bed2 - 0.6, cz2, rx * 0.65, totalH * 0.66, rz * 0.65, i + 77, 0xaa9985, 0x8dbd6c, true);
   }
 
   // =========================================================================================================================
@@ -1463,11 +1461,11 @@ export function mountMapBoundariesAndReef(ctx: LevelContext, coast?: Solid[]): v
       const fx = boomLeftX + (bLen * k) / 4;
       appendTaperedSeg(buf, fx, wy - 0.04, fz, 0.28, fx, wy + 0.42, fz, 0.22, k % 2 === 1 ? 0xe8453c : 0xffffff, 7);
     }
-    // Twin sturdy riverbank stone bollards anchoring both ends of the log boom & fence!
+    // Twin sturdy warm-sandstone riverbank bollards anchoring both ends of the log boom & fence!
     for (const bx of [boomLeftX, boomRightX]) {
       const by = Math.max(wy + 0.1, terrainHeight(bx, fz));
-      appendYawBox(buf, bx, by + 0.65, fz, 0.84, 1.7, 0.84, 0, 0x8d8a82);
-      appendYawBox(buf, bx, by + 1.56, fz, 0.98, 0.20, 0.98, 0, 0x6f6c66);
+      appendYawBox(buf, bx, by + 0.65, fz, 0.84, 1.7, 0.84, 0, 0xdfd0b6);
+      appendYawBox(buf, bx, by + 1.56, fz, 0.98, 0.20, 0.98, 0, 0xc9b494);
     }
     ctx.physics.addFixedCuboid({ x: bLen * 0.5 + 0.5, y: 1.5, z: 0.45 }, { x: rCx, y: wy + 0.7, z: fz });
   }
@@ -1494,46 +1492,46 @@ export function mountMapBoundariesAndReef(ctx: LevelContext, coast?: Solid[]): v
         // Classic red-and-white Indonesian road-end guardrail (`Palang Batas Jalan`) closing the northern highway ends!
         const stripe = i % 2 === 0 ? 0xe8453c : 0xf8fafc;
         const stripe2 = stripe === 0xe8453c ? 0xf8fafc : 0xe8453c;
-        appendYawBox(buf, x0, y0 + 0.62, fz, 0.26, 1.28, 0.26, 0, 0x475569);
+        appendYawBox(buf, x0, y0 + 0.62, fz, 0.26, 1.28, 0.26, 0, 0x4b8f96);
         appendTaperedSeg(buf, x0, y0 + 0.96, fz, 0.13, x1, y1 + 0.96, fz, 0.13, stripe, 6);
         appendTaperedSeg(buf, x0, y0 + 0.50, fz, 0.11, x1, y1 + 0.50, fz, 0.11, stripe2, 6);
         ctx.physics.addFixedCuboid({ x: step * 0.5 + 0.05, y: 1.1, z: 0.35 }, { x: mx, y: my + 0.9, z: fz });
         continue;
       }
 
-      // Rustic highland timber-and-stone mountain reserve fence with smoothly sloped rails following the hillside!
+      // Rustic highland timber-and-sandstone mountain reserve fence with smoothly sloped rails following the hillside!
       const isStonePillar = i % 3 === 0 && i > 0;
       if (isStonePillar) {
-        appendYawBox(buf, x0, y0 + 0.72, fz, 0.62, 1.68, 0.62, 0, 0x8d8a82);
-        appendYawBox(buf, x0, y0 + 1.62, fz, 0.76, 0.18, 0.76, 0, 0x6f6c66);
+        appendYawBox(buf, x0, y0 + 0.72, fz, 0.62, 1.68, 0.62, 0, 0xdfd0b6);
+        appendYawBox(buf, x0, y0 + 1.62, fz, 0.76, 0.18, 0.76, 0, 0xc9b494);
       } else if (i > 0) {
-        appendYawBox(buf, x0, y0 + 0.64, fz, 0.22, 1.50, 0.22, 0, 0x7c5333);
+        appendYawBox(buf, x0, y0 + 0.64, fz, 0.22, 1.50, 0.22, 0, 0x9b643b);
       }
       // Smoothly sloped double warm timber rails (ZERO stair-stepping on hills!)
-      appendTaperedSeg(buf, x0, y0 + 1.06, fz, 0.085, x1, y1 + 1.06, fz, 0.085, 0xa87449, 6);
-      appendTaperedSeg(buf, x0, y0 + 0.56, fz, 0.085, x1, y1 + 0.56, fz, 0.085, 0x93623b, 6);
+      appendTaperedSeg(buf, x0, y0 + 1.06, fz, 0.085, x1, y1 + 1.06, fz, 0.085, 0xc78b56, 6);
+      appendTaperedSeg(buf, x0, y0 + 0.56, fz, 0.085, x1, y1 + 0.56, fz, 0.085, 0xb27746, 6);
 
-      // Natural mossy highland boulders tucked behind the reserve fence
+      // Warm peach-clay mossy highland boulders tucked behind the reserve fence (IMG_3901!)
       if (hash2(x0 * 1.7, fz) < 0.42) {
         const bx = mx + (hash2(x0, 5) - 0.5) * 1.5;
         const bz = fz - 2.4 - hash2(x0, 9) * 1.8;
         const by = terrainHeight(bx, bz);
         const br = 1.45 + hash2(x0 + 3, 12) * 1.4;
-        appendBoulder(coast, buf, bx, by - 0.45, bz, br, br * 0.82, br * 0.9, x0 + 31, 0x76756d, 0x5c8a47, false);
+        appendBoulder(coast, buf, bx, by - 0.45, bz, br, br * 0.82, br * 0.9, x0 + 31, 0xc9967a, 0x76b856, false);
       }
 
       ctx.physics.addFixedCuboid({ x: step * 0.5 + 0.05, y: 1.05, z: 0.35 }, { x: mx, y: my + 0.9, z: fz });
     }
   }
-  // End stone pillars at fMinX and fMaxX
+  // End sandstone pillars at fMinX and fMaxX
   for (const ex of [fMinX, fMaxX]) {
     const ey = terrainHeight(ex, fz);
-    appendYawBox(buf, ex, ey + 0.78, fz, 0.74, 1.75, 0.74, 0, 0x8d8a82);
-    appendYawBox(buf, ex, ey + 1.70, fz, 0.88, 0.20, 0.88, 0, 0x6f6c66);
+    appendYawBox(buf, ex, ey + 0.78, fz, 0.74, 1.75, 0.74, 0, 0xdfd0b6);
+    appendYawBox(buf, ex, ey + 1.70, fz, 0.88, 0.20, 0.88, 0, 0xc9b494);
   }
 
   // =========================================================================================================================
-  // 5. NW & NE COASTAL CLIFF BOULDERS (`Batu Tebing Pantai`) sealing the beach-to-mountain corners seamlessly!
+  // 5. NW & NE COASTAL CLIFF BOULDERS (`Batu Tebing Pantai`) — warm peach-clay rock topped with lush storybook moss!
   // =========================================================================================================================
   // Locate the NW & NE anchor points where the floating swim buoy chain ends, and bridge them smoothly to (fMinX, fz) & (fMaxX, fz)!
   const cliffChains: readonly [number, number][][] = [
@@ -1583,11 +1581,10 @@ export function mountMapBoundariesAndReef(ctx: LevelContext, coast?: Solid[]): v
         ry,
         rz,
         ci * 100 + bi + 5,
-        0x72746c,
-        isSeaEdge ? 0x828e76 : 0x5c8848,
+        0xc9967a,
+        isSeaEdge ? 0x98b57c : 0x76b856,
         isSeaEdge,
       );
-
     }
   }
 
@@ -1600,8 +1597,8 @@ export function mountMapBoundariesAndReef(ctx: LevelContext, coast?: Solid[]): v
 
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.76,
-    metalness: 0.04,
+    roughness: 0.86,
+    metalness: 0.02,
   });
 
   const mesh = new THREE.Mesh(geo, mat);
