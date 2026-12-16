@@ -4,11 +4,11 @@ import { CityNature } from './CityNature';
 import { applySky } from './Sky';
 import { buildSkyClouds, type SkyCloudsHandle } from './SkyClouds';
 import { mountStorybookFurniture, type StorybookFurnitureHandle } from './StorybookFurniture';
-import { nightBackground, sunsetBackground, StarField } from './NightSky';
+import { nightBackground, rainDayBackground, sunsetBackground, StarField } from './NightSky';
 import { setGlenEdge } from '../../player/CostumeLook';
-import { DAY, MORNING, NIGHT, SUNSET } from '../../config/sky';
+import { DAY, MORNING, NIGHT, RAIN, SUNSET } from '../../config/sky';
 import { WorldAtmosphere } from '../../fx/WorldAtmosphere';
-import type { Level, LevelContext, TimeOfDay } from '../Level';
+import type { Level, LevelContext, TimeOfDay, WeatherMode } from '../Level';
 import { makeMaterials } from '../bab1/Batch';
 import { makeCityMaterial } from './CityMaterial';
 import { groundShade } from './GroundShade';
@@ -176,6 +176,8 @@ export class KotaLevel implements Level {
   private lastHud = '';
   private lastDistrict = '';
   private mood: TimeOfDay = 'day';
+  private weather: WeatherMode = 'clear';
+  private morningTone = false;
   private dynamicBg: THREE.Texture | null = null;
 
   build(ctx: LevelContext): void {
@@ -268,9 +270,14 @@ export class KotaLevel implements Level {
     ctx.player.flight.bounds = box;
     ctx.player.flight.groundBounds = box;
 
-    const tod = new URLSearchParams(window.location.search).get('tod');
+    const urlParams = new URLSearchParams(window.location.search);
+    const tod = urlParams.get('tod');
+    const weatherParam = urlParams.get('weather');
     const morning = tod === 'morning' || (!tod && arrival === 'homeMorning');
+    this.morningTone = morning;
+    this.weather = weatherParam === 'rain' ? 'rain' : 'clear';
     const daylight = morning ? MORNING : DAY;
+    this.sunOffset.set(daylight.sunOffset[0], daylight.sunOffset[1], daylight.sunOffset[2]);
     setGlenEdge(morning ? 0xffdfa8 : 0xfff6dc, 0.46);
     ctx.onDispose(() => {
       this.replaceDynamicBg(null);
@@ -292,7 +299,7 @@ export class KotaLevel implements Level {
     // Keep a stronger fallback fill on devices without the environment map.
     applySky(scene, () => {
       hemi.intensity = daylight.hemiIntensity;
-      scene.environmentIntensity = morning ? MORNING.envIntensity : 0.41;
+      scene.environmentIntensity = daylight.envIntensity;
     });
     this.atmo = new WorldAtmosphere(ctx, 'kota', { fountains: CITY_LAYOUT.ponds.map((p) => ({ ...p, y: groundY(p.x, p.z) })) });
     // Pulau Botanica surroundings: animated tropical ocean + sculpted layered mountains & offshore islets (2 draw calls total).
@@ -342,24 +349,29 @@ export class KotaLevel implements Level {
       }
       return 'grass';
     });
-    if (tod === 'night') this.setNight();
-    else if (tod === 'sunset') this.setSunset();
-    else if (!sandbox && ctx.save.data.interlude === 'forest_home') this.setSunset();
-    else if (!sandbox && this.isWalkingHome()) this.setNight();
     this.sun.castShadow = Quality.shadows;
     if (Quality.shadows) {
       const s = this.sun.shadow;
       // Tight depth range (the light sits ~57 m from the player): bias is relative to it, so a long range means a big offset.
       s.camera.near = 8;
       s.camera.far = 100;
-      // Soft, light shadows (storybook look): wider PCF kernel, slightly transparent.
-      s.intensity = 0.82;
+      // Soft, light shadows (storybook look): wider PCF kernel, tuned per mood/weather.
+      s.intensity = daylight.shadowIntensity;
       this.applyShadowQuality();
       this.follower = new ShadowFollower(this.sun, this.sunOffset, Quality.shadowArea, Quality.shadowMapSize);
       // The quality tier can change while playing (Otomatis): a new map size and shadow distance.
       ctx.onDispose(onQualityChange(() => this.applyShadowQuality()));
     }
+    // Pre-mount the warm night light pool at intensity 0 so toggling Night <-> Day/Sunset never triggers shader recompilation!
+    this.lampPool = new THREE.PointLight(NIGHT.lampColor, 0, NIGHT.lampDistance, 1.6);
+    root.add(this.lampPool);
     root.add(this.sun, this.sun.target);
+
+    if (tod === 'night') this.setNight();
+    else if (tod === 'sunset') this.setSunset();
+    else if (!sandbox && ctx.save.data.interlude === 'forest_home') this.setSunset();
+    else if (!sandbox && this.isWalkingHome()) this.setNight();
+    else if (this.weather === 'rain') this.applyAtmosphere();
 
     BUILT ??= buildCity(CITY_LAYOUT, coast);
     const mats = makeMaterials();
@@ -387,7 +399,7 @@ export class KotaLevel implements Level {
     this.trees = new CityNature(ctx);
     this.trees.update(this.spawn.x, this.spawn.z);
     this.furniture = mountStorybookFurniture(CITY_LAYOUT, root);
-    this.furniture.setMood(this.mood);
+    this.furniture.setMood(this.mood, this.weather);
     ctx.onDispose(() => { this.furniture?.dispose(); this.furniture = null; });
     this.parkedCar = mountGlenHomeCar(ctx);
     // The spawn's neighbourhood is complete before the player is placed (LevelManager refreshes the queries after build).
@@ -641,11 +653,22 @@ export class KotaLevel implements Level {
     return this.mood;
   }
 
+  getWeather(): WeatherMode {
+    return this.weather;
+  }
+
   /** Switch Kota Botanica live between Pagi Cerah ('day'), Sore Senja ('sunset'), and Malam Lampion ('night'). */
   setTimeOfDay(mood: TimeOfDay): void {
+    this.morningTone = false;
     if (mood === 'night') this.setNight();
     else if (mood === 'sunset') this.setSunset();
     else this.setDay();
+  }
+
+  /** Switch Kota Botanica live between Cerah ('clear') and Gerimis ('rain'). */
+  setWeather(weather: WeatherMode): void {
+    this.weather = weather;
+    this.applyAtmosphere();
   }
 
   private replaceDynamicBg(tex: THREE.Texture | null): void {
@@ -656,83 +679,129 @@ export class KotaLevel implements Level {
     this.dynamicBg = tex;
   }
 
-  /** Bright midday / morning sky & sunlight (reversible from sunset or night). */
+  /** Bright midday / morning sky & sunlight (reversible from sunset, night, or rain). */
   private setDay(): void {
-    const { scene } = this.ctx;
     this.mood = 'day';
-    setGlenEdge(0xfff6dc, 0.46);
-    this.replaceDynamicBg(null);
-    scene.background = new THREE.Color(0x5ab8ff);
-    if (scene.fog instanceof THREE.Fog) {
-      scene.fog.color.setHex(DAY.fog);
-      scene.fog.near = DAY.near * Quality.fogScale;
-      scene.fog.far = DAY.far * Quality.fogScale;
-    }
-    scene.environmentIntensity = 0.41;
-    this.hemi.color.setHex(DAY.hemiSky);
-    this.hemi.groundColor.setHex(DAY.hemiGround);
-    this.hemi.intensity = DAY.hemiIntensity;
-    this.sun.color.setHex(DAY.lightColor);
-    this.sun.intensity = DAY.lightIntensity;
-    this.sunOffset.set(...DAY.sunOffset);
-    if (this.groundShadeMap) groundShade(CITY_LAYOUT, this.sunOffset, this.groundShadeMap);
-    if (this.follower) this.follower = new ShadowFollower(this.sun, this.sunOffset, Quality.shadowArea, Quality.shadowMapSize);
-    this.fitShadowBias();
-    if (this.stars) this.stars.group.visible = false;
-    if (this.lampPool) this.lampPool.visible = false;
-    this.atmo.setMood('day');
-    this.ocean?.setMood('day');
-    this.river?.setMood('day');
-    this.skySun?.setMood('day');
-    this.skyClouds?.setMood('day');
-    this.furniture?.setMood('day');
+    this.applyAtmosphere();
   }
 
   /** Evening lasts until Glen enters his house; a fresh city scene restores daylight in the morning. */
   private setNight(): void {
-    const { scene } = this.ctx;
     this.mood = 'night';
-    setGlenEdge(0xaccfff, 0.56);
-    const bg = nightBackground();
-    this.replaceDynamicBg(bg);
-    scene.background = bg;
-    if (scene.fog instanceof THREE.Fog) {
-      scene.fog.color.setHex(NIGHT.fog);
-      scene.fog.near = NIGHT.near * Quality.fogScale;
-      scene.fog.far = NIGHT.far * Quality.fogScale;
+    this.applyAtmosphere();
+  }
+
+  /** Warm late-afternoon light after the forest quiz: the sun sits low in the WEST (-x), lavender-blue toward the east. */
+  private setSunset(): void {
+    this.mood = 'sunset';
+    this.applyAtmosphere();
+  }
+
+  /** Apply cohesive sky, fog, sun/moon lighting, soft shadows, clouds, lanterns, stars, and rain for the current mood + weather. */
+  private applyAtmosphere(): void {
+    const { scene } = this.ctx;
+    const mood = this.mood;
+    const weather = this.weather;
+    const rainy = weather === 'rain';
+
+    if (mood === 'night') {
+      setGlenEdge(0xaccfff, 0.56);
+      const bg = nightBackground();
+      this.replaceDynamicBg(bg);
+      scene.background = bg;
+      if (scene.fog instanceof THREE.Fog) {
+        scene.fog.color.setHex(rainy ? RAIN.nightFog : NIGHT.fog);
+        scene.fog.near = NIGHT.near * (rainy ? RAIN.fogNearScale : 1) * Quality.fogScale;
+        scene.fog.far = NIGHT.far * (rainy ? RAIN.fogFarScale : 1) * Quality.fogScale;
+      }
+      scene.environmentIntensity = NIGHT.envIntensity * (rainy ? RAIN.envScale : 1);
+      this.hemi.color.setHex(NIGHT.hemiSky);
+      this.hemi.groundColor.setHex(NIGHT.hemiGround);
+      this.hemi.intensity = NIGHT.hemiIntensity * (rainy ? 1.05 : 1);
+      this.sun.color.setHex(NIGHT.moonColor);
+      this.sun.intensity = NIGHT.moonIntensity * (rainy ? 0.68 : 1);
+      this.sunOffset.set(...NIGHT.sunOffset);
+      if (Quality.shadows) this.sun.shadow.intensity = rainy ? RAIN.shadowIntensity : NIGHT.shadowIntensity;
+      // One warm light pool that travels with the player (a street lamp glow); no shadows.
+      if (!this.stars) {
+        this.stars = new StarField();
+        this.ctx.root.add(this.stars.group);
+        this.ctx.onDispose(() => {
+          this.stars?.dispose();
+          this.stars = null;
+        });
+      }
+      this.stars.group.visible = !rainy;
+      if (this.lampPool) {
+        this.lampPool.color.setHex(NIGHT.lampColor);
+        this.lampPool.intensity = NIGHT.lampIntensity;
+        this.lampPool.distance = NIGHT.lampDistance;
+      }
+    } else if (mood === 'sunset') {
+      setGlenEdge(rainy ? 0xf2bf9e : 0xffb575, rainy ? 0.50 : 0.62);
+      const bg = sunsetBackground();
+      this.replaceDynamicBg(bg);
+      scene.background = bg;
+      if (scene.fog instanceof THREE.Fog) {
+        scene.fog.color.setHex(rainy ? RAIN.sunsetFog : SUNSET.fog);
+        scene.fog.near = SUNSET.near * (rainy ? RAIN.fogNearScale : 1) * Quality.fogScale;
+        scene.fog.far = SUNSET.far * (rainy ? RAIN.fogFarScale : 1) * Quality.fogScale;
+      }
+      scene.environmentIntensity = SUNSET.envIntensity * (rainy ? RAIN.envScale : 1);
+      this.hemi.color.setHex(SUNSET.hemiSky);
+      this.hemi.groundColor.setHex(SUNSET.hemiGround);
+      this.hemi.intensity = SUNSET.hemiIntensity * (rainy ? RAIN.hemiScale : 1);
+      this.sun.color.setHex(SUNSET.lightColor);
+      this.sun.intensity = SUNSET.lightIntensity * (rainy ? RAIN.sunScale : 1);
+      this.sunOffset.set(...SUNSET.sunOffset);
+      if (Quality.shadows) this.sun.shadow.intensity = rainy ? RAIN.shadowIntensity : SUNSET.shadowIntensity;
+      if (this.stars) this.stars.group.visible = false;
+      if (this.lampPool) this.lampPool.intensity = 0;
+    } else {
+      const daylight = this.morningTone ? MORNING : DAY;
+      setGlenEdge(rainy ? 0xd9ecfa : this.morningTone ? 0xffdfa8 : 0xfff6dc, 0.46);
+      const envIntensity = daylight.envIntensity * (rainy ? RAIN.envScale : 1);
+      const hemiIntensity = daylight.hemiIntensity * (rainy ? RAIN.hemiScale : 1);
+      if (rainy) {
+        const bg = rainDayBackground();
+        this.replaceDynamicBg(bg);
+        scene.background = bg;
+        scene.environmentIntensity = envIntensity;
+        this.hemi.intensity = hemiIntensity;
+      } else {
+        this.replaceDynamicBg(null);
+        scene.userData.cityDaylight = true;
+        // Restore the full vivid storybook procedural sky & PMREM environment (never fall back to a flat color).
+        applySky(scene, () => {
+          this.hemi.intensity = hemiIntensity;
+          scene.environmentIntensity = envIntensity;
+        });
+      }
+      if (scene.fog instanceof THREE.Fog) {
+        scene.fog.color.setHex(rainy ? RAIN.dayFog : daylight.fog);
+        scene.fog.near = daylight.near * (rainy ? RAIN.fogNearScale : 1) * Quality.fogScale;
+        scene.fog.far = daylight.far * (rainy ? RAIN.fogFarScale : 1) * Quality.fogScale;
+      }
+      this.hemi.color.setHex(rainy ? RAIN.dayHemiSky : daylight.hemiSky);
+      this.hemi.groundColor.setHex(rainy ? RAIN.dayHemiGround : daylight.hemiGround);
+      this.hemi.intensity = hemiIntensity;
+      this.sun.color.setHex(rainy ? RAIN.dayLightColor : daylight.lightColor);
+      this.sun.intensity = daylight.lightIntensity * (rainy ? RAIN.sunScale : 1);
+      this.sunOffset.set(daylight.sunOffset[0], daylight.sunOffset[1], daylight.sunOffset[2]);
+      if (Quality.shadows) this.sun.shadow.intensity = rainy ? RAIN.shadowIntensity : daylight.shadowIntensity;
+      if (this.stars) this.stars.group.visible = false;
+      if (this.lampPool) this.lampPool.intensity = 0;
     }
-    scene.environmentIntensity = NIGHT.envIntensity;
-    this.hemi.color.setHex(NIGHT.hemiSky);
-    this.hemi.groundColor.setHex(NIGHT.hemiGround);
-    this.hemi.intensity = NIGHT.hemiIntensity;
-    this.sun.color.setHex(NIGHT.moonColor);
-    this.sun.intensity = NIGHT.moonIntensity;
-    this.sunOffset.set(...NIGHT.sunOffset);
-    // Chapter 6 can switch to night without a level reload.
+
     if (this.groundShadeMap) groundShade(CITY_LAYOUT, this.sunOffset, this.groundShadeMap);
     if (this.follower) this.follower = new ShadowFollower(this.sun, this.sunOffset, Quality.shadowArea, Quality.shadowMapSize);
     this.fitShadowBias();
-    // One warm light pool that travels with the player (a street lamp glow); no shadows.
-    if (!this.stars) {
-      this.stars = new StarField();
-      this.ctx.root.add(this.stars.group);
-      this.ctx.onDispose(() => {
-        this.stars?.dispose();
-        this.stars = null;
-      });
-    }
-    this.stars.group.visible = true;
-    if (!this.lampPool) {
-      this.lampPool = new THREE.PointLight(NIGHT.lampColor, NIGHT.lampIntensity, NIGHT.lampDistance, 1.6);
-      this.ctx.root.add(this.lampPool);
-    }
-    this.lampPool.visible = true;
-    this.atmo.setMood('night');
-    this.ocean?.setMood('night');
-    this.river?.setMood('night');
-    this.skySun?.setMood('night');
-    this.skyClouds?.setMood('night');
-    this.furniture?.setMood('night');
+    this.atmo.setMood(mood, weather);
+    this.ocean?.setMood(mood, weather);
+    this.river?.setMood(mood, weather);
+    this.skySun?.setMood(mood, weather);
+    this.skyClouds?.setMood(mood, weather);
+    this.furniture?.setMood(mood, weather);
   }
 
   /** Shadow map size and distance of the current quality tier (also runs when the tier changes: the old map is released). */
@@ -770,40 +839,6 @@ export class KotaLevel implements Level {
     const el = Math.asin(this.sunOffset.y / this.sunOffset.length());
     const slope = texel / Math.max(0.15, Math.tan(el));
     s.bias = -Math.max(0.0002, (slope * 1.1) / (s.camera.far - s.camera.near));
-  }
-
-  /** Warm late-afternoon light after the forest quiz: the sun sits low in the WEST (-x), purple-blue toward the east. */
-  private setSunset(): void {
-    const { scene } = this.ctx;
-    this.mood = 'sunset';
-    setGlenEdge(0xffb575, 0.62);
-    const bg = sunsetBackground();
-    this.replaceDynamicBg(bg);
-    scene.background = bg;
-    if (scene.fog instanceof THREE.Fog) {
-      scene.fog.color.setHex(SUNSET.fog);
-      scene.fog.near = SUNSET.near * Quality.fogScale;
-      scene.fog.far = SUNSET.far * Quality.fogScale;
-    }
-    scene.environmentIntensity = SUNSET.envIntensity;
-    this.hemi.color.setHex(SUNSET.hemiSky);
-    this.hemi.groundColor.setHex(SUNSET.hemiGround);
-    this.hemi.intensity = SUNSET.hemiIntensity;
-    this.sun.color.setHex(SUNSET.lightColor);
-    this.sun.intensity = SUNSET.lightIntensity;
-    // ShadowFollower rebuilds the light position each frame from this offset: low warm light from the west.
-    this.sunOffset.set(...SUNSET.sunOffset);
-    if (this.groundShadeMap) groundShade(CITY_LAYOUT, this.sunOffset, this.groundShadeMap);
-    if (this.follower) this.follower = new ShadowFollower(this.sun, this.sunOffset, Quality.shadowArea, Quality.shadowMapSize);
-    this.fitShadowBias();
-    if (this.stars) this.stars.group.visible = false;
-    if (this.lampPool) this.lampPool.visible = false;
-    this.atmo.setMood('sunset');
-    this.ocean?.setMood('sunset');
-    this.river?.setMood('sunset');
-    this.skySun?.setMood('sunset');
-    this.skyClouds?.setMood('sunset');
-    this.furniture?.setMood('sunset');
   }
 
   /** Story pauses that require Glen to walk home before the next morning. */
@@ -1239,6 +1274,8 @@ export class KotaLevel implements Level {
     const d = districtAt(p.x, p.z).id;
     if (d !== this.lastDistrict) info.district = this.lastDistrict = d;
     info.labFound = this.labFound;
+    info.mood = this.mood;
+    info.weather = this.weather;
   }
 
   dispose(): void {

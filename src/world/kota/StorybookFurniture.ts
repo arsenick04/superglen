@@ -18,7 +18,7 @@ const CORAL = 0xdf6b59;
 const SKY_SIGN = 0x56b4e6;
 
 export interface StorybookFurnitureHandle {
-  setMood(mood: 'day' | 'sunset' | 'night'): void;
+  setMood(mood: 'day' | 'sunset' | 'night', weather?: 'clear' | 'rain'): void;
   dispose(): void;
 }
 
@@ -354,9 +354,9 @@ export function mountStorybookFurniture(layout: CityLayout, root: THREE.Object3D
   }
 
   return {
-    setMood(mood: 'day' | 'sunset' | 'night'): void {
-      if (mood === 'night') globeMat.color.setHex(0xffdf85);
-      else if (mood === 'sunset') globeMat.color.setHex(0xffe6a0);
+    setMood(mood: 'day' | 'sunset' | 'night', weather: 'clear' | 'rain' = 'clear'): void {
+      if (mood === 'night') globeMat.color.setHex(0xffde78);
+      else if (mood === 'sunset' || weather === 'rain') globeMat.color.setHex(0xffe596);
       else globeMat.color.setHex(0xfff5d4);
     },
     dispose(): void {

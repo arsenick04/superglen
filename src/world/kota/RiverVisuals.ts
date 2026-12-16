@@ -709,7 +709,7 @@ function buildRiverbankStones(parts: Part[]): void {
 
 export interface RiverVisualsHandle {
   update(dt: number): void;
-  setMood(mode: 'day' | 'sunset' | 'night'): void;
+  setMood(mode: 'day' | 'sunset' | 'night', weather?: 'clear' | 'rain'): void;
   dispose(): void;
 }
 
@@ -739,7 +739,7 @@ export function mountRiverVisuals(ctx: LevelContext): RiverVisualsHandle {
   let glowMat: THREE.MeshBasicMaterial | null = null;
   if (glowParts.length > 0) {
     glowGeo = merge(glowParts);
-    glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, toneMapped: false });
+    glowMat = new THREE.MeshBasicMaterial({ vertexColors: true, color: 0xfff5d4, toneMapped: false });
     glowMesh = new THREE.Mesh(glowGeo, glowMat);
     glowMesh.name = 'river-bridge-lanterns';
     glowMesh.frustumCulled = false;
@@ -751,19 +751,27 @@ export function mountRiverVisuals(ctx: LevelContext): RiverVisualsHandle {
     update(dt: number) {
       waterMat.uniforms.uTime.value += dt;
     },
-    setMood(mode: 'day' | 'sunset' | 'night') {
+    setMood(mode: 'day' | 'sunset' | 'night', weather: 'clear' | 'rain' = 'clear') {
+      const rainy = weather === 'rain';
       waterMat.uniforms.uSunDir.value.set(...(mode === 'night' ? NIGHT.sunOffset : mode === 'sunset' ? SUNSET.discOffset : DAY.sunOffset)).normalize();
-      waterMat.uniforms.uGlint.value.setHex(mode === 'night' ? 0x799acc : mode === 'sunset' ? 0xff812a : 0xfff5d4);
-      waterMat.uniforms.uSky.value.setHex(mode === 'night' ? 0x162544 : mode === 'sunset' ? 0xf5a96b : 0x6ecff7);
+      waterMat.uniforms.uGlint.value.setHex(
+        mode === 'night' ? 0x799acc : mode === 'sunset' ? (rainy ? 0xd98a62 : 0xff812a) : rainy ? 0xdbefff : 0xfff5d4,
+      );
+      waterMat.uniforms.uSky.value.setHex(
+        mode === 'night' ? 0x162544 : mode === 'sunset' ? (rainy ? 0xc9968c : 0xf5a96b) : rainy ? 0x9fc4de : 0x6ecff7,
+      );
       if (mode === 'night') {
         waterMat.uniforms.uShallow.value.setHex(0x1f5c78);
         waterMat.uniforms.uCenter.value.setHex(0x0f3252);
       } else if (mode === 'sunset') {
-        waterMat.uniforms.uShallow.value.setHex(0x52b6b8);
-        waterMat.uniforms.uCenter.value.setHex(0x2c6e91);
+        waterMat.uniforms.uShallow.value.setHex(rainy ? 0x4b9aa4 : 0x52b6b8);
+        waterMat.uniforms.uCenter.value.setHex(rainy ? 0x2a617f : 0x2c6e91);
       } else {
-        waterMat.uniforms.uShallow.value.setHex(0x77dfd5);
-        waterMat.uniforms.uCenter.value.setHex(0x389cc2);
+        waterMat.uniforms.uShallow.value.setHex(rainy ? 0x69c6cc : 0x77dfd5);
+        waterMat.uniforms.uCenter.value.setHex(rainy ? 0x3588ad : 0x389cc2);
+      }
+      if (glowMat) {
+        glowMat.color.setHex(mode === 'night' ? 0xffde78 : mode === 'sunset' || rainy ? 0xffe596 : 0xfff5d4);
       }
     },
     dispose() {

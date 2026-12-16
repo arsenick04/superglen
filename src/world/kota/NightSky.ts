@@ -1,7 +1,7 @@
 import * as THREE from 'three';
-import { NIGHT, SUNSET } from '../../config/sky';
+import { NIGHT, RAIN, SUNSET } from '../../config/sky';
 
-/** Procedural equirect backgrounds for night (moon, stars) and sunset (west glow, low sun). One-off, small, no per-frame cost. */
+/** Procedural equirect backgrounds for night (moon, stars), sunset (west glow, low sun), and gentle daytime rain. One-off, small, no per-frame cost. */
 
 type V3 = readonly number[];
 const W = 1024, H = 512;
@@ -53,6 +53,33 @@ export function nightBackground(): THREE.DataTexture {
     data[o] = Math.round(data[o] + (mc.r * 255 - data[o]) * k);
     data[o + 1] = Math.round(data[o + 1] + (mc.g * 255 - data[o + 1]) * k);
     data[o + 2] = Math.round(data[o + 2] + (mc.b * 255 - data[o + 2]) * k);
+  }
+  return make(data);
+}
+
+/** Cozy, bright pastel-blue rainy daytime sky (soft misty clouds — playful, never gloomy dark). */
+export function rainDayBackground(): THREE.DataTexture {
+  const data = new Uint8Array(W * H * 4);
+  const bandY = new Float32Array(W);
+  const bandW = new Float32Array(W);
+  for (let x = 0; x < W; x++) {
+    const a = ((x + 0.5) / W) * 2 * Math.PI;
+    bandY[x] = 0.24 + 0.05 * Math.sin(3 * a + 0.4) + 0.022 * Math.sin(7 * a);
+    bandW[x] = 0.065 + 0.025 * Math.sin(5 * a) + 0.012 * Math.sin(13 * a);
+  }
+  const c = [0, 0, 0];
+  for (let y = 0; y < H; y++) {
+    const v = (y + 0.5) / H;
+    const elev = Math.max(0, Math.sin((v - 0.5) * Math.PI));
+    const base = mix(RAIN.skyHorizon, RAIN.skyTop, Math.pow(elev, 0.58));
+    for (let x = 0; x < W; x++) {
+      const puff = THREE.MathUtils.smoothstep(bandW[x] - Math.abs(elev - bandY[x]), -0.02, 0.05);
+      // Soft creamy-silver cloud mist overhead so the rainy sky still feels airy and kid-friendly.
+      c[0] = THREE.MathUtils.lerp(base[0], 0.83, puff * 0.42);
+      c[1] = THREE.MathUtils.lerp(base[1], 0.90, puff * 0.42);
+      c[2] = THREE.MathUtils.lerp(base[2], 0.95, puff * 0.42);
+      put(data, (y * W + x) * 4, c);
+    }
   }
   return make(data);
 }

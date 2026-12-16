@@ -436,7 +436,7 @@ export interface OceanHandle {
   clock: { value: number };
   mesh: THREE.Mesh;
   update(dt: number): void;
-  setMood(mode: 'day' | 'sunset' | 'night'): void;
+  setMood(mode: 'day' | 'sunset' | 'night', weather?: 'clear' | 'rain'): void;
   dispose(): void;
 }
 
@@ -486,21 +486,24 @@ export function buildOcean(): OceanHandle {
     update(dt: number) {
       mat.uniforms.uTime.value += dt;
     },
-    setMood(mode: 'day' | 'sunset' | 'night') {
+    setMood(mode: 'day' | 'sunset' | 'night', weather: 'clear' | 'rain' = 'clear') {
+      const rainy = weather === 'rain';
       mat.uniforms.uSunDir.value.set(...(mode === 'night' ? NIGHT.sunOffset : mode === 'sunset' ? SUNSET.discOffset : DAY.sunOffset)).normalize();
-      mat.uniforms.uGlint.value.setHex(mode === 'night' ? 0x799acc : mode === 'sunset' ? 0xff812a : 0xfff5d4);
+      mat.uniforms.uGlint.value.setHex(
+        mode === 'night' ? 0x799acc : mode === 'sunset' ? (rainy ? 0xcf8462 : 0xff812a) : rainy ? 0xdbefff : 0xfff5d4,
+      );
       if (mode === 'night') {
         mat.uniforms.uShallow.value.setHex(0x19476b);
         mat.uniforms.uDeep.value.setHex(0x0b1f3b);
         mat.uniforms.uSky.value.setHex(0x162544);
       } else if (mode === 'sunset') {
-        mat.uniforms.uShallow.value.setHex(0x49b2b4);
-        mat.uniforms.uDeep.value.setHex(0x285a8f);
-        mat.uniforms.uSky.value.setHex(0xf5a96b);
+        mat.uniforms.uShallow.value.setHex(rainy ? 0x459ca3 : 0x49b2b4);
+        mat.uniforms.uDeep.value.setHex(rainy ? 0x26527e : 0x285a8f);
+        mat.uniforms.uSky.value.setHex(rainy ? 0xc9968c : 0xf5a96b);
       } else {
-        mat.uniforms.uShallow.value.setHex(0x6adfd6);
-        mat.uniforms.uDeep.value.setHex(0x2e94c4);
-        mat.uniforms.uSky.value.setHex(0x6ecff7);
+        mat.uniforms.uShallow.value.setHex(rainy ? 0x5ec6cc : 0x6adfd6);
+        mat.uniforms.uDeep.value.setHex(rainy ? 0x2f82ad : 0x2e94c4);
+        mat.uniforms.uSky.value.setHex(rainy ? 0x9fc4de : 0x6ecff7);
       }
     },
     dispose() {
@@ -1066,7 +1069,7 @@ void main() {
 export interface SkySunHandle {
   mesh: THREE.Mesh;
   update(dt: number, sunOffset: THREE.Vector3, camera: THREE.Camera): void;
-  setMood(mode: 'day' | 'sunset' | 'night'): void;
+  setMood(mode: 'day' | 'sunset' | 'night', weather?: 'clear' | 'rain'): void;
   dispose(): void;
 }
 
@@ -1103,16 +1106,17 @@ export function buildSkySun(): SkySunHandle {
       mesh.position.setLength(340).add(camera.position);
       mesh.quaternion.copy(camera.quaternion);
     },
-    setMood(mode: 'day' | 'sunset' | 'night') {
+    setMood(mode: 'day' | 'sunset' | 'night', weather: 'clear' | 'rain' = 'clear') {
       setting = mode === 'sunset';
       mat.blending = setting ? THREE.NormalBlending : THREE.AdditiveBlending;
       mat.uniforms.uTime.value = 0;
-      mesh.visible = mode !== 'night'; // the moon is already in the night sky
+      // Hide direct sun disc at night and soften away behind rain clouds during daytime showers.
+      mesh.visible = mode !== 'night' && !(weather === 'rain' && mode === 'day');
       if (mode === 'sunset') {
-        mat.uniforms.uCoreColor.value.setHex(0xff760c);
-        mat.uniforms.uGlowColor.value.setHex(0xf73a04);
+        mat.uniforms.uCoreColor.value.setHex(weather === 'rain' ? 0xf2965c : 0xff760c);
+        mat.uniforms.uGlowColor.value.setHex(weather === 'rain' ? 0xd96b48 : 0xf73a04);
         mat.uniforms.uRayStrength.value = 0;
-        mesh.scale.setScalar(1.22);
+        mesh.scale.setScalar(weather === 'rain' ? 1.05 : 1.22);
       } else {
         mat.uniforms.uCoreColor.value.setHex(0xfffbe0);
         mat.uniforms.uGlowColor.value.setHex(0xffd466);

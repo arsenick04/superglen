@@ -4,7 +4,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 export interface SkyCloudsHandle {
   readonly mesh: THREE.InstancedMesh;
   update(dt: number): void;
-  setMood(mood: 'day' | 'sunset' | 'night'): void;
+  setMood(mood: 'day' | 'sunset' | 'night', weather?: 'clear' | 'rain'): void;
   dispose(): void;
 }
 
@@ -89,16 +89,17 @@ export function buildSkyClouds(): SkyCloudsHandle {
     update(dt: number): void {
       mesh.rotation.y += dt * 0.0042;
     },
-    setMood(mood: 'day' | 'sunset' | 'night'): void {
+    setMood(mood: 'day' | 'sunset' | 'night', weather: 'clear' | 'rain' = 'clear'): void {
+      const rainy = weather === 'rain';
       if (mood === 'night') {
-        mat.color.setHex(0x5b6e9c);
-        mat.opacity = 0.28;
+        mat.color.setHex(rainy ? 0x4b5f8c : 0x6b82b8);
+        mat.opacity = rainy ? 0.48 : 0.36;
       } else if (mood === 'sunset') {
-        mat.color.setHex(0xffc79e);
-        mat.opacity = 0.92;
+        mat.color.setHex(rainy ? 0xd6a59e : 0xffcca0);
+        mat.opacity = 0.94;
       } else {
-        mat.color.setHex(0xffffff);
-        mat.opacity = 0.96;
+        mat.color.setHex(rainy ? 0xc6d8ea : 0xffffff);
+        mat.opacity = rainy ? 0.97 : 0.96;
       }
     },
     dispose(): void {
