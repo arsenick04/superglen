@@ -1529,7 +1529,7 @@ function drawGround(B: Builder, L: CityLayout): void {
     if (edgeHill) {
       // Distant edgeHill domes were replaced by sculpted mountains in IslandScenery.ts.
       continue;
-    } else B.far.hill(h.rBottom, h.h, [h.x, h.h / 2, h.z], 0x62a854);
+    } else B.far.hill(h.rBottom, h.h, [h.x, h.h / 2, h.z], 0x76bc5a);
   }
   // The old dirt path up the hill (short tilted strips following the slope).
   const hill = L.hills.find((h) => h.id === L.lab.hill);
