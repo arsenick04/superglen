@@ -2,6 +2,19 @@
 
 ## Laporan Antigravity / Codex
 
+### Tahap 7 — Warga, lalu lintas dan sampan
+
+[Desktop](docs/c2/stage7-desktop.jpg) · [Sentuh](docs/c2/stage7-mobile.jpg). Kiri #247, kanan Tahap 7. Kendaraan dan warga bergerak sehingga posisi dapat berbeda.
+
+- Sudut kabin mobil lebih lembut, skuter lebih berisi, sepeda berkeranjang. Kemiringan mengikuti posisi dua as roda tiap model. Batas gerak memperhitungkan garis berhenti dan ruang 85 cm antarbamper.
+- Proporsi warga lebih bulat. Tinggi sol diukur per model dan pose saat pemuatan. Gerakan polisi dan anak yang bersorak lebih tenang. Sampan berhaluan melengkung dengan bibir keemasan dan kayuhan lebih lambat.
+- Build lulus, reach 0 error dan 0 warning termasuk pemeriksaan terpisah peti hingga atap Glen, kuis 0 warning. Playwright Chromium SwiftShader di taman selatan, siang, kualitas rendah, adaptif mati, setelah pemuatan. Kedua versi menghasilkan angka berikut pada kamera awal. FPS perangkat fisik belum diukur.
+
+| Layar | Calls | Segitiga | Tekstur | FPS |
+| --- | ---: | ---: | ---: | ---: |
+| 1280×720 | 280 | 563439 | 44 | 12 |
+| 844×390 | 375 | 583550 | 49 | 10 |
+
 ### Tahap 6B — Contoh taman selatan dan tiga rumah
 
 [Desktop](docs/c2/stage6b-desktop.jpg) · [Sentuh](docs/c2/stage6b-mobile.jpg) · [Kamera pemain](docs/c2/stage6b-play.jpg)

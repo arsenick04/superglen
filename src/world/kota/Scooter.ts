@@ -67,13 +67,13 @@ export function scooterGeo(): THREE.BufferGeometry {
     ...wheelParts(R, Z, 0.15, GREY),
     ...wheelParts(R, -Z, 0.17, GREY),
     // Rounded rear body (engine cover) and its tail bump.
-    { g: sph(0.4, 14, 10), c: W, p: [0, 0.42, -0.4], s: [0.62, 0.6, 1.08], m: 1 },
+    { g: sph(0.4, 14, 10), c: W, p: [0, 0.42, -0.4], s: [0.69, 0.64, 1.1], m: 1 },
     { g: sph(0.25, 10, 8), c: W, p: [0, 0.36, -0.84], s: [1.1, 0.85, 0.9], m: 1 },
     // Floor board (low rounded slab) and the leg shield in front of the rider.
     { g: sph(0.4, 12, 8), c: W, p: [0, 0.2, 0.12], s: [0.62, 0.14, 0.9], m: 1 },
     { g: sph(0.4, 12, 10), c: W, p: [0, 0.5, 0.5], s: [0.62, 1.0, 0.28], m: 1 },
     // Fenders over the wheels.
-    { g: sph(0.3, 10, 6), c: W, p: [0, 0.46, Z], s: [0.5, 0.42, 1.0], m: 1 },
+    { g: sph(0.3, 10, 6), c: W, p: [0, 0.46, Z], s: [0.55, 0.48, 1.04], m: 1 },
     // Fork, steering head and handlebar with grips.
     { g: cyl(0.03, 0.03, 0.7, 6), c: GREY, p: [0, 0.6, 0.5], r: [0.2, 0, 0] },
     { g: sph(0.1, 8, 6), c: GREY, p: [0, 0.92, 0.42] },
@@ -101,8 +101,12 @@ export function bicycleGeo(): THREE.BufferGeometry {
   const R = 0.23;
   const Z = 0.44;
   const parts: Tagged[] = [
-    ...wheelParts(R, Z, 0.044, 0xe9edf3),
-    ...wheelParts(R, -Z, 0.044, 0xe9edf3),
+    ...wheelParts(R, Z, 0.062, 0xffefc9),
+    ...wheelParts(R, -Z, 0.062, 0xffefc9),
+    // Flared wicker basket with a rolled lip and dark inset.
+    { g: cyl(0.16, 0.115, 0.17, 10), c: 0xda8847, p: [0, 0.65, 0.53] },
+    { g: cyl(0.17, 0.17, 0.03, 10), c: 0xffda89, p: [0, 0.74, 0.53] },
+    { g: cyl(0.14, 0.14, 0.01, 10), c: 0x864b29, p: [0, 0.752, 0.53] },
     // Sleek compact frame: top tube, down tube, seat post, fork.
     { g: cyl(0.022, 0.022, 0.72, 7), c: W, p: [0, 0.42, 0.04], r: [Math.PI / 2 - 0.12, 0, 0], m: 1 },
     { g: cyl(0.022, 0.022, 0.62, 7), c: W, p: [0, 0.34, 0.12], r: [Math.PI / 2 + 0.7, 0, 0], m: 1 },

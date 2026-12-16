@@ -149,9 +149,8 @@ interface Agent {
   /** Drawn yaw (follows `yaw` smoothly; 99 = not placed yet). */
   ryaw: number;
   greetUntil: number;
-  /** Local lane turn angle (radians) and visual suspension pitch (radians). */
+  /** Local lane turn angle (radians). */
   turn: number;
-  pitch: number;
   /** True while temporarily disappeared at a map edge waiting for clear entry. */
   hidden?: boolean;
   /** Seconds spent nearly stopped (anti-gridlock timer). */
@@ -255,6 +254,7 @@ export class CityLife {
   private readonly meshes: THREE.InstancedMesh[];
   /** Bounding box of every car model (index = Agent.model); the first one is the old single car. */
   private readonly shadows: StreetShadows;
+  private readonly axles: { front: number; rear: number; bottom: number }[] = [];
   private readonly carBoxes: THREE.Box3[] = [];
   /** Main crossings with traffic lights, and one light per approach (position, yaw, the junction and the axis of the traffic it serves). */
   private readonly junctions: { x: number; z: number }[] = [];
@@ -575,6 +575,30 @@ export class CityLife {
     const kCar = envCar ? null : cityModels.carGeometry();
     const rolls: Map<THREE.BufferGeometry, THREE.InstancedBufferAttribute> = new Map();
     const withRoll = (g: THREE.BufferGeometry, max: number): THREE.BufferGeometry => {
+      // Round the shoulders and taper roof corners on cloned traffic bodies only.
+      if (g.hasAttribute('aWheel')) {
+        g.computeBoundingBox();
+        const bounds = g.boundingBox!;
+        if (bounds.max.z > 1.3) {
+          const pos = g.getAttribute('position');
+          const wheel = g.getAttribute('aWheel');
+          const normal = g.getAttribute('normal');
+          const n = new THREE.Vector3();
+          for (let i = 0; i < pos.count; i++) {
+            if (wheel.getW(i) > 0) continue;
+            const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
+            const roof = THREE.MathUtils.smoothstep(y / bounds.max.y, 0.47, 1);
+            const end = z / bounds.max.z;
+            pos.setX(i, x * (1 - 0.105 * roof - 0.13 * end ** 4));
+            n.fromBufferAttribute(normal, i);
+            n.x += 0.34 * (x / bounds.max.x) ** 3;
+            n.y += 0.32 * roof;
+            n.z += 0.32 * end ** 3;
+            n.normalize();
+            normal.setXYZ(i, n.x, n.y, n.z);
+          }
+        }
+      }
       const r = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);
       r.setUsage(THREE.DynamicDrawUsage);
       g.setAttribute('aRoll', r);
@@ -596,6 +620,18 @@ export class CityLife {
     if (paint) for (let i = 1; i < CAR_MODELS.length; i++) this.meshes.push(mk(withRoll((carGeos[i] as THREE.BufferGeometry).clone(), CAR_MODELS[i].max), paint, CAR_MODELS[i].max));
     for (const m of this.meshes) {
       m.geometry.computeBoundingBox();
+      const wheel = m.geometry.getAttribute('aWheel');
+      let front = -Infinity;
+      let rear = Infinity;
+      let bottom = Infinity;
+      for (let i = 0; wheel && i < wheel.count; i++) {
+        const r = wheel.getW(i);
+        if (r <= 0) continue;
+        front = Math.max(front, wheel.getZ(i));
+        rear = Math.min(rear, wheel.getZ(i));
+        bottom = Math.min(bottom, wheel.getY(i) - (r >= 10 ? r - 10 : r));
+      }
+      this.axles.push(front > rear ? { front, rear, bottom } : { front: 1.35, rear: -1.35, bottom: 0 });
       this.rollOf.push(rolls.get(m.geometry) ?? null);
     }
     this.carBoxes.push(this.cars.geometry.boundingBox as THREE.Box3);
@@ -701,7 +737,7 @@ export class CityLife {
   }
 
   private blank(kind: number): Agent {
-    return { kind, turn: 0, pitch: 0, greetUntil: 0, roll: 0, model: 0, half: 1.75, lane: null, s: 0, v: 0, cruise: 0, leader: -1, x: 0, z: 0, yaw: 0, y: 0, phase: 0, color: 0xffffff, sx: 1, sy: 1, sz: 1, jit: 0, mode: 0, cx: 0, cz: 0, r: 0, w: 0, a0: 0, ball: -1, variant: 0, vs: 1, look: 0, want: 0, spd: 0, clip: 0, ct: 0, pclip: 0, pct: 0, bl: 0, ryaw: 99, flee: 0, ox: 0, oz: 0, ux: 0, uz: 0, off: 0 };
+    return { kind, turn: 0, greetUntil: 0, roll: 0, model: 0, half: 1.75, lane: null, s: 0, v: 0, cruise: 0, leader: -1, x: 0, z: 0, yaw: 0, y: 0, phase: 0, color: 0xffffff, sx: 1, sy: 1, sz: 1, jit: 0, mode: 0, cx: 0, cz: 0, r: 0, w: 0, a0: 0, ball: -1, variant: 0, vs: 1, look: 0, want: 0, spd: 0, clip: 0, ct: 0, pclip: 0, pct: 0, bl: 0, ryaw: 99, flee: 0, ox: 0, oz: 0, ux: 0, uz: 0, off: 0 };
   }
 
   /** World position and yaw of a lane agent. */
@@ -958,7 +994,7 @@ export class CityLife {
         else if (dy < -Math.PI) dy += Math.PI * 2;
         of.yaw += dy * Math.min(1, dtVis * 5);
         const clip = sigX === 0 || sigZ === 0 ? Clip.wave : Clip.idle;
-        stepPose(this.crowd, 3, of.pose, clip, dtVis);
+        stepPose(this.crowd, 3, of.pose, clip, dtVis * 0.78);
         const oy = charGroundY(of.x, of.z);
         drawPose(this.crowd, 3, this.officerLook, of.x, oy, of.z, of.yaw, 1.04, of.pose);
         this.shadows.add(of.x, oy, of.z, Math.cos(of.yaw), Math.sin(of.yaw), 0.46, 0.62);
@@ -1000,16 +1036,19 @@ export class CityLife {
       const m = this.meshes[k].instanceMatrix.array as Float32Array;
       // Keep the visual footprint aligned with the collider, even at the lane wrap.
       // Pitch vehicles cleanly along flyover & underpass ramps (R_y(yaw) * R_x(rx) * S) so noses/wheels never stab into sloped decks!
-      const probe = a.kind === 0 ? 1.35 : 0.75;
-      const yF = roadGroundY(a.x + sy_ * probe, a.z + cy * probe);
-      const yB = roadGroundY(a.x - sy_ * probe, a.z - cy * probe);
-      const rx = -Math.atan2(yF - yB, probe * 2) + a.pitch;
-      const cx = Math.cos(rx);
-      const sx_ = Math.sin(rx);
       const bScale = a.kind === 2 ? 0.96 : 1;
       const sx = a.sx * bScale;
       const sy = a.sy * bScale;
       const sz = a.sz * bScale;
+      const axle = this.axles[k];
+      const front = axle.front * sz;
+      const rear = axle.rear * sz;
+      const yF = roadGroundY(a.x + sy_ * front, a.z + cy * front);
+      const yB = roadGroundY(a.x + sy_ * rear, a.z + cy * rear);
+      const slope = (yF - yB) / (front - rear);
+      const rx = -Math.atan(slope);
+      const cx = Math.cos(rx);
+      const sx_ = Math.sin(rx);
       m[o] = sx * cy;
       m[o + 1] = 0;
       m[o + 2] = -sx * sy_;
@@ -1022,13 +1061,13 @@ export class CityLife {
       m[o + 9] = -sz * sx_;
       m[o + 10] = sz * cy * cx;
       m[o + 11] = 0;
-      const vy = Math.max(a.y, (yF + yB) * 0.5 + (a.kind === 2 ? 0.012 : 0.008));
+      const vy = yB - rear * slope - axle.bottom * sy / cx;
       m[o + 12] = a.x;
       m[o + 13] = vy;
       const box = k === 1 || k === 2 ? null : this.carBoxes[a.model];
       const width = box ? (box.max.x - box.min.x) * 0.77 : 0.54;
       const length = box ? (box.max.z - box.min.z) * 0.66 : 1.14;
-      this.shadows.add(a.x, a.y, a.z, cy, sy_, width * sx, length * sz, (yF - yB) / (2 * probe));
+      this.shadows.add(a.x, a.y, a.z, cy, sy_, width * sx, length * sz, slope);
       m[o + 14] = a.z;
       m[o + 15] = 1;
       const mesh = this.meshes[k];
@@ -1139,6 +1178,7 @@ export class CityLife {
         }
       }
     }
+    let room = Infinity;
     // Traffic lights: brake for red/yellow before the stop line, never after entering the junction.
     if (!inJunction) {
       for (const st of l.stops) {
@@ -1147,6 +1187,7 @@ export class CityLife {
         const state = this.signal(st.ix, l.ax);
         if (state === 0) continue;
         if (state === 1 && d < (a.v * a.v) / 8 + 0.5) continue;
+        room = Math.min(room, Math.max(0, d - LifeConfig.lights.margin));
         const k = Math.max(0, Math.min(1, (d - LifeConfig.lights.margin) / LifeConfig.brakeDist));
         target = Math.min(target, a.cruise * k * k);
         if (d < LifeConfig.lights.margin + 0.15) {
@@ -1163,6 +1204,7 @@ export class CityLife {
       const o = peers[i];
       if (o === a || o.hidden) continue;
       const gap = (o.s - a.s) * l.dir;
+      if (gap > 0) room = Math.min(room, Math.max(0, gap - a.half - o.half - 0.85));
       const follow = LifeConfig.followGap + Math.max(0, a.half + o.half - 3.5);
       if (gap > -0.25 && gap < follow + 6) {
         if (gap < follow) target = 0;
@@ -1214,20 +1256,16 @@ export class CityLife {
     }
 
     // Anti-gridlock safety: if stuck for > 2.8 s while NOT at a red light and NOT blocked by Glen, creep forward to clear.
-    if (target < 0.1 && !atRed && !blockedByPlayer && !bt) {
+    if (target < 0.1 && room > 1 && !atRed && !blockedByPlayer && !bt) {
       a.stuckT = (a.stuckT ?? 0) + dt;
       if (a.stuckT > 2.8) target = Math.min(a.cruise * 0.55, 2.6);
     } else {
       a.stuckT = 0;
     }
 
-    const prevSpeed = a.v;
     const acc = target > a.v ? 3.8 : 9;
     a.v += Math.max(-acc * dt, Math.min(acc * dt, target - a.v));
-    if (a.kind === 0 && dt > 0) {
-      const dip = a.carrying ? 0 : ((prevSpeed - a.v) * 0.0016) / dt;
-      a.pitch += (dip - a.pitch) * Math.min(1, dt * 9);
-    }
+    if (dt > 0) a.v = Math.min(a.v, room / dt);
     a.s += l.dir * a.v * dt;
     a.roll += a.v * dt;
 
@@ -1395,7 +1433,7 @@ export class CityLife {
       // Face the fight; hop and wave when a star just broke.
       a.yaw = Math.atan2(-a.ux, -a.uz);
       const cheer = this.cheerLeft > 0;
-      a.y = gy + (cheer ? Math.abs(Math.sin(this.t * 9 + a.a0 * 5)) * 0.4 : 0);
+      a.y = gy + (cheer ? Math.sin(this.t * 4 + a.a0 * 5) ** 2 * 0.22 : 0);
       a.want = cheer ? Clip.wave : Clip.idle;
       a.spd = 0;
       a.v = 1;
