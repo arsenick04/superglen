@@ -260,6 +260,9 @@ export class KotaLevel implements Level {
     else if (sandbox && new URLSearchParams(window.location.search).get('spot') === 'rumah-glen') {
       this.spawn = this.glenHomeSpot();
     }
+    else if (sandbox && new URLSearchParams(window.location.search).get('spot') === 'taman-selatan') {
+      this.spawn = { x: -72, y: groundY(-72, 82), z: 82, yaw: Math.PI };
+    }
     else if (sandbox && new URLSearchParams(window.location.search).get('spot') === 'west-beach') {
       // Free-roam preview looking west. Story arrivals always take priority.
       this.spawn = { x: -144, y: groundY(-144, 0), z: 0, yaw: -Math.PI / 2 + 0.10 };
