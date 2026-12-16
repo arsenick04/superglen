@@ -7595,8 +7595,10 @@ async function kotaLifeScenario(page, check, touch) {
     if (!info) return null;
     g.advance(360, false);
     const car = window.__life.agent(info.index);
-    g.teleportFeet(car.x - 1.9, 0.12, car.z);
-    g.advance(3, false);
+    // Land on the local road before approaching. A fixed low spawn can start inside the raised asphalt.
+    g.teleportFeet(car.x - 2.1, 0.85, car.z);
+    g.advance(30, false);
+    const approachGrounded = g.grounded;
     g.walkTo(car.x + 3, car.z);
     g.advance(40, false);
     const sideGap = car.x - g.player.x;
@@ -7605,10 +7607,10 @@ async function kotaLifeScenario(page, check, touch) {
     const parked = window.__life.agent(info.index);
     g.teleportFeet(parked.x, 2.25, parked.z);
     g.advance(70, false);
-    return { sideGap, feet: g.feetY, grounded: g.grounded };
+    return { approachGrounded, sideGap, feet: g.feetY, grounded: g.grounded };
   });
   check(`kota-life ${tag}: the car blocks Glen from the side and supports him on top`,
-    !!collision && collision.sideGap > 0.6 && collision.sideGap < 1.85
+    !!collision && collision.approachGrounded && collision.sideGap > 0.6 && collision.sideGap < 1.85
       && collision.grounded && collision.feet > 1 && collision.feet < 2.1, JSON.stringify(collision));
   await page.evaluate(() => window.__life.forceGreen(false));
   // Perf at the busiest spot and one screenshot of the busy city.
@@ -14922,8 +14924,8 @@ async function main() {
     results.push(await runScenario(browser, 'perf', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, perfScenario, '?level=test&fps=0'));
 
     // D6 L14: the living city
-    results.push(await runScenario(browser, 'kota-life', { viewport: { width: 1280, height: 720 } }, (p, c) => kotaLifeScenario(p, c, false), '?level=kota&fps=0&reset=1'));
-    results.push(await runScenario(browser, 'kota-life-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, (p, c) => kotaLifeScenario(p, c, true), '?level=kota&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'kota-life', { viewport: { width: 1280, height: 720 }, initScript: () => localStorage.setItem('superglen.opening-seen.v1', '1') }, (p, c) => kotaLifeScenario(p, c, false), '?level=kota&fps=0'));
+    results.push(await runScenario(browser, 'kota-life-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, initScript: () => localStorage.setItem('superglen.opening-seen.v1', '1') }, (p, c) => kotaLifeScenario(p, c, true), '?level=kota&fps=0'));
 
     results.push(
       await runScenario(

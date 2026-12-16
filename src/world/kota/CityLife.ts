@@ -33,6 +33,8 @@ export const LifeConfig = {
   maxSim: 120,
   /** Agents closer than this (and in view) are drawn (m). */
   showRadius: 48,
+  /** Preserve mid-distance sidewalk activity on the low tier. */
+  walkerViewLow: 42,
   cars: 56,
   motos: 30,
   bikes: 30,
@@ -866,8 +868,15 @@ export class CityLife {
     const dz = p.z - a.z;
     const feet = p.y - PlayerConfig.height / 2;
     const radius = PlayerConfig.radius;
-    const overlaps = Math.abs(dx * cos - dz * sin) < halfX + radius
-      && Math.abs(dx * sin + dz * cos) < halfZ + radius
+    // Match the car's rounded bumper corners while keeping the doors and roof solid.
+    const bevel = a.kind === 0 ? 0.12 : 0;
+    const lateral = Math.abs(dx * cos - dz * sin);
+    const longitudinal = Math.abs(dx * sin + dz * cos);
+    const cornerX = Math.max(0, lateral - halfX + bevel);
+    const cornerZ = Math.max(0, longitudinal - halfZ + bevel);
+    const overlaps = (a.kind === 0
+      ? cornerX * cornerX + cornerZ * cornerZ < (radius + bevel) ** 2
+      : lateral < halfX + radius && longitudinal < halfZ + radius)
       && feet < a.y + halfY * 2 - 0.04 && p.y + PlayerConfig.height / 2 > a.y;
     if (overlaps && placed && a.body) {
       a.x = oldX;
@@ -883,9 +892,7 @@ export class CityLife {
     // the car body move together; a wall or post in the way cancels the carry).
     if (a.kind === 0 && a.body && placed && !overlaps) {
       const roof = a.y + halfY * 2;
-      const lat = Math.abs(dx * cos - dz * sin);
-      const lon = Math.abs(dx * sin + dz * cos);
-      if (this.ctx.player.grounded && lat < halfX && lon < halfZ && feet > roof - 0.12 && feet < roof + 0.12) {
+      if (this.ctx.player.grounded && lateral < halfX - bevel && longitudinal < halfZ - bevel && feet > roof - 0.12 && feet < roof + 0.12) {
         a.carrying = true;
         const mx = a.x - oldX;
         const mz = a.z - oldZ;
@@ -919,7 +926,11 @@ export class CityLife {
         RAPIER.RigidBodyDesc.kinematicPositionBased().setTranslation(position.x, position.y, position.z).setRotation(rotation),
       );
       this.ctx.physics.track(a.body);
-      const desc = a.kind < 3 ? RAPIER.ColliderDesc.cuboid(halfX, halfY, halfZ) : RAPIER.ColliderDesc.cylinder(halfY, Math.max(halfX, halfZ));
+      const desc = a.kind === 0
+        ? RAPIER.ColliderDesc.roundCuboid(halfX - bevel, halfY - bevel, halfZ - bevel, bevel)
+        : a.kind < 3
+          ? RAPIER.ColliderDesc.cuboid(halfX, halfY, halfZ)
+          : RAPIER.ColliderDesc.cylinder(halfY, Math.max(halfX, halfZ));
       this.ctx.physics.world.createCollider(desc, a.body);
     }
   }
@@ -971,6 +982,7 @@ export class CityLife {
     const p = this.ctx.player.visualPosition;
     const showR = LifeConfig.showRadius * Quality.crowdRadius;
     const show2 = showR * showR;
+    const walkerShow2 = Quality.tier === 'tv' ? show2 : Math.max(show2, LifeConfig.walkerViewLow ** 2);
     const cam = this.ctx.cameraRig.camera;
     this.frustum.setFromProjectionMatrix(this.pv.multiplyMatrices(cam.projectionMatrix, cam.matrixWorldInverse));
     const n = this.counts;
@@ -1007,7 +1019,7 @@ export class CityLife {
       // Draw: near and in view.
       const ex = a.x - p.x;
       const ez = a.z - p.z;
-      if (ex * ex + ez * ez > show2) continue;
+      if (ex * ex + ez * ez > (a.kind >= 3 ? walkerShow2 : show2)) continue;
       const cz0 = this.clearZone;
       if (cz0 && (a.x - cz0.x) * (a.x - cz0.x) + (a.z - cz0.z) * (a.z - cz0.z) < cz0.r * cz0.r) continue;
       this.sphere.center.set(a.x, a.y + 0.8, a.z);
