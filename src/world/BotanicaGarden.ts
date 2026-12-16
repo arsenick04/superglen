@@ -1,0 +1,374 @@
+import * as T from 'three';
+import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
+import { Quality } from '../core/Quality';
+import type { Level, LevelContext } from './Level';
+
+const river = (z: number) => 5 + 2.2 * Math.sin(z * 0.24);
+const path = (z: number) => -1.4 + 1.75 * Math.sin(z * 0.34);
+function height(x: number, z: number): number {
+  const bank = T.MathUtils.smoothstep(Math.abs(x - river(z)), 0.82, 2.2);
+  const hill =
+    0.18 +
+    0.14 * Math.sin(z * 0.39) +
+    0.09 * Math.sin(x * 0.7) +
+    T.MathUtils.smoothstep(Math.abs(x), 9, 20) * (1.8 + Math.cos(z * 0.5));
+  return -0.32 + bank * (hill + 0.32);
+}
+
+// Small seamless relief tiles. Mipmaps filter individual leaves away in the distance.
+function foliageTile(grass: boolean): T.CanvasTexture {
+  const canvas = document.createElement('canvas');
+  canvas.width = canvas.height = 256;
+  const ctx = canvas.getContext('2d')!;
+  ctx.fillStyle = grass ? '#dedede' : '#747474';
+  ctx.fillRect(0, 0, 256, 256);
+  let seed = 531;
+  const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296;
+  for (let i = 0; i < (grass ? 4800 : 770); i++) {
+    const x = random() * 256,
+      y = random() * 256,
+      a = random() * 2 - 1;
+    const r = grass ? 1 : 3 + random() * 3;
+    const v = Math.floor(168 + random() * 87);
+    for (const dx of [0, x < 12 ? 256 : -256])
+      for (const dy of [0, y < 12 ? 256 : -256]) {
+        if ((dx && x >= 12 && x < 244) || (dy && y >= 12 && y < 244)) continue;
+        for (let layer = 0; layer < 2; layer++) {
+          ctx.fillStyle = layer ? 'rgb(' + v + ',' + v + ',' + v + ')' : grass ? '#bcbcbc' : '#737373';
+          ctx.beginPath();
+          ctx.ellipse(x + dx, y + dy + (1 - layer) * r * 0.48, r, r * 1.55, a, 0, 2 * Math.PI);
+          ctx.fill();
+        }
+      }
+  }
+  const tile = new T.CanvasTexture(canvas);
+  tile.wrapS = tile.wrapT = T.RepeatWrapping;
+  tile.repeat.set(grass ? 14 : 2, grass ? 14 : 1);
+  return tile;
+}
+
+export class BotanicaGarden implements Level {
+  readonly id = 'botanica';
+  readonly spawn = { x: path(14), y: height(path(14), 14) + 0.08, z: 14 };
+  private readonly time = { value: 0 };
+
+  build(ctx: LevelContext): void {
+    const { scene, root, physics } = ctx;
+    ctx.game.setTransformAllowed(true);
+    ctx.game.setSkills({ fly: true }, false);
+    scene.background = new T.Color(0x83dafa);
+    scene.fog = new T.FogExp2(0xc6e8ec, 0.021);
+    root.add(new T.HemisphereLight(0xfffaff, 0xb6a391, 1.65));
+    const sun = new T.DirectionalLight(0xffe4bb, 2.55);
+    sun.position.set(18, 26, 9);
+    sun.castShadow = Quality.shadows;
+    sun.shadow.mapSize.setScalar(Math.min(2048, Quality.shadowMapSize));
+    Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 28, bottom: -28, far: 80 });
+    sun.shadow.camera.updateProjectionMatrix();
+    sun.shadow.normalBias = 0.035;
+    sun.shadow.bias = -0.00035;
+    sun.shadow.radius = 3;
+    root.add(sun, sun.target);
+
+
+    let seed = 345;
+    const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
+    const clay = new T.MeshStandardMaterial({ roughness: 0.93 });
+    const leaves = clay.clone();
+    leaves.map = foliageTile(false);
+    leaves.onBeforeCompile = (shader) => {
+      shader.uniforms.breeze = this.time;
+      shader.vertexShader =
+        'uniform float breeze;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+        #include <begin_vertex>
+        transformed.x += 0.021 * (position.y + 0.55) * sin(breeze * 1.6 + instanceMatrix[3].x + position.z);
+      `,
+        );
+    };
+    const ball = new T.SphereGeometry(1, 10, 7);
+    const pebble = new T.SphereGeometry(1, 7, 5);
+    const crown = new T.SphereGeometry(1, 13, 9);
+    const cp = crown.getAttribute('position');
+    const shade = new T.Color();
+    const colors = [];
+    for (let i = 0; i < cp.count; i++) {
+      const x = cp.getX(i),
+        y = cp.getY(i),
+        z = cp.getZ(i);
+      const lump = Math.sin(9 * x + z) * Math.cos(8 * z - y) * Math.sin(8 * y + x);
+      const scale = 1 + lump * 0.13;
+      cp.setXYZ(i, x * scale, y * scale, z * scale);
+      shade.setHex(0x476f63).lerp(new T.Color(0xfff9a8), 0.5 + y * 0.43 + lump * 0.07);
+      colors.push(shade.r, shade.g, shade.b);
+    }
+    crown.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    crown.computeVertexNormals();
+    leaves.vertexColors = true;
+    const block = new RoundedBoxGeometry(1, 1, 1, 1, 0.115);
+    const trunk = new T.CylinderGeometry(0.62, 1, 1, 9);
+    const cone = new T.ConeGeometry(1, 1, 20);
+    const batches = new Map<T.BufferGeometry, { matrix: T.Matrix4; color: number }[]>();
+    const dummy = new T.Object3D();
+    function put(g: T.BufferGeometry, c: number, x: number, y: number, z: number, w: number, h: number, d: number, roll = 0, yaw = 0) {
+      dummy.position.set(x, y, z);
+      dummy.rotation.set(0, yaw, roll, 'YXZ');
+      dummy.scale.set(w, h, d);
+      dummy.updateMatrix();
+      let list = batches.get(g);
+      if (!list) batches.set(g, (list = []));
+      list.push({ matrix: dummy.matrix.clone(), color: c });
+    }
+    const contacts: number[][] = [];
+    const cream = 0xffedc2,
+      oak = 0x905136;
+    function cottage(x: number, z: number, roof: number) {
+      const y = height(x, z) - 0.18;
+      put(block, cream, x, y + 1.58, z, 4.6, 3.4, 4.1);
+      put(block, 0xd39466, x, y + 0.28, z, 4.72, 0.5, 4.22);
+      physics.addFixedCuboid({ x: 2.3, y: 1.7, z: 2.05 }, { x, y: y + 1.58, z });
+      contacts.push([x, z, 3.55]);
+      for (const s of [-1, 1]) {
+        const roll = -s * 0.77;
+        put(block, roof, x + s * 1.29, y + 4.13, z, 3.78, 0.34, 4.85, roll);
+        physics.addFixedCuboid(
+          { x: 1.89, y: 0.17, z: 2.425 },
+          { x: x + s * 1.29, y: y + 4.13, z },
+          new T.Quaternion().setFromAxisAngle(new T.Vector3(0, 0, 1), roll),
+        );
+        for (let row = 0; row < 6; row++) {
+          for (let j = 0; j < 9; j++) {
+            put(
+              pebble,
+              rand() < 0.4 ? roof : new T.Color(roof).multiplyScalar(1.16).getHex(),
+              x + s * (0.35 + row * 0.427),
+              y + 5.58 - row * 0.414,
+              z + (j - 4) * 0.54,
+              0.49,
+              0.135,
+              0.322,
+              roll,
+            );
+          }
+        }
+        put(block, cream, x + s * 1.29, y + 4.08, z + 2.46, 3.84, 0.23, 0.2, roll);
+        const wx = x + s * 1.46;
+        put(block, oak, wx, y + 1.8, z + 2.055, 0.99, 1.33, 0.15);
+        put(block, 0x497685, wx, y + 1.8, z + 2.14, 0.8, 1.12, 0.08);
+        put(block, cream, wx, y + 1.8, z + 2.2, 0.075, 1.15, 0.08);
+        put(block, cream, wx, y + 1.8, z + 2.2, 0.84, 0.075, 0.08);
+        put(block, 0xbd6948, wx, y + 1.17, z + 2.24, 1.15, 0.26, 0.43);
+        for (let j = -2; j <= 2; j++)
+          put(pebble, j % 2 ? 0xff8b79 : 0xffcd52, wx + j * 0.19, y + 1.38 + rand() * 0.11, z + 2.3, 0.14, 0.15, 0.13);
+      }
+      put(block, cream, x, y + 3.34, z, 2.78, 2.78, 4.04, Math.PI / 4);
+      put(ball, oak, x, y + 3.92, z + 2.03, 0.48, 0.48, 0.1);
+      put(ball, 0x568394, x, y + 3.92, z + 2.09, 0.37, 0.37, 0.1);
+      for (const s of [0, 1]) {
+        const c = s ? roof : oak;
+        put(block, c, x, y + 1.1, z + 2.1 + s * 0.09, 1.45 - s * 0.24, 1.88, 0.19);
+        put(ball, c, x, y + 2, z + 2.1 + s * 0.09, 0.73 - s * 0.12, 0.73 - s * 0.12, 0.12);
+      }
+      put(ball, 0xffc247, x + 0.4, y + 1.28, z + 2.34, 0.1, 0.1, 0.1);
+      put(block, 0xeab28a, x, y + 0.22, z + 2.5, 1.95, 0.25, 0.86);
+      put(block, 0xe2906a, x + 1.29, y + 4.9, z - 1, 0.66, 1.83, 0.72);
+      put(block, cream, x + 1.29, y + 5.82, z - 1, 0.84, 0.25, 0.9);
+    }
+    cottage(-6, -3, 0xd85548);
+    cottage(0, -14, 0x439790);
+    cottage(11, -8, 0xe07d43);
+    const cast: number[][] = [];
+    const green = [0x99c83b, 0x72b746, 0x63bb83, 0xfe8caa, 0xffae49];
+    function tree(x: number, z: number, h: number, c: number) {
+      const y = height(x, z);
+      contacts.push([x, z, h * 0.42]);
+      if (!Quality.shadows) cast.push([x - h * 0.54, z - h * 0.27, h * 0.39]);
+      put(trunk, oak, x, y + h * 0.28, z, h * 0.071, h * 0.63, h * 0.071, 0.015);
+      physics.addFixedCylinder(h * 0.29, h * 0.067, { x, y: y + h * 0.29, z });
+      for (let j = 0; j < 5; j++) {
+        const a = j * 2.4;
+        put(
+          trunk,
+          oak,
+          x + Math.cos(a) * h * 0.092,
+          y + h * 0.52,
+          z - Math.sin(a) * h * 0.092,
+          h * 0.034,
+          h * 0.41,
+          h * 0.034,
+          -0.55,
+          a,
+        );
+        put(
+          crown,
+          c,
+          x + Math.cos(a) * h * 0.17,
+          y + h * (0.73 + rand() * 0.1),
+          z - Math.sin(a) * h * 0.17,
+          h * 0.226,
+          h * 0.205,
+          h * 0.23,
+          0,
+          a,
+        );
+      }
+      put(crown, c, x, y + h * 0.93, z, h * 0.26, h * 0.21, h * 0.26);
+    }
+    for (const [x, z, h, i] of [
+      [-5, 9, 5, 0],
+      [9, 9, 5, 3],
+      [-8, 4, 4, 3],
+      [1.95, 2, 3.6, 1],
+      [10, 1, 6, 0],
+      [-10, -8, 6, 1],
+      [6, -11, 4, 4],
+      [-4, -13, 5, 3],
+      [13, 15, 6, 2],
+      [-9, 16, 5, 4],
+    ])
+      tree(x, z, h, green[i]);
+    for (let j = 0; j < 24; j++) {
+      const a = (j * Math.PI) / 12;
+      const x = 17 * Math.cos(a),
+        z = 17 * Math.sin(a);
+      if (Math.abs(x - river(z)) > 2.5) tree(x, z, 3 + rand() * 4, green[j % 5]);
+      put(ball, 0x85bb77, x * 1.75, -2, z * 1.75, 10, 6 + rand() * 8, 10);
+      put(ball, 0xce9575, x * 2.4, -4, z * 2.4, 10, 10 + rand() * 11, 11);
+      const cloudY = 11 + rand() * 6;
+      if (j % 4 === 2) {
+        for (let k = -2; k <= 2; k++) {
+          const rise = [1.5, 3.1, 4.4, 2.6, 1.2][k + 2];
+          put(ball, 0xfff9e9, x * 2 - k * 3 * Math.sin(a), cloudY + rise * 0.6, z * 2 + k * 3 * Math.cos(a), 3.7, rise, 3.2);
+        }
+      }
+    }
+    put(trunk, cream, -10, 3, -14, 2.35, 7, 2.35);
+    physics.addFixedCylinder(3.5, 2.2, { x: -10, y: 3, z: -14 });
+    put(cone, 0xe67568, -10, 9.45, -14, 2.66, 6.25, 2.66);
+
+    // A stone ribbon follows the meadow contour. Low stones are flush with the turf.
+    for (let j = 0; j < 31; j++) {
+      const z = 18 - j * 0.93,
+        x = path(z) + (j % 2 ? 0.16 : -0.16);
+      put(block, j % 3 === 0 ? 0xd9b188 : 0xffd69d, x, height(x, z) - 0.022, z, 1.35, 0.15, 0.81, 0, Math.cos(z * 0.34) * 0.46);
+      contacts.push([x, z, 0.82]);
+    }
+    for (let i = 0; i < 5; i++) {
+      const x = river(6) + (i - 2) * 0.75;
+      const y = Math.max(0.06, height(x, 6) + 0.06);
+      put(ball, 0xdaa881, x, y - 0.31, 6, 0.48, 0.33, 0.58);
+      physics.addFixedCylinder(0.2, 0.43, { x, y: y - 0.2, z: 6 });
+    }
+    for (let i = 0; i < 128; i++) {
+      const z = rand() * 36 - 18;
+      const x = i < 36 ? river(z) + (i % 2 ? 1 : -1) * (1.6 + rand()) : rand() * 34 - 17;
+      if (Math.abs(x - path(z)) < 1.3 || Math.abs(x - river(z)) < 1.55 || Math.abs(z - 6) < 0.8) continue;
+      const y = height(x, z);
+      if (i % 4 === 0) {
+        const r = 0.27 + rand() * 0.52;
+        put(ball, i % 8 ? 0x999891 : 0xa2b0a4, x, y, z, r, r * 0.87, r * 0.92, rand() * 0.4);
+        physics.addFixedCylinder(r * 0.42, r * 0.87, { x, y: y + r * 0.42, z });
+        contacts.push([x, z, r * 1.5]);
+      } else {
+        put(pebble, 0x538e49, x, y + 0.08, z, 0.38, 0.24, 0.33);
+        const petals = [0xff7086, 0xffdd51, 0xfff4d3][i % 3];
+        for (let k = 0; k < 5; k++)
+          put(pebble, petals, x + rand() * 0.5 - 0.25, y + 0.24 + rand() * 0.16, z + rand() * 0.4 - 0.2, 0.092, 0.13, 0.092);
+      }
+    }
+
+    // The terrain vertex order is shared with Rapier (Z varies fastest).
+    const cells = 128,
+      stride = cells + 1;
+    const heights = new Float32Array(stride * stride);
+    const ground = new T.PlaneGeometry(40, 40, cells, cells).rotateX(-Math.PI / 2);
+    const pos = ground.getAttribute('position');
+    const tint = new T.BufferAttribute(new Float32Array(pos.count * 3), 3);
+    const grass = new T.Color(0x439f63),
+      sunny = new T.Color(0xb1df66),
+      sand = new T.Color(0xe7c287);
+    for (let i = 0; i < pos.count; i++) {
+      const x = pos.getX(i),
+        z = pos.getZ(i);
+      const y = height(x, z);
+      heights[(i % stride) * stride + Math.floor(i / stride)] = y;
+      pos.setY(i, y);
+      shade.copy(grass).lerp(sunny, 0.48 + 0.24 * Math.sin(x * 0.65 + z * 0.28) + 0.16 * Math.cos(z) + rand() * 0.12);
+      shade.lerp(sand, 1 - T.MathUtils.smoothstep(Math.abs(x - river(z)), 1.3, 1.94));
+      let ao = 1;
+      for (const [cx, cz, r] of contacts) {
+        const d = ((x - cx) ** 2 + (z - cz) ** 2) / (r * r);
+        if (d < 2) ao = Math.min(ao, 0.48 + 0.52 * T.MathUtils.smoothstep(d, 0, 2));
+      }
+      // Project the crown along the sun direction when shadow maps are off.
+      for (const [cx, cz, r] of cast) {
+        const u = (x - cx) / r,
+          v = (z - cz) / r;
+        ao = Math.min(ao, 0.52 + 0.48 * T.MathUtils.smoothstep(0.68 * u * u + v * v - 0.34 * u * v, 0.5, 1.25));
+      }
+      shade.multiplyScalar(ao);
+      tint.setXYZ(i, shade.r, shade.g, shade.b);
+    }
+    ground.setAttribute('color', tint);
+    ground.computeVertexNormals();
+    const turf = new T.Mesh(ground, new T.MeshStandardMaterial({ vertexColors: true, map: foliageTile(true) }));
+    turf.receiveShadow = true;
+    root.add(turf);
+    physics.addFixedHeightfield(cells, cells, heights, { x: 40, y: 1, z: 40 });
+    for (const s of [-1, 1]) {
+      physics.addFixedCuboid({ x: 20, y: 12, z: 0.2 }, { x: 0, y: 9, z: s * 20 });
+      physics.addFixedCuboid({ x: 0.2, y: 12, z: 20 }, { x: s * 20, y: 9, z: 0 });
+    }
+
+    const water = new T.PlaneGeometry(4.1, 40, 10, 96).rotateX(-Math.PI / 2);
+    const wp = water.getAttribute('position');
+    const wc = new T.BufferAttribute(new Float32Array(wp.count * 3), 3);
+    const deep = new T.Color(0x209cae),
+      shallow = new T.Color(0x8be5d4);
+    for (let i = 0; i < wp.count; i++) {
+      const x = wp.getX(i);
+      wp.setX(i, x + river(wp.getZ(i)));
+      shade.copy(deep).lerp(shallow, Math.abs(x) * 0.55);
+      wc.setXYZ(i, shade.r, shade.g, shade.b);
+    }
+    water.setAttribute('color', wc);
+    const blue = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, transparent: true, opacity: 0.86 });
+    blue.onBeforeCompile = (shader) => {
+      shader.uniforms.flow = this.time;
+      shader.vertexShader =
+        'uniform float flow;\n' +
+        shader.vertexShader.replace(
+          '#include <begin_vertex>',
+          `
+        #include <begin_vertex>
+        transformed.y += 0.014*sin(position.z*4.0+flow*2.0+position.x);
+        vColor.rgb += 0.16*pow(max(0.0,sin(position.z*5.0+flow+sin(position.x*4.0))),12.0);
+      `,
+        );
+    };
+    const stream = new T.Mesh(water, blue);
+    stream.receiveShadow = true;
+    root.add(stream);
+
+    for (const [geo, list] of batches) {
+      const mesh = new T.InstancedMesh(geo, geo === crown ? leaves : clay, list.length);
+      list.forEach(({ matrix, color }, i) => {
+        mesh.setMatrixAt(i, matrix);
+        mesh.setColorAt(i, shade.setHex(color));
+      });
+      mesh.castShadow = geo !== pebble;
+      mesh.receiveShadow = true;
+      root.add(mesh);
+      ctx.onDispose(() => mesh.dispose());
+    }
+  }
+
+  update(dt: number): void {
+    this.time.value += dt;
+  }
+  dispose(): void {
+    /* LevelManager owns scene resources. */
+  }
+}

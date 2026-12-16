@@ -2,6 +2,27 @@
 
 ## Laporan Antigravity / Codex
 
+### Botanica — taman cerita 40 × 40 m
+
+[Desktop](docs/c2/meadow-desktop.jpg) · [Sentuh](docs/c2/meadow-mobile.jpg). Kiri Taman Selatan, kanan demo. Kamera pembanding memakai offset yang sama relatif terhadap pusat masing-masing area.
+
+- Buka `?level=botanica&free=1` untuk menjelajah. Level dimuat terpisah. Rumah Glen, semua bangunan kota, misi dan kamera utama tetap seperti di main.
+- Tiga rumah dengan genteng timbul, kusen, pintu lengkung dan bunga. Jalur batu melewati bukit, pohon bercabang dan sungai dangkal yang bisa diseberangi dengan berjalan. Permukaan tanah dan fisika memakai data ketinggian yang sama.
+- Geometri berulang memakai instancing. Tekstur daun dan rumput dibuat sekali saat memuat. Mode ringan memakai warna vertex untuk bayangan kontak dan proyeksi tajuk. Angin dan riak berbagi satu uniform waktu.
+- Playwright Chromium SwiftShader, kualitas rendah, adaptasi mati, siang. Angka di posisi awal setelah input dan jeda 9,5 detik. FPS dari 14 interval requestAnimationFrame, heap JS sesaat dalam MiB, waktu dari navigasi sampai level siap dan input pertama di server dev. Ini dua adegan berbeda. Kota memuat warga dan lalu lintas, demo tidak. Belum mengukur FPS perangkat fisik atau biaya integrasi ke seluruh kota.
+
+| Lebar | Area | Calls | Segitiga | Tekstur | FPS software | Heap | Detik |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 844 | Taman Selatan | 373 | 570963 | 49 | 1.57 | 292 | 15.4 |
+| 844 | Demo | 17 | 317007 | 15 | 2.23 | 111 | 18.9 |
+| 1280 | Taman Selatan | 280 | 554411 | 44 | 0.87 | 171 | 16.9 |
+| 1280 | Demo | 17 | 317007 | 15 | 1.29 | 110 | 17.6 |
+
+Pada tampilan udara setelah pergantian sudut, statistik calls / segitiga / tekstur untuk 844 adalah 145 / 560769 / 55 di kota dan 17 / 317007 / 15 di demo. Untuk 1280, 141 / 543737 / 49 dan 17 / 317007 / 15. Tekstur kota desktop masih bertambah setelah sampel FPS awal.
+
+Build lulus. check:reach 0 error dan 0 warning, peti 0/1/2 hingga atap Glen terjangkau. check:quiz 0 warning. Uji 844×390 dan 1280×720 mencakup pijakan, jalan, terbang dan empat sudut kamera. Tidak ada error console atau halaman.
+
+
 ### Tahap 7 — Warga, lalu lintas dan sampan
 
 [Desktop](docs/c2/stage7-desktop.jpg) · [Sentuh](docs/c2/stage7-mobile.jpg). Kiri #247, kanan Tahap 7. Kendaraan dan warga bergerak sehingga posisi dapat berbeda.

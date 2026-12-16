@@ -50,6 +50,7 @@ export const LEVELS: Readonly<Record<string, LevelFactory>> = {
   kota: () => new KotaLevel(),
   test: () => import('./TestArea').then((m) => new m.TestArea()),
   demo: () => import('./DemoLevel').then((m) => new m.DemoLevel()),
+  botanica: () => import('./BotanicaGarden').then(m => new m.BotanicaGarden()),
   'battle-curut': () => import('./kota/CurutArena').then((m) => new m.CurutArena()),
   'jump-training': () => import('./arena/JumpTrainingLevel').then((m) => new m.JumpTrainingLevel()),
   'flight-training': () => import('./arena/FlightTrainingLevel').then((m) => new m.FlightTrainingLevel()),
