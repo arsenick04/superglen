@@ -207,6 +207,13 @@ export class WorldAtmosphere {
   private readonly moteScale = { value: 400 };
 
   private readonly fountains: readonly { x: number; y?: number; z: number; r: number }[];
+  private readonly rainLines: THREE.LineSegments | null = null;
+  private readonly rainMat: THREE.LineBasicMaterial | null = null;
+  private readonly rainPos: Float32Array | null = null;
+  private readonly rainVel: Float32Array | null = null;
+  private readonly rainState: Float32Array | null = null; // [rx, ry, rz] relative to anchor
+  private weather: 'clear' | 'rain' = 'clear';
+  private rainRippleTimer = 0;
   private fountainTimer = 0;
   private rippleTimer = 0;
   private t = 0;
@@ -309,30 +316,82 @@ export class WorldAtmosphere {
       if (preset === 'kota') pts.visible = false;
       this.motePos = pos;
       this.moteSeed = seed;
+
+      // 3) Gentle storybook rain streaks (1 draw call, hidden unless weather === 'rain').
+      if (preset === 'kota') {
+        const nDrops = Quality.tier === 'low' ? 96 : 168;
+        const rPos = new Float32Array(nDrops * 6);
+        const rState = new Float32Array(nDrops * 3);
+        const rVel = new Float32Array(nDrops);
+        for (let i = 0; i < nDrops; i++) {
+          rState[i * 3] = (hash01(i * 19.7 + 3) - 0.5) * 28;
+          rState[i * 3 + 1] = hash01(i * 23.3 + 7) * 16;
+          rState[i * 3 + 2] = (hash01(i * 29.1 + 11) - 0.5) * 28;
+          rVel[i] = 11.5 + hash01(i * 37.9 + 5) * 4.5;
+        }
+        const rg = new THREE.BufferGeometry();
+        rg.setAttribute('position', new THREE.BufferAttribute(rPos, 3).setUsage(THREE.DynamicDrawUsage));
+        const rm = new THREE.LineBasicMaterial({
+          color: 0xdcf4ff,
+          transparent: true,
+          opacity: 0.52,
+          depthWrite: false,
+          fog: true,
+        });
+        disposables.push(rg, rm);
+        const lines = new THREE.LineSegments(rg, rm);
+        lines.name = 'storybook-rain';
+        lines.frustumCulled = false;
+        lines.renderOrder = 4;
+        lines.visible = false;
+        ctx.root.add(lines);
+        this.rainLines = lines;
+        this.rainMat = rm;
+        this.rainPos = rPos;
+        this.rainState = rState;
+        this.rainVel = rVel;
+      }
     }
 
     ctx.onDispose(() => {
       if (this.cloudMesh) this.cloudMesh.removeFromParent();
       if (this.motePoints) this.motePoints.removeFromParent();
+      if (this.rainLines) this.rainLines.removeFromParent();
       for (const d of disposables) d.dispose();
     });
   }
 
-  /** Dim clouds and tint them gently for sunset or night scenes (e.g. KotaLevel setNight/setSunset). */
-  setMood(mood: 'day' | 'sunset' | 'night'): void {
+  /** Dim clouds and tint them gently for sunset, night, or rain scenes (e.g. KotaLevel). */
+  setMood(mood: 'day' | 'sunset' | 'night', weather: 'clear' | 'rain' = this.weather): void {
+    this.weather = weather;
+    const rainy = weather === 'rain';
     if (this.motePoints && this.spec === PRESETS.kota) {
-      this.motePoints.visible = mood === 'night';
+      // Cozy golden fireflies appear on clear nights (hide during rain so drops read crisply).
+      this.motePoints.visible = mood === 'night' && !rainy;
+    }
+    if (this.rainLines && this.rainMat) {
+      this.rainLines.visible = rainy;
+      if (mood === 'night') {
+        this.rainMat.color.setHex(0xb8d4ff);
+        this.rainMat.opacity = 0.44;
+      } else if (mood === 'sunset') {
+        this.rainMat.color.setHex(0xffe1c9);
+        this.rainMat.opacity = 0.48;
+      } else {
+        this.rainMat.color.setHex(0xdcf4ff);
+        this.rainMat.opacity = 0.54;
+      }
     }
     if (!this.cloudMat || !this.cloudMesh) return;
     if (mood === 'night') {
-      this.cloudMat.color.setHex(0x3a4a7a);
-      this.cloudMat.opacity = 0.42;
+      this.cloudMat.color.setHex(rainy ? 0x3b4d78 : 0x52689c);
+      this.cloudMat.opacity = rainy ? 0.54 : 0.44;
     } else if (mood === 'sunset') {
-      this.cloudMat.color.setHex(0xffc99e);
-      this.cloudMat.opacity = 0.88;
+      this.cloudMat.color.setHex(rainy ? 0xd4a398 : 0xffcca0);
+      this.cloudMat.opacity = 0.90;
     } else {
-      this.cloudMat.color.setHex(0xffffff);
-      this.cloudMat.opacity = 0.9;
+      this.cloudMat.color.setHex(rainy ? 0xc2d5e8 : 0xffffff);
+      this.cloudMat.opacity = rainy ? 0.95 : 0.90;
     }
   }
 
@@ -361,7 +420,7 @@ export class WorldAtmosphere {
     this.t += dt;
     this.syncClouds(dt, px);
 
-    if (this.motePoints && this.motePos && this.moteSeed) {
+    if (this.motePoints && this.motePoints.visible && this.motePos && this.moteSeed) {
       this.moteTime.value = this.t;
       const a = this.motePos;
       const s = this.moteSeed;
@@ -388,6 +447,50 @@ export class WorldAtmosphere {
         a[i + 2] = pz + dz;
       }
       (this.motePoints.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+    }
+
+    // Gentle storybook rain streaks wrapping smoothly around the player (zero per-frame allocations).
+    if (this.rainLines && this.rainLines.visible && this.rainPos && this.rainState && this.rainVel) {
+      const rp = this.rainPos;
+      const rs = this.rainState;
+      const rv = this.rainVel;
+      const n = rv.length;
+      const windX = 1.35;
+      const windZ = 0.55;
+      for (let i = 0; i < n; i++) {
+        const s3 = i * 3;
+        let rx = rs[s3] + windX * dt;
+        let ry = rs[s3 + 1] - rv[i] * dt;
+        let rz = rs[s3 + 2] + windZ * dt;
+        if (ry < 0) ry += 16;
+        if (rx > 14) rx -= 28;
+        else if (rx < -14) rx += 28;
+        if (rz > 14) rz -= 28;
+        else if (rz < -14) rz += 28;
+        rs[s3] = rx;
+        rs[s3 + 1] = ry;
+        rs[s3 + 2] = rz;
+        const wx = px + rx;
+        const wy = Math.max(0.05, py - 0.5 + ry);
+        const wz = pz + rz;
+        const p6 = i * 6;
+        rp[p6] = wx;
+        rp[p6 + 1] = wy;
+        rp[p6 + 2] = wz;
+        rp[p6 + 3] = wx - windX * 0.052;
+        rp[p6 + 4] = wy + 0.68;
+        rp[p6 + 5] = wz - windZ * 0.052;
+      }
+      (this.rainLines.geometry.attributes.position as THREE.BufferAttribute).needsUpdate = true;
+
+      // Occasional soft raindrop rings on the ground around Glen (uses shared GroundRings pool: 0 extra draw calls).
+      this.rainRippleTimer -= dt;
+      if (this.rainRippleTimer <= 0) {
+        this.rainRippleTimer = 0.22;
+        const ang = hash01(this.t * 17.3) * Math.PI * 2;
+        const rad = 1.6 + hash01(this.t * 31.7 + 1.4) * 9.5;
+        this.ctx.fx.rings.spawn(px + Math.cos(ang) * rad, py + 0.05, pz + Math.sin(ang) * rad, 0.52, 0.45, 0xc8ebff, 0.34);
+      }
     }
 
     // Live sparkling water arcs & ripples for nearby city fountains (0 extra draw calls).

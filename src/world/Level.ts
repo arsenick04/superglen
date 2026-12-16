@@ -41,6 +41,7 @@ import type { CinematicId, CinematicOptions } from '../ui/CinematicPlayer';
  * next spawn. Do not keep timers: use `ctx.seq`.
  */
 export type TimeOfDay = 'day' | 'sunset' | 'night';
+export type WeatherMode = 'clear' | 'rain';
 
 export interface Level {
   readonly id: string;
@@ -55,6 +56,9 @@ export interface Level {
   /** Optional interactive time-of-day switcher (e.g. Kota Botanica: Pagi / Senja / Malam Lampion). */
   setTimeOfDay?(mood: TimeOfDay): void;
   getTimeOfDay?(): TimeOfDay;
+  /** Optional interactive weather switcher (e.g. Kota Botanica: Cerah / Gerimis). */
+  setWeather?(weather: WeatherMode): void;
+  getWeather?(): WeatherMode;
   build(ctx: LevelContext): void;
   update(dt: number): void;
   fixedUpdate?(dt: number): void;

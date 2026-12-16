@@ -38,7 +38,7 @@ import { HealLines } from '../gameplay/healLines';
 import { Interactions } from '../gameplay/Interactions';
 import { Objectives } from '../gameplay/Objectives';
 import { LevelManager } from '../world/LevelManager';
-import type { LevelGame, TimeOfDay } from '../world/Level';
+import type { LevelGame, TimeOfDay, WeatherMode } from '../world/Level';
 import { LEVELS } from '../world/levels';
 import { flow, migrateSave, practice, setArrival, startPlanFor } from '../world/progress';
 import { SaveStore, coinCheatFromUrl, setActiveSlot } from './Save';
@@ -207,6 +207,8 @@ export interface DebugHandle {
   photo: Record<string, unknown>;
   /** Switch Kota Botanica live between Pagi ('day'), Senja ('sunset'), and Malam ('night'). */
   setTimeOfDay: (mood: TimeOfDay) => void;
+  /** Switch Kota Botanica live between Cerah ('clear') and Gerimis ('rain'). */
+  setWeather: (weather: WeatherMode) => void;
   /** The parents' page (long-press on the start logo). */
   parents: { open: boolean; show: () => void; close: () => void; setTab: (tab: 'summary' | 'detail') => void };
   /** Settings panel (gear): state and test helpers. `frames` counts rendered game frames, `frozen` = the loop is paused. */
@@ -453,6 +455,7 @@ export class Game {
     trophies: {},
     photo: {},
     setTimeOfDay: (mood: TimeOfDay) => this.applyTimeOfDay(mood),
+    setWeather: (weather: WeatherMode) => this.applyWeather(weather),
     parents: undefined as unknown as DebugHandle['parents'],
     settings: {},
     health: {},
@@ -807,6 +810,9 @@ export class Game {
       hasTimeOfDay: () => typeof this.levels.current?.setTimeOfDay === 'function',
       getTimeOfDay: () => this.levels.current?.getTimeOfDay?.() ?? 'day',
       setTimeOfDay: (mood) => this.applyTimeOfDay(mood),
+      hasWeather: () => typeof this.levels.current?.setWeather === 'function',
+      getWeather: () => this.levels.current?.getWeather?.() ?? 'clear',
+      setWeather: (weather) => this.applyWeather(weather),
       tipsList: () => this.tips.seenList(),
       replayTip: (id) => this.tips.replay(id),
       onVolumes: () => {
@@ -1687,6 +1693,12 @@ export class Game {
     if (!lv?.setTimeOfDay) return;
     lv.setTimeOfDay(mood);
     this.syncFunTod();
+  }
+
+  private applyWeather(weather: WeatherMode): void {
+    const lv = this.levels.current;
+    if (!lv?.setWeather) return;
+    lv.setWeather(weather);
   }
 
   private syncFunTod(): void {
