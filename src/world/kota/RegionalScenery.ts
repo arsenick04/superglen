@@ -354,13 +354,20 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     const backMat = new THREE.MeshStandardMaterial({ color: 0x1a5ca8, roughness: 0.55 });
     // 1) Main building facade signboard covering 100% of the school's built-in blue eye-level entrance marquee!
     const bSignGeo = new THREE.BoxGeometry(9.2, 1.32, 0.22);
-    const bSignMesh = new THREE.Mesh(bSignGeo, [backMat, backMat, backMat, backMat, signMat, backMat]);
+    bSignGeo.clearGroups();
+    bSignGeo.addGroup(0, 24, 0);
+    bSignGeo.addGroup(24, 6, 1);
+    bSignGeo.addGroup(30, 6, 0);
+    const bSignMesh = new THREE.Mesh(bSignGeo, [backMat, signMat]);
     bSignMesh.name = 'little-avery-school-facade-sign';
     bSignMesh.position.set(schoolBld.x, schoolBld.base + 3.98, schoolBld.z + schoolBld.d / 2 + 0.38);
     ctx.root.add(bSignMesh);
     // 2) Double-sided campus gate banner right over the welcoming blue-and-white School Gate!
     const gSignGeo = new THREE.BoxGeometry(8.0, 1.15, 0.22);
-    const gSignMesh = new THREE.Mesh(gSignGeo, [backMat, backMat, backMat, backMat, signMat, signMat]);
+    gSignGeo.clearGroups();
+    gSignGeo.addGroup(0, 24, 0);
+    gSignGeo.addGroup(24, 12, 1);
+    const gSignMesh = new THREE.Mesh(gSignGeo, [backMat, signMat]);
     gSignMesh.name = 'little-avery-school-gate-sign';
     gSignMesh.position.set(gx, gy + 4.25, gz);
     ctx.root.add(gSignMesh);

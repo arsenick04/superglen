@@ -1,3 +1,5 @@
+import { batchGate } from './GateBatch';
+import { VisibleScenery } from './VisibleScenery';
 import * as THREE from 'three';
 import { CityDressing } from './CityDressing';
 import { CityNature } from './CityNature';
@@ -161,6 +163,8 @@ export class KotaLevel implements Level {
   private ocean: OceanHandle | null = null;
   private skySun: SkySunHandle | null = null;
   private skyClouds: SkyCloudsHandle | null = null;
+  private gateDetails: THREE.Object3D[] = [];
+  private scenery!: VisibleScenery;
   private furniture: StorybookFurnitureHandle | null = null;
   private river: RiverVisualsHandle | null = null;
   private riverLife: RiverLifeHandle | null = null;
@@ -402,6 +406,7 @@ export class KotaLevel implements Level {
     this.trees = new CityNature(ctx);
     this.trees.update(this.spawn.x, this.spawn.z);
     this.furniture = mountStorybookFurniture(CITY_LAYOUT, root);
+    this.scenery = new VisibleScenery(root);
     this.furniture.setMood(this.mood, this.weather);
     ctx.onDispose(() => { this.furniture?.dispose(); this.furniture = null; });
     this.parkedCar = mountGlenHomeCar(ctx);
@@ -485,6 +490,7 @@ export class KotaLevel implements Level {
     const bab12Done = ctx.save.isChapterDone('bab12');
     const ch13Preview = new URLSearchParams(window.location.search).get('ch13') === '1';
     const bab13Done = ctx.save.isChapterDone('bab13');
+    const firstGate = root.children.length;
     // Quick replay arches in Alun-Alun appear only AFTER each chapter story is completed (or debug free-roam).
     if (sandbox || bab9Done) {
       this.cheetahPortal = new CheetahPortal(ctx, () => sandbox || freeActivityOk());
@@ -520,6 +526,10 @@ export class KotaLevel implements Level {
       this.cityMap.invalidate();
     }
 
+    // Only the replay arches and road gateways created above use this distance LOD.
+    for (const group of root.children.slice(firstGate)) {
+      if (group instanceof THREE.Group) this.gateDetails.push(...batchGate(ctx, group));
+    }
     this.life = new CityLife(ctx, this.crowd);
     ctx.battle.setCity(this.life);
     ctx.onDispose(() => ctx.battle.setCity(null));
@@ -1183,6 +1193,13 @@ export class KotaLevel implements Level {
     this.streamer.update(p.x, p.z); T = PF('streamer', T);
     const car = this.parkedCar;
     if (car) car.visible = (p.x - car.position.x) ** 2 + (p.z - car.position.z) ** 2 < (90 * Quality.chunkScale) ** 2;
+    const camera = this.ctx.cameraRig.camera;
+    this.scenery.update(camera);
+    for (let i = 0; i < this.gateDetails.length; i++) {
+      const gate = this.gateDetails[i];
+      const range = (gate.visible ? 105 : 96) * Quality.chunkScale;
+      gate.visible = camera.position.distanceToSquared(gate.parent!.position) < range * range;
+    }
     this.furniture?.update(this.ctx.cameraRig.camera, p.x, p.z);
     this.dressing.update(p.x, p.z); T = PF('dressing', T);
     this.trees.update(p.x, p.z); T = PF('trees', T);
