@@ -1171,7 +1171,7 @@ export class CityLife {
       const side = Math.abs(across - l.c);
       if (!a.carrying && ahead > -1.5 && ahead < LifeConfig.brakeDist + stopGap && side < LifeConfig.laneHalf) {
         const k = Math.max(0, Math.min(1, (ahead - stopGap) / LifeConfig.brakeDist));
-        target = Math.min(target, a.cruise * k * k);
+        target = Math.min(target, a.cruise * k);
         if (ahead < stopGap + 0.2) {
           target = 0;
           blockedByPlayer = true;
