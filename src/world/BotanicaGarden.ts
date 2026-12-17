@@ -6,6 +6,12 @@ import type { Level, LevelContext } from './Level';
 
 const river = (z: number) => 5 + 2.2 * Math.sin(z * 0.24);
 const path = (z: number) => -1.4 + 1.75 * Math.sin(z * 0.34);
+const crossingZ = 6;
+const stoneX = (i: number) => river(crossingZ) + i * 0.75;
+const nearestStoneX = (x: number) => stoneX(T.MathUtils.clamp(Math.round((x - river(crossingZ)) / 0.75), -2, 2));
+const pathZ = (i: number) => 18 - i * 0.93;
+const pathX = (i: number) => path(pathZ(i)) + (i % 2 ? 0.16 : -0.16);
+
 function height(x: number, z: number): number {
   const bank = T.MathUtils.smoothstep(Math.abs(x - river(z)), 0.82, 2.2);
   const hill =
@@ -146,10 +152,26 @@ function groundDetails() {
 export class BotanicaGarden implements Level {
   readonly id = 'botanica';
   readonly spawn = { x: path(14), y: height(path(14), 14) + 0.08, z: 14 };
+  private readonly feet = new T.Vector3();
+  private ctx: LevelContext | null = null;
   private readonly time = { value: 0 };
 
   build(ctx: LevelContext): void {
     const { scene, root, physics } = ctx;
+    this.ctx = ctx;
+    ctx.setSurfaceResolver((x, _y, z) => {
+      const feetY = ctx.player.getFeetPosition(this.feet).y;
+      if (feetY < 0 && Math.abs(x - river(z)) < 2.05) return 'shallows';
+      if (Math.abs(z - crossingZ) < 0.45 && Math.hypot(x - nearestStoneX(x), z - crossingZ) <= 0.45) return 'asphalt';
+      if (feetY > height(x, z) + 0.22) return 'asphalt';
+      const step = Math.round((18 - z) / 0.93);
+      if (step >= 0 && step < 31) {
+        const centerZ = pathZ(step);
+        const centerX = pathX(step);
+        if (Math.abs(z - centerZ) < 0.41 && Math.abs(x - centerX) < 0.62) return 'asphalt';
+      }
+      return 'grass';
+    });
     ctx.game.setTransformAllowed(true);
     ctx.game.setSkills({ fly: true }, false);
     scene.background = new T.Color(0x83dafa);
@@ -204,7 +226,8 @@ export class BotanicaGarden implements Level {
     leaves.vertexColors = true;
     const block = new RoundedBoxGeometry(1, 1, 1, 1, 0.115);
     // Use the original straight taper for the tower and branches only.
-    const taper = new T.CylinderGeometry(0.62, 1, 1, 9);
+    // Caps are hidden inside the trunk and canopy, or under the tower roof.
+    const taper = new T.CylinderGeometry(0.62, 1, 1, 9, 1, true);
     // Flare the roots and ease the trunk into the fork.
     const trunk = new T.CylinderGeometry(0.56, 1, 1, 10, 5);
     const wood = trunk.getAttribute('position');
@@ -380,8 +403,8 @@ export class BotanicaGarden implements Level {
     const details = groundDetails();
     // A stone ribbon follows the meadow contour. Low stones are flush with the turf.
     for (let j = 0; j < 31; j++) {
-      const z = 18 - j * 0.93,
-        x = path(z) + (j % 2 ? 0.16 : -0.16);
+      const z = pathZ(j),
+        x = pathX(j);
       details.stone(
         x,
         z,
@@ -395,10 +418,10 @@ export class BotanicaGarden implements Level {
       contacts.push([x, z, 0.82]);
     }
     for (let i = 0; i < 5; i++) {
-      const x = river(6) + (i - 2) * 0.75;
-      const y = Math.max(0.06, height(x, 6) + 0.06);
-      put(ball, 0xdaa881, x, y - 0.31, 6, 0.48, 0.33, 0.58);
-      physics.addFixedCylinder(0.2, 0.43, { x, y: y - 0.2, z: 6 });
+      const x = stoneX(i - 2);
+      const y = Math.max(0.06, height(x, crossingZ) + 0.06);
+      put(ball, 0xdaa881, x, y - 0.31, crossingZ, 0.48, 0.33, 0.58);
+      physics.addFixedCylinder(0.2, 0.43, { x, y: y - 0.2, z: crossingZ });
     }
     for (let i = 0; i < 128; i++) {
       const z = rand() * 36 - 18;
@@ -475,28 +498,44 @@ export class BotanicaGarden implements Level {
       physics.addFixedCuboid({ x: 0.2, y: 12, z: 20 }, { x: s * 20, y: 9, z: 0 });
     }
 
-    const water = new T.PlaneGeometry(4.1, 40, 10, 96).rotateX(-Math.PI / 2);
+    // Concentrate wave samples near the stepping stones without subdividing the entire creek.
+    const water = new T.PlaneGeometry(4.1, 40, 16, 112).rotateX(-Math.PI / 2);
     const wp = water.getAttribute('position');
+    const wake = new T.BufferAttribute(new Float32Array(wp.count), 1);
     const wc = new T.BufferAttribute(new Float32Array(wp.count * 3), 3);
     const deep = new T.Color(0x178ebc),
       shallow = new T.Color(0x8eeada);
     for (let i = 0; i < wp.count; i++) {
       const x = wp.getX(i);
-      wp.setX(i, x + river(wp.getZ(i)));
+      const row = Math.floor(i / (water.parameters.widthSegments + 1));
+      // 46 rows upstream, 38 across the four-metre crossing, 28 downstream.
+      const z =
+        row < 46
+          ? T.MathUtils.lerp(-20, crossingZ - 2, row / 46)
+          : row < 84
+            ? T.MathUtils.lerp(crossingZ - 2, crossingZ + 2, (row - 46) / 38)
+            : T.MathUtils.lerp(crossingZ + 2, 20, (row - 84) / 28);
+      const worldX = x + river(z);
+      wp.setXYZ(i, worldX, 0, z);
+      const radius = Math.hypot((worldX - nearestStoneX(worldX)) / 0.48, (z - crossingZ) / 0.58);
+      wake.setX(i, radius);
       shade.copy(deep).lerp(shallow, Math.abs(x) * 0.55);
       wc.setXYZ(i, shade.r, shade.g, shade.b);
     }
+    water.setAttribute('wake', wake);
     water.setAttribute('color', wc);
     const blue = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.32, transparent: true, opacity: 0.86 });
     blue.onBeforeCompile = (shader) => {
       shader.uniforms.flow = this.time;
       shader.vertexShader =
-        'uniform float flow;\n' +
+        'attribute float wake; uniform float flow;\n' +
         shader.vertexShader.replace(
           '#include <begin_vertex>',
           `
         #include <begin_vertex>
         transformed.y += 0.014*sin(position.z*4.0+flow*2.0+position.x);
+        float foam = (1.0-smoothstep(0.9,1.75,wake))*smoothstep(0.35,0.8,wake);
+        vColor.rgb += vec3(0.6,0.8,0.78)*foam*(0.48+0.32*cos(wake*9.0-flow*3.4));
         float ripple = sin(position.z*5.0-flow*1.5+sin(position.x*4.0+flow*0.45));
         float glint = sin(position.x*8.0+position.z*2.0-flow);
         vColor.rgb += vec3(0.32,0.42,0.46)*smoothstep(0.72,1.0,ripple)*smoothstep(-0.15,0.9,glint);
@@ -522,8 +561,13 @@ export class BotanicaGarden implements Level {
 
   update(dt: number): void {
     this.time.value += dt;
+    if (!this.ctx) return;
+    const p = this.ctx.player.getFeetPosition(this.feet);
+    const distance = Math.hypot(p.x - river(p.z), Math.max(0, p.y));
+    const current = 1 - T.MathUtils.smoothstep(distance, 1.8, 10);
+    this.ctx.setAmbientMix(0, current * 0.83, 0.61 - current * 0.26);
   }
   dispose(): void {
-    /* LevelManager owns scene resources. */
+    this.ctx = null;
   }
 }
