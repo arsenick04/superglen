@@ -2,6 +2,24 @@
 
 ## Laporan Antigravity / Codex
 
+### Botanica — suara dan riak sungai dangkal
+
+[Perbandingan](docs/c2/creek-crossing.jpg) · [Demo](https://arsenick04.github.io/superglen/?level=botanica&free=1). Kiri #253, kanan revisi. Atas 844×390 dan bawah 1280×720.
+
+- Aliran air menguat di tepi sungai dan meredup saat menjauh atau terbang. Pijakan basah memutar cipratan kecil tanpa getaran. Pijakan batu tetap keras, rumput memakai suara lembut. Sungai ini dangkal dan bisa dilintasi dengan berjalan.
+- Riak mengitari lima batu penyeberangan. Kepadatan mesh naik hanya di dekat penyeberangan. Penutup silinder yang tersembunyi di ujung dahan dan di bawah atap menara dihilangkan. Tidak ada perubahan pada kamera atau fisika.
+- Chromium SwiftShader, low, adaptasi mati, siang. Sampel #253 dan revisi memakai skrip sama setelah jeda 9,5 detik, 14 interval requestAnimationFrame. Heap JS sesaat dalam MiB, detik hingga input pertama di server dev. Belum diuji di HP fisik.
+
+| Lebar | Versi | Calls | Segitiga | Tekstur | FPS software | Heap | Detik |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 844 | #253 | 19 | 294223 | 15 | 2.70 | 139 | 12.0 |
+| 844 | Sungai | 19 | 290091 | 15 | 2.87 | 131 | 10.4 |
+| 1280 | #253 | 19 | 294223 | 15 | 1.44 | 111 | 14.8 |
+| 1280 | Sungai | 19 | 290091 | 15 | 1.40 | 111 | 13.8 |
+
+Build, check:reach (0 error dan 0 warning), peti hingga atap Glen dan check:quiz (0 warning) lulus. Playwright menguji jalan, terbang dan kamera di dua resolusi tanpa error console atau halaman. Uji resolver pada lima titik menapak memicu satu splash dan nol step di air, serta nol splash pada rumput, jalur batu, batu tengah dan batu tepi.
+
+
 ### Botanica — bunga, tebing, rumah dan riak sungai
 
 [Desktop](docs/c2/bloom-desktop.jpg) · [Sentuh](docs/c2/bloom-mobile.jpg). Kiri #252, kanan revisi. Uji melalui `?level=botanica&free=1`.

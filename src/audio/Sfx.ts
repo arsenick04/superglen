@@ -54,7 +54,7 @@ export type SfxId =
   | 'stroke'
   | 'splash';
 
-export type FootSurface = 'asphalt' | 'grass' | 'sand' | 'wood' | 'water';
+export type FootSurface = 'asphalt' | 'grass' | 'sand' | 'wood' | 'water' | 'shallows';
 
 export const SFX_IDS: readonly SfxId[] = [
   'coin', 'coinDone', 'laserFire', 'laserHit', 'laserMiss', 'targetFlip', 'jetStart', 'shieldUp', 'shieldDown', 'shieldBlock',
@@ -757,6 +757,11 @@ export class Sfx {
 
   /** Surface-aware footstep (asphalt, grass, sand, wood, water) with gentle left/right pitch alternation. */
   footstep(surface: FootSurface = 'asphalt', speedRatio = 1): void {
+    if (surface === 'shallows') {
+      // Small wading splash below the haptic threshold, without a shoe attack.
+      this.splash(0.28 + 0.14 * Math.min(1, speedRatio));
+      return;
+    }
     const v = this.open('step');
     if (!v) return;
     this.stepAlt = !this.stepAlt;
