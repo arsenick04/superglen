@@ -91,6 +91,20 @@ function groundDetails() {
       indices.push(center, b + 2, a + 2);
     }
   }
+  // Shallow cups of five petals around a raised pollen disc, built into the terrain batch.
+  function flower(x: number, y: number, z: number, c: number, r: number, phase: number) {
+    const center = point(x, y + 0.048, z, 0xffb331, 1.2);
+    for (let j = 0; j < 5; j++) {
+      const a = phase + j * Math.PI * 0.4;
+      const dx = Math.cos(a),
+        dz = Math.sin(a);
+      const left = point(x + dx * r * 0.52 - dz * r * 0.42, y + 0.025, z + dz * r * 0.52 + dx * r * 0.42, c, 0.87);
+      const tip = point(x + dx * r, y + 0.07, z + dz * r, c, 1.3);
+      const right = point(x + dx * r * 0.52 + dz * r * 0.42, y + 0.025, z + dz * r * 0.52 - dx * r * 0.42, c, 0.87);
+      const root = point(x + dx * r * 0.3, y, z + dz * r, c, 0.85);
+      indices.push(root, left, tip, root, tip, right, center, left, root, center, root, right);
+    }
+  }
   function finish() {
     const bladeStart = vertices.length / 3;
     for (let i = 0; i < 540; i++) {
@@ -126,7 +140,7 @@ function groundDetails() {
     for (let i = bladeStart; i < normals.count; i++) normals.setXYZ(i, 0, 1, 0);
     return geo;
   }
-  return { stone, finish };
+  return { stone, flower, finish };
 }
 
 export class BotanicaGarden implements Level {
@@ -250,6 +264,9 @@ export class BotanicaGarden implements Level {
         put(block, cream, x + s * 1.29, y + 4.08, z + 2.46, 3.84, 0.23, 0.2, roll);
         const wx = x + s * 1.46;
         put(block, oak, wx, y + 1.8, z + 2.055, 0.99, 1.33, 0.15);
+        for (const side of [-1, 1]) {
+          put(pebble, roof, wx + side * 0.62, y + 1.83, z + 2.1, 0.17, 0.63, 0.095, side * 0.08);
+        }
         put(block, 0x497685, wx, y + 1.8, z + 2.14, 0.8, 1.12, 0.08);
         put(block, cream, wx, y + 1.8, z + 2.2, 0.075, 1.15, 0.08);
         put(block, cream, wx, y + 1.8, z + 2.2, 0.84, 0.075, 0.08);
@@ -265,6 +282,8 @@ export class BotanicaGarden implements Level {
         put(block, c, x, y + 1.1, z + 2.1 + s * 0.09, 1.45 - s * 0.24, 1.88, 0.19);
         put(ball, c, x, y + 2, z + 2.1 + s * 0.09, 0.73 - s * 0.12, 0.73 - s * 0.12, 0.12);
       }
+      put(ball, cream, x, y + 2.93, z + 2.08, 0.27, 0.27, 0.11);
+      put(pebble, roof, x, y + 2.93, z + 2.19, 0.18, 0.18, 0.065);
       put(ball, 0xffc247, x + 0.4, y + 1.28, z + 2.34, 0.1, 0.1, 0.1);
       put(block, 0xeab28a, x, y + 0.22, z + 2.5, 1.95, 0.25, 0.86);
       put(block, 0xe2906a, x + 1.29, y + 4.9, z - 1, 0.66, 1.83, 0.72);
@@ -340,7 +359,12 @@ export class BotanicaGarden implements Level {
         z = 17 * Math.sin(a);
       if (Math.abs(x - river(z)) > 2.5) tree(x, z, 3 + rand() * 4, green[j % 5]);
       put(ball, 0x85bb77, x * 1.75, -2, z * 1.75, 10, 6 + rand() * 8, 10);
-      put(ball, 0xce9575, x * 2.4, -4, z * 2.4, 10, 10 + rand() * 11, 11);
+      const peak = 10 + rand() * 11;
+      put(ball, 0xd29272, x * 2.4, -4, z * 2.4, 9, peak, 10, 0.14 * Math.sin(a * 3), a);
+      if (j % 2 === 0) {
+        put(ball, 0xe9ae89, x * 2.12, -3, z * 2.12, 5.6, peak * 0.83, 5.7, -0.21, a);
+        put(ball, 0x81ba67, x * 2.12, peak * 0.78 - 3, z * 2.12, 3.55, 1.85, 3.7, -0.21, a);
+      }
       const cloudY = 11 + rand() * 6;
       if (j % 4 === 2) {
         for (let k = -2; k <= 2; k++) {
@@ -390,8 +414,13 @@ export class BotanicaGarden implements Level {
         contacts.push([x, z, 0.55]);
         put(pebble, 0x538e49, x, y + 0.08, z, 0.38, 0.24, 0.33);
         const petals = [0xff7086, 0xffdd51, 0xfff4d3][i % 3];
-        for (let k = 0; k < 5; k++)
-          put(pebble, petals, x + rand() * 0.5 - 0.25, y + 0.24 + rand() * 0.16, z + rand() * 0.4 - 0.2, 0.092, 0.13, 0.092);
+        for (let k = 0; k < 5; k++) {
+          const angle = k * 2.4 + i,
+            spread = (0.205 + 0.035 * rand()) * (k === 0 ? 0 : 1);
+          const radius = 0.12 + rand() * 0.058;
+          const cy = y + (k === 0 ? 0.32 : 0.25) + rand() * 0.025;
+          details.flower(x + Math.cos(angle) * spread, cy, z + Math.sin(angle) * spread, petals, radius, angle);
+        }
       }
     }
 
@@ -449,8 +478,8 @@ export class BotanicaGarden implements Level {
     const water = new T.PlaneGeometry(4.1, 40, 10, 96).rotateX(-Math.PI / 2);
     const wp = water.getAttribute('position');
     const wc = new T.BufferAttribute(new Float32Array(wp.count * 3), 3);
-    const deep = new T.Color(0x209cae),
-      shallow = new T.Color(0x8be5d4);
+    const deep = new T.Color(0x178ebc),
+      shallow = new T.Color(0x8eeada);
     for (let i = 0; i < wp.count; i++) {
       const x = wp.getX(i);
       wp.setX(i, x + river(wp.getZ(i)));
@@ -468,7 +497,9 @@ export class BotanicaGarden implements Level {
           `
         #include <begin_vertex>
         transformed.y += 0.014*sin(position.z*4.0+flow*2.0+position.x);
-        vColor.rgb += 0.16*pow(max(0.0,sin(position.z*5.0+flow+sin(position.x*4.0))),12.0);
+        float ripple = sin(position.z*5.0-flow*1.5+sin(position.x*4.0+flow*0.45));
+        float glint = sin(position.x*8.0+position.z*2.0-flow);
+        vColor.rgb += vec3(0.32,0.42,0.46)*smoothstep(0.72,1.0,ripple)*smoothstep(-0.15,0.9,glint);
       `,
         );
     };
