@@ -2,6 +2,24 @@
 
 ## Laporan Antigravity / Codex
 
+### Botanica — jalur batu dan padang rumput
+
+[Desktop](docs/c2/ground-desktop.jpg) · [Sentuh](docs/c2/ground-mobile.jpg). Kiri #251, kanan jalur baru. Uji di `?level=botanica&free=1`.
+
+- Batu setapak mengikuti tinggi tanah. Tepi dan warna bervariasi, batu tepian sungai punya sisi yang lebih gelap. Rumpun rumput pendek tumbuh di sepanjang jalan dan sungai. Cahaya langit lebih sejuk, sorotan matahari lebih hangat. Bayangan kontak ditambahkan di bawah bunga.
+- Detail statis digabung dengan geometri tanah saat level dibuat. Tidak ada kerja tambahan di update. Mesh kecil untuk genteng dan bunga memakai satu cincin lebih sedikit. Kamera, collider dan kota utama tetap.
+- Chromium Playwright SwiftShader low, siang, adaptasi mati. Sampel awal #251 dan revisi memakai skrip yang sama, 9,5 detik setelah input, 14 interval requestAnimationFrame. Heap JS sesaat dalam MiB dan waktu hingga input pertama di server dev. FPS perangkat fisik belum diuji.
+
+| Lebar | Versi | Calls | Segitiga | Tekstur | FPS software | Heap | Detik |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 844 | #251 | 19 | 305295 | 15 | 2.59 | 119 | 12.9 |
+| 844 | Jalur baru | 19 | 293043 | 15 | 3.30 | 125 | 11.4 |
+| 1280 | #251 | 19 | 305295 | 15 | 1.37 | 110 | 14.5 |
+| 1280 | Jalur baru | 19 | 293043 | 15 | 1.48 | 116 | 14.8 |
+
+Build, check:reach (0 error dan 0 warning), peti hingga atap Glen dan check:quiz (0 warning) lulus. Uji 844×390 dan 1280×720 mencakup pijakan, berjalan, terbang dan empat sudut kamera, tanpa error console atau halaman.
+
+
 ### Botanica — bentuk pohon dan bayangan di taman demo
 
 [Desktop](docs/c2/canopy-desktop.jpg) · [Sentuh](docs/c2/canopy-mobile.jpg). Kiri #250, kanan revisi. Buka `?level=botanica&free=1`.
