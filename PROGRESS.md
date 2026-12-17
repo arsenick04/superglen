@@ -38,6 +38,11 @@ Build, check:reach (0 error dan 0 warning), peti hingga atap Glen dan check:quiz
 Build, check:reach (0 error dan 0 warning), peti hingga atap Glen dan check:quiz (0 warning) lulus. Uji gerak berjalan dan terbang pada 844×390 dan 1280×720.
 
 
+### Audio kayuhan dan arus sungai
+
+- Tiga potongan percikan air bergantian mengikuti kayuhan RiverSwim di sungai dan laut. Arus memakai loop 12 detik dengan transisi dari bunyi sintetis selama pemuatan. Dua MP3 mono berjumlah 115.288 byte. Kredit dan keterangan lisensi di [CREDITS](public/audio/water/CREDITS.txt).
+- Build, reach dan kuis lulus tanpa peringatan reach atau kuis. Smoke audio-mute 4/4. Uji modul Web Audio Chromium 844×390 dan 1280×720 memeriksa tiga offset, loop, pelemahan saat dialog, selam dan mute tanpa error halaman atau konsol. Kualitas suara belum dinilai di speaker HP.
+
 ### Perumahan — Tajuk bertingkat dan semak Taman Selatan
 - Uji taman tanpa error konsol atau halaman. Smoke kota terpisah lulus 11/18, tujuh kegagalan identik dengan #259 terkait jalan, streaming, tinggi, terbang dan batas collider.
 [Desktop](docs/c2/grove-canopy-desktop.jpg) · [Sentuh](docs/c2/grove-canopy-mobile.jpg). Kiri #259, kanan revisi. Buka `?level=kota&free=1&spot=taman-selatan`. Warga dan kendaraan bergerak sehingga posisi dan jumlah objek yang terlihat bisa berbeda.
