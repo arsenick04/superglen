@@ -1,3 +1,4 @@
+import { parkBranch } from './ParkBranch';
 import { eachBed, groveFlower, groveTuft, onGroveLawn } from './GrovePath';
 import { homeStyle, isInGlenGardenVerge, isInGlenShowcaseBlock } from './BotanicaHomes';
 import * as THREE from 'three';
@@ -440,34 +441,11 @@ function drawPiece(B: Builder, b: CityBuilding, p: CityPiece): void {
   }
 }
 
-/**
- * Tree platform branch: bark-coloured limb (the exact walkable box), a mossy top strip, a slanted support strut to the trunk and a leaf
- * tuft at the tip. Everything stays at or below the walkable top, or beyond the edge, so the visible top is the collider top.
- */
-function branchLook(r: Recipe, t: { x: number; z: number; s: number; base: number }, center: Vec3, size: Vec3, _leaf: number, _leafDark: number): void {
-  const alongX = size[0] >= size[2];
-  const u = Math.sign(alongX ? center[0] - t.x : center[2] - t.z) || 1;
-  const len = alongX ? size[0] : size[2];
-  const top = center[1] + size[1] / 2;
-  // Warm storybook oak limb (exact walkable top height).
-  r.add(Sh.Body, center, size, 0x8f5e3c);
-  // Plush storybook moss pad + sunlit lime inner highlight so climbable limbs are cheerful & easy to spot.
-  r.quad(alongX ? size[0] - 0.10 : size[0] * 0.72, alongX ? size[2] * 0.72 : size[2] - 0.10, [center[0], top + 0.025, center[2]], 0x82b958);
-  r.quad(alongX ? size[0] - 0.28 : size[0] * 0.44, alongX ? size[2] * 0.44 : size[2] - 0.28, [center[0], top + 0.036, center[2]], 0xb2d874);
-  // Sturdy tapered support branch curving in toward the trunk.
-  const L = 0.85 * t.s;
-  const th = 0.58;
-  const dTop = Math.abs(alongX ? center[0] - t.x : center[2] - t.z) - len * 0.18;
-  const bx = (alongX ? t.x + u * (dTop - (L * Math.sin(th)) / 2) : center[0]);
-  const bz = (alongX ? center[2] : t.z + u * (dTop - (L * Math.sin(th)) / 2));
-  const by = center[1] - size[1] / 2 - (L * Math.cos(th)) / 2 + 0.02;
-  r.boxNB([0.14 * t.s, L, 0.14 * t.s], [bx, by, bz], 0x7d5134, alongX ? [0, 0, -u * th] : [u * th, 0, 0]);
-  // Clustered 3-puff storybook foliage tuft at the outer branch tip (beyond the walkable edge).
-  const tx = alongX ? center[0] + u * (len / 2 + 0.05) : center[0];
-  const tz = alongX ? center[2] : center[2] + u * (len / 2 + 0.05);
-  r.ball(0.24 * t.s, [tx, center[1] + 0.03, tz], 0x82b958);
-  r.ball(0.17 * t.s, [tx + (alongX ? 0.05 * u : 0.12) * t.s, center[1] + 0.14 * t.s, tz + (alongX ? 0.12 : 0.05 * u) * t.s], 0xb2d874);
-  r.ball(0.16 * t.s, [tx - (alongX ? 0.03 * u : 0.11) * t.s, center[1] - 0.03 * t.s, tz - (alongX ? 0.11 : 0.03 * u) * t.s], 0x5c9650);
+function branchLook(r: Recipe, t: { x: number; z: number }, center: Vec3, size: Vec3): void {
+  const alongX = size[0] > size[2];
+  const yaw = alongX ? (center[0] > t.x ? 0 : Math.PI) : (center[2] > t.z ? -Math.PI / 2 : Math.PI / 2);
+  const scale: Vec3 = alongX ? size : [size[2], size[1], size[0]];
+  r.add(parkBranch(), center, scale, 0xffffff, [0, yaw, 0]);
 }
 
 // ---- Buildings -------------------------------------------------------------------------------------------------------------------
@@ -902,8 +880,7 @@ function drawProps(B: Builder, L: CityLayout): void {
     if (hasCityTree(t)) {
       // Imported tree supplies trunk and foliage; keep the climbable branch
       // steps explicit so their visuals remain aligned with the shared physics.
-      const lk = Math.floor(hv * LEAF.length) % LEAF.length;
-      for (const { center, size } of platforms.slice(0, -1)) branchLook(ch.lit, t, center, size, LEAF[lk], LEAF_DARK[lk]);
+      for (const { center, size } of platforms.slice(0, -1)) branchLook(ch.lit, t, center, size);
       continue;
     }
     if (platforms.length) {
@@ -915,7 +892,7 @@ function drawProps(B: Builder, L: CityLayout): void {
       const shade = hv > 0.91 ? 0xd978a3 : LEAF_DARK[k];
       ch.lit.trunk(0.23 * s, trunk, [t.x, t.base + trunk / 2, t.z], 0x946140);
       for (const { center, size } of platforms.slice(0, -1)) {
-        branchLook(ch.lit, t, center, size, color, shade);
+        branchLook(ch.lit, t, center, size);
       }
       // The forgiving flat collider stays hidden inside a layered crown. Five
       // uneven lobes produce a natural silhouette and a darker underside,

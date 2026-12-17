@@ -1,3 +1,4 @@
+import { clearOfBranches, walkSections, walkOffset, type Bend } from './BranchPaths';
 import { StreetShadows } from './StreetShadows';
 import RAPIER from '@dimforge/rapier3d-compat';
 import { PlayerConfig } from '../../player/PlayerConfig';
@@ -80,6 +81,7 @@ const SIDE = { main: { off: 2.5, walk: 6.5 }, local: { off: 1.75, walk: 4.75 } }
 
 /** A straight lane along one axis: `ax` x means it runs along x at z = `c`. */
 interface Lane {
+  bends?: Bend[];
   ax: 'x' | 'z';
   /** Fixed world coordinate of the lane centre line (already including the side offset). */
   c: number;
@@ -418,7 +420,12 @@ export class CityLife {
     const sideLanes: Lane[] = [];
     for (const l of lines) {
       const w = l.main ? SIDE.main.walk : SIDE.local.walk;
-      for (const side of [-1, 1] as const) sideLanes.push({ ax: l.ax, c: l.c + side * w, a0: l.a0 + 4, a1: l.a1 - 4, dir: side > 0 ? 1 : -1, main: l.main, stops: [], vehicles: [] });
+      for (const side of [-1, 1] as const) {
+        const line = { ax: l.ax, c: l.c + side * w, a0: l.a0 + 4, a1: l.a1 - 4, dir: side };
+        for (const section of walkSections(line)) {
+          sideLanes.push({ ...line, ...section, main: l.main, stops: [], vehicles: [] });
+        }
+      }
     }
     for (let i = 0; i < LifeConfig.walkers; i++) {
       const a = this.blank(3);
@@ -445,18 +452,26 @@ export class CityLife {
     let si = 0;
     for (const sp of spots) {
       // A pond-free centre a few metres from the middle.
+      let found = false;
       let cx = sp.x;
       let cz = sp.z;
-      for (const [dx, dz] of [[4, 4], [-4, 4], [4, -4], [-4, -4], [0, 6], [0, -6]]) {
+      for (const [dx, dz] of [[4, 4], [-4, 4], [4, -4], [-4, -4], [0, 6], [0, -6], [-6, 0], [6, 0], [0, 0]]) {
         const px = sp.x + dx;
         const pz = sp.z + dz;
+        if (!clearOfBranches(px, pz, 3.2, 3.2)) continue;
         if (!ponds.some((p) => Math.hypot(px - p.x, pz - p.z) < p.r + 5) && !inRiverChannel(px, pz, 4.5)) {
+          found = true;
           cx = px;
           cz = pz;
           break;
         }
       }
-      if (inRiverChannel(cx, cz, 4.0)) continue;
+      if (!found || inRiverChannel(cx, cz, 4.0)) continue;
+      const pitch = [[7, 7], [-7, 7], [7, -7], [-7, -7], [0, 6], [0, -7]].find(([dx, dz]) => {
+        const x = cx + dx, z = cz + dz;
+        return clearOfBranches(x, z + 1.75, 3, 1.75) && !inRiverChannel(x, z, 4) &&
+          !ponds.some(p => Math.hypot(x - p.x, z - p.z) < p.r + 4);
+      });
       const kid = (): Agent => {
         const a = this.blank(4);
         a.color = pick(PALETTE);
@@ -478,22 +493,22 @@ export class CityLife {
           a.a0 = k * Math.PI;
         }
       }
-      if (game === 1 || game === 2) {
+      if (pitch && (game === 1 || game === 2)) {
         // Kicking a ball to each other, plus one child hopping with joy.
         const ball = this.balls.length;
         this.balls.push({ x: 0, z: 0, y: 0 });
         for (let k = 0; k < 2; k++) {
           const a = kid();
           a.mode = 1;
-          a.cx = cx + (game === 2 ? 7 : 0) + (k ? 3 : -3);
-          a.cz = cz + (game === 2 ? 7 : 0);
+          a.cx = cx + pitch[0] + (k ? 3 : -3);
+          a.cz = cz + pitch[1];
           a.ball = ball;
           a.a0 = k;
         }
         const h = kid();
         h.mode = 2;
-        h.cx = cx + (game === 2 ? 7 : 0);
-        h.cz = cz + (game === 2 ? 7 : 0) + 3.5;
+        h.cx = cx + pitch[0];
+        h.cz = cz + pitch[1] + 3.5;
         h.a0 = rnd() * 6;
       }
     }
@@ -519,6 +534,8 @@ export class CityLife {
         a.mode = 3;
         a.cx = f.x + (rnd() - 0.5) * 1.6;
         a.cz = f.z + (rnd() - 0.5) * 1.6;
+        if (!clearOfBranches(a.cx, a.cz)) { a.cx = f.x; a.cz = f.z; }
+        if (!clearOfBranches(a.cx, a.cz)) continue;
         a.yaw = f.yaw;
         a.r = f.yaw;
         a.a0 = rnd() * 6;
@@ -746,12 +763,13 @@ export class CityLife {
   private lanePlace(a: Agent): void {
     const l = a.lane as Lane;
     const rev = a.kind === 3 && a.mode < 0;
+    const offset = l.bends ? walkOffset(l.bends, a.s, l.dir, a.jit) : 0;
     if (l.ax === 'x') {
       a.x = a.s;
-      a.z = l.c + (a.kind === 3 ? a.jit : 0);
+      a.z = l.c + offset;
       a.yaw = (l.dir > 0) !== rev ? Math.PI / 2 : -Math.PI / 2;
     } else {
-      a.x = l.c + (a.kind === 3 ? a.jit : 0);
+      a.x = l.c + offset;
       a.z = a.s;
       a.yaw = (l.dir > 0) !== rev ? 0 : Math.PI;
     }
@@ -1366,11 +1384,9 @@ export class CityLife {
     }
     a.v += (target - a.v) * Math.min(1, dt * 5);
     a.s += dirW * a.v * dt;
-    // Reached the end of the sidewalk / map edge: disappear and respawn at the opposite end instead of stopping!
-    if (a.s > l.a1) {
-      a.s = l.a0;
-    } else if (a.s < l.a0) {
-      a.s = l.a1;
+    if (a.s > l.a1 || a.s < l.a0) {
+      a.s = Math.max(l.a0, Math.min(l.a1, a.s));
+      a.mode = -a.mode;
     }
     // `lanePlace` reads `mode` as the facing: > 0 follows the lane direction.
     this.lanePlace(a);
@@ -1420,6 +1436,7 @@ export class CityLife {
       tz = 0;
       sp = 2.4;
     }
+    const prevX = a.ox, prevZ = a.oz;
     const mx = tx - a.ox;
     const mz = tz - a.oz;
     const md = Math.hypot(mx, mz);
@@ -1436,6 +1453,15 @@ export class CityLife {
     } else {
       a.ox += (mx / md) * step;
       a.oz += (mz / md) * step;
+    }
+    if (!clearOfBranches(a.x + a.ox, a.z + a.oz)) {
+      if (clearOfBranches(a.x + prevX, a.z + prevZ)) {
+        a.ox = prevX;
+        a.oz = prevZ;
+      } else {
+        a.ox = a.oz = 0;
+      }
+      a.flee = 2;
     }
     a.x += a.ox;
     a.z += a.oz;
