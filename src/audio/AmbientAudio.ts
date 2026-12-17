@@ -25,10 +25,10 @@ const AmbientConfig = {
   /** Ducking multiplier while a voice line is speaking. */
   voiceDuck: 0.35,
   /** Layer peak gains. */
-  oceanGain: 0.24,
-  riverGain: 0.15,
+  oceanGain: 0.52,
+  riverGain: 0.78,
   natureGain: 0.06,
-  underGain: 0.26,
+  underGain: 0.43,
   /** Gentle bird chirp interval range (seconds) when nature > 0.25. */
   birdMinGap: 4.5,
   birdMaxGap: 9.2,
@@ -140,7 +140,7 @@ export class AmbientAudio {
     this.cUnder += (this.tUnder - this.cUnder) * k;
 
     // Diving softly muffles surface ocean/river/nature layers while bringing up cozy deep-water rumble.
-    const surfaceScale = 1 - this.cUnder * 0.72;
+    const surfaceScale = 1 - this.cUnder * 0.89;
     const duck = this.opts.isVoicePlaying() ? AmbientConfig.voiceDuck : 1;
     const targetMaster = AmbientConfig.masterLevel * duck;
     this.cMaster += (targetMaster - this.cMaster) * Math.min(1, dt * 6);
@@ -221,6 +221,7 @@ export class AmbientAudio {
       const src = ctx.createBufferSource();
       src.buffer = buf;
       src.loop = true;
+      src.loopStart = Math.min(2048, buf.length >> 2) / buf.sampleRate;
 
       // 1. Ocean surf: lowpass modulated by slow 0.16 Hz wave-surge LFO
       const oceanFilter = ctx.createBiquadFilter();
@@ -237,9 +238,21 @@ export class AmbientAudio {
       lfo.type = 'sine';
       lfo.frequency.value = 0.16; // ~6.25 s gentle ocean wave rhythm
       const lfoDepth = ctx.createGain();
-      lfoDepth.gain.value = 135;
+      lfoDepth.gain.value = 215;
       lfo.connect(lfoDepth);
       lfoDepth.connect(oceanFilter.frequency);
+
+      // Broadband foam crests over the low swell, then drains back to a quiet hiss.
+      const foam = ctx.createBiquadFilter();
+      foam.type = 'bandpass';
+      foam.frequency.value = 2250;
+      foam.Q.value = 0.55;
+      const wash = ctx.createGain();
+      wash.gain.value = 0.69;
+      const tide = ctx.createGain();
+      tide.gain.value = 0.59;
+      lfo.connect(tide).connect(wash.gain);
+      src.connect(foam).connect(wash).connect(oceanGain);
 
       // 2. River flow: crisp babbling mid-high bandpass
       const riverFilter = ctx.createBiquadFilter();
@@ -251,6 +264,20 @@ export class AmbientAudio {
       src.connect(riverFilter);
       riverFilter.connect(riverGain);
       riverGain.connect(master);
+
+      // A quicker wandering resonance above the steady current suggests water over rocks.
+      const ripple = ctx.createBiquadFilter();
+      ripple.type = 'bandpass';
+      ripple.frequency.value = 1950;
+      ripple.Q.value = 3.2;
+      const eddy = ctx.createOscillator();
+      eddy.frequency.value = 2.37;
+      const drift = ctx.createGain();
+      drift.gain.value = 640;
+      eddy.connect(drift).connect(ripple.frequency);
+      lfoDepth.connect(ripple.frequency);
+      src.connect(ripple).connect(riverGain);
+      eddy.start();
 
       // 3. Nature breeze: soft airy treetop rustle
       const natureFilter = ctx.createBiquadFilter();

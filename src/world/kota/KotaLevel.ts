@@ -17,7 +17,7 @@ import { ShadowFollower } from '../../core/ShadowSnap';
 import { CITY, CITY_LAYOUT, FACE_VEC, KOTA_REACH, districtAt, type Solid } from './CityData';
 import { buildCity, FLAT_BIAS_UNITS, type BuiltCity } from './CityBuilder';
 import { ChunkStreamer, STREAM, applyStreamQuality } from './ChunkStreamer';
-import { groundY } from './CityTerrain';
+import { groundY, islandCoastDist, mountainRimWeight } from './CityTerrain';
 import {
   NORTH_FENCE_Z,
   buildCoastalPalms,
@@ -32,7 +32,7 @@ import { mountAlunWorship } from './AlunWorship';
 import { mountRegionalScenery } from './RegionalScenery';
 import { mountRiverVisuals, type RiverVisualsHandle } from './RiverVisuals';
 import { mountRiverLife, type RiverLifeHandle } from './RiverLife';
-import { RIVER_DOCKS, onRiverBridge, riverSample } from './CityRiver';
+import { RIVER_DOCKS, onRiverBridge, riverCenterX, riverHalfWidth, riverSlopeDXDZ } from './CityRiver';
 import { RiverSwim } from './RiverSwim';
 import type { FootSurface } from '../../audio/Sfx';
 import { CityHud } from './CityHud';
@@ -1193,13 +1193,14 @@ export class KotaLevel implements Level {
     this.river?.update(dt);
     this.riverSwim?.update(dt);
     // Spatial procedural ambient soundscape: Pantai waves, Sungai Botanica flow, Bukit/Alun-Alun breeze & birds, underwater rumble.
-    const southOcean = Math.max(0, Math.min(1, (p.z - 126) / 34));
-    const sideOcean = p.z > 40 ? Math.max(0, Math.min(1, (Math.abs(p.x) - 130) / 32)) : 0;
-    const oceanAmt = southOcean > sideOcean ? southOcean : sideOcean;
+    // Follow the playable shoreline, including the west and east coves north of z=40.
+    const shore = Math.min(1, Math.max(0, (islandCoastDist(p.x, p.z) + 25) / 24));
+    const oceanAmt = this.riverSwim?.inSea ? 1 : shore * Math.max(0, 1 - 3 * mountainRimWeight(p.x, p.z));
     let riverAmt = 0;
     if (p.z > -180 && p.z < 164) {
-      const rv = riverSample(p.x, p.z);
-      riverAmt = Math.max(0, 1 - Math.max(0, rv.dist - rv.halfW) / 22);
+      const dist = Math.abs(p.x - riverCenterX(p.z)) / Math.hypot(1, riverSlopeDXDZ(p.z));
+      const bank = Math.max(0, dist - riverHalfWidth(p.z));
+      riverAmt = Math.max(0, 1 - bank / 22) * Math.min(1, (164 - p.z) / 16);
     }
     const natureAmt =
       p.z < -58 && p.x > 35 ? 0.85 : Math.abs(p.x) < 42 && Math.abs(p.z) < 42 ? 0.58 : oceanAmt > 0.5 ? 0.28 : 0.36;

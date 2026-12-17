@@ -51,6 +51,7 @@ export type SfxId =
   | 'ollie'
   | 'roll'
   | 'step'
+  | 'stroke'
   | 'splash';
 
 export type FootSurface = 'asphalt' | 'grass' | 'sand' | 'wood' | 'water';
@@ -59,7 +60,7 @@ export const SFX_IDS: readonly SfxId[] = [
   'coin', 'coinDone', 'laserFire', 'laserHit', 'laserMiss', 'targetFlip', 'jetStart', 'shieldUp', 'shieldDown', 'shieldBlock',
   'ballHit', 'jump', 'jumpSuper', 'doubleJump', 'land', 'wallKick', 'mantle', 'ringPass', 'pop', 'quizTap', 'blip', 'bling',
   'transformUp', 'transformDown', 'fanfare', 'quizWrong', 'quizRight', 'sparkle', 'bell', 'alarm', 'battleStart',
-  'thump', 'ouch', 'ollie', 'roll', 'step', 'splash',
+  'thump', 'ouch', 'ollie', 'roll', 'step', 'stroke', 'splash',
 ];
 
 /** Every tuning number of the effects. Seconds, Hz and linear gains. */
@@ -75,14 +76,14 @@ export const SfxConfig = {
     coin: 0.05, coinDone: 0.5, laserFire: 0.1, laserHit: 0.08, laserMiss: 0.2, targetFlip: 0.15, jetStart: 0.25,
     shieldUp: 0.15, shieldDown: 0.15, shieldBlock: 0.1, ballHit: 0.2, jump: 0.08, jumpSuper: 0.08, doubleJump: 0.15,
     land: 0.12, wallKick: 0.1, mantle: 0.2, ringPass: 0.2, pop: 0.06, quizTap: 0.06, blip: 0.08, bling: 0.3,
-    transformUp: 0.4, transformDown: 0.4, fanfare: 1, quizWrong: 0.2, quizRight: 0.2, sparkle: 0.5, bell: 0.25, alarm: 1, battleStart: 1, thump: 0.3, ouch: 0.4, ollie: 0.12, roll: 0.07, step: 0.18, splash: 0.15,
+    transformUp: 0.4, transformDown: 0.4, fanfare: 1, quizWrong: 0.2, quizRight: 0.2, sparkle: 0.5, bell: 0.25, alarm: 1, battleStart: 1, thump: 0.3, ouch: 0.4, ollie: 0.12, roll: 0.07, step: 0.18, stroke: 0.25, splash: 0.15,
   } as Record<SfxId, number>,
   /** Per sound: trim on top of `level` (1 = as designed). */
   trim: {
     coin: 0.9, coinDone: 0.9, laserFire: 0.9, laserHit: 0.9, laserMiss: 0.8, targetFlip: 0.9, jetStart: 0.9,
     shieldUp: 0.9, shieldDown: 0.8, shieldBlock: 1, ballHit: 1, jump: 0.7, jumpSuper: 0.85, doubleJump: 0.9,
     land: 0.9, wallKick: 0.9, mantle: 0.8, ringPass: 1, pop: 0.8, quizTap: 0.8, blip: 0.7, bling: 0.8,
-    transformUp: 1, transformDown: 0.9, fanfare: 1, quizWrong: 0.9, quizRight: 1, sparkle: 0.8, bell: 0.9, alarm: 0.8, battleStart: 0.9, thump: 1, ouch: 0.9, ollie: 0.9, roll: 0.8, step: 0.42, splash: 0.72,
+    transformUp: 1, transformDown: 0.9, fanfare: 1, quizWrong: 0.9, quizRight: 1, sparkle: 0.8, bell: 0.9, alarm: 0.8, battleStart: 0.9, thump: 1, ouch: 0.9, ollie: 0.9, roll: 0.8, step: 0.42, stroke: 0.86, splash: 0.72,
   } as Record<SfxId, number>,
   /** C major pentatonic from C5: coins, rings and twinkles pick their notes from here (they fit the drum notes). */
   pentatonic: [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.51, 1567.98, 1760, 2093, 2349.32, 2637.02] as readonly number[],
@@ -780,6 +781,18 @@ export class Sfx {
     }
   }
 
+  /** Hand entry, broad pull and trailing droplets. No shoe transient or haptic. */
+  swimStroke(motion: number, left: boolean): void {
+    const v = this.open('stroke');
+    if (!v) return;
+    const gain = 0.45 + 0.55 * Math.min(1, motion);
+    const pitch = left ? 0.91 : 1.08;
+    this.puff(v, 'bandpass', 1850 * pitch, 430, 0.68, 0, 0.32, 0.48 * gain);
+    this.puff(v, 'lowpass', 920, 250, 0.85, 0.055, 0.36, 0.54 * gain);
+    this.puff(v, 'highpass', 3100, 1750, 0.72, 0.135, 0.24, 0.10 * gain);
+    this.tone(v, 'sine', 370 * pitch, 690 * pitch, 0.17, 0.07, 0.045 * gain, 0.035);
+  }
+
   /** Playful water splash with bubbly droplets (entering/exiting river or ocean, surfacing from a dive). */
   splash(strength = 0.7): void {
     const v = this.open('splash');
@@ -968,6 +981,7 @@ export class Sfx {
       ollie: () => self.ollie(),
       roll: (a) => self.roll(a || 0.5),
       step: () => self.footstep('asphalt', 1),
+      stroke: () => self.swimStroke(1, false),
       splash: (a) => self.splash(a ? Math.min(1, a / 8) : 0.7),
     };
     return {
