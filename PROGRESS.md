@@ -2,6 +2,24 @@
 
 ## Laporan Antigravity / Codex
 
+### Dahan parkour dan jalur warga
+[Desktop](docs/c2/park-branch-desktop.jpg) · [Sentuh](docs/c2/park-branch-mobile.jpg). Kiri #261, kanan revisi. Buka `?level=kota&free=1&spot=taman-utara`. Warga dan kendaraan bergerak sehingga posisi dan jumlah objek yang terlihat bisa berbeda.
+
+- Dahan melengkung dengan lumut mengikuti ukuran pijakan. Warga memakai jalur berbelok atau berbalik sebelum dahan menutup trotoar. Lintasan anak dan lapangan bola memakai batas aman dari treePlatforms. [Dahan](docs/c2/park-branch-view.jpg).
+- 215.247 sampel pada 88 segmen uji dengan tiga variasi posisi lateral bebas dahan. Smoke kota 11/18, tujuh pemeriksaan lama masih gagal (jalan, streaming, tinggi, terbang, batas collider). Playwright taman tanpa error konsol atau halaman.
+- Rumah Glen, blok contoh 57/56/55, rumah ibadah, jalur misi, kamera, posisi koin dan collider tidak diubah. Semua detail tambahan dibuat saat memuat.
+- Chromium Playwright SwiftShader, siang, low, adaptasi mati, posisi awal dan empat sudut kamera identik. Salinan #261 memakai titik masuk bebas yang sama untuk pembanding. Kedua ukuran layar mengarah ke sisi taman lalu kembali ke kamera awal dan menunggu 19,2 detik. Calls, segitiga dan tekstur diambil dari sudut atas (gambar ketiga) setelah dua tampilan dekat. FPS dihitung dari kamera awal menggunakan 14 interval requestAnimationFrame. Heap JS sesaat dalam MiB, detik dari navigasi hingga input pertama di server dev. Bukan tolok ukur FPS perangkat fisik.
+
+| Lebar | Versi | Calls | Segitiga | Tekstur | FPS software | Heap | Detik |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 844 | #261 | 156 | 519099 | 43 | 1.64 | 177 | 17.1 |
+| 844 | Taman baru | 156 | 517599 | 43 | 1.66 | 165 | 15.8 |
+| 1280 | #261 | 151 | 515479 | 43 | 0.84 | 154 | 16.4 |
+| 1280 | Taman baru | 147 | 514955 | 43 | 0.79 | 150 | 16.0 |
+
+Build, check:reach (0 error dan 0 warning), peti hingga atap Glen dan check:quiz (0 warning) lulus. Uji gerak berjalan dan terbang pada 844×390 dan 1280×720.
+
+
 ### Perumahan — Pohon jalan dan taman utara
 - Smoke kota lulus 9/18 lalu 11/18. Dua kegagalan di batas timur tidak terulang. Tujuh lainnya identik dengan #260 (jalan, streaming, tinggi, terbang, batas collider). Uji khusus taman tanpa error konsol atau halaman.
 [Desktop](docs/c2/perumahan-trees-desktop.jpg) · [Sentuh](docs/c2/perumahan-trees-mobile.jpg). Kiri #260, kanan revisi. Buka `?level=kota&free=1&spot=taman-utara`. Warga dan kendaraan bergerak sehingga posisi dan jumlah objek yang terlihat bisa berbeda.
