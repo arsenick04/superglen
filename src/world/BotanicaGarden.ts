@@ -111,6 +111,42 @@ function groundDetails() {
       indices.push(root, left, tip, root, tip, right, center, left, root, center, root, right);
     }
   }
+  // Rounded sandstone buttresses. The two closely spaced shoulder rings give
+  // the turf a lip that follows the rock instead of a separate floating cap.
+  function bluff(angle: number, distance: number, width: number, top: number, phase: number, moss: boolean) {
+    const sides = 12;
+    const base = vertices.length / 3;
+    const along = Math.cos(angle),
+      across = Math.sin(angle);
+    const radii = moss ? [1, 0.87, 0.69, 0.58, 0.585, 0.42, 0.21] : [1, 0.89, 0.68, 0.49, 0.33, 0.22, 0.11];
+    const levels = moss ? [0, 0.36, 0.64, 0.76, 0.79, 0.92, 0.98] : [0, 0.31, 0.58, 0.76, 0.9, 0.96, 0.99];
+    const warm = Math.sin(phase) > 0 ? 0xe69b74 : 0xca8065;
+    const green = Math.cos(phase) > 0 ? 0x8dc45b : 0x68af68;
+    const lean = width * 0.33 * Math.sin(phase);
+    for (let row = 0; row < levels.length; row++) {
+      const t = levels[row];
+      for (let i = 0; i < sides; i++) {
+        const a = (i * Math.PI * 2) / sides;
+        const fold = Math.sin(3 * a + phase) + 0.52 * Math.sin(5 * a + phase * 2);
+        const r = width * radii[row] * (1 + 0.1 * fold + 0.045 * Math.sin(a + 4 * t));
+        const offset = r * Math.sin(a) + lean * t;
+        const radial = distance + 0.8 * r * Math.cos(a);
+        const scallop = Math.sin(a * 2 + phase) * 0.05 + fold * 0.035;
+        const y = -4 + (top + 4) * (t + scallop * Math.min(t, (1 - t) * 3));
+        const color = moss && row >= 4 ? green : warm;
+        const light = 0.58 + 0.49 * t + 0.15 * fold;
+        point(along * radial - across * offset, y, across * radial + along * offset, color, light);
+        if (row > 0) {
+          const lo = base + (row - 1) * sides;
+          const v = lo + i,
+            next = lo + ((i + 1) % sides);
+          indices.push(v, v + sides, next, next, v + sides, next + sides);
+        }
+      }
+    }
+    const cap = point(along * distance - across * lean, top, across * distance + along * lean, moss ? green : warm, 1.16);
+    for (let i = 0; i < sides; i++) indices.push(cap, cap - sides + ((i + 1) % sides), cap - sides + i);
+  }
   function finish() {
     const bladeStart = vertices.length / 3;
     for (let i = 0; i < 540; i++) {
@@ -146,7 +182,7 @@ function groundDetails() {
     for (let i = bladeStart; i < normals.count; i++) normals.setXYZ(i, 0, 1, 0);
     return geo;
   }
-  return { stone, flower, finish };
+  return { stone, flower, bluff, finish };
 }
 
 export class BotanicaGarden implements Level {
@@ -175,7 +211,7 @@ export class BotanicaGarden implements Level {
     ctx.game.setTransformAllowed(true);
     ctx.game.setSkills({ fly: true }, false);
     scene.background = new T.Color(0x83dafa);
-    scene.fog = new T.FogExp2(0xc6e8ec, 0.021);
+    scene.fog = new T.FogExp2(0xb8e2f0, 0.016);
     root.add(new T.HemisphereLight(0xe2f5ff, 0xb6a391, 1.52));
     const sun = new T.DirectionalLight(0xffe6c0, 2.83);
     sun.position.set(18, 26, 9);
@@ -376,23 +412,34 @@ export class BotanicaGarden implements Level {
       [-9, 16, 5, 4],
     ])
       tree(x, z, h, green[i]);
+    const details = groundDetails();
     for (let j = 0; j < 24; j++) {
       const a = (j * Math.PI) / 12;
       const x = 17 * Math.cos(a),
         z = 17 * Math.sin(a);
       if (Math.abs(x - river(z)) > 2.5) tree(x, z, 3 + rand() * 4, green[j % 5]);
       put(ball, 0x85bb77, x * 1.75, -2, z * 1.75, 10, 6 + rand() * 8, 10);
-      const peak = 10 + rand() * 11;
-      put(ball, 0xd29272, x * 2.4, -4, z * 2.4, 9, peak, 10, 0.14 * Math.sin(a * 3), a);
+      // Open a low saddle behind the lane, framed by taller, staggered ridges.
+      const saddle = Math.pow(Math.max(0, -Math.sin(a)), 20);
+      const peak = 11 + rand() * 12 - 8 * saddle;
+      details.bluff(a, 42 + 2 * Math.sin(5 * a), 10, peak, j * 2.4, j % 3 === 1);
       if (j % 2 === 0) {
-        put(ball, 0xe9ae89, x * 2.12, -3, z * 2.12, 5.6, peak * 0.83, 5.7, -0.21, a);
-        put(ball, 0x81ba67, x * 2.12, peak * 0.78 - 3, z * 2.12, 3.55, 1.85, 3.7, -0.21, a);
+        details.bluff(a + 0.105, 34, 6.5, peak * 0.77, j * 1.73, true);
       }
-      const cloudY = 11 + rand() * 6;
+      const cloudY = 14 + rand() * 6;
       if (j % 4 === 2) {
         for (let k = -2; k <= 2; k++) {
           const rise = [1.5, 3.1, 4.4, 2.6, 1.2][k + 2];
-          put(ball, 0xfff9e9, x * 2 - k * 3 * Math.sin(a), cloudY + rise * 0.6, z * 2 + k * 3 * Math.cos(a), 3.7, rise, 3.2);
+          put(
+            ball,
+            0xfff9e9,
+            x * 3.3 - k * 4 * Math.sin(a),
+            cloudY * 1.4 + rise * 0.6,
+            z * 3.3 + k * 4 * Math.cos(a),
+            5.1,
+            rise * 1.4,
+            4.6,
+          );
         }
       }
     }
@@ -400,7 +447,6 @@ export class BotanicaGarden implements Level {
     physics.addFixedCylinder(3.5, 2.2, { x: -10, y: 3, z: -14 });
     put(cone, 0xe67568, -10, 9.45, -14, 2.66, 6.25, 2.66);
 
-    const details = groundDetails();
     // A stone ribbon follows the meadow contour. Low stones are flush with the turf.
     for (let j = 0; j < 31; j++) {
       const z = pathZ(j),
