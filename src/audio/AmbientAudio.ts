@@ -1,7 +1,8 @@
+import { strokeSprite, waterClip } from './WaterSounds';
 /**
- * Spatial procedural ambient soundscape (Web Audio, zero asset files, zero per-frame allocations):
+ * Spatial ambient soundscape (Web Audio, zero per-frame allocations):
  *   - Ocean surf: warm low-passed pink noise modulated by a slow 0.16 Hz wave-surge LFO (Pantai Botanica & sea)
- *   - River flow: crisp mid-bandpass bubbling stream noise (Sungai Botanica & zoo pools)
+ *   - River flow: crossfaded river recording with a filtered noise fallback (Sungai Botanica & zoo pools)
  *   - Nature breeze & birds: airy treetop breeze + occasional cheerful soft tropical bird chirps (Bukit, parks, Alun-Alun, Zoo)
  *   - Underwater muffle: cozy deep-blue low-frequency water rumble when diving underwater
  *
@@ -254,30 +255,30 @@ export class AmbientAudio {
       lfo.connect(tide).connect(wash.gain);
       src.connect(foam).connect(wash).connect(oceanGain);
 
-      // 2. River flow: crisp babbling mid-high bandpass
-      const riverFilter = ctx.createBiquadFilter();
-      riverFilter.type = 'bandpass';
-      riverFilter.frequency.value = 920;
-      riverFilter.Q.value = 1.1;
+      // 2. Start with a soft wash, then crossfade to the stream over stones.
+      // Both paths share spatial gain, dialogue ducking and the dive envelope.
+      strokeSprite(ctx);
       const riverGain = ctx.createGain();
       riverGain.gain.value = 0;
-      src.connect(riverFilter);
-      riverFilter.connect(riverGain);
       riverGain.connect(master);
-
-      // A quicker wandering resonance above the steady current suggests water over rocks.
-      const ripple = ctx.createBiquadFilter();
-      ripple.type = 'bandpass';
-      ripple.frequency.value = 1950;
-      ripple.Q.value = 3.2;
-      const eddy = ctx.createOscillator();
-      eddy.frequency.value = 2.37;
-      const drift = ctx.createGain();
-      drift.gain.value = 640;
-      eddy.connect(drift).connect(ripple.frequency);
-      lfoDepth.connect(ripple.frequency);
-      src.connect(ripple).connect(riverGain);
-      eddy.start();
+      const fallback = ctx.createGain();
+      const riverFilter = ctx.createBiquadFilter();
+      riverFilter.type = 'bandpass';
+      riverFilter.frequency.value = 820;
+      riverFilter.Q.value = 0.7;
+      src.connect(riverFilter).connect(fallback).connect(riverGain);
+      void waterClip(ctx, 'current').then(buffer => {
+        if (!buffer || ctx.state === 'closed' || this.graphCtx !== ctx) return;
+        const stream = ctx.createBufferSource();
+        stream.buffer = buffer;
+        stream.loop = true;
+        const fade = ctx.createGain();
+        fade.gain.value = 0;
+        stream.connect(fade).connect(riverGain);
+        stream.start();
+        fade.gain.setTargetAtTime(1, ctx.currentTime, 0.16);
+        fallback.gain.setTargetAtTime(0, ctx.currentTime, 0.16);
+      });
 
       // 3. Nature breeze: soft airy treetop rustle
       const natureFilter = ctx.createBiquadFilter();

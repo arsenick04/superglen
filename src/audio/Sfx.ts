@@ -1,5 +1,6 @@
+import { strokeSprite } from './WaterSounds';
 /**
- * Procedural sound effects (Web Audio, no files, no paid service): coin pings, laser, jet whoosh, shield, jumps,
+ * Sound effects (Web Audio with recorded water): coin pings, laser, jet whoosh, shield, jumps,
  * rings, UI blips and the quiz twinkles. Everything is bright, toy-like and gentle; nothing sounds like an explosion.
  *
  * Wiring:
@@ -791,11 +792,24 @@ export class Sfx {
     const v = this.open('stroke');
     if (!v) return;
     const gain = 0.45 + 0.55 * Math.min(1, motion);
-    const pitch = left ? 0.91 : 1.08;
-    this.puff(v, 'bandpass', 1850 * pitch, 430, 0.68, 0, 0.32, 0.48 * gain);
+    const ctx = this.ctx()!;
+    const sprite = strokeSprite(ctx);
+    if (sprite) {
+      const src = ctx.createBufferSource();
+      src.buffer = sprite;
+      const index = (this.counts.stroke - 1) % 3;
+      const rate = (left ? 0.96 : 1.03) * (0.95 + 0.08 * motion);
+      src.playbackRate.value = rate;
+      v.out.gain.value *= gain;
+      src.connect(v.out);
+      src.start(v.t, index * 0.75, 0.75);
+      this.track(v, src, v.t + 0.75 / rate);
+      return;
+    }
+    // Offline fallback with a delayed low wash and a shorter release.
+    this.puff(v, 'bandpass', left ? 1900 : 1600, 480, 0.68, 0, 0.32, 0.48 * gain);
     this.puff(v, 'lowpass', 920, 250, 0.85, 0.055, 0.36, 0.54 * gain);
     this.puff(v, 'highpass', 3100, 1750, 0.72, 0.135, 0.24, 0.10 * gain);
-    this.tone(v, 'sine', 370 * pitch, 690 * pitch, 0.17, 0.07, 0.045 * gain, 0.035);
   }
 
   /** Playful water splash with bubbly droplets (entering/exiting river or ocean, surfacing from a dive). */

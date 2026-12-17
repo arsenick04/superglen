@@ -1,0 +1,17 @@
+Superglen water effects
+
+pulls.mp3 and the foreground splashes in current.mp3
+Water recordings by AGFX (default_water_footstep.1, .2 and .3)
+https://freesound.org/people/AGFX/packs/1253/
+https://github.com/luanti-org/minetest_game/blob/master/mods/default/README.md
+Creative Commons Attribution 3.0 https://creativecommons.org/licenses/by/3.0/
+Edited excerpts, filtered and enveloped. Reversed excerpts layered over the river.
+
+current.mp3
+River recording via Moodist (remvze), public/sounds/nature/river.mp3
+https://github.com/remvze/moodist/tree/11c0be2200116a3635880d600fd6953899cc51a3
+Moodist lists Pixabay Content License and CC0 for third-party sounds, without a
+per-file assignment. This game uses an edited, filtered and crossfaded excerpt
+mixed with additional water effects. Do not redistribute as a standalone sample.
+https://pixabay.com/service/license-summary/
+https://creativecommons.org/publicdomain/zero/1.0/
