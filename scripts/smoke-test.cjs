@@ -7184,7 +7184,7 @@ async function sfxMuteScenario(page, check) {
 async function sfxNoAudioScenario(page, check) {
   await sleep(1500);
   await page.mouse.click(640, 360);
-  await sleep(600);
+  await page.waitForFunction(() => window.__superglen.started);
   await page.evaluate(() => window.__superglen.pause(true));
   const d = makeSkillsDriver(page);
   await d.step(30);
@@ -14919,7 +14919,12 @@ async function main() {
     results.push(await runScenario(browser, 'sfx-quiz', { viewport: { width: 1280, height: 720 }, initScript: SFX_NODES }, sfxQuizScenario, '?level=test&fps=0&quizseed=1&reset=1'));
     results.push(await runScenario(browser, 'sfx-coins', { viewport: { width: 1280, height: 720 }, initScript: SFX_NODES }, sfxCoinsScenario, '?fps=0'));
     results.push(await runScenario(browser, 'sfx-mute', { viewport: { width: 1280, height: 720 }, initScript: SFX_NODES }, sfxMuteScenario, '?level=test&fps=0&reset=1&mute=1'));
-    results.push(await runScenario(browser, 'sfx-noaudio', { viewport: { width: 1280, height: 720 }, initScript: () => { window.AudioContext = undefined; window.webkitAudioContext = undefined; } }, sfxNoAudioScenario, '?level=test&fps=0&reset=1'));
+    results.push(await runScenario(browser, 'sfx-noaudio', { viewport: { width: 1280, height: 720 }, initScript: () => {
+      window.AudioContext = undefined;
+      window.webkitAudioContext = undefined;
+      // Each scenario gets fresh storage. Skip the intro so it cannot consume the skill inputs.
+      localStorage.setItem('superglen.opening-seen.v1', '1');
+    } }, sfxNoAudioScenario, '?level=test&fps=0'));
 
     results.push(await runScenario(browser, 'perf', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, perfScenario, '?level=test&fps=0'));
 

@@ -900,7 +900,6 @@ export class RiverSwim {
       if (this.rippleT <= 0) {
         const isMoving = mk > 0.35;
         this.rippleT = isMoving ? 0.30 : 0.84;
-        if (isMoving) this.ctx.sfx.footstep('water', 0.55);
         const fxDir = Math.sin(this.yaw);
         const fzDir = Math.cos(this.yaw);
         this.spawnRipple(
@@ -922,6 +921,7 @@ export class RiverSwim {
         const aIdx = Math.floor(this.clock * 2);
         if (aIdx !== this.armIdx) {
           this.armIdx = aIdx;
+          ctx.sfx.swimStroke(mk, aIdx % 2 === 0);
           const side = aIdx % 2 === 0 ? -0.36 : 0.36;
           fx.burst(
             this.sx + fxDir * 0.56 + fzDir * side,

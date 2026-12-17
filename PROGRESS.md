@@ -38,6 +38,16 @@ Build, check:reach (0 error dan 0 warning), peti hingga atap Glen dan check:quiz
 Mode TV 844×390 juga diuji, dengan 13 calls, 235943 segitiga dan 13 tekstur di awal. Build, check:reach (0 error, 0 warning), rute peti hingga atap Glen dan check:quiz (0 warning) lulus. Playwright 844×390 dan 1280×720 menguji pijakan, berjalan, terbang dan empat sudut kamera tanpa error console atau halaman.
 
 
+### Kota — suara renang, ombak dan aliran sungai
+
+[Lokasi uji](docs/c2/water-audio.jpg) · `?level=kota&free=1&spot=west-beach`
+
+- Bunyi kayuhan mengikuti percikan tangan kiri dan kanan, menggantikan langkah air setiap 0,30 detik. Tanpa bunyi kayuhan saat mengapung diam atau menyelam. Cipratan masuk dan keluar tetap terpisah.
+- Ombak rendah dan desis buih mengikuti jarak ke garis pantai, termasuk sisi barat di z=0. Resonansi aliran sungai berubah lebih cepat dan memudar di muara. Lapisan permukaan meredup saat menyelam atau ada dialog. Semua memakai kanal efek Web Audio, tanpa unduhan audio.
+- Playwright Chromium SwiftShader 844×390 dan 1280×720, kualitas rendah, 80 langkah simulasi per lokasi setelah penempatan. Di darat 3 langkah, di sungai dan laut 0 langkah dan masing-masing 1 serta 3–4 kayuhan. Di bawah air 0 langkah dan 0 kayuhan. AnalyserNode mencatat RMS ambience di atas nol di empat lokasi. Tidak ada error halaman atau console. Ini verifikasi sinyal, belum uji dengar di HP.
+- Build, check:reach 0 error dan 0 warning, peti hingga atap Glen, check:quiz 0 warning dan sfx-mute lulus.
+- sfx-noaudio lulus 2/2 setelah menandai intro sudah ditonton di konteks tes baru dan menunggu permainan aktif. Sebelumnya, video pembuka menangkap input laser dan perisai di main dan cabang ini.
+
 ### Botanica — taman cerita 40 × 40 m
 
 [Desktop](docs/c2/meadow-desktop.jpg) · [Sentuh](docs/c2/meadow-mobile.jpg). Kiri Taman Selatan, kanan demo. Kamera pembanding memakai offset yang sama relatif terhadap pusat masing-masing area.
