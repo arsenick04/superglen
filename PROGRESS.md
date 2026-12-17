@@ -2,6 +2,17 @@
 
 ## Laporan Antigravity / Codex
 
+### Minimap layar sentuh dan integrasi kota
+- [Tampilan 844×390](docs/c2/minimap-clear.jpg). Minimap 96 px mulai 9 px setelah tombol terakhir. Saat peta aktif label lokasi muncul 8 px di bawah peta. Uji benturan kini mencakup seluruh tombol akses cepat. Coba ketuk minimap lalu tutup peta penuh di `?level=kota&free=1&spot=taman-utara`.
+- Integrasi #238 dan #249 mempertahankan sel fisika #264. Build, reach, rute peti ke atap dan kuis lulus. Playwright menguji peta, panel pengaturan dan perpindahan ke lab.
+- Taman Utara sebelum integrasi (#264) dan sesudahnya, sudut atas yang sama. Urutan angka adalah calls / segitiga / tekstur / FPS kamera awal. SwiftShader berbagi CPU dengan tes lain pada pengukuran kedua sehingga FPS tidak dapat dipakai untuk menyimpulkan perubahan kecepatan di HP.
+
+| Layar | Sebelum | Sesudah |
+| --- | --- | --- |
+| 844×390 | 156 / 517599 / 43 / 1.73 | 128 / 394136 / 39 / 0.92 |
+| 1280×720 | 147 / 514955 / 43 / 0.81 | 121 / 386387 / 39 / 0.49 |
+
+
 ### Stabilitas Kota Botanica · Tahap 1
 - Renang memakai arah stik yang sama dengan jalan saat kamera mengikuti Glen. Uji Kota lulus 19/19 desktop dan 5/5 sentuh tanpa error. Rute 145 m memuncak di 220 collider aktif dari batas 500. Uji bentuk sel dengan `node --import tsx scripts/check-collision-cells.ts`.
 [Desktop](docs/c2/stability-desktop.jpg) · [Sentuh](docs/c2/stability-mobile.jpg) · [Taman utara](docs/c2/stability-view.jpg). Kiri #263, kanan revisi. Uji dengan `?level=kota&free=1&spot=taman-utara`.
