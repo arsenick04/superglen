@@ -84,21 +84,30 @@ export function groveTree(ctx: LevelContext, height: number) {
   const canvas = document.createElement('canvas');
   canvas.width = canvas.height = 256;
   const c = canvas.getContext('2d')!;
-  c.fillStyle = '#92ac95';
+  c.fillStyle = '#759479';
   c.fillRect(0, 0, 256, 256);
-  for (let j = 0; j < 18; j++)
-    for (let i = 0; i < 32; i++) {
-      const x = (i + 0.5 * (j % 2)) * 8,
-        y = j * 14;
-      for (const shift of [-256, 0, 256]) {
+  // Layer broad sprays from the shaded underside to the sunlit tips. Wrap both seams.
+  const blade = c.createLinearGradient(0, -13, 0, 13);
+  blade.addColorStop(0, '#698b69');
+  blade.addColorStop(0.52, '#d4e9ab');
+  blade.addColorStop(1, '#fffbd2');
+  for (let j = -1; j <= 16; j++) {
+    for (let i = -1; i <= 16; i++) {
+      const phase = (i & 15) * 17 + (j & 15) * 43;
+      c.save();
+      c.translate(i * 16 + (j & 1) * 8, j * 16 + 3 * Math.cos(phase));
+      c.rotate(Math.sin(phase) * 0.44);
+      for (const side of [-1, 1]) {
         c.beginPath();
-        c.ellipse(x + shift, y, 4.5, 9, Math.sin(i * 45 + j * 37) * 0.65, 0, Math.PI * 2);
-        c.fillStyle = ['#c1d7b4', '#fffde2', '#e7edcb', '#d4e6bf'][(i * 13 + j * 7 + i * j) % 4];
+        c.ellipse(side * 4, 0, 6, 13, -side * 0.42, 0, Math.PI * 2);
+        c.fillStyle = blade;
         c.fill();
-        c.strokeStyle = '#8bac85';
+        c.strokeStyle = '#668b5c';
         c.stroke();
       }
+      c.restore();
     }
+  }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   ctx.onDispose(() => map.dispose());
@@ -165,9 +174,18 @@ export function gardenShade(ctx: LevelContext, trees: NaturePut[], height: numbe
   for (const p of trees) {
     const h = p.s * height;
     spot(p.x, p.z, h * 0.155, h * 0.13, 0.61);
-    spot(p.x + h * 0.21, p.z + h * 0.12, h * 0.38, h * 0.31, 0.37);
+    spot(p.x, p.z, h * 0.08, h * 0.07, 0.72);
+    // Soft overlapping pools leave gaps of sunlight around the scalloped canopy edge.
+    for (let i = 0; i < 7; i++) {
+      const a = i * 2.4 + p.yaw;
+      spot(p.x + h * (0.21 + 0.18 * Math.cos(a)), p.z + h * (0.12 + 0.14 * Math.sin(a)),
+        h * 0.235, h * 0.19, 0.25);
+    }
   }
-  eachBed((x, z) => spot(x, z, 0.86, 0.92, 0.53));
+  eachBed((x, z, side) => {
+    spot(x, z, 0.86, 0.92, 0.53);
+    spot(x - side * 0.58, z, 0.36, 0.89, 0.31);
+  });
   for (const dir of [-1, 1]) {
     for (let t = 3.2; t <= 11.2; t += groveStride) {
       const u = dir * t;
