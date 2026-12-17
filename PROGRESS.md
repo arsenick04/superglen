@@ -2,6 +2,25 @@
 
 ## Laporan Antigravity / Codex
 
+### Perumahan — Batang dan tanah Taman Selatan
+- Smoke kota terpisah lulus 11/18 dengan tujuh kegagalan yang sama seperti #258 (jalan, streaming, ketinggian, terbang dan batas collider). Uji serentak dengan Playwright lulus 9/18 dengan dua kegagalan tambahan di batas dunia yang tidak terulang saat dipisah. Angka tabel memakai uji terpisah.
+
+[Desktop](docs/c2/grove-roots-desktop.jpg) · [Sentuh](docs/c2/grove-roots-mobile.jpg). Kiri #258, kanan revisi. Buka `?level=kota&free=1&spot=taman-selatan`. Warga dan kendaraan bergerak sehingga posisi dan jumlah objek yang terlihat bisa berbeda.
+
+- Lima alur akar, batang berlekuk, warna kulit kayu mengikuti alur dan sambungan normal di sepanjang batang. Cabang kecil memakai lima sisi. Jumlah segitiga kayu per pohon turun dari 182 ke 180. Tekstur rumput mengikuti jalur, tanah hangat dan daun gugur memakai peta bayangan yang sama. [Sudut permainan](docs/c2/grove-roots-view.jpg).
+- Rumah Glen, blok contoh 57/56/55, rumah ibadah, jalur misi, kamera, posisi koin dan collider tidak diubah. Semua detail tambahan dibuat saat memuat.
+- Chromium Playwright SwiftShader, siang, low, adaptasi mati, posisi awal dan empat sudut kamera identik. Di layar sentuh menunggu 245 geometri dan tambahan 4,2 detik. Di desktop memutar kamera ke kolam sebelum kembali ke posisi awal dan menunggu 19,2 detik. FPS dihitung dari 14 interval requestAnimationFrame. Heap JS sesaat dalam MiB, detik dari navigasi hingga input pertama di server dev. Bukan tolok ukur FPS perangkat fisik.
+
+| Lebar | Versi | Calls | Segitiga | Tekstur | FPS software | Heap | Detik |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 844 | #258 | 376 | 571975 | 49 | 1.66 | 194 | 18.2 |
+| 844 | Taman baru | 376 | 571957 | 49 | 1.64 | 172 | 16.1 |
+| 1280 | #258 | 280 | 550481 | 49 | 0.99 | 162 | 16.3 |
+| 1280 | Taman baru | 280 | 550465 | 49 | 0.99 | 159 | 16.6 |
+
+Build, check:reach (0 error dan 0 warning), peti hingga atap Glen dan check:quiz (0 warning) lulus. Uji gerak berjalan dan terbang pada 844×390 dan 1280×720.
+
+
 ### Perumahan — Daun, rumput dan bayangan Taman Selatan
 - Smoke `ONLY="kota$"` lulus 11/18 pada main b1224be dan revisi. Tujuh kegagalan identik mencakup gerak dari (50, -20), streaming, ketinggian dan batas collider (801 saat jalan, 796 saat terbang). Uji khusus taman tidak memunculkan error konsol atau halaman.
 

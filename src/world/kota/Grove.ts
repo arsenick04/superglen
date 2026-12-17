@@ -14,23 +14,42 @@ export function groveTree(ctx: LevelContext, height: number) {
   const up = new THREE.Vector3(0, 1, 0);
   function limb(a: THREE.Vector3, b: THREE.Vector3, base: number, tip: number) {
     const delta = b.clone().sub(a);
-    const g = new THREE.CylinderGeometry(tip, base, delta.length() + 0.027, 7, 1, true);
+    const g = new THREE.CylinderGeometry(tip, base, delta.length() + 0.027, 5, 1, true);
     g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, delta.normalize()));
     g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
     wood.push(g);
   }
   // Shared rings keep the bends watertight, including at the flared roots.
   const fork = new THREE.Vector3(-0.01, 0.39, 0);
-  const profile = [[0.016, 0.89], [0.035, 0.39], [0.041, 0.105], [0.069, 0]];
-  const trunk = new THREE.CylinderGeometry(1, 1, 1, 7, 3, true);
+  // Spend the triangles saved on narrow branches on five twisting root ridges.
+  // Radius, height, lateral bend, ridge strength, twist in radians.
+  const profile = [
+    [0.016, 0.89, 0, 0, 0],
+    [0.035, fork.y, fork.x, 0.06, -0.14],
+    [0.039, 0.19, 0.008, 0.11, 0.06],
+    [0.049, 0.069, 0.005, 0.22, 0.18],
+    [0.085, -0.008, 0, 0.43, 0.31],
+  ];
+  const sides = 10;
+  const trunk = new THREE.CylinderGeometry(1, 1, 1, sides, profile.length - 1, true);
   const vertices = trunk.getAttribute('position');
   for (let i = 0; i < vertices.count; i++) {
-    const ring = Math.floor(i / 8);
-    const [radius, y] = profile[ring];
-    const offset = ring === 1 ? fork.x : ring === 2 ? 0.009 : 0;
-    vertices.setXYZ(i, offset + radius * vertices.getX(i), y, radius * vertices.getZ(i));
+    const ring = Math.floor(i / (sides + 1));
+    const [radius, y, offset, ridge, twist] = profile[ring];
+    const col = i % (sides + 1);
+    const angle = col * Math.PI * 2 / sides + twist;
+    const r = radius * (1 + ridge * (col % 2 ? -1 : 1 + 0.29 * Math.sin(angle * 3)));
+    vertices.setXYZ(i, offset + r * Math.sin(angle), y, r * Math.cos(angle));
   }
   trunk.computeVertexNormals();
+  // CylinderGeometry splits its UV seam. Match the lighting across it.
+  const normals = trunk.getAttribute('normal');
+  const seam = new THREE.Vector3(), other = new THREE.Vector3();
+  for (let i = 0; i < vertices.count; i += sides + 1) {
+    seam.fromBufferAttribute(normals, i).add(other.fromBufferAttribute(normals, i + sides)).normalize();
+    normals.setXYZ(i, seam.x, seam.y, seam.z);
+    normals.setXYZ(i + sides, seam.x, seam.y, seam.z);
+  }
   wood.push(trunk);
   for (let i = 0; i < 5; i++) {
     const angle = i * 2.4,
@@ -68,7 +87,8 @@ export function groveTree(ctx: LevelContext, height: number) {
       light = new THREE.Color(bark ? 0xda9962 : 0xfff7c6);
     for (let j = 0; j < pos.count; j++) {
       const sun = normal.getY(j) * 0.34 - normal.getX(j) * 0.17;
-      const t = bark ? 0.2 + pos.getY(j) * 0.68 + sun * 0.45 : (pos.getY(j) - 0.51) * 1.7 + sun;
+      const groove = bark && j < vertices.count && (j % (sides + 1)) % 2 ? 0.24 : 0;
+      const t = bark ? 0.36 + pos.getY(j) * 0.34 + sun * 0.55 - groove : (pos.getY(j) - 0.51) * 1.7 + sun;
       color
         .copy(dark)
         .lerp(light, THREE.MathUtils.clamp(t, 0, 1))
@@ -152,12 +172,22 @@ export function gardenShade(ctx: LevelContext, trees: NaturePut[], height: numbe
   c.restore();
   let seed = 61;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
-  for (let i = 0; i < 12000; i++) {
-    const x = random() * 28 - 86.5,
-      z = random() * 28 + 58.5;
-    if (Math.abs(x + 72.5) < 1.2 || Math.abs(z - 72.5) < 1.2) continue;
-    c.fillStyle = i % 2 ? 'rgba(38,98,48,.20)' : 'rgba(255,249,164,.28)';
-    c.fillRect(x, z, 0.08, 0.16);
+  // Cluster fine strokes into patches, following both curved paths and the sand edge.
+  c.lineWidth = 0.078;
+  for (let i = 0; i < 2400; i++) {
+    const x = random() * 27 - 86, z = random() * 27 + 59;
+    const dx = x - groveX, dz = z - groveZ;
+    if (Math.abs(dx - bend(dz)) < 1 || Math.abs(dz - bend(dx)) < 1 ||
+        Math.hypot(dx - 7.4, dz - 7.4) < 4.7) continue;
+    const lean = Math.sin(x * 1.3 + z) * 0.1;
+    c.strokeStyle = i % 2 ? 'rgba(38,98,48,.29)' : 'rgba(255,249,164,.36)';
+    c.beginPath();
+    for (let j = 0; j < 5; j++) {
+      const u = x + random() * 0.38, v = z + random() * 0.23;
+      c.moveTo(u, v);
+      c.lineTo(u + lean, v - 0.08 - random() * 0.13);
+    }
+    c.stroke();
   }
   function spot(x: number, z: number, w: number, h: number, alpha: number) {
     c.save();
@@ -173,7 +203,21 @@ export function gardenShade(ctx: LevelContext, trees: NaturePut[], height: numbe
   }
   for (const p of trees) {
     const h = p.s * height;
-    spot(p.x, p.z, h * 0.155, h * 0.13, 0.61);
+    // Warm soil and scattered fallen leaves at the foot of each tree.
+    const soil = c.createRadialGradient(p.x, p.z, 0, p.x, p.z, h * 0.19);
+    soil.addColorStop(0, '#9c6342');
+    soil.addColorStop(0.53, 'rgba(185,120,61,.82)');
+    soil.addColorStop(1, 'rgba(192,140,73,0)');
+    c.fillStyle = soil;
+    c.fillRect(p.x - h * 0.2, p.z - h * 0.2, h * 0.4, h * 0.4);
+    for (let i = 0; i < 24; i++) {
+      const angle = random() * Math.PI * 2, r = h * (0.09 + random() * 0.14);
+      c.fillStyle = i % 3 ? '#da983f' : '#ffe285';
+      c.beginPath();
+      c.ellipse(p.x + r * Math.cos(angle), p.z + r * Math.sin(angle), 0.112, 0.05, angle * 3, 0, Math.PI * 2);
+      c.fill();
+    }
+    spot(p.x, p.z, h * 0.155, h * 0.13, 0.46);
     spot(p.x, p.z, h * 0.08, h * 0.07, 0.72);
     // Soft overlapping pools leave gaps of sunlight around the scalloped canopy edge.
     for (let i = 0; i < 7; i++) {
