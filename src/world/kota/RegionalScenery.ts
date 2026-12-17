@@ -1,3 +1,4 @@
+import type { SceneryColliders } from './CollisionCells';
 import * as THREE from 'three';
 import type { LevelContext } from '../Level';
 import { CITY_LAYOUT } from './CityData';
@@ -70,7 +71,7 @@ function makeBufMesh(buf: Buf, mat: THREE.Material, name: string, castShadow: bo
   return mesh;
 }
 
-export function mountRegionalScenery(ctx: LevelContext): void {
+export function mountRegionalScenery(ctx: LevelContext, physics: SceneryColliders): void {
   const lit: Buf = { pos: [], nrm: [], col: [], idx: [] };
   const glass: Buf = { pos: [], nrm: [], col: [], idx: [] };
 
@@ -142,7 +143,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     // Warm pitched thatched/terracotta Javanese joglo-saung roof
     pushGeo(lit, cone4, THATCH, sz.saungX, sy + 3.45, sz.saungZ, 4.4, 1.55, 4.4);
     // Walkable Rapier collider for the Saung deck so Glen can jump onto it!
-    ctx.physics.addFixedCuboid({ x: 1.6, y: 0.3, z: 1.6 }, { x: sz.saungX, y: sy + 0.25, z: sz.saungZ });
+    physics.addFixedCuboid({ x: 1.6, y: 0.3, z: 1.6 }, { x: sz.saungX, y: sy + 0.25, z: sz.saungZ });
 
     // Cheerful Orang-orangan Sawah (Indonesian Scarecrow with caping hat!) in the middle of the paddy!
     const scX = sz.x0 + 9.8;
@@ -194,7 +195,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     }
     pushGeo(lit, box1, METRO_ACCENT, bx, by + 15.35, bz, 8.2, 0.75, 5.0);
     pushGeo(lit, cyl1, METRO_STEEL, bx, by + 17.6, bz, 0.16, 4.2, 0.16);
-    ctx.physics.addFixedCuboid({ x: 4.8, y: 7.5, z: 3.1 }, { x: bx, y: by + 7.5, z: bz });
+    physics.addFixedCuboid({ x: 4.8, y: 7.5, z: 3.1 }, { x: bx, y: by + 7.5, z: bz });
   }
 
   const hospBld = CITY_LAYOUT.buildings.find((b) => b.kind === 'hospital');
@@ -211,7 +212,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     // Red medical cross emblem on the high glass wing (staggered bar depth prevents coplanar center flicker!)
     pushGeo(lit, box1, 0xe8453c, hx, hy + 11.4, hz - 3.16, 1.8, 0.45, 0.14);
     pushGeo(lit, box1, 0xe8453c, hx, hy + 11.4, hz - 3.16, 0.45, 1.8, 0.18);
-    ctx.physics.addFixedCuboid({ x: 4.7, y: 6.5, z: 3.0 }, { x: hx, y: hy + 6.5, z: hz });
+    physics.addFixedCuboid({ x: 4.7, y: 6.5, z: 3.0 }, { x: hx, y: hy + 6.5, z: hz });
   }
 
   // Sleek modern glass waterfront promenade bollards along Sungai Botanica's Metropolitan Canal (z = 60..124)!
@@ -224,7 +225,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
       const py = groundY(px, z);
       pushGeo(lit, cyl1, METRO_STEEL, px, py + 0.55, z, 0.16, 1.1, 0.16);
       pushGeo(glass, box1, 0xa8e6ff, px, py + 1.15, z, 0.22, 0.22, 0.22);
-      ctx.physics.addFixedCuboid({ x: 0.14, y: 0.6, z: 0.14 }, { x: px, y: py + 0.6, z });
+      physics.addFixedCuboid({ x: 0.14, y: 0.6, z: 0.14 }, { x: px, y: py + 0.6, z });
     }
   }
 
@@ -241,7 +242,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     pushGeo(lit, box1, 0x2d3436, ax - 0.88, ay + 0.34, az + 1.1, 0.22, 0.62, 0.62);
     pushGeo(lit, box1, 0x2d3436, ax + 0.88, ay + 0.34, az + 1.1, 0.22, 0.62, 0.62);
     pushGeo(lit, box1, 0xe8453c, ax, ay + 1.7, az - 0.9, 0.55, 0.18, 0.22); // siren bar
-    ctx.physics.addFixedCuboid({ x: 0.95, y: 0.85, z: 1.85 }, { x: ax, y: ay + 0.85, z: az });
+    physics.addFixedCuboid({ x: 0.95, y: 0.85, z: 1.85 }, { x: ax, y: ay + 0.85, z: az });
   }
 
   // =========================================================================================================================
@@ -255,11 +256,11 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     for (const sd of [-1, 1]) {
       pushGeo(lit, box1, 0xc86446, gx, gy + 2.3, gz + sd * 5.2, 0.72, 4.6, 0.72);
       pushGeo(lit, cone4, 0xd9432f, gx, gy + 5.15, gz + sd * 5.2, 1.35, 1.1, 1.35);
-      ctx.physics.addFixedCuboid({ x: 0.38, y: 2.3, z: 0.38 }, { x: gx, y: gy + 2.3, z: gz + sd * 5.2 });
+      physics.addFixedCuboid({ x: 0.38, y: 2.3, z: 0.38 }, { x: gx, y: gy + 2.3, z: gz + sd * 5.2 });
     }
     pushGeo(lit, box1, 0xf2b632, gx, gy + 4.45, gz, 0.48, 0.62, 11.2);
     pushGeo(lit, box1, 0xd9432f, gx, gy + 4.82, gz, 0.56, 0.24, 11.6);
-    ctx.physics.addFixedCuboid({ x: 0.3, y: 0.42, z: 5.8 }, { x: gx, y: gy + 4.55, z: gz });
+    physics.addFixedCuboid({ x: 0.3, y: 0.42, z: 5.8 }, { x: gx, y: gy + 4.55, z: gz });
   }
   // Overhead festive triangular market bunting flags spanning across the gravel Pasar alleys!
   const buntingLines: [number, number, boolean][] = [
@@ -307,7 +308,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     pushGeo(lit, cyl1, 0xf8fafc, fx, fy + 4.4, fz, 0.1, 8.2, 0.1);
     pushGeo(lit, box1, 0xe8453c, fx + 0.85, fy + 7.95, fz, 1.65, 0.52, 0.08); // Merah
     pushGeo(lit, box1, 0xffffff, fx + 0.85, fy + 7.43, fz, 1.65, 0.52, 0.08); // Putih
-    ctx.physics.addFixedCuboid({ x: 0.65, y: 0.25, z: 0.65 }, { x: fx, y: fy + 0.25, z: fz });
+    physics.addFixedCuboid({ x: 0.65, y: 0.25, z: 0.65 }, { x: fx, y: fy + 0.25, z: fz });
     // Welcoming Blue-and-White School Gate pillars framing the ACTUAL campus entrance street (x = 0, z = -60.5) with solid colliders!
     const gx = 0;
     const gz = -60.5;
@@ -315,10 +316,10 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     for (const sd of [-1, 1]) {
       pushGeo(lit, box1, 0xf5f8fc, gx + sd * 5.6, gy + 1.85, gz, 0.82, 3.7, 0.82);
       pushGeo(lit, box1, 0x2f7fd1, gx + sd * 5.6, gy + 3.85, gz, 1.0, 0.34, 1.0);
-      ctx.physics.addFixedCuboid({ x: 0.42, y: 1.9, z: 0.42 }, { x: gx + sd * 5.6, y: gy + 1.9, z: gz });
+      physics.addFixedCuboid({ x: 0.42, y: 1.9, z: 0.42 }, { x: gx + sd * 5.6, y: gy + 1.9, z: gz });
     }
     pushGeo(lit, box1, 0x2f7fd1, gx, gy + 3.62, gz, 10.42, 0.42, 0.42);
-    ctx.physics.addFixedCuboid({ x: 5.2, y: 0.55, z: 0.25 }, { x: gx, y: gy + 4.05, z: gz });
+    physics.addFixedCuboid({ x: 5.2, y: 0.55, z: 0.25 }, { x: gx, y: gy + 4.05, z: gz });
 
     // Crisp high-resolution CanvasTexture signboard: "LITTLE AVERY SCHOOL"
     const cvs = document.createElement('canvas');
@@ -421,14 +422,14 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     for (const sd of [-1, 1]) {
       pushGeo(lit, box1, 0xd8cbb8, gx, gy + 1.8, gz + sd * 5.2, 0.78, 3.6, 0.78);
       pushGeo(lit, box1, WOOD, gx, gy + 3.9, gz + sd * 5.2, 0.92, 0.8, 0.92);
-      ctx.physics.addFixedCuboid({ x: 0.42, y: 2.1, z: 0.42 }, { x: gx, y: gy + 2.1, z: gz + sd * 5.2 });
+      physics.addFixedCuboid({ x: 0.42, y: 2.1, z: 0.42 }, { x: gx, y: gy + 2.1, z: gz + sd * 5.2 });
     }
     // Warm timber pergola beam overhead welcoming residents into the Bandung hillside neighborhood!
     pushGeo(lit, box1, WOOD, gx, gy + 4.35, gz, 0.55, 0.36, 11.4);
     for (let k = -4; k <= 4; k++) {
       pushGeo(lit, box1, 0xb87b4b, gx, gy + 4.6, gz + k * 1.15, 1.25, 0.14, 0.16);
     }
-    ctx.physics.addFixedCuboid({ x: 0.6, y: 0.28, z: 5.7 }, { x: gx, y: gy + 4.45, z: gz });
+    physics.addFixedCuboid({ x: 0.6, y: 0.28, z: 5.7 }, { x: gx, y: gy + 4.45, z: gz });
   }
 
   // =========================================================================================================================
@@ -450,7 +451,7 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     const mx = (f.x0 + f.x1) * 0.5;
     const mz = (f.z0 + f.z1) * 0.5;
     const my = (f.base0 + f.base1) * 0.5 + 0.55;
-    ctx.physics.addFixedCuboid(
+    physics.addFixedCuboid(
       { x: 0.16, y: 0.56, z: len3 * 0.5 },
       { x: mx, y: my, z: mz },
       { x: fQuat.x, y: fQuat.y, z: fQuat.z, w: fQuat.w },
@@ -472,9 +473,9 @@ export function mountRegionalScenery(ctx: LevelContext): void {
     pushGeo(lit, box1, 0x8f5b34, pierX - 1.32, deckY + 0.06, pierMidZ, 0.16, 0.18, pierLen);
     pushGeo(lit, box1, 0x8f5b34, pierX + 1.32, deckY + 0.06, pierMidZ, 0.16, 0.18, pierLen);
     // Walkable Rapier collider for the pier deck + gentle sand entry step
-    ctx.physics.addFixedCuboid({ x: 1.4, y: 0.25, z: pierLen * 0.5 }, { x: pierX, y: deckY - 0.17, z: pierMidZ });
+    physics.addFixedCuboid({ x: 1.4, y: 0.25, z: pierLen * 0.5 }, { x: pierX, y: deckY - 0.17, z: pierMidZ });
     pushGeo(lit, box1, 0xa86f42, pierX, deckY - 0.18, pierZ0 - 0.55, 2.7, 0.22, 1.1);
-    ctx.physics.addFixedCuboid({ x: 1.35, y: 0.2, z: 0.55 }, { x: pierX, y: deckY - 0.25, z: pierZ0 - 0.55 });
+    physics.addFixedCuboid({ x: 1.35, y: 0.2, z: 0.55 }, { x: pierX, y: deckY - 0.25, z: pierZ0 - 0.55 });
     // Timber support pilings planted deeply into the seabed + mooring bollards at the ocean end
     for (let pz = pierZ0 + 0.8; pz <= pierZ1 - 0.4; pz += 3.2) {
       const end = pz > pierZ1 - 2.0;
@@ -494,8 +495,8 @@ export function mountRegionalScenery(ctx: LevelContext): void {
       pushGeo(lit, cyl1, 0xf2e2c4, ux, uy + 1.25, uz, 0.09, 2.5, 0.09);
       pushGeo(lit, cone8, uCol, ux, uy + 2.45, uz, 2.8, 0.72, 2.8);
       pushGeo(lit, cone8, 0xfff8e7, ux, uy + 2.72, uz, 1.15, 0.34, 1.15);
-      ctx.physics.addFixedCylinder(1.25, 0.09, { x: ux, y: uy + 1.25, z: uz });
-      ctx.physics.addFixedCylinder(0.26, 1.35, { x: ux, y: uy + 2.42, z: uz });
+      physics.addFixedCylinder(1.25, 0.09, { x: ux, y: uy + 1.25, z: uz });
+      physics.addFixedCylinder(0.26, 1.35, { x: ux, y: uy + 2.42, z: uz });
       // Cozy wooden beach lounger beside the shade
       pushGeo(lit, box1, 0xd4a373, ux + 1.2, uy + 0.16, uz + 0.3, 0.9, 0.14, 1.85);
       pushGeo(lit, box1, 0xfff8e7, ux + 1.2, uy + 0.27, uz + 0.25, 0.74, 0.08, 1.55);

@@ -1,3 +1,4 @@
+import { collisionCells, type CityCollider, type CollisionCell } from './CollisionCells';
 import * as THREE from 'three';
 import type RAPIER from '@dimforge/rapier3d-compat';
 import type { Physics } from '../../core/Physics';
@@ -16,8 +17,8 @@ import { buildIslandTerrainMesh } from './IslandScenery';
  * At most `vertsPerFrame` vertices are expanded per frame (spread over frames: no hitch); a chunk shows when all three of its
  * layers are done. The far layer (skyline) and the island terrain + draped roads are baked once and always drawn.
  *
- * COLLIDERS: a chunk's Rapier bodies are created when the player is within `colIn` m (at most `collidersPerFrame` a frame)
- * and removed beyond `colOut` (`removalsPerFrame` a frame). Safety net (`ensureNear`, every fixed step): a chunk closer than
+ * COLLIDERS: a cell's Rapier bodies are created when the player is within `colIn` m (at most `collidersPerFrame` a frame)
+ * and removed beyond `colOut` (`removalsPerFrame` a frame). Safety net (`ensureNear`, every fixed step): a cell closer than
  * `colSafe` m that is not complete is finished at once and the scene queries refreshed, so a teleport, a respawn or a very
  * fast flight never meets a missing floor or wall. Ground heightfield and Bukit Lab hill are global (always there).
  *
@@ -27,8 +28,8 @@ export const STREAM = {
   /** Detail draw distance (m); scaled by the quality tier (see `applyStreamQuality`). */
   visIn: 40,
   visOut: 62,
-  colIn: 24,
-  colOut: 40,
+  colIn: 13,
+  colOut: 19,
   colSafe: 7,
   /** Slots per layer. The load set (within visIn < chunk size) is at most 3 x 3 chunks; the rest is hysteresis room. */
   slots: 12,
@@ -80,6 +81,8 @@ export class ChunkStreamer {
   private readonly slotOf: Int16Array;
   private readonly layers: Slot[][];
   /** Colliders: number created so far per chunk, removal flag. */
+  private readonly cells: CollisionCell[];
+  private readonly colDist: Float32Array;
   private readonly colMade: Int32Array;
   private readonly colRemoving: Uint8Array;
   /** Bodies per chunk, index-aligned with the chunk's solids (null: a hull Rapier could not build). */
@@ -96,15 +99,18 @@ export class ChunkStreamer {
     deco: THREE.Material = lit,
     /** Materials of the flat ground levels (index = level, with a growing depth bias); missing = `lit`. */
     flatMats: THREE.Material[] = [],
+    scenery: CityCollider[] = [],
   ) {
     const n = city.chunks.length;
     this.n = n;
     this.dist = new Float32Array(n).fill(1e9);
     this.vis = new Uint8Array(n);
     this.slotOf = new Int16Array(n * 3).fill(-1);
-    this.colMade = new Int32Array(n);
-    this.colRemoving = new Uint8Array(n);
-    this.bodies = city.chunks.map(() => []);
+    this.cells = collisionCells(city.chunks, scenery);
+    this.colDist = new Float32Array(this.cells.length);
+    this.colMade = new Int32Array(this.cells.length);
+    this.colRemoving = new Uint8Array(this.cells.length);
+    this.bodies = this.cells.map(() => []);
     // Always-drawn layers.
     for (const r of city.far) {
       const m = bakeStatic(r, lit, false, true); // far layer: no shadow casting (outside the shadow area; saves a second pass over it)
@@ -176,7 +182,7 @@ export class ChunkStreamer {
   update(px: number, pz: number): void {
     this.measure(px, pz);
     this.updateVisuals();
-    this.updateColliders();
+    this.updateColliders(px, pz);
   }
 
   // ---- Visuals ------------------------------------------------------------------------------------------------------------
@@ -264,14 +270,14 @@ export class ChunkStreamer {
 
   // ---- Colliders ---------------------------------------------------------------------------------------------------------------
 
-  private make(s: Solid): RAPIER.RigidBody | null {
+  private make(s: CityCollider): RAPIER.RigidBody | null {
     const p = this.physics;
     if (s.shape === 'heightfield') {
       const hf = buildHeightfieldData();
       return p.addFixedHeightfield(hf.nrows, hf.ncols, hf.heights, hf.scale).body;
     }
     const c = { x: s.c[0], y: s.c[1], z: s.c[2] };
-    if (s.shape === 'box') return p.addFixedCuboid({ x: s.s[0] / 2, y: s.s[1] / 2, z: s.s[2] / 2 }, c).body;
+    if (s.shape === 'box') return p.addFixedCuboid({ x: s.s[0] / 2, y: s.s[1] / 2, z: s.s[2] / 2 }, c, s.rotation).body;
     if (s.shape === 'cyl') return p.addFixedCylinder(s.s[1] / 2, s.s[0] / 2, c).body;
     const pts = this.hulls.get(s) ?? new Float32Array(s.hull ?? []);
     const h = p.addFixedConvexHull(pts);
@@ -280,12 +286,12 @@ export class ChunkStreamer {
   }
 
   private colComplete(c: number): boolean {
-    return this.colRemoving[c] === 0 && this.colMade[c] >= this.city.chunks[c].solids.length;
+    return this.colRemoving[c] === 0 && this.colMade[c] >= this.cells[c].solids.length;
   }
 
   /** Create up to `max` colliders of chunk c. Returns how many were created. */
   private build(c: number, max: number): number {
-    const list = this.city.chunks[c].solids;
+    const list = this.cells[c].solids;
     const bodies = this.bodies[c];
     if (this.colRemoving[c]) {
       // It was being removed: keep what is left and continue from there.
@@ -318,11 +324,17 @@ export class ChunkStreamer {
     return n;
   }
 
-  private updateColliders(): void {
-    const d = this.dist;
-    // Removals first (frees the broad phase), farthest first.
+  private updateColliders(px: number, pz: number): void {
+    const d = this.colDist;
+    for (let i = 0; i < this.cells.length; i++) {
+      const r = this.cells[i].rect;
+      const dx = Math.max(r[0] - px, 0, px - r[2]);
+      const dz = Math.max(r[1] - pz, 0, pz - r[3]);
+      d[i] = Math.sqrt(dx * dx + dz * dz);
+    }
+    // Removals first (frees the broad phase).
     let removeBudget: number = STREAM.removalsPerFrame;
-    for (let c = 0; c < this.n && removeBudget > 0; c++) {
+    for (let c = 0; c < this.cells.length && removeBudget > 0; c++) {
       if (this.colMade[c] > 0 && d[c] > STREAM.colOut) {
         this.colRemoving[c] = 1;
         removeBudget -= this.remove(c, removeBudget);
@@ -331,7 +343,7 @@ export class ChunkStreamer {
     let budget: number = STREAM.collidersPerFrame;
     while (budget > 0) {
       let c = -1;
-      for (let i = 0; i < this.n; i++) if (!this.colComplete(i) && d[i] < STREAM.colIn && (c < 0 || d[i] < d[c])) c = i;
+      for (let i = 0; i < this.cells.length; i++) if (!this.colComplete(i) && d[i] < STREAM.colIn && (c < 0 || d[i] < d[c])) c = i;
       if (c < 0) break;
       budget -= this.build(c, budget);
     }
@@ -341,7 +353,7 @@ export class ChunkStreamer {
   private countColliders(): void {
     let loaded = 0;
     let bodies = 0;
-    for (let c = 0; c < this.n; c++) {
+    for (let c = 0; c < this.cells.length; c++) {
       if (this.colMade[c] > 0) loaded++;
       bodies += this.colMade[c];
     }
@@ -351,17 +363,17 @@ export class ChunkStreamer {
   }
 
   /**
-   * Safety net, every fixed step: chunks within `colSafe` m of (px, pz) get all their colliders NOW. Returns true when it
+   * Safety net, every fixed step: cells within `colSafe` m of (px, pz) get all their colliders NOW. Returns true when it
    * created any (the caller must refresh the scene queries before the player moves).
    */
   ensureNear(px: number, pz: number, radius: number = STREAM.colSafe): boolean {
-    const ch = this.city.chunks;
+    const ch = this.cells;
     let made = 0;
-    for (let c = 0; c < this.n; c++) {
+    for (let c = 0; c < this.cells.length; c++) {
       if (this.colComplete(c)) continue;
       const r = ch[c].rect;
-      const dx = Math.max(r[0] - px, 0, px - r[1]);
-      const dz = Math.max(r[2] - pz, 0, pz - r[3]);
+      const dx = Math.max(r[0] - px, 0, px - r[2]);
+      const dz = Math.max(r[1] - pz, 0, pz - r[3]);
       if (dx * dx + dz * dz > radius * radius) continue;
       made += this.build(c, 1 << 30);
     }
@@ -372,13 +384,13 @@ export class ChunkStreamer {
     return made > 0;
   }
 
-  /** True when every chunk within `radius` of the point has all its colliders. */
+  /** True when every cell within `radius` of the point has all its colliders. */
   collidersReady(px: number, pz: number, radius: number): boolean {
-    const ch = this.city.chunks;
-    for (let c = 0; c < this.n; c++) {
+    const ch = this.cells;
+    for (let c = 0; c < this.cells.length; c++) {
       const r = ch[c].rect;
-      const dx = Math.max(r[0] - px, 0, px - r[1]);
-      const dz = Math.max(r[2] - pz, 0, pz - r[3]);
+      const dx = Math.max(r[0] - px, 0, px - r[2]);
+      const dz = Math.max(r[1] - pz, 0, pz - r[3]);
       if (dx * dx + dz * dz <= radius * radius && !this.colComplete(c)) return false;
     }
     return true;
@@ -386,6 +398,10 @@ export class ChunkStreamer {
 
   /** Chunk state strings for tests: 'v' shown visual, 'l' loading, 'c' colliders, per chunk index. */
   chunkState(c: number): { vis: number; colliders: number; dist: number } {
-    return { vis: this.vis[c], colliders: this.colMade[c], dist: this.dist[c] };
+    let colliders = 0;
+    for (let i = 0; i < this.cells.length; i++) {
+      for (let j = 0; j < this.colMade[i]; j++) if (this.cells[i].solids[j].chunk === c) colliders++;
+    }
+    return { vis: this.vis[c], colliders, dist: this.dist[c] };
   }
 }

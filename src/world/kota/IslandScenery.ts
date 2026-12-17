@@ -1,3 +1,4 @@
+import type { SceneryColliders } from './CollisionCells';
 import * as THREE from 'three';
 import { DAY, NIGHT, SUNSET } from '../../config/sky';
 import type { LevelContext } from '../Level';
@@ -1287,7 +1288,7 @@ function appendBoulder(
  *   4. Continuous sloped North mountain reserve fence (`z = -138.5`), highway-end red/white guardrails & Sungai Botanica river log boom
  *   5. NW & NE coastal cliff boulders sealing the beach-to-mountain rim cleanly with solid colliders
  */
-export function mountMapBoundariesAndReef(ctx: LevelContext, coast?: Solid[]): void {
+export function mountMapBoundariesAndReef(ctx: LevelContext, physics: SceneryColliders, coast?: Solid[]): void {
   const buf: MergeBuf = { pos: [], nrm: [], col: [], idx: [] };
 
   // =========================================================================================================================
@@ -1471,7 +1472,7 @@ export function mountMapBoundariesAndReef(ctx: LevelContext, coast?: Solid[]): v
       appendYawBox(buf, bx, by + 0.65, fz, 0.84, 1.7, 0.84, 0, 0xdfd0b6);
       appendYawBox(buf, bx, by + 1.56, fz, 0.98, 0.20, 0.98, 0, 0xc9b494);
     }
-    ctx.physics.addFixedCuboid({ x: bLen * 0.5 + 0.5, y: 1.5, z: 0.45 }, { x: rCx, y: wy + 0.7, z: fz });
+    physics.addFixedCuboid({ x: bLen * 0.5 + 0.5, y: 1.5, z: 0.45 }, { x: rCx, y: wy + 0.7, z: fz });
   }
 
   // Build sloped continuous North fence & highway-end guardrails on the West span (`fMinX..boomLeftX`) and East span (`boomRightX..fMaxX`)!
@@ -1499,7 +1500,7 @@ export function mountMapBoundariesAndReef(ctx: LevelContext, coast?: Solid[]): v
         appendYawBox(buf, x0, y0 + 0.62, fz, 0.26, 1.28, 0.26, 0, 0x4b8f96);
         appendTaperedSeg(buf, x0, y0 + 0.96, fz, 0.13, x1, y1 + 0.96, fz, 0.13, stripe, 6);
         appendTaperedSeg(buf, x0, y0 + 0.50, fz, 0.11, x1, y1 + 0.50, fz, 0.11, stripe2, 6);
-        ctx.physics.addFixedCuboid({ x: step * 0.5 + 0.05, y: 1.1, z: 0.35 }, { x: mx, y: my + 0.9, z: fz });
+        physics.addFixedCuboid({ x: step * 0.5 + 0.05, y: 1.1, z: 0.35 }, { x: mx, y: my + 0.9, z: fz });
         continue;
       }
 
@@ -1524,7 +1525,7 @@ export function mountMapBoundariesAndReef(ctx: LevelContext, coast?: Solid[]): v
         appendBoulder(coast, buf, bx, by - 0.45, bz, br, br * 0.82, br * 0.9, x0 + 31, 0xc9967a, 0x76b856, false);
       }
 
-      ctx.physics.addFixedCuboid({ x: step * 0.5 + 0.05, y: 1.05, z: 0.35 }, { x: mx, y: my + 0.9, z: fz });
+      physics.addFixedCuboid({ x: step * 0.5 + 0.05, y: 1.05, z: 0.35 }, { x: mx, y: my + 0.9, z: fz });
     }
   }
   // End sandstone pillars at fMinX and fMaxX
