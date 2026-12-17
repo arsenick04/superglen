@@ -255,6 +255,22 @@ Pada tampilan udara setelah pergantian sudut, statistik calls / segitiga / tekst
 
 Build lulus. check:reach 0 error dan 0 warning, peti 0/1/2 hingga atap Glen terjangkau. check:quiz 0 warning. Uji 844×390 dan 1280×720 mencakup pijakan, jalan, terbang dan empat sudut kamera. Tidak ada error console atau halaman.
 
+### Tahap 8 — Audit awal dan optimasi render
+
+[Desktop](docs/c2/stage8-desktop.jpg) · [Sentuh](docs/c2/stage8-mobile.jpg). Untuk mencoba, buka `?level=kota&free=1&spot=taman-selatan&quality=low&adaptive=0`, lalu kunjungi Alun-Alun dan gerbang timur.
+
+- Geometri statis dibagi dalam sel 24 m. Setiap sel menyimpan batas seluruh segitiganya agar tepi tetap utuh. Indeks digabung ulang saat daftar sel dalam kamera berubah. Bagian statis gerbang memakai warna per vertex, papan sekolah mengelompokkan sisi bermaterial sama. Maskot dan cincin tampil dekat gerbang dengan ambang masuk dan keluar berbeda.
+- Playwright Chromium SwiftShader, kualitas rendah, tanpa adaptasi. Sebelas titik di perumahan, Alun-Alun, sekolah, bank, RS, mal, pasar, bukit, sawah, sungai dan pesisir selatan. Dua sampel per titik per layar. Maksimum tiap kolom bisa berasal dari titik berbeda. Penerbangan menggunakan peluncuran otomatis di versi akhir. Pada beberapa titik ketinggian tetap dekat tanah, termasuk RS. Audit transisi LOD kontinu masih terbuka.
+- Build, reach, peti hingga atap Glen dan kuis lulus. Nol error halaman dan konsol pada audit akhir. Batas 70 calls masih terlewati, terutama di sekitar Bank dan RS.
+
+| Layar | Puncak calls | Puncak segitiga | Calls taman | Segitiga taman | Tekstur taman | FPS HUD taman |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1280×720 | 526 → 316 | 562728 → 453024 | 280 → 111 | 554436 → 446126 | 44 → 40 | 12 → 12 |
+| 844×390 | 538 → 319 | 580088 → 468201 | 373 → 114 | 570963 → 459588 | 49 → 40 | 10 → 11 |
+
+FPS HUD memakai waktu simulasi. Pengukuran requestAnimationFrame pada runner bersama hanya sekitar 0,7–1,1 FPS. Perangkat fisik belum diuji.
+
+Dua putaran kota → lab → latihan lompat → kota pada 844×390 menghasilkan 120 geometri, 46 tekstur dan 867 collider setiap kembali ke kota. Di lab geometri naik 76 → 78 dan program 82 → 107. Perlu uji lebih panjang untuk memeriksa tren memori.
 
 ### Tahap 7 — Warga, lalu lintas dan sampan
 
