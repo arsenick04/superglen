@@ -2,6 +2,23 @@
 
 ## Laporan Antigravity / Codex
 
+### Botanica — bunga, tebing, rumah dan riak sungai
+
+[Desktop](docs/c2/bloom-desktop.jpg) · [Sentuh](docs/c2/bloom-mobile.jpg). Kiri #252, kanan revisi. Uji melalui `?level=botanica&free=1`.
+
+- Bunga lima kelopak dengan pusat kuning digabung ke tanah. Tebing memiliki lapisan batu persik dan puncak hijau. Jendela berdaun warna atap dan ornamen di atas pintu. Kilau air mengalir mengikuti sungai. Tidak mengubah kota utama, Rumah Glen, kamera atau fisika.
+- Chromium Playwright SwiftShader low, adaptasi mati, siang. Sampel #252 dan revisi menggunakan skrip sama setelah jeda 9,5 detik, 14 interval requestAnimationFrame. Heap JS sesaat dalam MiB, detik hingga input pertama di server dev. Beban mesin bersama dapat berubah. Belum ada data FPS perangkat fisik.
+
+| Lebar | Versi | Calls | Segitiga | Tekstur | FPS software | Heap | Detik |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 844 | #252 | 19 | 293043 | 15 | 3.30 | 125 | 11.4 |
+| 844 | Bunga baru | 19 | 294223 | 15 | 2.70 | 139 | 12.0 |
+| 1280 | #252 | 19 | 293043 | 15 | 1.48 | 116 | 14.8 |
+| 1280 | Bunga baru | 19 | 294223 | 15 | 1.44 | 111 | 14.8 |
+
+Build, check:reach (0 error dan 0 warning), peti hingga atap dan check:quiz (0 warning) lulus. Uji pijakan, jalan, terbang dan empat sudut kamera 844×390 dan 1280×720 tanpa error halaman atau console.
+
+
 ### Botanica — jalur batu dan padang rumput
 
 [Desktop](docs/c2/ground-desktop.jpg) · [Sentuh](docs/c2/ground-mobile.jpg). Kiri #251, kanan jalur baru. Uji di `?level=botanica&free=1`.
