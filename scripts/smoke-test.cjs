@@ -7920,6 +7920,7 @@ async function minimapScenario(page, check, touch) {
     };
     add('gear', document.querySelector('.set-gear'));
     add('minimap', document.querySelector('.minimap'));
+    document.querySelectorAll('.fun-dock .fun-btn').forEach((e, i) => add('quick' + i, e));
     add('fps', document.querySelector('.hud-fps'));
     add('drums', document.querySelector('.drums'));
     add('toast', document.querySelector('.city-toast.show'));

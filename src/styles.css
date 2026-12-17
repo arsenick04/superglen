@@ -1760,10 +1760,10 @@ html.game-started .set-gear {
   z-index: 1;
 }
 html.touch-ui .minimap {
-  /* The top-left strip beside the gear clears the joystick below and all
-     Superglen action buttons on the right, including the compact layout. */
+  /* Reserve 64px + four 32px buttons + three 5px gaps + 9px for the
+     quick actions, including their hover outlines. */
   top: calc(env(safe-area-inset-top) + 8px);
-  left: calc(env(safe-area-inset-left) + 164px);
+  left: calc(env(safe-area-inset-left) + 216px);
   right: auto;
   width: 96px;
   height: 96px;
@@ -2376,6 +2376,10 @@ html.touch-ui .hearts .heart {
 /* ---- HUD layout, top centre (nothing overlaps; see the hud-layout smoke group) ----
    Desktop stack: hearts 8..50, boss stars / food counter 52..96, place pill 104..
    Touch: smaller rows; while a dialog bubble (top, 8..92) is open the rows drop below it and the pill hides. */
+html.touch-ui:has(.minimap:not([hidden])) .city-toast {
+  /* Clear the 96px map and its shadow, even for long district names. */
+  top: calc(env(safe-area-inset-top) + 112px);
+}
 html.touch-ui .city-toast {
   top: calc(env(safe-area-inset-top) + 90px);
   padding: 4px 14px 4px 8px;
