@@ -59,36 +59,42 @@ export function groveTree(ctx: LevelContext, height: number) {
     limb(fork, elbow, 0.032, 0.021);
     limb(elbow, new THREE.Vector3(0.225 * x, 0.72, 0.225 * z), 0.022, 0.012);
   }
-  for (let i = 0; i < 12; i++) {
-    const inner = i >= 7,
-      a = i * 2.4,
-      d = i === 11 ? 0 : inner ? 0.127 : 0.236;
-    const radius = i === 11 ? 0.17 : inner ? 0.158 : 0.135 + 0.02 * (i % 3);
-    const y = i === 11 ? 0.86 : inner ? 0.79 : 0.675 + 0.045 * Math.sin(3.7 * i);
-    const g = new THREE.SphereGeometry(1, 7, 5);
-    const position = g.getAttribute('position');
-    for (let k = 0; k < position.count; k++) {
-      const px = position.getX(k), py = position.getY(k), pz = position.getZ(k);
-      const lobe = 1 + 0.105 * Math.sin(7 * px + i) * Math.cos(6 * pz - py);
-      position.setXYZ(k, px * lobe, py, pz * lobe);
+  // Separate sprays at the five branch tips, with small hanging clusters and a high centre.
+  function spray(angle: number, reach: number, y: number, width: number, rise: number, small = false) {
+    const g = new THREE.SphereGeometry(1, 6, small ? 3 : 4);
+    const pos = g.getAttribute('position');
+    for (let k = 0; k < pos.count; k++) {
+      const x = pos.getX(k), v = pos.getY(k), z = pos.getZ(k);
+      // Fuller lower skirt, narrowing toward the light. Keep the smooth ellipsoid normals.
+      const skirt = 1 - 0.19 * v + 0.08 * Math.sin(5 * z + angle) * Math.cos(4 * x);
+      pos.setXYZ(k, x * skirt - 0.1 * v, v, z * skirt);
     }
-    g.computeVertexNormals();
-    g.scale(radius, i === 11 ? 0.14 : radius * 0.89, radius * 0.93);
-    g.translate(d * Math.cos(a), y, d * Math.sin(a));
+    g.scale(width, rise, width * 0.91);
+    g.translate(reach, y, 0);
+    g.rotateY(-angle);
     leaves.push(g);
   }
+  for (let i = 0; i < 5; i++) {
+    const angle = i * 2.4, y = 0.682 + 0.064 * Math.sin(4 * i);
+    spray(angle, 0.254, y, 0.193 + 0.017 * Math.cos(i), 0.147);
+    spray(angle + 0.36, 0.323, y - 0.045, 0.112, 0.096, true);
+  }
+  for (let i = 0; i < 3; i++) {
+    spray(0.5 + i * Math.PI * 2 / 3, 0.136, 0.79 + i * 0.023, 0.194, 0.145);
+  }
+  spray(0, 0.015, 0.874, 0.184, 0.126);
   function bake(parts: THREE.BufferGeometry[], bark: boolean) {
     const geo = mergeGeometries(parts);
     const pos = geo.getAttribute('position'),
       normal = geo.getAttribute('normal');
     const colors = new Float32Array(pos.count * 3);
     const color = new THREE.Color(),
-      dark = new THREE.Color(bark ? 0x75402c : 0x517578),
-      light = new THREE.Color(bark ? 0xda9962 : 0xfff7c6);
+      dark = new THREE.Color(bark ? 0x75402c : 0x415d74),
+      light = new THREE.Color(bark ? 0xda9962 : 0xfff5a6);
     for (let j = 0; j < pos.count; j++) {
       const sun = normal.getY(j) * 0.34 - normal.getX(j) * 0.17;
       const groove = bark && j < vertices.count && (j % (sides + 1)) % 2 ? 0.24 : 0;
-      const t = bark ? 0.36 + pos.getY(j) * 0.34 + sun * 0.55 - groove : (pos.getY(j) - 0.51) * 1.7 + sun;
+      const t = bark ? 0.36 + pos.getY(j) * 0.34 + sun * 0.55 - groove : (pos.getY(j) - 0.57) * 1.88 + sun * 1.35;
       color
         .copy(dark)
         .lerp(light, THREE.MathUtils.clamp(t, 0, 1))
@@ -227,6 +233,7 @@ export function gardenShade(ctx: LevelContext, trees: NaturePut[], height: numbe
     }
   }
   eachBed((x, z, side) => {
+    spot(x + side * 0.34, z, 1.23, 1.39, 0.49);
     spot(x, z, 0.86, 0.92, 0.53);
     spot(x - side * 0.58, z, 0.36, 0.89, 0.31);
   });

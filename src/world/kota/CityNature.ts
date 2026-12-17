@@ -124,6 +124,7 @@ interface Group {
   accentMesh?: THREE.InstancedMesh;
   /** True when the primary mesh uses per-instance colours. */
   tintPrimary: boolean;
+  bakedGrove?: boolean;
   nearby: Uint32Array;
   visible: Uint32Array;
   count: number;
@@ -278,7 +279,7 @@ export class CityNature {
           if (!n) continue;
           const mesh = setupInstanced(special ? local.trunk : story.treeTrunk, trunkMat, n, casts, false, 'nature-tree-trunk');
           const accentMesh = setupInstanced(special ? local.crown : story.treeCanopy, special ? leafMat : canopyMat, n, casts, true, 'nature-tree-canopy');
-          this.groups.push({ id, items: subset, mesh, accentMesh, tintPrimary: false, nearby: new Uint32Array(n), visible: new Uint32Array(n), count: 0 });
+          this.groups.push({ id, items: subset, bakedGrove: special, mesh, accentMesh, tintPrimary: false, nearby: new Uint32Array(n), visible: new Uint32Array(n), count: 0 });
         }
       } else if (id === 'flowerbed') {
         const mesh = setupInstanced(story.flowerLeaf, flowerLeafMat, capacity, false, false, 'nature-flower-leaf');
@@ -331,9 +332,10 @@ export class CityNature {
       if (!moved && mesh.castShadow) continue;
       const solid = CASTS.has(id) || id === 'rock';
       const crownRange = CASTS.has(id) ? Quality.chunkScale : 1;
-      const R = Math.max(solid ? 25 : 0, RADIUS[id] * Quality.natureRadius * crownRange);
+      // Keep the small grove intact over its baked ground shadows throughout the park.
+      const R = Math.max(group.bakedGrove ? 40 + EDGE : solid ? 25 : 0, RADIUS[id] * Quality.natureRadius * crownRange);
       if (moved) {
-        const cap = Math.max(1, Math.round(nearby.length * Quality.natureDensity));
+        const cap = group.bakedGrove ? nearby.length : Math.max(1, Math.round(nearby.length * Quality.natureDensity));
         group.count = 0;
         // Reserve slots for nearby obstacles even at minimum graphics quality.
         for (let pass = solid ? 0 : 1; pass < 2; pass++) {
