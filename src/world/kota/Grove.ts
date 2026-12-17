@@ -1,3 +1,4 @@
+import { bend, eachBed, groveStride, groveX, groveZ } from './GrovePath';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import type { LevelContext } from '../Level';
@@ -46,6 +47,13 @@ export function groveTree(ctx: LevelContext, height: number) {
     const radius = i === 11 ? 0.17 : inner ? 0.158 : 0.135 + 0.02 * (i % 3);
     const y = i === 11 ? 0.86 : inner ? 0.79 : 0.675 + 0.045 * Math.sin(3.7 * i);
     const g = new THREE.SphereGeometry(1, 7, 5);
+    const position = g.getAttribute('position');
+    for (let k = 0; k < position.count; k++) {
+      const px = position.getX(k), py = position.getY(k), pz = position.getZ(k);
+      const lobe = 1 + 0.105 * Math.sin(7 * px + i) * Math.cos(6 * pz - py);
+      position.setXYZ(k, px * lobe, py, pz * lobe);
+    }
+    g.computeVertexNormals();
     g.scale(radius, i === 11 ? 0.14 : radius * 0.89, radius * 0.93);
     g.translate(d * Math.cos(a), y, d * Math.sin(a));
     leaves.push(g);
@@ -106,10 +114,33 @@ export function gardenShade(ctx: LevelContext, trees: NaturePut[], height: numbe
   c.translate(104, -48);
   // Soft grass grain and worn verges fade at the perimeter of the sample garden.
   const meadow = c.createRadialGradient(-72.5, 72.5, 4, -72.5, 72.5, 16);
-  meadow.addColorStop(0, 'rgba(153,194,74,.48)');
+  meadow.addColorStop(0, 'rgba(139,194,73,.46)');
+  meadow.addColorStop(0.6, 'rgba(86,154,65,.29)');
   meadow.addColorStop(1, 'rgba(126,186,76,0)');
   c.fillStyle = meadow;
   c.fillRect(-89, 56, 33, 33);
+  // Paint the paths into the existing shade map rather than drawing rectangular ground patches.
+  c.save();
+  c.lineCap = 'round';
+  for (const axis of [0, 1]) {
+    c.beginPath();
+    for (let t = -12; t <= 12; t += 0.25) {
+      c.lineTo(groveX + (axis ? t : bend(t)), groveZ + (axis ? bend(t) : t));
+    }
+    for (const width of [2.3, 1.85, 1.4]) {
+      c.lineWidth = width;
+      c.strokeStyle = 'rgba(224,195,116,.24)';
+      c.stroke();
+    }
+  }
+  // Sand beneath the playground with a soft edge.
+  c.fillStyle = 'rgba(239,199,131,.48)';
+  for (const r of [4.9, 4.5]) {
+    c.beginPath();
+    c.ellipse(groveX + 7.4, groveZ + 7.4, r, r * 0.93, 0.2, 0, Math.PI * 2);
+    c.fill();
+  }
+  c.restore();
   let seed = 61;
   const random = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
   for (let i = 0; i < 12000; i++) {
@@ -136,9 +167,13 @@ export function gardenShade(ctx: LevelContext, trees: NaturePut[], height: numbe
     spot(p.x, p.z, h * 0.155, h * 0.13, 0.61);
     spot(p.x + h * 0.21, p.z + h * 0.12, h * 0.38, h * 0.31, 0.37);
   }
-  for (let i = 0; i < 24; i++) {
-    const z = 60 + i * 1.1;
-    for (const side of [-1, 1]) spot(-72.5 + side * (1.35 + 0.22 * Math.cos(i)), z, 0.63, 0.79, 0.19);
+  eachBed((x, z) => spot(x, z, 0.86, 0.92, 0.53));
+  for (const dir of [-1, 1]) {
+    for (let t = 3.2; t <= 11.2; t += groveStride) {
+      const u = dir * t;
+      spot(groveX + bend(u), groveZ + u, 0.95, 0.63, 0.32);
+      spot(groveX + u, groveZ + bend(u), 0.63, 0.95, 0.32);
+    }
   }
   for (const x of [-80.9, -72.5, -64.1]) {
     spot(x, 101.3, 4.4, 1.35, 0.65);

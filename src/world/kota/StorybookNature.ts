@@ -1,3 +1,4 @@
+import { bend, groveStride, onGroveLawn, wornStone } from './GrovePath';
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -329,23 +330,19 @@ export function buildCityParkSteppingStones(layout: CityLayout): THREE.Mesh | nu
     }
     placed.push([x, z]);
     const h = hash2(x, z, 17);
-    const garden = Math.abs(x + 72.5) < 12 && Math.abs(z - 72.5) < 12;
-    const sw = garden ? 0.88 + h * 0.28 : 0.72 + h * 0.2;
+    const garden = onGroveLawn(x, z);
+    const sw = garden ? 1.16 + h * 0.19 : 0.72 + h * 0.2;
     const sd = 0.54 + hash2(x, z, 23) * 0.16;
     const yaw = yawBias + (hash2(x, z, 31) - 0.5) * (garden ? 0.85 : 0.36);
     const y = groundY(x, z);
+    if (garden) {
+      const palette = [0xf3bb80, 0xc1bcaa, 0xffd6a3, 0xb6b9b5];
+      push(wornStone(sw, sd + 0.18, h), palette[Math.floor(h * 4) % 4], x, y + 0.052, z, [0, yaw, 0]);
+      return;
+    }
     const col = idx % 2 === 0 ? 0xe7c79d : 0xb7aea2;
     push(cyl(Math.max(sw, sd) * 0.58, Math.max(sw, sd) * 0.62, 0.025, 8), 0x497c4c, x, y + 0.014, z);
     const stone = new RoundedBoxGeometry(sw, 0.11, sd, 1, 0.045);
-    if (garden) {
-      // Soften corners and vary the outline without lifting the walkable surface.
-      const pos = stone.getAttribute('position');
-      for (let v = 0; v < pos.count; v++) {
-        const u = pos.getX(v), w = pos.getZ(v);
-        pos.setX(v, u * (1 - 1.34 * w * w + (h - 0.5) * w));
-        pos.setZ(v, w * (1 - 0.48 * u * u) + u * 0.08);
-      }
-    }
     push(stone, col, x, y + 0.052, z, [0, yaw, 0]);
   };
 
@@ -356,9 +353,10 @@ export function buildCityParkSteppingStones(layout: CityLayout): THREE.Mesh | nu
     if (!poi.id.startsWith('park')) continue;
     const cx = poi.x;
     const cz = poi.z;
+    const stride = onGroveLawn(cx, cz) ? groveStride : 1.65;
     for (const dir of [-1, 1]) {
-      for (let step = 3.2; step <= 11.2; step += 1.65) {
-        const wobble = Math.sin(step * 1.15 + cx) * 0.32;
+      for (let step = 3.2; step <= 11.2; step += stride) {
+        const wobble = onGroveLawn(cx, cz) ? bend(dir * step) : Math.sin(step * 1.15 + cx) * 0.32;
         addStone(cx + wobble, cz + dir * step, idx++, 0);
         addStone(cx + dir * step, cz + wobble, idx++, Math.PI / 2);
       }

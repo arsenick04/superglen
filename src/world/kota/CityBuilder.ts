@@ -1,3 +1,4 @@
+import { eachBed, groveFlower, onGroveLawn } from './GrovePath';
 import { homeStyle, isInGlenGardenVerge, isInGlenShowcaseBlock } from './BotanicaHomes';
 import * as THREE from 'three';
 import { C } from '../bab1/Kit';
@@ -1113,23 +1114,18 @@ function scatterGreen(B: Builder, L: CityLayout): void {
   const TALL_LEAF_TINT = [0xffffff, 0xebffdb, 0xdcf7c6, 0xf8f3c8, 0xe3f4d8];
   const TALL_PINE_TINT = [0xd8f5e0, 0xc8ebd6, 0xe4f8e0, 0xc0e4ce];
   // Low scalloped borders, with clusters of flowers set back from the walking line.
-  for (const side of [-1, 1]) {
-    for (let j = 0; j < 11; j++) {
-      const z = 60 + j * 2.44;
-      if (Math.abs(z - 72.5) < 2 || Math.abs(z - 72.5 - side * 2.2) < 1.5) continue;
-      const x = -72.5 + side * (1.94 + Math.sin(j * 1.6) * 0.39);
-      const y = groundY(x, z);
-      const r = B.at(x, z).lit;
-      r.ball(0.51, [x, y + 0.04, z], 0x6daa47, [0.95, 0.47, 1.25]);
-      r.ball(0.31, [x + 0.25 * side, y + 0.16, z + 0.24], 0x96c83f, [1, 0.76, 1]);
-      for (let k = -1; k <= 1; k++) {
-        const h = 0.31 + 0.07 * Math.cos(j + k * 2);
-        const px = x + 0.19 * k, pz = z + 0.2 * k;
-        r.ball(0.105, [px, y + h, pz], j % 2 ? 0xff798f : 0xffbf3c, [1.18, 0.84, 1.12]);
-        r.ball(0.053, [px, y + h + 0.066, pz + 0.035], 0xffec8b);
-      }
+  eachBed((x, z, side, j) => {
+    const y = groundY(x, z);
+    const r = B.at(x, z).lit;
+    r.ball(0.51, [x, y + 0.04, z], 0x568d48, [0.95, 0.47, 1.25]);
+    r.ball(0.31, [x + 0.25 * side, y + 0.16, z + 0.24], 0x87b640, [1, 0.76, 1]);
+    for (let k = -1; k <= 1; k++) {
+      const h = y + (k === side ? 0.37 : k === 0 ? 0.27 : 0.22);
+      const px = x + 0.21 * k, pz = z + 0.22 * k;
+      r.add(groveFlower(), [px, h, pz], [1, 1, 1], [0xff7399, 0xffaa44, 0xfff4da][j % 3], [0.12 * k, 0, side * 0.43]);
+      r.ball(0.058, [px, h + 0.027, pz], 0xffce49);
     }
-  }
+  });
   // Front gardens: a bush at both front corners, flowers between.
   for (const b of L.buildings) {
     if (b.kind === 'oldBarongsai' || (b.kind !== 'house' && b.kind !== 'ruko' && b.kind !== 'kiosk')) continue;
@@ -1325,6 +1321,8 @@ function drawGround(B: Builder, L: CityLayout): void {
   for (const g of L.ground) {
     // Skip plain grass overlays that match the base meadow so the rich biome-shaded island turf shines through!
     if (g.kind === 'grass') continue;
+    // The grove texture carries its curved paths and rounded play area.
+    if ((g.kind === 'sand' || g.kind === 'flowers') && onGroveLawn((g.x0 + g.x1) / 2, (g.z0 + g.z1) / 2)) continue;
     const w = g.x1 - g.x0;
     const d = g.z1 - g.z0;
     if (w <= 0 || d <= 0) continue;

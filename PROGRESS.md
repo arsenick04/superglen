@@ -2,6 +2,24 @@
 
 ## Laporan Antigravity / Codex
 
+### Perumahan — Taman Selatan di kota utama
+
+[Desktop](docs/c2/perumahan-desktop.jpg) · [Sentuh](docs/c2/perumahan-mobile.jpg). Kiri #256, kanan revisi. Buka `?level=kota&free=1&spot=taman-selatan`. Warga dan kendaraan bergerak sehingga posisi dan jumlah objek yang terlihat bisa berbeda.
+
+- Jalur berkelok, tepian rumput dan pasir area bermain dilukis pada tekstur bayangan yang sudah ada. Batu berprofil landai memiliki tiga lapis dan variasi bentuk. Kelopak dan pusat bunga mengikuti pemuatan blok yang sama. Tajuk di Taman Selatan lebih berlekuk dengan titik puncak tetap.
+- Rumah Glen, blok contoh 57/56/55, rumah ibadah, jalur misi, kamera, posisi koin dan collider tidak diubah. Semua detail tambahan dibuat saat memuat.
+- Chromium Playwright SwiftShader, siang, low, adaptasi mati, posisi awal dan empat sudut kamera identik. Di layar sentuh menunggu 245 geometri dan tambahan 4,2 detik. Di desktop memutar kamera ke kolam sebelum kembali ke posisi awal dan menunggu 19,2 detik. FPS dihitung dari 14 interval requestAnimationFrame. Heap JS sesaat dalam MiB, detik dari navigasi hingga input pertama di server dev. Bukan tolok ukur FPS perangkat fisik.
+
+| Lebar | Versi | Calls | Segitiga | Tekstur | FPS software | Heap | Detik |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 844 | #256 | 376 | 575905 | 49 | 1.71 | 181 | 15.4 |
+| 844 | Taman baru | 376 | 572191 | 49 | 1.89 | 188 | 15.2 |
+| 1280 | #256 | 280 | 554411 | 49 | 0.95 | 156 | 18.3 |
+| 1280 | Taman baru | 280 | 550697 | 49 | 0.90 | 150 | 15.3 |
+
+Build, check:reach (0 error dan 0 warning), peti hingga atap Glen dan check:quiz (0 warning) lulus. Uji gerak berjalan dan terbang pada 844×390 dan 1280×720.
+
+
 ### Botanica — tebing dan lembah
 
 [Desktop](docs/c2/valley-desktop.jpg) · [Sentuh](docs/c2/valley-mobile.jpg). Kiri #255, kanan revisi. Buka `?level=botanica&free=1`.
