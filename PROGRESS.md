@@ -2,6 +2,25 @@
 
 ## Laporan Antigravity / Codex
 
+### Perumahan — Tajuk bertingkat dan semak Taman Selatan
+- Uji taman tanpa error konsol atau halaman. Smoke kota terpisah lulus 11/18, tujuh kegagalan identik dengan #259 terkait jalan, streaming, tinggi, terbang dan batas collider.
+[Desktop](docs/c2/grove-canopy-desktop.jpg) · [Sentuh](docs/c2/grove-canopy-mobile.jpg). Kiri #259, kanan revisi. Buka `?level=kota&free=1&spot=taman-selatan`. Warga dan kendaraan bergerak sehingga posisi dan jumlah objek yang terlihat bisa berbeda.
+
+- Tajuk dengan lima cabang utama, lima gugus kecil dan empat gugus atas. Sisi bawah lebih sejuk dan terang di pucuk. Tinggi titik puncak dipertahankan. Geometri per tajuk turun dari 672 ke 444 segitiga. Semak rendah di belakang bunga memberi kontur tanpa mengubah permukaan jalan.
+- Kualitas rendah sebelumnya bisa menghilangkan pohon yang bayangannya sudah tergambar. Hanya kelompok taman kecil ini memakai semua slot hingga radius penuh 40 m dan transisi 12 m atau lebih sesuai setelan. Dampaknya, lebih banyak pohon terlihat dan total segitiga pada sudut awal bertambah. [Sudut permainan](docs/c2/grove-canopy-view.jpg).
+- Rumah Glen, blok contoh 57/56/55, rumah ibadah, jalur misi, kamera, posisi koin dan collider tidak diubah. Semua detail tambahan dibuat saat memuat.
+- Chromium Playwright SwiftShader, siang, low, adaptasi mati, posisi awal dan empat sudut kamera identik. Di layar sentuh menunggu 245 geometri dan tambahan 4,2 detik. Di desktop memutar kamera ke kolam sebelum kembali ke posisi awal dan menunggu 19,2 detik. FPS dihitung dari 14 interval requestAnimationFrame. Heap JS sesaat dalam MiB, detik dari navigasi hingga input pertama di server dev. Bukan tolok ukur FPS perangkat fisik.
+
+| Lebar | Versi | Calls | Segitiga | Tekstur | FPS software | Heap | Detik |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 844 | #259 | 376 | 571957 | 49 | 1.64 | 172 | 16.1 |
+| 844 | Taman baru | 376 | 575713 | 49 | 1.64 | 182 | 16.3 |
+| 1280 | #259 | 280 | 550465 | 49 | 0.99 | 159 | 16.6 |
+| 1280 | Taman baru | 282 | 554641 | 49 | 0.88 | 151 | 16.2 |
+
+Build, check:reach (0 error dan 0 warning), peti hingga atap Glen dan check:quiz (0 warning) lulus. Uji gerak berjalan dan terbang pada 844×390 dan 1280×720.
+
+
 ### Perumahan — Batang dan tanah Taman Selatan
 - Smoke kota terpisah lulus 11/18 dengan tujuh kegagalan yang sama seperti #258 (jalan, streaming, ketinggian, terbang dan batas collider). Uji serentak dengan Playwright lulus 9/18 dengan dua kegagalan tambahan di batas dunia yang tidak terulang saat dipisah. Angka tabel memakai uji terpisah.
 

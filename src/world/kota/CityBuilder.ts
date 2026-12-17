@@ -1117,6 +1117,10 @@ function scatterGreen(B: Builder, L: CityLayout): void {
   eachBed((x, z, side, j) => {
     const y = groundY(x, z);
     const r = B.at(x, z).lit;
+    // Overlapping low cushions behind the flowers, clear of the stepping stones.
+    const rise = 0.30 + 0.08 * Math.sin(j * 2.4 + side);
+    r.ball(1, [x + side * 0.87, y, z], 0x76ad42, [0.78, rise, 1.22]);
+    r.ball(1, [x + side * 1.07, y, z - 0.64], 0xa2c945, [0.56, rise * 0.84, 0.69]);
     r.ball(0.51, [x, y + 0.04, z], 0x568d48, [0.95, 0.47, 1.25]);
     r.ball(0.31, [x + 0.25 * side, y + 0.16, z + 0.24], 0x87b640, [1, 0.76, 1]);
     for (let k = -1; k <= 1; k++) {
