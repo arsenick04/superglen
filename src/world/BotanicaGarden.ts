@@ -1,3 +1,4 @@
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import * as T from 'three';
 import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { Quality } from '../core/Quality';
@@ -24,7 +25,7 @@ function foliageTile(grass: boolean): T.CanvasTexture {
   ctx.fillRect(0, 0, 256, 256);
   let seed = 531;
   const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296;
-  for (let i = 0; i < (grass ? 4800 : 770); i++) {
+  for (let i = 0; i < (grass ? 7800 : 770); i++) {
     const x = random() * 256,
       y = random() * 256,
       a = random() * 2 - 1;
@@ -43,8 +44,89 @@ function foliageTile(grass: boolean): T.CanvasTexture {
   }
   const tile = new T.CanvasTexture(canvas);
   tile.wrapS = tile.wrapT = T.RepeatWrapping;
-  tile.repeat.set(grass ? 14 : 4, grass ? 14 : 2);
+  tile.repeat.set(grass ? 21 : 4, grass ? 21 : 2);
   return tile;
+}
+
+// Bake the small silhouettes into the terrain draw. No additional shadow pass.
+function groundDetails() {
+  const vertices: number[] = [],
+    colors: number[] = [],
+    uv: number[] = [],
+    indices: number[] = [];
+  const tint = new T.Color();
+  let seed = 374;
+  const random = () => (seed = Math.imul(seed, 16807) >>> 0) / 4294967296;
+  function point(x: number, y: number, z: number, color: number, brightness: number) {
+    vertices.push(x, y, z);
+    uv.push(x / 40 + 0.5, 0.5 - z / 40);
+    tint.setHex(color).multiplyScalar(brightness);
+    colors.push(tint.r, tint.g, tint.b);
+    return vertices.length / 3 - 1;
+  }
+  // Three uneven rings give each stone a shaded foot, a bevel and a worn cap.
+  function stone(x: number, z: number, w: number, d: number, h: number, angle: number, color: number, flat = false) {
+    const y = height(x, z),
+      first = vertices.length / 3;
+    const cos = Math.cos(angle),
+      sin = Math.sin(angle);
+    for (let i = 0; i < 10; i++) {
+      const a = (i * Math.PI) / 5;
+      const axis = (n: number) => Math.sign(n) * Math.pow(Math.abs(n), flat ? 0.58 : 0.84);
+      const u = axis(Math.cos(a)) * w * (0.9 + random() * 0.15);
+      const v = axis(Math.sin(a)) * d * (0.9 + random() * 0.15);
+      const dx = u * cos + v * sin,
+        dz = v * cos - u * sin;
+      const top = flat ? height(x + dx, z + dz) : y;
+      point(x + dx, y - 0.15, z + dz, color, 0.38);
+      point(x + dx, top + h * (flat ? 0.4 : 0.42 + random() * 0.24), z + dz, color, 0.8);
+      const inset = flat ? 0.8 : 0.52 + random() * 0.23;
+      point(x + dx * inset, top + h * (flat ? 1 : 0.88 + random() * 0.1), z + dz * inset, color, 1.05);
+    }
+    const center = point(x, y + h, z, color, 1.1);
+    for (let i = 0; i < 10; i++) {
+      const a = first + i * 3,
+        b = first + ((i + 1) % 10) * 3;
+      for (let j = 0; j < 2; j++) indices.push(a + j, a + j + 1, b + j, b + j, a + j + 1, b + j + 1);
+      indices.push(center, b + 2, a + 2);
+    }
+  }
+  function finish() {
+    const bladeStart = vertices.length / 3;
+    for (let i = 0; i < 540; i++) {
+      const z = random() * 32 - 15,
+        sign = i % 2 ? 1 : -1;
+      const x =
+        i < 140 ? path(z) + sign * (1 + random() * 1.6) : i < 250 ? river(z) + sign * (1.65 + random() * 1.3) : random() * 32 - 16;
+      if (Math.abs(x - path(z)) < 0.98 || Math.abs(x - river(z)) < 1.56) continue;
+      const y = height(x, z) - 0.035;
+      const size = 0.1 + random() * 0.18;
+      for (let j = 0; j < 7; j++) {
+        const a = j * 2.4 + i,
+          dx = Math.cos(a),
+          dz = Math.sin(a);
+        const r = size * random() * 0.65,
+          w = size * 0.13;
+        const bx = x + r * dx,
+          bz = z + r * dz;
+        const k = point(bx - w * dz, y, bz + w * dx, 0x438551, 0.65);
+        point(bx + w * dz, y, bz - w * dx, 0x438551, 0.65);
+        point(bx + dx * size * 0.4, y + size * (0.6 + random() * 0.55), bz + dz * size * 0.4, 0xb6de59, 1);
+        indices.push(k, k + 1, k + 2, k + 2, k + 1, k);
+      }
+    }
+    const geo = new T.BufferGeometry();
+    geo.setIndex(indices);
+    geo.setAttribute('position', new T.Float32BufferAttribute(vertices, 3));
+    geo.setAttribute('uv', new T.Float32BufferAttribute(uv, 2));
+    geo.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
+    geo.computeVertexNormals();
+    // Opposite blade faces share a soft upward lighting normal.
+    const normals = geo.getAttribute('normal');
+    for (let i = bladeStart; i < normals.count; i++) normals.setXYZ(i, 0, 1, 0);
+    return geo;
+  }
+  return { stone, finish };
 }
 
 export class BotanicaGarden implements Level {
@@ -58,8 +140,8 @@ export class BotanicaGarden implements Level {
     ctx.game.setSkills({ fly: true }, false);
     scene.background = new T.Color(0x83dafa);
     scene.fog = new T.FogExp2(0xc6e8ec, 0.021);
-    root.add(new T.HemisphereLight(0xfffaff, 0xb6a391, 1.65));
-    const sun = new T.DirectionalLight(0xffe4bb, 2.55);
+    root.add(new T.HemisphereLight(0xe2f5ff, 0xb6a391, 1.52));
+    const sun = new T.DirectionalLight(0xffe6c0, 2.83);
     sun.position.set(18, 26, 9);
     sun.castShadow = Quality.shadows;
     sun.shadow.mapSize.setScalar(Math.min(2048, Quality.shadowMapSize));
@@ -88,7 +170,7 @@ export class BotanicaGarden implements Level {
         );
     };
     const ball = new T.SphereGeometry(1, 10, 7);
-    const pebble = new T.SphereGeometry(1, 6, 5);
+    const pebble = new T.SphereGeometry(1, 6, 4);
     const crown = new T.SphereGeometry(1, 10, 7);
     const cp = crown.getAttribute('position');
     const shade = new T.Color();
@@ -271,11 +353,21 @@ export class BotanicaGarden implements Level {
     physics.addFixedCylinder(3.5, 2.2, { x: -10, y: 3, z: -14 });
     put(cone, 0xe67568, -10, 9.45, -14, 2.66, 6.25, 2.66);
 
+    const details = groundDetails();
     // A stone ribbon follows the meadow contour. Low stones are flush with the turf.
     for (let j = 0; j < 31; j++) {
       const z = 18 - j * 0.93,
         x = path(z) + (j % 2 ? 0.16 : -0.16);
-      put(block, j % 3 === 0 ? 0xd9b188 : 0xffd69d, x, height(x, z) - 0.022, z, 1.35, 0.15, 0.81, 0, Math.cos(z * 0.34) * 0.46);
+      details.stone(
+        x,
+        z,
+        0.61 + 0.07 * Math.cos(j * 4),
+        0.385,
+        0.068,
+        Math.cos(z * 0.34) * 0.46 + Math.sin(j) * 0.13,
+        [0xffbd83, 0xd3cbbb, 0xf4d5a5, 0xb8bdba][j % 4],
+        true,
+      );
       contacts.push([x, z, 0.82]);
     }
     for (let i = 0; i < 5; i++) {
@@ -291,10 +383,11 @@ export class BotanicaGarden implements Level {
       const y = height(x, z);
       if (i % 4 === 0) {
         const r = 0.27 + rand() * 0.52;
-        put(ball, i % 8 ? 0x999891 : 0xa2b0a4, x, y, z, r, r * 0.87, r * 0.92, rand() * 0.4);
+        details.stone(x, z, r, r * 0.92, r * 0.84, rand() * 0.4, i % 8 ? 0xbdb7ab : 0xa4b2ba);
         physics.addFixedCylinder(r * 0.42, r * 0.87, { x, y: y + r * 0.42, z });
         contacts.push([x, z, r * 1.5]);
       } else {
+        contacts.push([x, z, 0.55]);
         put(pebble, 0x538e49, x, y + 0.08, z, 0.38, 0.24, 0.33);
         const petals = [0xff7086, 0xffdd51, 0xfff4d3][i % 3];
         for (let k = 0; k < 5; k++)
@@ -309,7 +402,7 @@ export class BotanicaGarden implements Level {
     const ground = new T.PlaneGeometry(40, 40, cells, cells).rotateX(-Math.PI / 2);
     const pos = ground.getAttribute('position');
     const tint = new T.BufferAttribute(new Float32Array(pos.count * 3), 3);
-    const grass = new T.Color(0x439f63),
+    const grass = new T.Color(0x369c64),
       sunny = new T.Color(0xb1df66),
       sand = new T.Color(0xe7c287);
     for (let i = 0; i < pos.count; i++) {
@@ -318,7 +411,7 @@ export class BotanicaGarden implements Level {
       const y = height(x, z);
       heights[(i % stride) * stride + Math.floor(i / stride)] = y;
       pos.setY(i, y);
-      shade.copy(grass).lerp(sunny, 0.48 + 0.24 * Math.sin(x * 0.65 + z * 0.28) + 0.16 * Math.cos(z) + rand() * 0.12);
+      shade.copy(grass).lerp(sunny, 0.42 + 0.28 * Math.sin(x * 0.65 + z * 0.28) + 0.16 * Math.cos(z) + rand() * 0.12);
       shade.lerp(sand, 1 - T.MathUtils.smoothstep(Math.abs(x - river(z)), 1.3, 1.94));
       let ao = 1;
       for (const [cx, cz, r] of contacts) {
@@ -341,7 +434,10 @@ export class BotanicaGarden implements Level {
     }
     ground.setAttribute('color', tint);
     ground.computeVertexNormals();
-    const turf = new T.Mesh(ground, new T.MeshStandardMaterial({ vertexColors: true, map: foliageTile(true) }));
+    const turf = new T.Mesh(
+      mergeGeometries([ground, details.finish()]),
+      new T.MeshStandardMaterial({ vertexColors: true, map: foliageTile(true) }),
+    );
     turf.receiveShadow = true;
     root.add(turf);
     physics.addFixedHeightfield(cells, cells, heights, { x: 40, y: 1, z: 40 });
