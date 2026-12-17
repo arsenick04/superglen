@@ -2,6 +2,24 @@
 
 ## Laporan Antigravity / Codex
 
+### Botanica — tebing dan lembah
+
+[Desktop](docs/c2/valley-desktop.jpg) · [Sentuh](docs/c2/valley-mobile.jpg). Kiri #255, kanan revisi. Buka `?level=botanica&free=1`.
+
+- Tebing batu persik memakai profil berlekuk, punggung miring dan lapisan lumut yang menyatu dengan lereng. Puncak merendah di belakang jalan setapak. Awan lebih tinggi dan kabut lebih tipis agar siluet rumah dan bukit terpisah.
+- Geometri tebing statis digabung dengan tanah. Tidak ada material, tekstur, pekerjaan per frame atau collider tambahan. Tidak mengubah kamera, tata letak taman, kota utama, maupun Rumah Glen.
+- Chromium SwiftShader, low, adaptasi mati, siang, skrip yang sama dengan #255. Sampel awal sesudah 9,5 detik, FPS dari 14 interval requestAnimationFrame. Heap JS sesaat dalam MiB dan detik hingga input pertama di server dev. Belum diuji pada perangkat fisik.
+
+| Lebar | Versi | Calls | Segitiga | Tekstur | FPS software | Heap | Detik |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 844 | #255 | 19 | 290091 | 15 | 2.87 | 131 | 10.4 |
+| 844 | Lembah | 19 | 284187 | 15 | 2.78 | 120 | 12.4 |
+| 1280 | #255 | 19 | 290091 | 15 | 1.40 | 111 | 13.8 |
+| 1280 | Lembah | 19 | 284187 | 15 | 1.89 | 111 | 15.2 |
+
+Build, check:reach (0 error, 0 warning), peti hingga atap Glen dan check:quiz (0 warning) lulus. Playwright menguji jalan, terbang, kamera dan pijakan sungai.
+
+
 ### Botanica — suara dan riak sungai dangkal
 
 [Perbandingan](docs/c2/creek-crossing.jpg) · [Demo](https://arsenick04.github.io/superglen/?level=botanica&free=1). Kiri #253, kanan revisi. Atas 844×390 dan bawah 1280×720.
