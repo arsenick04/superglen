@@ -414,6 +414,7 @@ export class Player {
     this.glenFig.root.visible = mode === 'glen';
     this.superFig.root.visible = mode === 'superglen';
     if (changed) {
+      this.avatar.revealFallback();
       this.popVel = 7;
       // A spin that belongs to Superglen's air jump must not linger after switching away.
       if (mode === 'glen') {

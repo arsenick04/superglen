@@ -64,8 +64,10 @@ export class TouchSource implements InputSource {
     const l = this.controls.layer;
     l.addEventListener('pointerdown', this.onDown);
     l.addEventListener('pointermove', this.onMove);
-    l.addEventListener('pointerup', this.onUp);
-    l.addEventListener('pointercancel', this.onUp);
+    // A browser can deliver the final event to a HUD control or outside the layer
+    // when pointer capture fails. Release only the pointer that actually ended.
+    window.addEventListener('pointerup', this.onUp, true);
+    window.addEventListener('pointercancel', this.onUp, true);
     l.addEventListener('lostpointercapture', this.onUp);
     window.addEventListener('blur', this.onReset);
     document.addEventListener('visibilitychange', this.onReset);
@@ -155,6 +157,8 @@ export class TouchSource implements InputSource {
     this.latch.clear();
     this.lookX = 0;
     this.lookY = 0;
+    this.zoomAcc = 0;
+    this.pinchPrev = 0;
     this.stickId = -1;
     this.move.x = 0;
     this.move.y = 0;
@@ -166,8 +170,8 @@ export class TouchSource implements InputSource {
     const l = this.controls.layer;
     l.removeEventListener('pointerdown', this.onDown);
     l.removeEventListener('pointermove', this.onMove);
-    l.removeEventListener('pointerup', this.onUp);
-    l.removeEventListener('pointercancel', this.onUp);
+    window.removeEventListener('pointerup', this.onUp, true);
+    window.removeEventListener('pointercancel', this.onUp, true);
     l.removeEventListener('lostpointercapture', this.onUp);
     window.removeEventListener('blur', this.onReset);
     document.removeEventListener('visibilitychange', this.onReset);
@@ -226,7 +230,9 @@ export class TouchSource implements InputSource {
   }
 
   private readonly onDown = (e: PointerEvent): void => {
-    if (!this.enabled || this.held.has(e.pointerId)) return;
+    if (!this.enabled || e.button !== 0) return;
+    // Recover a reused pointer id if the previous contact ended outside the page.
+    this.onUp(e);
     try {
       this.controls.layer.setPointerCapture(e.pointerId);
     } catch {
@@ -254,6 +260,10 @@ export class TouchSource implements InputSource {
   private readonly onMove = (e: PointerEvent): void => {
     const h = this.held.get(e.pointerId);
     if (!h) return;
+    if (e.pointerType === 'mouse' && (e.buttons & 1) === 0) {
+      this.onUp(e);
+      return;
+    }
     const x = e.clientX;
     const y = e.clientY;
     if (h.kind === 'stick') {
