@@ -2,6 +2,24 @@
 
 ## Laporan Antigravity / Codex
 
+### Botanica — bentuk pohon dan bayangan di taman demo
+
+[Desktop](docs/c2/canopy-desktop.jpg) · [Sentuh](docs/c2/canopy-mobile.jpg). Kiri #250, kanan revisi. Buka `?level=botanica&free=1`.
+
+- Batang melengkung dengan pangkal melebar, tajuk bertingkat asimetris, ukuran daun lebih kecil. Geometri tajuk dan bunga disederhanakan untuk mengimbangi tambahan rumpun. Batang memakai satu batch tambahan agar menara dan dahan tetap lurus.
+- Saat shadow map dimatikan, bayangan tiap rumpun dan atap dihitung saat tanah dibuat. Sisi teduh lebih sejuk. Tidak ada tekstur atau kerja baru di update. Kamera, posisi objek, fisika dan kota utama tetap.
+- Chromium Playwright SwiftShader, low, siang, adaptasi mati, server dev. Sampel #250 dari pengujian sebelumnya dengan skrip yang sama. Posisi awal setelah input + 9,5 detik. FPS dari 14 interval requestAnimationFrame, heap JS dalam MiB, detik hingga input pertama. Satu sampel per layar tidak membuktikan stabilitas FPS di HP.
+
+| Lebar | Versi | Calls | Segitiga | Tekstur | FPS software | Heap | Detik |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 844 | #250 | 17 | 317007 | 15 | 2.23 | 111 | 18.9 |
+| 844 | Tajuk baru | 19 | 305295 | 15 | 2.59 | 119 | 12.9 |
+| 1280 | #250 | 17 | 317007 | 15 | 1.29 | 110 | 17.6 |
+| 1280 | Tajuk baru | 19 | 305295 | 15 | 1.37 | 110 | 14.5 |
+
+Mode TV 844×390 juga diuji, dengan 13 calls, 235943 segitiga dan 13 tekstur di awal. Build, check:reach (0 error, 0 warning), rute peti hingga atap Glen dan check:quiz (0 warning) lulus. Playwright 844×390 dan 1280×720 menguji pijakan, berjalan, terbang dan empat sudut kamera tanpa error console atau halaman.
+
+
 ### Botanica — taman cerita 40 × 40 m
 
 [Desktop](docs/c2/meadow-desktop.jpg) · [Sentuh](docs/c2/meadow-mobile.jpg). Kiri Taman Selatan, kanan demo. Kamera pembanding memakai offset yang sama relatif terhadap pusat masing-masing area.

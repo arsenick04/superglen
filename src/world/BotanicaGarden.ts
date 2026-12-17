@@ -43,7 +43,7 @@ function foliageTile(grass: boolean): T.CanvasTexture {
   }
   const tile = new T.CanvasTexture(canvas);
   tile.wrapS = tile.wrapT = T.RepeatWrapping;
-  tile.repeat.set(grass ? 14 : 2, grass ? 14 : 1);
+  tile.repeat.set(grass ? 14 : 4, grass ? 14 : 2);
   return tile;
 }
 
@@ -70,7 +70,6 @@ export class BotanicaGarden implements Level {
     sun.shadow.radius = 3;
     root.add(sun, sun.target);
 
-
     let seed = 345;
     const rand = () => (seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0) / 4294967296;
     const clay = new T.MeshStandardMaterial({ roughness: 0.93 });
@@ -89,8 +88,8 @@ export class BotanicaGarden implements Level {
         );
     };
     const ball = new T.SphereGeometry(1, 10, 7);
-    const pebble = new T.SphereGeometry(1, 7, 5);
-    const crown = new T.SphereGeometry(1, 13, 9);
+    const pebble = new T.SphereGeometry(1, 6, 5);
+    const crown = new T.SphereGeometry(1, 10, 7);
     const cp = crown.getAttribute('position');
     const shade = new T.Color();
     const colors = [];
@@ -101,14 +100,25 @@ export class BotanicaGarden implements Level {
       const lump = Math.sin(9 * x + z) * Math.cos(8 * z - y) * Math.sin(8 * y + x);
       const scale = 1 + lump * 0.13;
       cp.setXYZ(i, x * scale, y * scale, z * scale);
-      shade.setHex(0x476f63).lerp(new T.Color(0xfff9a8), 0.5 + y * 0.43 + lump * 0.07);
+      shade.setHex(0x577785).lerp(new T.Color(0xfffcd4), 0.5 + y * 0.43 + lump * 0.07);
       colors.push(shade.r, shade.g, shade.b);
     }
     crown.setAttribute('color', new T.Float32BufferAttribute(colors, 3));
     crown.computeVertexNormals();
     leaves.vertexColors = true;
     const block = new RoundedBoxGeometry(1, 1, 1, 1, 0.115);
-    const trunk = new T.CylinderGeometry(0.62, 1, 1, 9);
+    // Use the original straight taper for the tower and branches only.
+    const taper = new T.CylinderGeometry(0.62, 1, 1, 9);
+    // Flare the roots and ease the trunk into the fork.
+    const trunk = new T.CylinderGeometry(0.56, 1, 1, 10, 5);
+    const wood = trunk.getAttribute('position');
+    for (let i = 0; i < wood.count; i++) {
+      const t = wood.getY(i) + 0.5;
+      const flare = t < 0.1 ? 1.38 + ((i % 11) % 2) * 0.28 : 0.94;
+      const bend = Math.sin(t * Math.PI * 2) * 0.19;
+      wood.setXYZ(i, wood.getX(i) * flare + bend, t - 0.5, wood.getZ(i) * flare);
+    }
+    trunk.computeVertexNormals();
     const cone = new T.ConeGeometry(1, 1, 20);
     const batches = new Map<T.BufferGeometry, { matrix: T.Matrix4; color: number }[]>();
     const dummy = new T.Object3D();
@@ -122,6 +132,7 @@ export class BotanicaGarden implements Level {
       list.push({ matrix: dummy.matrix.clone(), color: c });
     }
     const contacts: number[][] = [];
+    const roofs: number[][] = [];
     const cream = 0xffedc2,
       oak = 0x905136;
     function cottage(x: number, z: number, roof: number) {
@@ -130,6 +141,7 @@ export class BotanicaGarden implements Level {
       put(block, 0xd39466, x, y + 0.28, z, 4.72, 0.5, 4.22);
       physics.addFixedCuboid({ x: 2.3, y: 1.7, z: 2.05 }, { x, y: y + 1.58, z });
       contacts.push([x, z, 3.55]);
+      if (!Quality.shadows) roofs.push([x - 2.4, z - 1.2]);
       for (const s of [-1, 1]) {
         const roll = -s * 0.77;
         put(block, roof, x + s * 1.29, y + 4.13, z, 3.78, 0.34, 4.85, roll);
@@ -184,37 +196,48 @@ export class BotanicaGarden implements Level {
     function tree(x: number, z: number, h: number, c: number) {
       const y = height(x, z);
       contacts.push([x, z, h * 0.42]);
-      if (!Quality.shadows) cast.push([x - h * 0.54, z - h * 0.27, h * 0.39]);
-      put(trunk, oak, x, y + h * 0.28, z, h * 0.071, h * 0.63, h * 0.071, 0.015);
+      const phase = x * 1.7 + z * 0.3;
+      put(trunk, oak, x, y + h * 0.28, z, h * 0.07, h * 0.63, h * 0.07, 0, phase);
       physics.addFixedCylinder(h * 0.29, h * 0.067, { x, y: y + h * 0.29, z });
       for (let j = 0; j < 5; j++) {
-        const a = j * 2.4;
+        const a = phase + j * 2.4;
         put(
-          trunk,
+          taper,
           oak,
-          x + Math.cos(a) * h * 0.092,
+          x + Math.cos(a) * h * 0.099,
           y + h * 0.52,
-          z - Math.sin(a) * h * 0.092,
-          h * 0.034,
+          z - Math.sin(a) * h * 0.099,
+          h * 0.029,
           h * 0.41,
-          h * 0.034,
+          h * 0.029,
           -0.55,
           a,
         );
-        put(
-          crown,
-          c,
-          x + Math.cos(a) * h * 0.17,
-          y + h * (0.73 + rand() * 0.1),
-          z - Math.sin(a) * h * 0.17,
-          h * 0.226,
-          h * 0.205,
-          h * 0.23,
-          0,
-          a,
-        );
+        const dx = Math.cos(a) * h,
+          dz = -Math.sin(a) * h;
+        const cx = x + dx * 0.205,
+          cz = z + dz * 0.205;
+        const rise = h * (0.69 + rand() * 0.16);
+        const radius = h * (0.207 + 0.035 * Math.cos(a * 3));
+        put(crown, c, cx, y + rise, cz, radius, radius * 0.94, radius, 0.22, a);
+        if (j % 2 === 0) {
+          put(
+            crown,
+            c,
+            cx + dx * 0.08,
+            y + rise + radius * 0.58,
+            cz + dz * 0.08,
+            radius * 0.68,
+            radius * 0.64,
+            radius * 0.72,
+            -0.3,
+            a,
+          );
+        }
+        // Project each lobe along the key light once, including the penumbra.
+        if (!Quality.shadows) cast.push([cx - (rise * 18) / 26, cz - (rise * 9) / 26, radius * 1.2]);
       }
-      put(crown, c, x, y + h * 0.93, z, h * 0.26, h * 0.21, h * 0.26);
+      put(crown, c, x, y + h * 0.93, z, h * 0.26, h * 0.23, h * 0.26, 0.15, phase);
     }
     for (const [x, z, h, i] of [
       [-5, 9, 5, 0],
@@ -244,7 +267,7 @@ export class BotanicaGarden implements Level {
         }
       }
     }
-    put(trunk, cream, -10, 3, -14, 2.35, 7, 2.35);
+    put(taper, cream, -10, 3, -14, 2.35, 7, 2.35);
     physics.addFixedCylinder(3.5, 2.2, { x: -10, y: 3, z: -14 });
     put(cone, 0xe67568, -10, 9.45, -14, 2.66, 6.25, 2.66);
 
@@ -302,13 +325,18 @@ export class BotanicaGarden implements Level {
         const d = ((x - cx) ** 2 + (z - cz) ** 2) / (r * r);
         if (d < 2) ao = Math.min(ao, 0.48 + 0.52 * T.MathUtils.smoothstep(d, 0, 2));
       }
-      // Project the crown along the sun direction when shadow maps are off.
+      for (const [cx, cz] of roofs) {
+        const edge = Math.max(Math.abs(x - cx) - 2.6, Math.abs(z - cz) - 2.45);
+        ao = Math.min(ao, 0.48 + 0.52 * T.MathUtils.smoothstep(edge, -0.35, 0.45));
+      }
       for (const [cx, cz, r] of cast) {
+        if (Math.abs(x - cx) > r * 1.6 || Math.abs(z - cz) > r * 1.6) continue;
         const u = (x - cx) / r,
           v = (z - cz) / r;
-        ao = Math.min(ao, 0.52 + 0.48 * T.MathUtils.smoothstep(0.68 * u * u + v * v - 0.34 * u * v, 0.5, 1.25));
+        ao = Math.min(ao, 0.36 + 0.64 * T.MathUtils.smoothstep(0.68 * u * u + v * v - 0.34 * u * v, 0.5, 1.25));
       }
       shade.multiplyScalar(ao);
+      shade.b *= 1 + (1 - ao) * 0.85;
       tint.setXYZ(i, shade.r, shade.g, shade.b);
     }
     ground.setAttribute('color', tint);
