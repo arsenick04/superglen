@@ -2,6 +2,24 @@
 
 ## Laporan Antigravity / Codex
 
+### Perumahan — Pohon jalan dan taman utara
+- Smoke kota lulus 9/18 lalu 11/18. Dua kegagalan di batas timur tidak terulang. Tujuh lainnya identik dengan #260 (jalan, streaming, tinggi, terbang, batas collider). Uji khusus taman tanpa error konsol atau halaman.
+[Desktop](docs/c2/perumahan-trees-desktop.jpg) · [Sentuh](docs/c2/perumahan-trees-mobile.jpg). Kiri #260, kanan revisi. Buka `?level=kota&free=1&spot=taman-utara`. Warga dan kendaraan bergerak sehingga posisi dan jumlah objek yang terlihat bisa berbeda.
+
+- 44 pohon berdaun lebar di luar Taman Selatan dan blok contoh kini memakai batang dan tekstur daun taman. Sembilan gugus per tajuk, 228 segitiga untuk daun dan 180 untuk kayu. Warna per pohon mengikuti palet distrik. Pinus tetap sama. [Sudut permainan](docs/c2/perumahan-trees-view.jpg).
+- Rumah Glen, blok contoh 57/56/55, rumah ibadah, jalur misi, kamera, posisi koin dan collider tidak diubah. Semua detail tambahan dibuat saat memuat.
+- Chromium Playwright SwiftShader, siang, low, adaptasi mati, posisi awal dan empat sudut kamera identik. Salinan #260 memakai titik masuk bebas yang sama untuk pembanding. Kedua ukuran layar mengarah ke sisi taman lalu kembali ke kamera awal dan menunggu 19,2 detik. Calls, segitiga dan tekstur diambil dari sudut atas (gambar ketiga) setelah dua tampilan dekat. FPS dihitung dari kamera awal menggunakan 14 interval requestAnimationFrame. Heap JS sesaat dalam MiB, detik dari navigasi hingga input pertama di server dev. Bukan tolok ukur FPS perangkat fisik.
+
+| Lebar | Versi | Calls | Segitiga | Tekstur | FPS software | Heap | Detik |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 844 | #260 | 154 | 522863 | 43 | 1.57 | 165 | 16.7 |
+| 844 | Taman baru | 156 | 519099 | 43 | 1.64 | 177 | 17.1 |
+| 1280 | #260 | 147 | 518859 | 43 | 0.80 | 150 | 16.8 |
+| 1280 | Taman baru | 151 | 515479 | 43 | 0.84 | 154 | 16.4 |
+
+Build, check:reach (0 error dan 0 warning), peti hingga atap Glen dan check:quiz (0 warning) lulus. Uji gerak berjalan dan terbang pada 844×390 dan 1280×720.
+
+
 ### Perumahan — Tajuk bertingkat dan semak Taman Selatan
 - Uji taman tanpa error konsol atau halaman. Smoke kota terpisah lulus 11/18, tujuh kegagalan identik dengan #259 terkait jalan, streaming, tinggi, terbang dan batas collider.
 [Desktop](docs/c2/grove-canopy-desktop.jpg) · [Sentuh](docs/c2/grove-canopy-mobile.jpg). Kiri #259, kanan revisi. Buka `?level=kota&free=1&spot=taman-selatan`. Warga dan kendaraan bergerak sehingga posisi dan jumlah objek yang terlihat bisa berbeda.

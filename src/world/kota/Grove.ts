@@ -72,17 +72,23 @@ export function groveTree(ctx: LevelContext, height: number) {
     g.scale(width, rise, width * 0.91);
     g.translate(reach, y, 0);
     g.rotateY(-angle);
-    leaves.push(g);
+    return g;
   }
+  // Street trees reuse the trunk, atlas and crown profile but need fewer hanging clusters.
+  const street: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 5; i++) {
     const angle = i * 2.4, y = 0.682 + 0.064 * Math.sin(4 * i);
-    spray(angle, 0.254, y, 0.193 + 0.017 * Math.cos(i), 0.147);
-    spray(angle + 0.36, 0.323, y - 0.045, 0.112, 0.096, true);
+    leaves.push(spray(angle, 0.254, y, 0.193 + 0.017 * Math.cos(i), 0.147));
+    leaves.push(spray(angle + 0.36, 0.323, y - 0.045, 0.112, 0.096, true));
+    street.push(spray(angle, 0.22, y, 0.209, 0.164, true));
   }
   for (let i = 0; i < 3; i++) {
-    spray(0.5 + i * Math.PI * 2 / 3, 0.136, 0.79 + i * 0.023, 0.194, 0.145);
+    const angle = 0.5 + i * Math.PI * 2 / 3, y = 0.79 + i * 0.023;
+    leaves.push(spray(angle, 0.136, y, 0.194, 0.145));
+    street.push(spray(angle, 0.123, y, 0.196, 0.145, true));
   }
-  spray(0, 0.015, 0.874, 0.184, 0.126);
+  leaves.push(spray(0, 0.015, 0.874, 0.184, 0.126));
+  street.push(spray(0, 0.015, 0.874, 0.184, 0.126));
   function bake(parts: THREE.BufferGeometry[], bark: boolean) {
     const geo = mergeGeometries(parts);
     const pos = geo.getAttribute('position'),
@@ -137,7 +143,7 @@ export function groveTree(ctx: LevelContext, height: number) {
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
   ctx.onDispose(() => map.dispose());
-  return { trunk: bake(wood, true), crown: bake(leaves, false), map };
+  return { trunk: bake(wood, true), crown: bake(leaves, false), streetCrown: bake(street, false), map };
 }
 
 // Bake feathered shade under the crowns and along the foundation, draped over the same terrain as the lawn.

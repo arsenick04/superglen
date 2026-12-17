@@ -267,19 +267,26 @@ export class CityNature {
       const casts = CASTS.has(id);
 
       if (id === 'tree_a') {
-        const grove = list.filter(p => inGrove(p.x, p.z));
+        // Assign each oak to one batch. The protected showcase was excluded at collection.
+        const grove: NaturePut[] = [], streets: NaturePut[] = [], other: NaturePut[] = [];
+        for (const p of list) {
+          if (inGrove(p.x, p.z)) grove.push(p);
+          else if (districtAt(p.x, p.z).id === 'perumahan') streets.push(p);
+          else other.push(p);
+        }
         const local = groveTree(ctx, treeA.size.y);
         const leafMat = makeClayMat({ sway: { amp: 0.09, speed: 1.2, minH: treeA.size.y * 0.5, maxH: treeA.size.y } });
         leafMat.map = local.map;
         gardenShade(ctx, grove, treeA.size.y);
         for (const [i, p] of grove.entries()) p.tint = [0x9fc94b, 0x7cb856, 0xeda35a, 0xf583a1, 0xa8d259][i % 5];
-        for (const subset of [grove, list.filter(p => !inGrove(p.x, p.z))]) {
-          const special = subset === grove;
+        for (const subset of [grove, streets, other]) {
+          const localTree = subset !== other;
+          const crown = subset === grove ? local.crown : subset === streets ? local.streetCrown : story.treeCanopy;
           const n = Math.min(capacity, subset.length);
           if (!n) continue;
-          const mesh = setupInstanced(special ? local.trunk : story.treeTrunk, trunkMat, n, casts, false, 'nature-tree-trunk');
-          const accentMesh = setupInstanced(special ? local.crown : story.treeCanopy, special ? leafMat : canopyMat, n, casts, true, 'nature-tree-canopy');
-          this.groups.push({ id, items: subset, bakedGrove: special, mesh, accentMesh, tintPrimary: false, nearby: new Uint32Array(n), visible: new Uint32Array(n), count: 0 });
+          const mesh = setupInstanced(localTree ? local.trunk : story.treeTrunk, trunkMat, n, casts, false, 'nature-tree-trunk');
+          const accentMesh = setupInstanced(crown, localTree ? leafMat : canopyMat, n, casts, true, 'nature-tree-canopy');
+          this.groups.push({ id, items: subset, bakedGrove: subset === grove, mesh, accentMesh, tintPrimary: false, nearby: new Uint32Array(n), visible: new Uint32Array(n), count: 0 });
         }
       } else if (id === 'flowerbed') {
         const mesh = setupInstanced(story.flowerLeaf, flowerLeafMat, capacity, false, false, 'nature-flower-leaf');
