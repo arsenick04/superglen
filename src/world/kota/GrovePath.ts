@@ -69,3 +69,20 @@ export function groveFlower(): Sh {
   geo.dispose();
   return flower;
 }
+
+// Five low blades in a fan. Opposing faces keep the silhouette visible from either path.
+let tuft: Sh | undefined;
+export function groveTuft(): Sh {
+  if (tuft !== undefined) return tuft;
+  const positions: number[] = [], normals: number[] = [], colors: number[] = [], indices: number[] = [];
+  for (let i = 0; i < 5; i++) {
+    const x = (i - 2) * 0.037, z = (i % 2) * 0.06;
+    positions.push(x - 0.032, -0.025, z, x + 0.032, -0.025, z, x * 2.4, 0.3 - Math.abs(x) * 1.8, z + 0.045);
+    normals.push(0, 1, 0, 0, 1, 0, 0, 1, 0);
+    colors.push(48, 90, 58, 48, 90, 58, 255, 255, 198);
+    const v = i * 3;
+    indices.push(v, v + 1, v + 2, v + 2, v + 1, v);
+  }
+  tuft = registerTemplate(Float32Array.from(positions), Float32Array.from(normals), Uint8Array.from(colors), Uint16Array.from(indices));
+  return tuft;
+}

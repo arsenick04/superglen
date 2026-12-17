@@ -1,4 +1,4 @@
-import { eachBed, groveFlower, onGroveLawn } from './GrovePath';
+import { eachBed, groveFlower, groveTuft, onGroveLawn } from './GrovePath';
 import { homeStyle, isInGlenGardenVerge, isInGlenShowcaseBlock } from './BotanicaHomes';
 import * as THREE from 'three';
 import { C } from '../bab1/Kit';
@@ -1123,7 +1123,9 @@ function scatterGreen(B: Builder, L: CityLayout): void {
       const h = y + (k === side ? 0.37 : k === 0 ? 0.27 : 0.22);
       const px = x + 0.21 * k, pz = z + 0.22 * k;
       r.add(groveFlower(), [px, h, pz], [1, 1, 1], [0xff7399, 0xffaa44, 0xfff4da][j % 3], [0.12 * k, 0, side * 0.43]);
-      r.ball(0.058, [px, h + 0.027, pz], 0xffce49);
+      r.coneOpen(0.067, 0.075, [px, h + 0.033, pz], 0xffce49);
+      const tx = x - side * (0.64 + 0.14 * Math.sin(j + k)), tz = z + k * 0.56;
+      r.add(groveTuft(), [tx, groundY(tx, tz), tz], [1, 0.84 + 0.22 * k, 1], 0xb5dc50, [0, j * 2.4 + k, 0]);
     }
   });
   // Front gardens: a bush at both front corners, flowers between.
