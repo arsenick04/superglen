@@ -1,3 +1,4 @@
+import { SceneryColliders } from './CollisionCells';
 import * as THREE from 'three';
 import { CityDressing } from './CityDressing';
 import { CityNature } from './CityNature';
@@ -17,9 +18,9 @@ import { ShadowFollower } from '../../core/ShadowSnap';
 import { CITY, CITY_LAYOUT, FACE_VEC, KOTA_REACH, districtAt, type Solid } from './CityData';
 import { buildCity, FLAT_BIAS_UNITS, type BuiltCity } from './CityBuilder';
 import { ChunkStreamer, STREAM, applyStreamQuality } from './ChunkStreamer';
-import { groundY, islandCoastDist, mountainRimWeight } from './CityTerrain';
+import { groundY, roadGroundY, islandCoastDist, mountainRimWeight } from './CityTerrain';
 import {
-  NORTH_FENCE_Z,
+  NORTH_FENCE_Z, SWIM_BUOY_COAST_DIST,
   buildCoastalPalms,
   buildMountainsAndIslets,
   buildOcean,
@@ -333,11 +334,12 @@ export class KotaLevel implements Level {
     ctx.onDispose(() => { this.skyClouds?.dispose(); this.skyClouds = null; });
     // Alun-Alun 4 Houses of Worship (Masjid, Gereja, Wihara, Pura) + Regional Sawah Terasering & Metropolitan Skyline!
     mountAlunWorship(ctx);
-    mountRegionalScenery(ctx);
+    const scenery = new SceneryColliders();
+    mountRegionalScenery(ctx, scenery);
     // Visible map boundaries (North mountain reserve fence, road-end guardrails, river log boom, NW/NE coastal cliffs) + coastal swim buoys & underwater coral reef!
-    mountMapBoundariesAndReef(ctx, coast);
+    mountMapBoundariesAndReef(ctx, scenery, coast);
     // Sungai Botanica: flowing river shader, 5 zonal bridges, 2 wooden swimming docks & kid-safe swimming for Glen/Superglen!
-    this.river = mountRiverVisuals(ctx);
+    this.river = mountRiverVisuals(ctx, scenery);
     ctx.onDispose(() => { this.river = null; });
     this.riverSwim = new RiverSwim(ctx, () => ctx.dialog.active || !ctx.game.controlsEnabled);
     ctx.onDispose(() => { this.riverSwim = null; });
@@ -397,7 +399,7 @@ export class KotaLevel implements Level {
       makeCityMaterial(lv === 0 ? undefined : [-1.25 * lv, -lv * FLAT_BIAS_UNITS], shade, lv === 0 ? this.ocean?.clock : undefined));
     applyStreamQuality();
     ctx.onDispose(onQualityChange(applyStreamQuality));
-    this.streamer = new ChunkStreamer(BUILT, physics, root, this.cityLit, mats.glow, this.cityDeco, flatMats);
+    this.streamer = new ChunkStreamer(BUILT, physics, root, this.cityLit, mats.glow, this.cityDeco, flatMats, scenery.solids);
     // L18: buildings dressed with Kenney / owner models (one batched draw call + the custom buildings).
     this.dressing = new CityDressing(CITY_LAYOUT, root);
     ctx.onDispose(() => this.dressing.dispose());
@@ -631,6 +633,11 @@ export class KotaLevel implements Level {
     for (const c of BUILT.chunks) maxChunkTris = Math.max(maxChunkTris, (c.lit.indices + c.deco.indices + c.glow.indices) / 3);
     info.maxChunkTris = Math.round(maxChunkTris);
     if ((window as unknown as { __SG_TEST?: boolean }).__SG_TEST === true) {
+      info.avenueDeckY = roadGroundY(50, -20);
+      info.underpassY = roadGroundY(-50, 30);
+      info.eastStartY = roadGroundY(120, 50);
+      info.buoyDistance = SWIM_BUOY_COAST_DIST;
+      info.worldEast = box.maxX;
       // Test-only: a few roofs per class (x, z, top) the smoke test drops the player onto.
       const pick = (cls: string): { id: string; x: number; z: number; top: number }[] =>
         CITY_LAYOUT.buildings
@@ -1240,6 +1247,12 @@ export class KotaLevel implements Level {
     this.lampPool?.position.set(p.x, p.y + 4.5, p.z);
     this.stars?.update(dt, p.x, p.z);
     const info = this.ctx.game.debugInfo;
+    if (info.avenueDeckY !== undefined) {
+      const pos = this.ctx.player.position;
+      info.roadClearance = pos.y - roadGroundY(pos.x, pos.z);
+      info.coastDistance = islandCoastDist(pos.x, pos.z);
+      info.atSea = !!this.riverSwim?.inSea;
+    }
     // Door glimmer: only near the old building (one tiny additive sphere).
     const door = CITY_LAYOUT.lab.door;
     // During Chapter 1 it is "the light in the old building" that calls Glen: bigger and seen from across the town.

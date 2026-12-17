@@ -640,7 +640,8 @@ export class RiverSwim {
       if (len > 0.08) {
         const dx = mx / len;
         const dy = my / len;
-        const yaw = ctx.cameraRig.yaw;
+        // Keep the same held-stick direction across shore entry and camera auto-follow.
+        const yaw = ctx.cameraRig.steeringYaw;
         const sn = Math.sin(yaw);
         const cs = Math.cos(yaw);
         wx = dx * cs - dy * sn;

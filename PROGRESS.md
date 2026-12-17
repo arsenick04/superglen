@@ -2,6 +2,24 @@
 
 ## Laporan Antigravity / Codex
 
+### Stabilitas Kota Botanica · Tahap 1
+- Renang memakai arah stik yang sama dengan jalan saat kamera mengikuti Glen. Uji Kota lulus 19/19 desktop dan 5/5 sentuh tanpa error. Rute 145 m memuncak di 220 collider aktif dari batas 500. Uji bentuk sel dengan `node --import tsx scripts/check-collision-cells.ts`.
+[Desktop](docs/c2/stability-desktop.jpg) · [Sentuh](docs/c2/stability-mobile.jpg) · [Taman utara](docs/c2/stability-view.jpg). Kiri #263, kanan revisi. Uji dengan `?level=kota&free=1&spot=taman-utara`.
+
+- Pisahkan pemuatan fisika dari visual. Setiap bentuk statis yang dikelola streamer masuk satu sel 12 m. Batas sel mencakup ujung jembatan, bidang miring, pagar dan hull. Muat dalam 13 m, lepas di luar 19 m, lengkapi dalam 7 m sebelum langkah fisika. Posisi dan ukuran objek tetap.
+- Tes Kota menandai pembuka sudah ditonton, menunggu level siap dan mulai di permukaan jalan. Underpass diukur dari jalan yang lebih rendah dari muka air. Di timur, batas lama x=146 masih daratan. Uji baru memeriksa masuk laut, mendekati tali hingga kurang dari 2 m, tetap di dalam saat kontrol dilepas, lalu kembali ke darat dengan input.
+- Playwright Chromium SwiftShader, low, siang, adaptasi mati. Sesudah muat dan pemanasan 19,2 detik, FPS kamera awal selama 14 interval layar. Angka render dan collider dari gambar ketiga setelah dua tampilan dekat. Warga dan kendaraan bergerak. FPS perangkat fisik belum diukur.
+
+| Lebar | Versi | Calls | Segitiga | Tekstur | FPS software | Collider | Detik sampai input |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 844 | #263 | 156 | 517599 | 43 | 1.68 | 882 | 16.3 |
+| 844 | Sel fisika | 156 | 517599 | 43 | 1.73 | 151 | 18.9 |
+| 1280 | #263 | 147 | 514955 | 43 | 0.79 | 882 | 16.8 |
+| 1280 | Sel fisika | 147 | 514955 | 43 | 0.81 | 151 | 16.4 |
+
+Build, check:reach (0 error dan 0 warning), peti hingga atap Glen, check:quiz (0 warning) dan 88 bagian jalur dahan lulus. Uji jalan dan terbang pada 844×390 dan 1280×720.
+
+
 ### Dahan parkour dan jalur warga
 [Desktop](docs/c2/park-branch-desktop.jpg) · [Sentuh](docs/c2/park-branch-mobile.jpg). Kiri #261, kanan revisi. Buka `?level=kota&free=1&spot=taman-utara`. Warga dan kendaraan bergerak sehingga posisi dan jumlah objek yang terlihat bisa berbeda.
 

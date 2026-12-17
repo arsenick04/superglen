@@ -1,3 +1,4 @@
+import type { SceneryColliders } from './CollisionCells';
 import { DAY, NIGHT, SUNSET } from '../../config/sky';
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
@@ -208,7 +209,7 @@ function buildRiverRibbon(): { mesh: THREE.Mesh; mat: THREE.ShaderMaterial } {
 
 // ---- 2. Zonal Bridges & Swimming Docks (Merged Static Geometry + Rapier Deck Colliders) -------------------------------------
 
-function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], physics: LevelContext['physics']): void {
+function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], physics: SceneryColliders): void {
   const alongX = b.axis === 'x';
   const yaw = alongX ? 0 : Math.PI / 2;
   const cosY = Math.cos(yaw);
@@ -435,7 +436,7 @@ function buildBridgeParts(b: RiverBridge, parts: Part[], glowParts: Part[], phys
 }
 
 /** Build one illuminated concrete Road Underpass with retaining walls, striped clearance portals & walkable green park bridge overhead! */
-function buildUnderpassParts(u: CityUnderpass, parts: Part[], glowParts: Part[], physics: LevelContext['physics']): void {
+function buildUnderpassParts(u: CityUnderpass, parts: Part[], glowParts: Part[], physics: SceneryColliders): void {
   const alongX = u.axis === 'x';
   const yaw = alongX ? 0 : Math.PI / 2;
   const cosY = Math.cos(yaw);
@@ -576,7 +577,7 @@ function buildUnderpassParts(u: CityUnderpass, parts: Part[], glowParts: Part[],
   }
 }
 
-function buildDockParts(d: RiverDock, parts: Part[], glowParts: Part[], physics: LevelContext['physics']): void {
+function buildDockParts(d: RiverDock, parts: Part[], glowParts: Part[], physics: SceneryColliders): void {
   const dir = -d.side; // +1 if on west bank (extending east into river), -1 if on east bank
   const wood = 0xc98f58;
   const darkWood = 0x8d5c38;
@@ -713,8 +714,8 @@ export interface RiverVisualsHandle {
   dispose(): void;
 }
 
-export function mountRiverVisuals(ctx: LevelContext): RiverVisualsHandle {
-  const { root, physics } = ctx;
+export function mountRiverVisuals(ctx: LevelContext, physics: SceneryColliders): RiverVisualsHandle {
+  const { root } = ctx;
   const { mesh: waterMesh, mat: waterMat } = buildRiverRibbon();
   root.add(waterMesh);
 

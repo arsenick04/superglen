@@ -7221,7 +7221,7 @@ async function sfxNoAudioScenario(page, check) {
 
 /** Start the city level and freeze the loop (deterministic stepping). */
 async function kotaBoot(page, touch) {
-  await page.waitForFunction(() => window.__superglen && window.__superglen.level === 'kota', null, { timeout: 30000 });
+  await page.waitForFunction(() => window.__superglen && window.__superglen.level === 'kota' && !window.__superglen.loading, null, { timeout: 30000 });
   await sleep(1200);
   if (touch) await page.touchscreen.tap(422, 195);
   else await page.mouse.click(640, 360);
@@ -7238,6 +7238,7 @@ async function kotaTravel(page, x, z, frames, fly = false) {
     const li = g.levelInfo;
     let maxCol = 0;
     let maxVis = 0;
+    let maxCoast = -Infinity, minRoadClearance = Infinity;
     let maxColliders = 0;
     let maxY = -1e9;
     let maxAbs = 0;
@@ -7250,13 +7251,15 @@ async function kotaTravel(page, x, z, frames, fly = false) {
       maxCol = Math.max(maxCol, li.colBodies);
       maxVis = Math.max(maxVis, li.visLoaded + li.visLoading);
       maxColliders = Math.max(maxColliders, g.debugCounts().colliders);
+      maxCoast = Math.max(maxCoast, li.coastDistance);
+      minRoadClearance = Math.min(minRoadClearance, li.roadClearance);
       maxY = Math.max(maxY, g.player.y);
       minY = Math.min(minY, g.player.y);
       maxAbs = Math.max(maxAbs, Math.abs(g.player.x), Math.abs(g.player.z));
       if (!g.walking && i > 30) break;
     }
     g.cancelWalk();
-    return { maxCol, maxVis, maxColliders, maxY, minY, maxAbs, worstMs, x: g.player.x, z: g.player.z, li: { ...li, roofSamples: undefined } };
+    return { maxCol, maxVis, maxColliders, maxCoast, minRoadClearance, maxY, minY, maxAbs, worstMs, x: g.player.x, z: g.player.z, li: { ...li, roofSamples: undefined } };
   }, [x, z, frames]);
   if (fly) await page.keyboard.up('Space');
   return r;
@@ -7283,7 +7286,7 @@ async function kotaDesktopScenario(page, check) {
   check('kota: the old Barongsai building stands on a hill (door at >= 4 m)', lab.y >= 4, `door y ${lab.y}`);
 
   // Walk along the main avenue across chunk boundaries (z = 0 .. 120 crosses z = 50 and z = 100).
-  await page.evaluate(() => { const g = window.__superglen; g.game.setPlayerMode('superglen'); g.placePlayer(50, -20); g.advance(10, false); });
+  await page.evaluate(() => { const g = window.__superglen; g.game.setPlayerMode('superglen'); g.teleportFeet(50, g.levelInfo.avenueDeckY + 0.1, -20); g.advance(20, false); });
   const before = await page.evaluate(() => ({ ...window.__superglen.levelInfo, roofSamples: undefined }));
   const walk = await kotaTravel(page, 50, 125, 2400);
   console.log(`   [kota] walk 145 m: worst frame ${walk.worstMs.toFixed(1)} ms, max vis ${walk.maxVis}, max bodies ${walk.maxCol}, max colliders ${walk.maxColliders}, loads ${walk.li.visLoads - before.visLoads}/${walk.li.visUnloads - before.visUnloads} col ${walk.li.colLoads - before.colLoads}/${walk.li.colUnloads - before.colUnloads}`);
@@ -7321,12 +7324,24 @@ async function kotaDesktopScenario(page, check) {
   check('kota: reaching the old building\'s door fires the entrance hook and names it', found.f === true && found.hud.includes('Gedung Barongsai Tua'), JSON.stringify(found));
   await shot(page, 'kota-desktop-lab');
 
-  // World edge: walking and flying outward is eased back; nobody leaves the world.
-  await page.evaluate(() => { const g = window.__superglen; g.placePlayer(120, 50); g.advance(10, false); });
-  const edgeWalk = await kotaTravel(page, 240, 50, 900);
-  check('kota: walking east toward the edge for 15 s stays inside the world (soft push, no hard wall at the edge)', edgeWalk.maxAbs < 146 && edgeWalk.minY > 0.3, JSON.stringify({ maxAbs: edgeWalk.maxAbs.toFixed(1), x: edgeWalk.x.toFixed(1) }));
-  const back = await page.evaluate(() => { const g = window.__superglen; g.advance(240, false); return g.player.x; });
-  check('kota: let go at the edge, the player drifts back inside the play area', back <= 138.5, `x ${back.toFixed(1)}`);
+  // The east road now crosses a beach. Check the actual buoy contour, including
+  // the transition into swimming and the return to dry land under player control.
+  await page.evaluate(() => { const g = window.__superglen; g.teleportFeet(120, g.levelInfo.eastStartY + 0.1, 50); g.advance(20, false); });
+  const east = await kotaTravel(page, 240, 50, 1200);
+  const rope = east.li.buoyDistance;
+  check('kota: walking east enters the sea and swimming stops inside the buoy rope',
+    east.li.atSea && east.maxAbs < east.li.worldEast && east.maxCoast < rope && east.maxCoast > rope - 2,
+    JSON.stringify({ x: east.x, z: east.z, coast: east.maxCoast, sea: east.li.atSea, rope }));
+  const drift = await page.evaluate(() => {
+    const g = window.__superglen;
+    let max = -Infinity;
+    for (let i = 0; i < 240; i++) { g.advance(1, false); max = Math.max(max, g.levelInfo.coastDistance); }
+    return max;
+  });
+  check('kota: releasing movement stays inside the rope', drift < rope, String(drift));
+  const back = await kotaTravel(page, 136, 50, 1500);
+  check('kota: swim back to the beach and walk inland', !back.li.atSea && back.x <= 138.5 && back.maxCoast < rope,
+    JSON.stringify({ x: back.x, z: back.z, sea: back.li.atSea }));
   await page.evaluate(() => { const g = window.__superglen; g.placePlayer(0, -60); g.advance(10, false); });
   const edgeFly = await kotaTravel(page, 0, -260, 1500, true);
   check('kota: flying north toward the edge for 25 s stays inside the world', edgeFly.maxAbs < 146, JSON.stringify({ maxAbs: edgeFly.maxAbs.toFixed(1), z: edgeFly.z.toFixed(1) }));
@@ -7352,9 +7367,9 @@ async function kotaTouchScenario(page, check) {
     return { inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0, joystick: window.__superglen.touchUi === true };
   });
   check('kota touch: name pill inside the viewport, touch controls shown', ui.inside && ui.joystick, JSON.stringify(ui));
-  await page.evaluate(() => { const g = window.__superglen; g.placePlayer(-50, 30); g.advance(5, false); });
+  await page.evaluate(() => { const g = window.__superglen; g.teleportFeet(-50, g.levelInfo.underpassY + 0.1, 30); g.advance(20, false); });
   const w = await kotaTravel(page, -50, -70, 1500);
-  check('kota touch: walking 100 m through chunk borders arrives with streaming bounded', Math.hypot(w.x + 50, w.z + 70) < 1.5 && w.maxVis <= 12 && w.maxCol <= 400 && w.minY > 0.3, JSON.stringify({ x: w.x.toFixed(1), z: w.z.toFixed(1), vis: w.maxVis, col: w.maxCol }));
+  check('kota touch: walking 100 m through chunk borders arrives with streaming bounded', Math.hypot(w.x + 50, w.z + 70) < 1.5 && w.maxVis <= 12 && w.maxCol <= 400 && w.maxColliders <= 500 && w.minRoadClearance > 0.3, JSON.stringify({ clearance: w.minRoadClearance, x: w.x.toFixed(1), z: w.z.toFixed(1), vis: w.maxVis, col: w.maxCol }));
   await page.evaluate(() => window.__superglen.advance(1, true));
   await shot(page, 'kota-touch');
 }
@@ -14781,8 +14796,8 @@ async function main() {
     results.push(await runScenario(browser, 'bab13-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, initScript: bab13Init }, (p, c) => bab13Scenario(p, c, true), '?fps=0'));
     results.push(await runScenario(browser, 'dolphin', { viewport: { width: 1280, height: 720 }, initScript: bab13Init }, (p, c) => dolphinScenario(p, c, false), '?level=dolphin-show&fps=0&free=1'));
     results.push(await runScenario(browser, 'dolphin-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, initScript: bab13Init }, (p, c) => dolphinScenario(p, c, true), '?level=dolphin-show&fps=0&free=1'));
-    results.push(await runScenario(browser, 'kota', { viewport: { width: 1280, height: 720 } }, kotaDesktopScenario, '?level=kota&fps=0'));
-    results.push(await runScenario(browser, 'kota-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, kotaTouchScenario, '?level=kota&fps=0'));
+    results.push(await runScenario(browser, 'kota', { initScript: () => localStorage.setItem('superglen.opening-seen.v1', '1'), viewport: { width: 1280, height: 720 } }, kotaDesktopScenario, '?level=kota&fps=0'));
+    results.push(await runScenario(browser, 'kota-touch', { initScript: () => localStorage.setItem('superglen.opening-seen.v1', '1'), viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, kotaTouchScenario, '?level=kota&fps=0'));
     results.push(await runScenario(browser, 'kota-perf', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, kotaPerfScenario, '?level=kota&fps=0'));
     // Package D3: coins, bike, residents and missions, signposts, map icons
     results.push(await runScenario(browser, 'kota-d3', { viewport: { width: 1280, height: 720 } }, (p, c) => kotaD3Scenario(p, c, false), '?level=kota&fps=0&reset=1'));
