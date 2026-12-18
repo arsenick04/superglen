@@ -2,6 +2,11 @@
 
 ## Laporan Antigravity / Codex
 
+### Transformasi balik dan joystick
+- Glen langsung memakai figur cadangan saat berubah kembali jika model 3D belum tersedia. Joystick melepas input walaupun peristiwa akhir dikirim ke HUD, dan membuang sisa zoom saat input direset.
+- Uji Chromium 1280×720 dan 844×390 dengan `ONLY='mode-input-'` lulus tanpa error. SwiftShader tercatat 12 FPS pada kedua ukuran. Build, reach, peti ke atap, dan kuis lulus. Uji iPhone lama tersendat di layar pembuka. [Tampilan setelah transformasi](docs/c2/glen-transform-touch.jpg).
+
+
 ### Minimap layar sentuh dan integrasi kota
 - [Tampilan 844×390](docs/c2/minimap-clear.jpg). Minimap 96 px mulai 9 px setelah tombol terakhir. Saat peta aktif label lokasi muncul 8 px di bawah peta. Uji benturan kini mencakup seluruh tombol akses cepat. Coba ketuk minimap lalu tutup peta penuh di `?level=kota&free=1&spot=taman-utara`.
 - Integrasi #238 dan #249 mempertahankan sel fisika #264. Build, reach, rute peti ke atap dan kuis lulus. Playwright menguji peta, panel pengaturan dan perpindahan ke lab.

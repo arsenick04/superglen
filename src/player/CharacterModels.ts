@@ -859,6 +859,11 @@ export class Avatar {
     this.rig?.setLook(id);
   }
 
+  /** Reveal the fallback immediately when gameplay switches to an avatar whose GLB is still unavailable. */
+  revealFallback(): void {
+    if (this.fig) this.fig.root.visible = true;
+  }
+
   /** Put the rider on a bike (null: off). The pose is procedural, see RideLayer; without a bike model the old 'ride' clip plays. */
   setRide(r: RideRig | null): void {
     this.rideRig = r;

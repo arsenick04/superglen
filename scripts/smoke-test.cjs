@@ -447,6 +447,42 @@ async function jumpScenario(page, check) {
   await bot.pause(false);
 }
 
+async function modeInputScenario(page, check, touch) {
+  await page.waitForFunction(() => window.__superglen.level === 'test' && !window.__superglen.loading);
+  if (touch) await page.touchscreen.tap(422, 195);
+  else await page.mouse.click(640, 360);
+  await page.waitForFunction(() => window.__superglen.started);
+  const toggle = async () => {
+    if (touch) await menuHit(page, '.tc-button[data-action=transform]', true);
+    else await page.keyboard.press('q');
+  };
+  await toggle();
+  await page.waitForFunction(() => window.__superglen.mode === 'superglen');
+  await toggle();
+  await page.waitForFunction(() => window.__superglen.mode === 'glen');
+  check('switching back shows the Glen model', await page.evaluate(() =>
+    window.__characters.clips().some((clip) => /^glen:(?!figure)/.test(clip))));
+  if (!touch) return;
+  const releasedOverHud = await page.evaluate(() => {
+    const layer = document.querySelector('.touch-layer');
+    const gear = document.querySelector('.set-gear');
+    const stick = document.querySelector('.tc-base');
+    const game = window.__superglen;
+    // Synthetic pointers cannot capture. End the gesture on the gear, outside the touch layer.
+    const send = (target, type, y) => target.dispatchEvent(new PointerEvent(type, {
+      bubbles: true, pointerType: 'touch', pointerId: 91, clientX: 120, clientY: y,
+    }));
+    send(layer, 'pointerdown', 300);
+    send(layer, 'pointermove', 240);
+    game.advance(2, false);
+    const wasHeld = stick.style.display === 'block';
+    send(gear, 'pointerup', 24);
+    game.advance(2, false);
+    return wasHeld && stick.style.display === 'none';
+  });
+  check('touch: an uncaptured joystick release over the HUD recentres the stick', releasedOverHud);
+}
+
 async function touchScenario(page, check) {
   await sleep(2500);
   const overlayVisible = () => page.evaluate(() => !!document.querySelector('.start-overlay'));
@@ -14947,6 +14983,9 @@ async function main() {
     // D6 L14: the living city
     results.push(await runScenario(browser, 'kota-life', { viewport: { width: 1280, height: 720 }, initScript: () => localStorage.setItem('superglen.opening-seen.v1', '1') }, (p, c) => kotaLifeScenario(p, c, false), '?level=kota&fps=0'));
     results.push(await runScenario(browser, 'kota-life-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3, initScript: () => localStorage.setItem('superglen.opening-seen.v1', '1') }, (p, c) => kotaLifeScenario(p, c, true), '?level=kota&fps=0'));
+
+    results.push(await runScenario(browser, 'mode-input-desktop', { viewport: { width: 1280, height: 720 } }, (p, c) => modeInputScenario(p, c, false)));
+    results.push(await runScenario(browser, 'mode-input-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }, (p, c) => modeInputScenario(p, c, true)));
 
     results.push(
       await runScenario(
