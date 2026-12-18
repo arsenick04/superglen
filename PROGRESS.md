@@ -2,6 +2,11 @@
 
 ## Laporan Antigravity / Codex
 
+### Efek transformasi Glen dan Superglen
+- Bintang atau Q memicu lingkaran berornamen, spiral partikel, kilau puncak, dan lapisan nada rendah dengan denting. Efek Superglen berlangsung 2,1 detik dan efek kembali ke Glen 1,35 detik. Mode serta tombol langsung berubah saat input diterima. Perubahan mode oleh cerita dan video kostum pertama tetap mengikuti alurnya.
+- Geometri dipakai ulang dan menambah tiga draw call inti selama efek aktif. Gelombang puncak memakai pool VFX yang sudah ada. Playwright memeriksa pemicu, durasi, dan akhir efek dengan viewport 844×390 dan 1280×720 tanpa error. Build, check:reach, peti ke atap Glen, dan check:quiz lulus. [Tampilan tiga fase](docs/c2/transform-effects.jpg).
+
+
 ### Transformasi balik dan joystick
 - Glen langsung memakai figur cadangan saat berubah kembali jika model 3D belum tersedia. Joystick melepas input walaupun peristiwa akhir dikirim ke HUD, dan membuang sisa zoom saat input direset.
 - Uji Chromium 1280×720 dan 844×390 dengan `ONLY='mode-input-'` lulus tanpa error. SwiftShader tercatat 12 FPS pada kedua ukuran. Build, reach, peti ke atap, dan kuis lulus. Uji iPhone lama tersendat di layar pembuka. [Tampilan setelah transformasi](docs/c2/glen-transform-touch.jpg).

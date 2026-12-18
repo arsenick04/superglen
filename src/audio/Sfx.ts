@@ -692,10 +692,24 @@ export class Sfx {
   }
 
   /** Glen <-> Superglen: a power-up sweep up (or a shorter one down). */
-  transform(toSuper: boolean): void {
+  transform(toSuper: boolean, enhancedFx = false): void {
     const v = this.open(toSuper ? 'transformUp' : 'transformDown');
     if (!v) return;
     this.opts.onHaptic?.(toSuper ? 'fanfare' : 'tap');
+    if (enhancedFx) {
+      const base = toSuper ? 146.83 : 110;
+      this.tone(v, 'sine', base, base * 0.97, 0, 0.52, 0.28, 0.34);
+      this.tone(v, 'sine', base * 2, base * 2, 0.16, 0.86, 0.11);
+      if (toSuper) {
+        this.tone(v, 'sine', 587.33, 587.33, 0.72, 1.22, 0.18);
+        this.tone(v, 'sine', 880, 880, 0.8, 1.06, 0.13);
+        this.tone(v, 'sine', 1174.66, 1174.66, 0.9, 0.94, 0.09);
+      } else {
+        this.tone(v, 'sine', 659.25, 659.25, 0.25, 0.8, 0.13);
+        this.tone(v, 'sine', 440, 440, 0.49, 0.78, 0.15);
+      }
+      return;
+    }
     if (toSuper) {
       this.tone(v, 'triangle', 200, 1760, 0, 0.55, 0.32, 0.5);
       this.tone(v, 'sine', 400, 3520, 0, 0.5, 0.1, 0.45);
