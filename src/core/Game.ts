@@ -12,6 +12,7 @@ import { GroundRings } from '../fx/GroundRings';
 import { BillboardRings } from '../fx/BillboardRings';
 import { DizzyStars } from '../fx/DizzyStars';
 import { RhythmFx } from '../fx/RhythmFx';
+import { TransformationFx } from '../fx/TransformationFx';
 import { DrumSynth } from '../audio/DrumSynth';
 import { Sfx, type FootSurface } from '../audio/Sfx';
 import { wireSfx } from '../audio/SfxWiring';
@@ -402,6 +403,7 @@ export class Game {
   private readonly profile: ControlProfile = { legacyTest: false, transform: false, laser: false, shield: false, flight: false, bike: false };
   /** The level lets the child switch Glen <-> Superglen (the star button / Q); the button also needs live controls. */
   private transformAllowed = false;
+  private readonly transformationFx = new TransformationFx(this.scene);
   private readonly modeCtl: ModeController;
   private currentLayout: readonly TouchButtonDef[] | null = null;
   /** What levels call (LevelContext.game). */
@@ -571,7 +573,7 @@ export class Game {
 
     this.player = new Player(this.physics, this.input, this.scene);
     // Story levels: star button / Q (E stays 'talk'). The test level has its own controller that also takes E.
-    this.modeCtl = new ModeController(this.player, this.input, (m) => this.setPlayerMode(m), false, () => this.transformUsable);
+    this.modeCtl = new ModeController(this.player, this.input, (m) => this.setPlayerMode(m, true, true), false, () => this.transformUsable);
     {
       // Easy jump mode: saved setting (default on), the URL ?easy=0|1 overrides it for this session.
       const q = new URLSearchParams(window.location.search);
@@ -1007,7 +1009,7 @@ export class Game {
       get controlsEnabled() {
         return self.controlsEnabled;
       },
-      setPlayerMode: (mode, persist = true) => this.setPlayerMode(mode, persist),
+      setPlayerMode: (mode, persist = true, enhancedFx = false) => this.setPlayerMode(mode, persist, enhancedFx),
       setTransformAllowed: (on) => {
         this.transformAllowed = on;
         this.hud?.setTransformHelp(on);
@@ -1118,6 +1120,7 @@ export class Game {
         this.projectiles.clear();
         this.laser.clear();
         this.flashes.clear();
+        this.transformationFx.clear();
         this.stars.clear();
         this.player.skills.clearListeners();
         this.player.rhythm.clearBounce();
@@ -1411,6 +1414,11 @@ export class Game {
   private skillFrame(dt: number): void {
     tickCostumeLook(dt);
     tickWind(dt);
+    if (this.transformationFx.update(dt, this.player.getFeetPosition(this.feet))) {
+      const f = this.feet;
+      this.rings.spawn(f.x, f.y, f.z, 2.1, 0.85, 0xffbe55, 0.65);
+      this.flashes.spawn(f.x, f.y + 1.26, f.z, 1.32, 0.56, 0xffe2a2, 0.45);
+    }
     this.sparkles.update(dt);
     this.flashes.update(dt);
     this.stars.update(dt);
@@ -1589,7 +1597,7 @@ export class Game {
   }
 
   /** Glen <-> Superglen: player look/tuning, touch buttons and a quick golden flash ring. */
-  private setPlayerMode(mode: PlayerMode, persist = true): void {
+  private setPlayerMode(mode: PlayerMode, persist = true, enhancedFx = false): void {
     const changed = mode !== this.player.mode;
     this.player.setMode(mode);
     if (persist) this.save.setLastMode(mode);
@@ -1597,6 +1605,8 @@ export class Game {
     if (changed) {
       const f = this.player.getFeetPosition(this.feet);
       const toSg = mode === 'superglen';
+      if (enhancedFx) this.transformationFx.start(toSg, f);
+      else this.transformationFx.clear();
       this.rings.spawn(f.x, f.y, f.z, toSg ? 2.4 : 1.6, toSg ? 0.45 : 0.35, 0xffd23f, 1);
       if (toSg) {
         this.rings.spawn(f.x, f.y + 0.05, f.z, 1.5, 0.32, 0xff4a26, 0.95);
@@ -1606,7 +1616,7 @@ export class Game {
       } else {
         this.sparkles.burst(f.x, f.y + 0.55, f.z, 10, 2.4, 0xfff2a8, { up: 1.4, life: 0.5, gravity: 2.5 });
       }
-      this.sfx.transform(toSg);
+      this.sfx.transform(toSg, enhancedFx);
       this.rumble(0.25, 0.55, 140);
     }
   }

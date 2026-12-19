@@ -76,7 +76,7 @@ export interface LevelGame {
   playCinematic(id: CinematicId, opts?: CinematicOptions): Promise<void>;
   preloadCinematic(id: CinematicId): void;
   /** Switch Glen <-> Superglen (colours, tuning, touch buttons, flash ring). */
-  setPlayerMode(mode: PlayerMode, persist?: boolean): void;
+  setPlayerMode(mode: PlayerMode, persist?: boolean, enhancedFx?: boolean): void;
   /**
    * Allow the child to switch Glen <-> Superglen (touch star button, PC key Q). Reset to false on every level load.
    * The star is hidden while controls are locked (sequences, dialogs, fades) even when allowed. */
