@@ -697,16 +697,33 @@ export class Sfx {
     if (!v) return;
     this.opts.onHaptic?.(toSuper ? 'fanfare' : 'tap');
     if (enhancedFx) {
-      const base = toSuper ? 146.83 : 110;
-      this.tone(v, 'sine', base, base * 0.97, 0, 0.52, 0.28, 0.34);
-      this.tone(v, 'sine', base * 2, base * 2, 0.16, 0.86, 0.11);
       if (toSuper) {
-        this.tone(v, 'sine', 587.33, 587.33, 0.72, 1.22, 0.18);
-        this.tone(v, 'sine', 880, 880, 0.8, 1.06, 0.13);
-        this.tone(v, 'sine', 1174.66, 1174.66, 0.9, 0.94, 0.09);
+        // 1) Sacred ceremonial Barongsai gong & warm harmonic drone (D3 + A3 + D4).
+        this.tone(v, 'sine', 146.83, 144.0, 0, 1.35, 0.28, 0.65);
+        this.tone(v, 'triangle', 220.0, 220.0, 0.04, 1.15, 0.11);
+        this.tone(v, 'sine', 293.66, 293.66, 0.08, 1.05, 0.14);
+        // 2) Silky ascending magical wind-chime swell peaking at the crest (~0.38 s).
+        this.puff(v, 'bandpass', 480, 3600, 3.2, 0.02, 0.52, 0.16);
+        // 3) Sparkling ascending celesta/harp pentatonic magic cascade (D5 -> A6).
+        const arpeggio = [587.33, 659.25, 739.99, 880.0, 987.77, 1174.66, 1318.51, 1479.98, 1760.0];
+        arpeggio.forEach((hz, i) => {
+          this.tone(v, 'sine', hz, hz, 0.05 + i * 0.048, 0.42, 0.095);
+        });
+        // 4) Grand sacred radiant triumph chord at the crest (0.38 s) with celestial high overtones!
+        this.tone(v, 'triangle', 293.66, 293.66, 0.38, 1.35, 0.16);
+        this.tone(v, 'sine', 587.33, 587.33, 0.38, 1.4, 0.18);
+        this.tone(v, 'sine', 739.99, 739.99, 0.41, 1.32, 0.14);
+        this.tone(v, 'sine', 880.0, 880.0, 0.44, 1.25, 0.14);
+        this.tone(v, 'sine', 1174.66, 1174.66, 0.47, 1.18, 0.11);
+        this.tone(v, 'sine', 1760.0, 1760.0, 0.52, 1.0, 0.065);
       } else {
-        this.tone(v, 'sine', 659.25, 659.25, 0.25, 0.8, 0.13);
-        this.tone(v, 'sine', 440, 440, 0.49, 0.78, 0.15);
+        // Peaceful descending celestial magic chimes returning to Glen.
+        this.puff(v, 'bandpass', 2400, 420, 2.5, 0.0, 0.42, 0.11);
+        this.tone(v, 'sine', 110.0, 108.0, 0.02, 0.72, 0.22, 0.4);
+        const descend = [1174.66, 987.77, 880.0, 739.99, 587.33];
+        descend.forEach((hz, i) => {
+          this.tone(v, 'sine', hz, hz, 0.06 + i * 0.075, 0.55, 0.11);
+        });
       }
       return;
     }

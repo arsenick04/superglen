@@ -8,10 +8,10 @@ export const SkateConfig = {
   /** Inventory id that must be owned (Save inventory, see the shop). `?skate=1` grants it for testing. */
   ownId: 'skateboard',
   ride: {
-    /** Between walking (5.0) and the bike (8.5). A push-off start, a long glide (low decel). */
-    runSpeed: 6.8, accel: 5.5, decel: 4.5, turnSpeed: 2.9,
+    /** Between walking (5.0) and the bike (8.5). A responsive push-off start, a long glide (low decel). */
+    runSpeed: 6.8, accel: 8.5, decel: 4.5, turnSpeed: 2.9,
     hopApex: 0.6,
-    uphillLoss: 1.0, downhillGain: 0.7, minSlopeScale: 0.5, maxSlopeScale: 1.3,
+    uphillLoss: 0.22, downhillGain: 0.7, minSlopeScale: 0.86, maxSlopeScale: 1.3,
     /** Ollie apex (m): a small hop (the number lives in config/parkour.ts). */
     ollie: Parkour.ollieApex,
   },

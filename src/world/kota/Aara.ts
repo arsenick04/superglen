@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { box, cone, cyl, merge, sph } from './ColorMesh';
 import { Avatar, MODEL_SCALE, type AvatarState, type CharacterRig } from '../../player/CharacterModels';
+import type { RideRig } from '../../player/RideLayer';
 import { charGroundY } from './CityTerrain';
 
 const SKIN = 0xf1c9a0;
@@ -66,16 +67,33 @@ const LEVELS = [
  */
 export class AaraActor {
   readonly group = new THREE.Group();
+  readonly litMaterial: THREE.Material;
   private readonly body: THREE.Mesh;
   private readonly avatar: Avatar;
   private readonly orb: THREE.Mesh;
   private readonly orbMat: THREE.MeshBasicMaterial;
+  private readonly disposers: (() => void)[] = [];
   private level = 0;
   private t = 0;
   /** 0 = idle sway, 1 = big wave (arm swing is the whole body tilt: one mesh). Only the low-poly fallback uses it. */
   waving = true;
   private inHand = false;
-  private readonly st: AvatarState = { speed: 0, airborne: false, vy: 0, flying: false, riding: false, talking: false };
+  private riding = false;
+  private swimWeight = 0;
+  private swimPhase = 0;
+  private swimRoll = 0;
+  private slopePitch = 0;
+  private readonly st: AvatarState = {
+    speed: 0,
+    airborne: false,
+    vy: 0,
+    flying: false,
+    riding: false,
+    talking: false,
+    swimming: false,
+    swimWeight: 0,
+    swimPhase: 0,
+  };
   private px = NaN;
   private pz = NaN;
   private smooth = 0;
@@ -84,6 +102,7 @@ export class AaraActor {
     lit: THREE.Material,
     private readonly dialog: { readonly speaker: string } | null = null,
   ) {
+    this.litMaterial = lit;
     this.body = new THREE.Mesh(aaraGeo(), lit);
     this.body.castShadow = false;
     this.orbMat = new THREE.MeshBasicMaterial({ color: LEVELS[0].color, toneMapped: false, fog: false });
@@ -122,6 +141,29 @@ export class AaraActor {
     this.orbMat.color.setHex(l.color);
   }
 
+  /** Attach a bike or skateboard RideRig to Aara's procedural RideLayer (null: walking). */
+  setRide(rig: RideRig | null, active = rig !== null): void {
+    this.riding = active;
+    this.avatar.setRide(rig);
+  }
+
+  /** Drive Aara's horizontal swimming posture (weight 0..1, stroke cycles, body roll rad). */
+  setSwim(weight: number, phase: number, roll: number): void {
+    this.swimWeight = weight;
+    this.swimPhase = phase;
+    this.swimRoll = roll;
+  }
+
+  /** Smooth ground-slope pitch (rad, + uphill) while riding a bike or skateboard. */
+  setSlopePitch(pitch: number): void {
+    this.slopePitch = pitch;
+  }
+
+  /** Register companion cleanup (e.g. AaraFollower bike/skateboard meshes) to run on dispose(). */
+  onDispose(fn: () => void): void {
+    this.disposers.push(fn);
+  }
+
   /** Orb radius in the parent's space: the hand bone sits inside the scaled model. */
   private orbScale(r: number): number {
     return this.inHand ? r / MODEL_SCALE.aara : r;
@@ -141,26 +183,43 @@ export class AaraActor {
     this.t += dt;
     const k = 1 + 0.25 * Math.sin(this.t * (3 + this.level * 2));
     this.orb.scale.setScalar(this.orbScale(LEVELS[this.level].r) * k);
+    this.orb.visible = !this.riding && this.swimWeight < 0.15;
+    this.group.rotation.order = 'YXZ';
+    this.group.rotation.x = this.riding ? -this.slopePitch : 0;
+
+    // Horizontal half-submerged swimming body alignment (matches Player.ts swimming posture).
+    const sw = this.swimWeight;
+    this.avatar.root.rotation.order = 'YXZ';
+    this.avatar.root.rotation.x = sw * 1.42;
+    this.avatar.root.rotation.y = this.swimRoll * sw;
+    this.avatar.root.position.y = sw * 0.56;
+
     if (this.avatar.rig) {
       // Ground speed from how far the group moved (smoothed: the follower moves in fixed steps).
       const p = this.group.position;
       if (dt > 0 && !Number.isNaN(this.px)) {
         const inst = Math.hypot(p.x - this.px, p.z - this.pz) / dt;
-        this.smooth += (Math.min(inst, 8) - this.smooth) * Math.min(1, dt * 10);
+        this.smooth += (Math.min(inst, 12) - this.smooth) * Math.min(1, dt * 10);
       }
       this.px = p.x;
       this.pz = p.z;
       this.st.speed = this.smooth > 0.3 ? this.smooth : 0;
       this.st.talking = !!this.dialog && this.dialog.speaker === 'aara';
+      this.st.riding = this.riding && sw < 0.1;
+      this.st.swimming = sw > 0.05;
+      this.st.swimWeight = sw;
+      this.st.swimPhase = this.swimPhase;
       this.avatar.pose(dt, this.st);
       return;
     }
-    // Low-poly fallback: a friendly bounce and sway.
-    this.body.position.y = Math.abs(Math.sin(this.t * 3)) * 0.03;
-    this.body.rotation.z = this.waving ? Math.sin(this.t * 5) * 0.07 : 0;
+    // Low-poly fallback: a friendly bounce and sway (kept steady when riding or swimming).
+    this.body.position.y = this.riding || sw > 0.1 ? 0 : Math.abs(Math.sin(this.t * 3)) * 0.03;
+    this.body.rotation.z = this.waving && !this.riding && sw < 0.1 ? Math.sin(this.t * 5) * 0.07 : 0;
   }
 
   dispose(): void {
+    for (const fn of this.disposers) fn();
+    this.disposers.length = 0;
     this.group.removeFromParent();
     this.avatar.dispose();
     this.body.geometry.dispose();

@@ -793,8 +793,8 @@ export class Game {
           this.player.emote(pose, 1.8);
         }
       },
-      canTransform: () => this.transformAllowed || flow.free || flow.sandbox || this.save.isChapterDone('bab1'),
-      onToggleMode: () => this.setPlayerMode(this.player.mode === 'superglen' ? 'glen' : 'superglen'),
+      canTransform: () => this.transformAllowed || flow.free || flow.sandbox,
+      onToggleMode: () => this.setPlayerMode(this.player.mode === 'superglen' ? 'glen' : 'superglen', true, true),
       hasTimeOfDay: () => typeof this.levels.current?.setTimeOfDay === 'function',
       getTimeOfDay: () => this.levels.current?.getTimeOfDay?.() ?? 'day',
       setTimeOfDay: (mood) => this.applyTimeOfDay(mood),
@@ -1414,10 +1414,28 @@ export class Game {
   private skillFrame(dt: number): void {
     tickCostumeLook(dt);
     tickWind(dt);
-    if (this.transformationFx.update(dt, this.player.getFeetPosition(this.feet))) {
+    const pulse = this.transformationFx.update(dt, this.player.getFeetPosition(this.feet));
+    if (pulse === 'crest') {
       const f = this.feet;
-      this.rings.spawn(f.x, f.y, f.z, 2.1, 0.85, 0xffbe55, 0.65);
-      this.flashes.spawn(f.x, f.y + 1.26, f.z, 1.32, 0.56, 0xffe2a2, 0.45);
+      const toSg = this.player.mode === 'superglen';
+      if (toSg) {
+        this.rings.spawn(f.x, f.y + 0.04, f.z, 4.2, 0.72, 0xffc830, 0.95);
+        this.rings.spawn(f.x, f.y + 0.09, f.z, 2.8, 0.55, 0xe83b1e, 0.92);
+        this.flashes.spawn(f.x, f.y + 0.95, f.z, 1.35, 0.30, 0xffe27a, 0.38);
+        this.sparkles.burst(f.x, f.y + 0.85, f.z, 36, 5.2, 0xffd23f, { up: 3.4, life: 1.05, gravity: 1.5 });
+        this.sparkles.burst(f.x, f.y + 0.65, f.z, 20, 4.4, 0xf04422, { up: 2.8, life: 0.9, gravity: 1.8 });
+        this.sparkles.burst(f.x, f.y + 1.15, f.z, 18, 3.6, 0xfff5c4, { up: 3.8, life: 1.15, gravity: 0.9 });
+        this.rumble(0.32, 0.68, 180);
+      } else {
+        this.rings.spawn(f.x, f.y + 0.04, f.z, 2.4, 0.58, 0x62cbff, 0.82);
+        this.flashes.spawn(f.x, f.y + 0.9, f.z, 1.05, 0.26, 0xb8ebff, 0.34);
+        this.sparkles.burst(f.x, f.y + 0.75, f.z, 18, 3.2, 0x82d8ff, { up: 2.2, life: 0.85, gravity: 1.4 });
+      }
+    } else if (pulse === 'echo') {
+      const f = this.feet;
+      this.rings.spawn(f.x, f.y + 0.05, f.z, 3.0, 0.85, 0xffd54f, 0.62);
+      this.flashes.spawn(f.x, f.y + 1.15, f.z, 0.95, 0.32, 0xffe484, 0.24);
+      this.sparkles.burst(f.x, f.y + 0.95, f.z, 16, 2.8, 0xffe484, { up: 2.4, life: 0.95, gravity: 0.7 });
     }
     this.sparkles.update(dt);
     this.flashes.update(dt);
@@ -1596,7 +1614,22 @@ export class Game {
     };
   }
 
-  /** Glen <-> Superglen: player look/tuning, touch buttons and a quick golden flash ring. */
+  private transformAuraEl: HTMLDivElement | null = null;
+
+  private pulseTransformAura(toSuper: boolean): void {
+    let el = this.transformAuraEl;
+    if (!el) {
+      el = document.createElement('div');
+      el.className = 'transform-aura';
+      document.body.appendChild(el);
+      this.transformAuraEl = el;
+    }
+    el.className = 'transform-aura';
+    void el.offsetWidth;
+    el.className = `transform-aura ${toSuper ? 'up' : 'down'}`;
+  }
+
+  /** Glen <-> Superglen: player look/tuning, touch buttons and sacred magical light choreography. */
   private setPlayerMode(mode: PlayerMode, persist = true, enhancedFx = false): void {
     const changed = mode !== this.player.mode;
     this.player.setMode(mode);
@@ -1605,16 +1638,21 @@ export class Game {
     if (changed) {
       const f = this.player.getFeetPosition(this.feet);
       const toSg = mode === 'superglen';
-      if (enhancedFx) this.transformationFx.start(toSg, f);
-      else this.transformationFx.clear();
-      this.rings.spawn(f.x, f.y, f.z, toSg ? 2.4 : 1.6, toSg ? 0.45 : 0.35, 0xffd23f, 1);
-      if (toSg) {
-        this.rings.spawn(f.x, f.y + 0.05, f.z, 1.5, 0.32, 0xff4a26, 0.95);
-        this.flashes.spawn(f.x, f.y + 0.72, f.z, 2.2, 0.42, 0xfff2a8, 0.95);
-        this.sparkles.burst(f.x, f.y + 0.55, f.z, 22, 3.8, 0xffd23f, { up: 2.2, life: 0.75, gravity: 1.8 });
-        this.sparkles.burst(f.x, f.y + 0.45, f.z, 12, 3.2, 0xff4a26, { up: 1.8, life: 0.65, gravity: 2.2 });
+      if (enhancedFx) {
+        this.transformationFx.start(toSg, f);
+        this.player.triggerTransformFlourish(toSg);
+        this.pulseTransformAura(toSg);
       } else {
-        this.sparkles.burst(f.x, f.y + 0.55, f.z, 10, 2.4, 0xfff2a8, { up: 1.4, life: 0.5, gravity: 2.5 });
+        this.transformationFx.clear();
+      }
+      this.rings.spawn(f.x, f.y + 0.03, f.z, toSg ? 2.8 : 1.8, toSg ? 0.5 : 0.38, toSg ? 0xffd23f : 0x8adfff, 1);
+      if (toSg) {
+        this.rings.spawn(f.x, f.y + 0.07, f.z, 1.8, 0.36, 0xe83b1e, 0.95);
+        this.flashes.spawn(f.x, f.y + 0.78, f.z, 1.05, 0.24, 0xffd24d, 0.32);
+        this.sparkles.burst(f.x, f.y + 0.55, f.z, 28, 4.0, 0xffd23f, { up: 2.8, life: 0.85, gravity: 1.4 });
+        this.sparkles.burst(f.x, f.y + 0.45, f.z, 16, 3.4, 0xf04422, { up: 2.2, life: 0.72, gravity: 1.8 });
+      } else {
+        this.sparkles.burst(f.x, f.y + 0.55, f.z, 14, 2.6, 0xb8ecff, { up: 1.6, life: 0.6, gravity: 2.0 });
       }
       this.sfx.transform(toSg, enhancedFx);
       this.rumble(0.25, 0.55, 140);

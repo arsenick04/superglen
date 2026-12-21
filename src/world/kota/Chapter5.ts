@@ -94,7 +94,14 @@ export class Chapter5 {
         setCool: (v: number) => this.boss && ((this.boss as unknown as { cool: number }).cool = v),
         aara: () =>
           this.aara
-            ? { x: this.aara.group.position.x, y: this.aara.group.position.y, z: this.aara.group.position.z, teleports: this.follower?.teleports ?? 0, dist: this.follower?.distance ?? 0 }
+            ? {
+                x: this.aara.group.position.x,
+                y: this.aara.group.position.y,
+                z: this.aara.group.position.z,
+                teleports: this.follower?.teleports ?? 0,
+                dist: this.follower?.distance ?? 0,
+                behavior: this.follower?.behavior ?? 'walk',
+              }
             : null,
         counts: () => ({ resets: this.resets, introSeen: this.introSeen }),
         /** Test: laser hit exactly as the beam would deliver it. */
@@ -177,11 +184,15 @@ export class Chapter5 {
     const a = this.aara as AaraActor;
     ctx.game.debugInfo.ch5Step = this.step;
     if (this.step === '' || this.step === 'walk' || this.step === 'lab') {
-      // Aara walks with him; the beam leads to the old building.
+      // Aara does not know Glen is Superglen yet: keep Glen in civilian mode and lock transformation until the Lab reveal!
+      if (ctx.player.mode !== 'glen') ctx.game.setPlayerMode('glen', false);
+      ctx.game.setTransformAllowed(false);
+      // Aara walks/rides/swims with him; the beam leads to the old building.
       this.follower?.reset();
       this.doorGoal();
     } else {
-      // Out of the lab: she waits at the door (on the hill) and cheers.
+      // Out of the lab: Aara knows the secret now; she waits at the door (on the hill) and cheers.
+      if (!this.engaged) ctx.game.setTransformAllowed(true);
       const w = BAB5_DOOR.wait;
       a.place(w.x, w.z, w.yaw);
       a.group.position.y = BAB5_DOOR.y;
@@ -202,6 +213,12 @@ export class Chapter5 {
     this.step = step;
     this.ctx.save.setBab5(step);
     this.ctx.game.debugInfo.ch5Step = step;
+    if (step === 'walk' || step === 'lab') {
+      if (this.ctx.player.mode !== 'glen') this.ctx.game.setPlayerMode('glen', false);
+      this.ctx.game.setTransformAllowed(false);
+    } else if (step === 'city' && !this.engaged) {
+      this.ctx.game.setTransformAllowed(true);
+    }
     if (step === 'lab') this.doorGoal();
   }
 
