@@ -13,7 +13,7 @@ export const LETTER_COIN_IDS = [
   'R:sekolah-school-27.0',
   'PL.4',
   'R:alun-ruko-9.0',
-  'Ah50a.2',
+  'Lh0_1.2',
   'R:bank-bank-125.0',
   'Lv1_1.2',
 ] as const;
@@ -53,7 +53,6 @@ export class LetterHunt {
       this.pips.push(pip);
     }
     ctx.ui.append(this.row);
-    ctx.onDispose(() => this.row.remove());
 
     const geo = new THREE.PlaneGeometry(1.55, 1.7);
     const mats = new Map<string, THREE.MeshBasicMaterial>();
@@ -70,6 +69,14 @@ export class LetterHunt {
       ctx.root.add(mesh);
       this.meshes.push(mesh);
     }
+    ctx.onDispose(() => {
+      this.row.remove();
+      geo.dispose();
+      for (const mat of mats.values()) {
+        mat.map?.dispose();
+        mat.dispose();
+      }
+    });
     if (this.found.size === this.spots.length) this.finish();
     else this.markNext();
   }
