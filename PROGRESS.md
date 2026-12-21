@@ -2,6 +2,12 @@
 
 ## Laporan Antigravity / Codex
 
+### Perbaikan hang saat masuk misi huruf SUPERGLEN
+- **Akar masalah (`LetterHunt.ts`)**: Jangkar koin huruf `L` (`Ah50a.2`) sudah tidak ada lagi di `CITY_LAYOUT.places.coins` sejak revisi jalan/underpass selatan, sehingga `letterSpots()` melempar error `Missing letter anchor Ah50a.2` ketika `KotaLevel` memuat interlude `rakus_letters` dan membuat layar loading macet/hang.
+- **Perbaikan (`LetterHunt.ts`, `scripts/reachability.ts`)**: Mengganti jangkar `Ah50a.2` ke `Lh0_1.2` (jalan terbuka di distrik Bank, `x=20, y=1.51, z=93`, menjaga 5 titik darat + 4 atap di 5 distrik), merapikan pembersihan GPU saat keluar level, dan menambahkan validasi `LETTER_COIN_IDS` di `npm run check:reach` agar jangkar yang hilang langsung terdeteksi.
+- `scripts/letter-hunt-probe.ts`, `npm run build`, `npm run check:reach` (0 error, 0 warning), `npm run check:quiz` (0 warning), serta uji Playwright masuk `rakus_letters`, `?chapter=6&letters=1`, dan pengambilan huruf `L` lulus tanpa error.
+
+
 ### Tanjakan mulus, kunci Glen Bab 5 + Aara multi-gerak, dan transformasi sakral
 - **Tanjakan (`Player.ts`, `PlayerConfig.ts`, `Bike.ts`, `skate.ts`, `Skateboard.ts`)**: Proyeksi vertikal mengikuti tangen kemiringan tanjakan saat berpijak di lereng (`maxSlopeClimb` 50°, `minSlopeSlide` 55°) dan penyesuaian batas clamp dinding agar kecepatan mendaki tidak terpotong setiap frame. Mendaki Bukit Lab kini lancar: Glen berjalan 5,15 m/s, sepeda 7,03–7,61 m/s, skateboard 5,55 m/s. Sepeda & skateboard juga otomatis turun bila masuk air.
 - **Bab 5 kunci Glen & Aara mengikuti gerak (`Chapter5.ts`, `LabVisit.ts`, `Aara.ts`, `AaraFollower.ts`, `Bab5Data.ts`, `Game.ts`)**: Saat Glen mengajak Aara ke gedung tua hingga pengungkapan rahasia di depan Nino (`L.glenSuper`), Glen dikunci di mode sipil (`setTransformAllowed(false)` termasuk tombol Q, sentuh, dan Mode Foto). `AaraFollower` kini meniru gerak Glen secara mulus: berjalan/berlari, mengayuh sepeda coral sendiri, bermain skateboard, dan berenang separuh badan di Sungai Botanica/Pantai (orb penerjemah otomatis tersimpan saat berkendara atau berenang).

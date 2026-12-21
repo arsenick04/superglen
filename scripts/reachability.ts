@@ -39,6 +39,7 @@ import { ARENA_REACH } from '../src/world/arena/ArenaData';
 import { STREET_REACH } from '../src/world/bab1/StreetData';
 import { FIREFIGHT_REACH } from '../src/world/arena/FirefightData';
 import { KOTA_REACH } from '../src/world/kota/CityData';
+import { LETTER_COIN_IDS } from '../src/world/kota/LetterHunt';
 
 const R = Parkour.reachModel;
 const MAX = Parkour.levels.length - 1;
@@ -635,6 +636,10 @@ function main(): void {
   }
   if (!QUIET) console.log('Self-test OK (Menara Irama, tambur, rumah mini, ruko mini, aturan rute hijau).');
   for (const d of LEVELS) checkLevel(d, problems);
+  const kotaCoinIds = new Set(KOTA_REACH.coins.map((c) => c.id));
+  for (const id of LETTER_COIN_IDS) {
+    if (!kotaCoinIds.has(id)) problems.push({ level: 'error', msg: `[kota] jangkar huruf SUPERGLEN hilang / missing letter anchor: ${id}` });
+  }
   for (const id of PENDING) problems.push({ level: 'warn', msg: `[${id}] belum ada data jangkauan / no reach data yet: skipped` });
 
   console.log('');
