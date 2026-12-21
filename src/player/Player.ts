@@ -160,6 +160,8 @@ export class Player {
    * Set by the city's bike system, null on foot. The numbers are `BikeConfig.ride`.
    */
   ride: { runSpeed: number; accel: number; decel: number; turnSpeed: number; hopApex: number; uphillLoss: number; downhillGain: number; minSlopeScale: number; maxSlopeScale: number; ollie?: number } | null = null;
+  /** Active vehicle kind (read by companions like AaraFollower so they match Glen's bike/skateboard). */
+  rideKind: 'none' | 'bike' | 'skateboard' = 'none';
   /** Skateboard: an ollie press is remembered this long (s); `ollies` counts them (tests). */
   private ollieBuffer = 0;
   ollies = 0;
@@ -454,6 +456,32 @@ export class Player {
 
   get isSwimming(): boolean {
     return this.extSwim > 0.25;
+  }
+
+  get swimWeight(): number {
+    return this.extSwim;
+  }
+
+  get swimPhase(): number {
+    return this.extSwimPhase;
+  }
+
+  get swimRoll(): number {
+    return this.extRoll;
+  }
+
+  private flourishT = 0;
+  private flourishDur = 0;
+  private flourishUp = true;
+
+  /** Trigger a brief visual-only sacred hover-lift, 360 hero spin & golden glow surge during transformation. */
+  triggerTransformFlourish(toSuper: boolean): void {
+    this.flourishT = 0.0001;
+    this.flourishDur = toSuper ? 0.68 : 0.44;
+    this.flourishUp = toSuper;
+    this.popVel = toSuper ? 9.5 : 6.0;
+    this.squash = toSuper ? 0.16 : -0.08;
+    this.squashVel = 0;
   }
 
   /**
@@ -763,14 +791,36 @@ export class Player {
 
     // ---- Move through the character controller -------------------------------
     const vyAtMove = this.verticalVelocity;
-    this.desired.x = this.velocity.x * dt;
-    this.desired.y = this.verticalVelocity * dt;
-    this.desired.z = this.velocity.z * dt;
+    const wantVx = this.velocity.x;
+    const wantVz = this.velocity.z;
+    const wantHSpd = Math.hypot(wantVx, wantVz);
+    // When grounded on a walkable uphill slope, align desired.y with the slope tangent so Rapier glides
+    // smoothly uphill at full speed instead of losing cos^2(theta) every step and triggering the wall clamp!
+    let climbingSlope = false;
+    let slopeVy = 0;
+    if (
+      wasGrounded &&
+      !jumped &&
+      !flying &&
+      vyAtMove <= 0 &&
+      wantHSpd > 0.05 &&
+      this.hasGround &&
+      this.groundNormal.y > Math.cos(C.maxSlopeClimb) &&
+      this.groundNormal.y < 0.9992
+    ) {
+      slopeVy = -(wantVx * this.groundNormal.x + wantVz * this.groundNormal.z) / this.groundNormal.y;
+      if (slopeVy > 0.02) {
+        climbingSlope = true;
+      }
+    }
+    this.desired.x = wantVx * dt;
+    this.desired.y = climbingSlope ? slopeVy * dt : vyAtMove * dt;
+    this.desired.z = wantVz * dt;
     const ctl = this.controller;
     ctl.computeColliderMovement(this.collider, this.desired);
     let groundedNow = ctl.computedGrounded();
-    // Lost the ground while not rising (walked down a step or slope): ask again with snap-to-ground so the
-    // player stays glued to the floor. On flat ground the plain move already is grounded and snapping is skipped.
+    // Lost the ground while not rising (walked down a step/slope or cleared an ascending slope crest):
+    // ask again with snap-to-ground so the player stays glued to the floor.
     if (!groundedNow && vyAtMove <= 0) {
       ctl.enableSnapToGround(C.snapToGround);
       ctl.computeColliderMovement(this.collider, this.desired);
@@ -785,7 +835,7 @@ export class Player {
       const wantH = this.desired.x * this.desired.x + this.desired.z * this.desired.z;
       if (wantH > 4e-4 && moved.x * moved.x + moved.z * moved.z < wantH * 0.01) {
         const dy = this.desired.y;
-        this.desired.y = 0;
+        this.desired.y = climbingSlope ? Math.max(0.015, dy) : 0;
         ctl.computeColliderMovement(this.collider, this.desired);
         this.desired.y = dy;
         moved = ctl.computedMovement();
@@ -795,15 +845,20 @@ export class Player {
     this.grounded = groundedNow && !jumped && vyAtMove <= 0;
 
     // Bumped a ceiling while going up: stop rising.
-    if (this.desired.y > 0 && moved.y < this.desired.y * 0.5) this.verticalVelocity = 0;
+    if (!climbingSlope && this.desired.y > 0 && moved.y < this.desired.y * 0.5) this.verticalVelocity = 0;
     if (flying) F.vy = this.verticalVelocity;
     this.hopPending = 0;
     // Blocked horizontally (wall): drop the velocity we could not use so we do not "push" forever.
+    // Never penalize velocity when smoothly climbing a walkable slope!
     if (dt > 0) {
       const vx = moved.x / dt;
       const vz = moved.z / dt;
-      if (Math.abs(vx) < Math.abs(this.velocity.x)) this.velocity.x = vx;
-      if (Math.abs(vz) < Math.abs(this.velocity.z)) this.velocity.z = vz;
+      const onAscent = this.grounded && (climbingSlope || moved.y > 0.001);
+      const actual3d = onAscent ? Math.hypot(moved.x, Math.max(0, moved.y), moved.z) / dt : 0;
+      if (!onAscent || actual3d < wantHSpd * 0.84) {
+        if (Math.abs(vx) < Math.abs(this.velocity.x)) this.velocity.x = vx;
+        if (Math.abs(vz) < Math.abs(this.velocity.z)) this.velocity.z = vz;
+      }
     }
 
     // The kinematic body sits exactly where we last put it (currPos), so no need to ask Rapier (each translation()
@@ -1399,12 +1454,36 @@ export class Player {
         pitch = -feedback.shotTilt * 6.75 * u * u * (1 - u);
       }
     }
+    // Sacred transformation flourish (purely cosmetic: gentle hover-lift, graceful spin & golden radiant glow).
+    let flourishLift = 0;
+    let flourishYaw = 0;
+    let flourishGlow = 0;
+    if (this.flourishT > 0 && this.flourishDur > 0) {
+      this.flourishT += Math.max(0, dt);
+      const u = this.flourishT / this.flourishDur;
+      if (u >= 1) {
+        this.flourishT = 0;
+      } else {
+        const bell = Math.sin(u * Math.PI);
+        const easeOut = 1 - (1 - u) * (1 - u) * (1 - u);
+        flourishLift = (this.flourishUp ? 0.34 : 0.14) * bell * bell;
+        flourishYaw = (this.flourishUp ? Math.PI * 2 : -Math.PI) * easeOut;
+        flourishGlow = Math.sin(Math.min(1, u * 1.15) * Math.PI);
+      }
+    }
+    if (flourishGlow > 0.01) {
+      const avm = this.avatar.material;
+      if (avm) {
+        avm.emissive.setHex(this.flourishUp ? 0xffd25a : 0x9ce2ff);
+        avm.emissiveIntensity = Math.max(avm.emissiveIntensity, flourishGlow * (this.flourishUp ? 1.15 : 0.65));
+      }
+    }
     const slopeTan = this.hasGround ? Math.hypot(this.groundNormal.x, this.groundNormal.z) / Math.max(0.25, this.groundNormal.y) : 0;
     const wantSlopeLift = this.grounded && !this.ride && !this.externalDrive && slopeTan > 0.04 ? Math.min(0.11, slopeTan * 0.19) : 0;
     this.slopeLift += (wantSlopeLift - this.slopeLift) * (dt > 0 ? 1 - Math.exp(-Math.min(dt, 0.05) * 18) : 1);
     const extPitch = (this.extFlying ? 0.56 : 0) + this.extSwim * (1.42 + 0.42 * this.extDive);
-    this.spinGroup.rotation.set(this.spinAngle + F.tiltX + extPitch + this.runLean + pitch, this.extRoll * this.extSwim, F.tiltZ + this.extTiltZ + this.turnBank + roll);
-    this.spinGroup.position.y = CENTER_TO_FEET + F.bob + this.rideLift + this.slopeLift;
+    this.spinGroup.rotation.set(this.spinAngle + F.tiltX + extPitch + this.runLean + pitch, this.extRoll * this.extSwim + flourishYaw, F.tiltZ + this.extTiltZ + this.turnBank + roll);
+    this.spinGroup.position.y = CENTER_TO_FEET + F.bob + this.rideLift + this.slopeLift + flourishLift;
 
     // Soft feathered contact shadow on the ground below: fades smoothly with height, aligns to slopes, hidden while swimming.
     // The centre ray can miss a terrain triangle seam even while the capsule

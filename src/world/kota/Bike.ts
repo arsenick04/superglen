@@ -17,11 +17,11 @@ import { ITEM_BY_ID, RacingBike } from '../../config/shop';
  */
 export const BikeConfig = {
   ride: {
-    runSpeed: 8.5, accel: 8, decel: 12, turnSpeed: 2.8,
+    runSpeed: 8.5, accel: 12, decel: 12, turnSpeed: 2.8,
     /** The bike hops low obstacles (under this height, m) by itself: the 0.45 m jump bar of the old path, kerbs, low fences. Walls are taller. */
     hopApex: 0.75,
-    /** Slope speed: factor = 1 - loss * pitch uphill (the hill is ~0.41 rad), 1 + gain * |pitch| downhill, clamped. */
-    uphillLoss: 0.8, downhillGain: 0.6, minSlopeScale: 0.55, maxSlopeScale: 1.25,
+    /** Slope speed: gentle kid-friendly uphill resistance so climbing hills and bridges feels smooth and breezy. */
+    uphillLoss: 0.22, downhillGain: 0.6, minSlopeScale: 0.86, maxSlopeScale: 1.25,
   },
   /**
    * Visual lift of the rider (m). The pose itself (hips on the saddle, feet on the pedals, hands on the grips) comes from RideLayer;
@@ -204,7 +204,7 @@ export class BikeSystem {
     if (this.cooldown > 0) this.cooldown -= dt;
     if (this.riding < 0) return;
     const { player, input, game, dialog } = this.ctx;
-    if (player.mode !== 'glen' || player.flight.isFlying) {
+    if (player.mode !== 'glen' || player.flight.isFlying || player.isSwimming) {
       this.dismount();
       return;
     }
@@ -282,6 +282,7 @@ export class BikeSystem {
     b.group.visible = true;
     player.object.add(b.group);
     this.dress(i);
+    player.rideKind = 'bike';
     player.rideLift = BikeConfig.lift;
     if (b.visual) {
       b.visual.rest();
@@ -317,6 +318,7 @@ export class BikeSystem {
     this.cooldown = BikeConfig.remountCooldown;
     this.dismounts++;
     player.ride = null;
+    player.rideKind = 'none';
     player.rideLift = 0;
     game.setRiding(false);
     if (SESSION) SESSION[i] = { x: b.x, y: b.y, z: b.z, yaw: b.yaw };
@@ -339,6 +341,7 @@ export class BikeSystem {
     this.disposed = true;
     this.ctx.player.avatar.setRide(null);
     this.ctx.player.ride = null;
+    this.ctx.player.rideKind = 'none';
     this.ctx.player.rideLift = 0;
     for (const g of this.geos) g.dispose();
   }

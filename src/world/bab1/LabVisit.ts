@@ -57,6 +57,9 @@ export class LabVisit {
       return;
     }
     const { ctx, lab } = this;
+    // Keep Glen's identity secret until he reveals himself to Aara in front of Nino!
+    if (ctx.player.mode !== 'glen') ctx.game.setPlayerMode('glen', false);
+    ctx.game.setTransformAllowed(false);
     this.follower.reset();
     ctx.game.debugInfo.ch5Lab = 'walk';
     ctx.seq.run(async () => {
@@ -138,8 +141,8 @@ export class LabVisit {
       await seq.wait(0.3);
     }
     await dialog.say(L.ninoUlar, { lockControls: true });
-    // Glen shows who he is.
-    if (ctx.player.mode !== 'superglen') ctx.game.setPlayerMode('superglen');
+    // Glen shows who he is with the full sacred magical transformation!
+    if (ctx.player.mode !== 'superglen') ctx.game.setPlayerMode('superglen', true, true);
     const p = ctx.player.visualPosition;
     fx.rings.spawn(p.x, p.y - 0.5, p.z, 2.2, 0.7, 0xffd23f);
     fx.sparkles.burst(p.x, p.y + 0.4, p.z, 30, 4, 0xffd23f, { gravity: 1 });
@@ -150,6 +153,7 @@ export class LabVisit {
     // Done: the next step is in the city (Aara waits at the door there); the beam leads out of the front door.
     ctx.save.setBab5('city');
     this.done = true;
+    ctx.game.setTransformAllowed(true);
     ctx.game.setControlsEnabled(true);
     ctx.objectives.set(this.tmp.set(this.exit.x, 0, this.exit.z));
     ctx.game.debugInfo.ch5Lab = 'done';

@@ -2,6 +2,13 @@
 
 ## Laporan Antigravity / Codex
 
+### Tanjakan mulus, kunci Glen Bab 5 + Aara multi-gerak, dan transformasi sakral
+- **Tanjakan (`Player.ts`, `PlayerConfig.ts`, `Bike.ts`, `skate.ts`, `Skateboard.ts`)**: Proyeksi vertikal mengikuti tangen kemiringan tanjakan saat berpijak di lereng (`maxSlopeClimb` 50°, `minSlopeSlide` 55°) dan penyesuaian batas clamp dinding agar kecepatan mendaki tidak terpotong setiap frame. Mendaki Bukit Lab kini lancar: Glen berjalan 5,15 m/s, sepeda 7,03–7,61 m/s, skateboard 5,55 m/s. Sepeda & skateboard juga otomatis turun bila masuk air.
+- **Bab 5 kunci Glen & Aara mengikuti gerak (`Chapter5.ts`, `LabVisit.ts`, `Aara.ts`, `AaraFollower.ts`, `Bab5Data.ts`, `Game.ts`)**: Saat Glen mengajak Aara ke gedung tua hingga pengungkapan rahasia di depan Nino (`L.glenSuper`), Glen dikunci di mode sipil (`setTransformAllowed(false)` termasuk tombol Q, sentuh, dan Mode Foto). `AaraFollower` kini meniru gerak Glen secara mulus: berjalan/berlari, mengayuh sepeda coral sendiri, bermain skateboard, dan berenang separuh badan di Sungai Botanica/Pantai (orb penerjemah otomatis tersimpan saat berkendara atau berenang).
+- **Transformasi sakral & magis (`TransformationFx.ts`, `Player.ts`, `Game.ts`, `styles.css`, `Sfx.ts`)**: Dual mandala bintang 8-sudut emas-merah berputar berlawanan, pilar cahaya 8,2 m tembus langit dengan rim glow transparan di tengah agar siluet Superglen tetap tajam, pita sutra cahaya ganda emas & merah Barongsai, 64 kristal bintang, 8 monolit sakral melayang, animasi melayang + putaran 360° + aura emas layar, serta lapisan audio gong Barongsai + harpa pentatonik + akor megah.
+- Build, `check:reach` (0 error, 0 warning), `check:quiz` (0 warning), dan verifikasi visual + fungsional Playwright (tanjakan Bukit Lab, kunci Bab 5, Aara sepeda/skateboard/renang, dan transformasi sakral) lulus tanpa error.
+
+
 ### Efek transformasi Glen dan Superglen
 - Bintang atau Q memicu lingkaran berornamen, spiral partikel, kilau puncak, dan lapisan nada rendah dengan denting. Efek Superglen berlangsung 2,1 detik dan efek kembali ke Glen 1,35 detik. Mode serta tombol langsung berubah saat input diterima. Perubahan mode oleh cerita dan video kostum pertama tetap mengikuti alurnya.
 - Geometri dipakai ulang dan menambah tiga draw call inti selama efek aktif. Gelombang puncak memakai pool VFX yang sudah ada. Playwright memeriksa pemicu, durasi, dan akhir efek dengan viewport 844×390 dan 1280×720 tanpa error. Build, check:reach, peti ke atap Glen, dan check:quiz lulus. [Tampilan tiga fase](docs/c2/transform-effects.jpg).

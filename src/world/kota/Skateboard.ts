@@ -125,7 +125,7 @@ export class SkateSystem {
       if (this.phase === 0 && game.controlsEnabled && !dialog.active && input.wasPressed('interact') && !interactions.inRange && this.canSummon()) this.summon();
       return;
     }
-    if (player.mode !== 'glen' || player.flight.isFlying) {
+    if (player.mode !== 'glen' || player.flight.isFlying || player.isSwimming) {
       this.putAway();
       return;
     }
@@ -210,6 +210,7 @@ export class SkateSystem {
     v.root.visible = true;
     player.object.add(v.root);
     player.ride = S.ride;
+    player.rideKind = 'skateboard';
     player.rideLift = S.lift;
     player.ollieBufferTime = S.ollieBuffer;
     player.avatar.setRide(v);
@@ -265,6 +266,7 @@ export class SkateSystem {
     const { player } = this.ctx;
     this.riding = false;
     player.ride = null;
+    player.rideKind = 'none';
     player.rideLift = 0;
     player.avatar.setRide(null);
     this.visual?.rest();

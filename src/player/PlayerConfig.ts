@@ -59,10 +59,10 @@ export const PlayerConfig = {
   // --- Character controller (Rapier KinematicCharacterController) --------
   /** Skin gap between the capsule and the world (m). */
   skinOffset: 0.02,
-  /** Steepest slope the player can walk up (rad). 45 degrees. */
-  maxSlopeClimb: (45 * Math.PI) / 180,
-  /** Slopes steeper than this make the player slide down (rad). 50 degrees. */
-  minSlopeSlide: (50 * Math.PI) / 180,
+  /** Steepest slope the player can walk up (rad). 50 degrees so hills and bridge ramps never feel heavy. */
+  maxSlopeClimb: (50 * Math.PI) / 180,
+  /** Slopes steeper than this make the player slide down (rad). 55 degrees. */
+  minSlopeSlide: (55 * Math.PI) / 180,
   /** Ledges up to this height are stepped onto automatically (m). */
   stepHeight: 0.3,
   /** Minimum free width on top of a step for autostep (m). */
