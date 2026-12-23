@@ -231,12 +231,6 @@ export function gardenShade(ctx: LevelContext, trees: NaturePut[], height: numbe
     }
     spot(p.x, p.z, h * 0.155, h * 0.13, 0.46);
     spot(p.x, p.z, h * 0.08, h * 0.07, 0.72);
-    // Soft overlapping pools leave gaps of sunlight around the scalloped canopy edge.
-    for (let i = 0; i < 7; i++) {
-      const a = i * 2.4 + p.yaw;
-      spot(p.x + h * (0.21 + 0.18 * Math.cos(a)), p.z + h * (0.12 + 0.14 * Math.sin(a)),
-        h * 0.235, h * 0.19, 0.25);
-    }
   }
   eachBed((x, z, side) => {
     spot(x + side * 0.34, z, 1.23, 1.39, 0.49);

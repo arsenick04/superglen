@@ -2,6 +2,27 @@
 
 ## Laporan Antigravity / Codex
 
+### Pencahayaan Botanica · Tahap 1
+- [Taman Selatan 844×390](docs/c2/lighting-mobile.jpg) dan [1280×720](docs/c2/lighting-desktop.jpg). Kiri #269, kanan tahap 1. Baris atas siang dan bawah senja. Coba `?level=kota&free=1&spot=taman-selatan` lalu ganti waktu dari HUD.
+- Arah matahari memandu tepi cahaya Glen dan Superglen serta cahaya tembus daun. Pantulan langit dan tanah memakai hemisphere light. Kabut memisahkan bangunan jauh, sementara bayangan kontak akar, batu, semak dan bedeng bunga memakai peta 1 MiB yang sama dengan permukaan kota. Bayangan yang diproyeksikan melemah saat gerimis dan malam.
+- Chromium SwiftShader, kualitas low, adaptasi mati. Statistik render sesudah pemanasan di sudut kamera sama. FPS diambil sekali saat siang sebelum kamera dikunci untuk setiap ukuran dan versi. Objek bergerak selama pengukuran. Proses berbagi CPU dan hasil software tidak mewakili perangkat fisik. Pada mesin yang lambat diagnostik delapan detik muncul saat membuka tautan langsung, termasuk di #269. Gambar diambil dari game tanpa HUD. Pergerakan dan penerbangan diuji lewat kontrol simulasi.
+
+| Lebar | Versi | Waktu | Calls | Segitiga | Tekstur | FPS awal |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 844 | main #269 | day | 123 | 456556 | 41 | 7.25 |
+| 844 | main #269 | sunset | 130 | 455932 | 43 | — |
+| 844 | Tahap 1 | day | 125 | 456748 | 41 | 2.47 |
+| 844 | Tahap 1 | sunset | 128 | 455740 | 43 | — |
+| 1280 | main #269 | day | 117 | 430433 | 40 | 0.11 |
+| 1280 | main #269 | sunset | 122 | 429617 | 42 | — |
+| 1280 | Tahap 1 | day | 118 | 432619 | 40 | 0.43 |
+| 1280 | Tahap 1 | sunset | 123 | 431803 | 42 | — |
+
+Di Taman Selatan segitiga masih di bawah 480 ribu. Draw call tetap di atas 70.
+
+Build, check:reach (0 error dan 0 warning), peti ke atap Rumah Glen dan check:quiz (0 warning) lulus.
+
+
 ### Perbaikan hang saat masuk misi huruf SUPERGLEN
 - **Akar masalah (`LetterHunt.ts`)**: Jangkar koin huruf `L` (`Ah50a.2`) sudah tidak ada lagi di `CITY_LAYOUT.places.coins` sejak revisi jalan/underpass selatan, sehingga `letterSpots()` melempar error `Missing letter anchor Ah50a.2` ketika `KotaLevel` memuat interlude `rakus_letters` dan membuat layar loading macet/hang.
 - **Perbaikan (`LetterHunt.ts`, `scripts/reachability.ts`)**: Mengganti jangkar `Ah50a.2` ke `Lh0_1.2` (jalan terbuka di distrik Bank, `x=20, y=1.51, z=93`, menjaga 5 titik darat + 4 atap di 5 distrik), merapikan pembersihan GPU saat keluar level, dan menambahkan validasi `LETTER_COIN_IDS` di `npm run check:reach` agar jangkar yang hilang langsung terdeteksi.

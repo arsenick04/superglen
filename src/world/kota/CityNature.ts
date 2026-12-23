@@ -199,7 +199,7 @@ export class CityNature {
     }
 
     // Matte clay-storybook materials (calm GPU wind sway on canopies, bushes, flowers, and grass; rooted trunks & boulders).
-    const makeClayMat = (opts?: { sway?: { amp: number; speed: number; minH: number; maxH: number }; roughness?: number; doubleSide?: boolean }): THREE.MeshStandardMaterial => {
+    const makeClayMat = (opts?: { leaves?: boolean; sway?: { amp: number; speed: number; minH: number; maxH: number }; roughness?: number; doubleSide?: boolean }): THREE.MeshStandardMaterial => {
       const m = new THREE.MeshStandardMaterial({
         vertexColors: true,
         roughness: opts?.roughness ?? 0.9,
@@ -207,25 +207,42 @@ export class CityNature {
         envMapIntensity: 0.72,
         side: opts?.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
       });
+      if (opts?.leaves) {
+        // Thin leaves scatter warm light through the back of the crown. Use
+        // the existing directional light so rain and moonlight dim it too.
+        m.onBeforeCompile = (shader) => {
+          shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+            #if NUM_DIR_LIGHTS > 0
+              vec3 sunDir = directionalLights[0].direction;
+              vec3 viewDir = normalize(vViewPosition);
+              float backlit = smoothstep(0.15, 0.98, dot(-sunDir, viewDir));
+              float edge = 1.0 - saturate(dot(normal, viewDir));
+              float wrap = smoothstep(-0.68, 0.18, dot(normal, sunDir));
+              vec3 transmitted = diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.91, 0.48);
+              totalEmissiveRadiance += transmitted * wrap * (0.035 + backlit * (0.11 + 0.19 * edge));
+            #endif`);
+        };
+        m.customProgramCacheKey = () => 'botanica-leaves';
+      }
       if (opts?.sway) addWindSway(m, opts.sway);
       ctx.onDispose(() => m.dispose());
       return m;
     };
 
     const trunkMat = makeClayMat({ roughness: 0.92 });
-    const canopyMat = makeClayMat({
+    const canopyMat = makeClayMat({ leaves: true,
       roughness: 0.88,
       sway: { amp: 0.13, speed: 1.2, minH: treeA.size.y * 0.5, maxH: treeA.size.y },
     });
-    const pineMat = makeClayMat({
+    const pineMat = makeClayMat({ leaves: true,
       roughness: 0.89,
       sway: { amp: 0.10, speed: 1.15, minH: pineA.size.y * 0.28, maxH: pineA.size.y },
     });
-    const bushMat = makeClayMat({
+    const bushMat = makeClayMat({ leaves: true,
       roughness: 0.89,
       sway: { amp: 0.055, speed: 1.85, minH: bushA.size.y * 0.12, maxH: bushA.size.y },
     });
-    const flowerLeafMat = makeClayMat({
+    const flowerLeafMat = makeClayMat({ leaves: true,
       roughness: 0.9,
       sway: { amp: 0.045, speed: 2.0, minH: flowerA.size.y * 0.1, maxH: flowerA.size.y },
     });
@@ -275,7 +292,7 @@ export class CityNature {
           else other.push(p);
         }
         const local = groveTree(ctx, treeA.size.y);
-        const leafMat = makeClayMat({ sway: { amp: 0.09, speed: 1.2, minH: treeA.size.y * 0.5, maxH: treeA.size.y } });
+        const leafMat = makeClayMat({ leaves: true, sway: { amp: 0.09, speed: 1.2, minH: treeA.size.y * 0.5, maxH: treeA.size.y } });
         leafMat.map = local.map;
         gardenShade(ctx, grove, treeA.size.y);
         for (const [i, p] of grove.entries()) p.tint = [0x9fc94b, 0x7cb856, 0xeda35a, 0xf583a1, 0xa8d259][i % 5];
