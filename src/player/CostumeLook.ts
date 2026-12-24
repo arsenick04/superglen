@@ -57,8 +57,10 @@ const LOOKS: Record<string, LookParams> = {
 
 // Shared by both outfits. Restore the neutral studio tint outside Botanica.
 const edgeLight = { value: new THREE.Color() };
-export function setGlenEdge(color = 0xfff8e7, strength = 0.34): void {
-  edgeLight.value.setHex(color).multiplyScalar(strength);
+const edgeDirection = { value: 0 };
+export function setGlenEdge(color?: number, strength = 0.34): void {
+  edgeDirection.value = color === undefined ? 0 : 1;
+  edgeLight.value.setHex(color ?? 0xfff8e7).multiplyScalar(strength);
 }
 setGlenEdge();
 
@@ -82,6 +84,7 @@ varying vec3 vSgPos;
 uniform vec4 uSgLook;
 uniform float uSgTime;
 uniform vec3 uSgEdge;
+uniform float uSgDirectional;
 uniform float uClosure;
 vec3 sgRgb2Hsv(vec3 c) {
   vec4 K = vec4(0.0, -1.0 / 3.0, 2.0 / 3.0, -1.0);
@@ -255,6 +258,7 @@ export function patchLookMaterial(mat: THREE.MeshStandardMaterial, kind: LookKin
     shader.uniforms.uClosure = handle.closure;
     shader.uniforms.uSgTime = holoTime;
     shader.uniforms.uSgEdge = edgeLight;
+    shader.uniforms.uSgDirectional = edgeDirection;
     shader.vertexShader = shader.vertexShader
       .replace('#include <common>', '#include <common>\nvarying vec3 vSgPos;\nuniform float uClosure;')
       .replace('#include <begin_vertex>', `#include <begin_vertex>
@@ -280,6 +284,12 @@ export function patchLookMaterial(mat: THREE.MeshStandardMaterial, kind: LookKin
         {
           float sgRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.8);
           float sgUp = mix(0.45, 1.0, smoothstep(-0.2, 0.65, normal.y));
+          #if NUM_DIR_LIGHTS > 0
+            // Both vectors are in view space. Keep the key on the sunward
+            // contour as the player turns, with a faint fill on the far edge.
+            float sunSide = smoothstep(-0.35, 0.7, dot(normal, directionalLights[0].direction));
+            sgRim *= mix(1.0, 0.32 + 1.32 * sunSide, uSgDirectional);
+          #endif
           totalEmissiveRadiance += sgHoloGlow + uSgEdge * (sgRim * sgUp);
         }`,
       )

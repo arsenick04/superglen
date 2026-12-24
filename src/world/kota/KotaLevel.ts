@@ -289,7 +289,7 @@ export class KotaLevel implements Level {
     this.weather = weatherParam === 'rain' ? 'rain' : 'clear';
     const daylight = morning ? MORNING : DAY;
     this.sunOffset.set(daylight.sunOffset[0], daylight.sunOffset[1], daylight.sunOffset[2]);
-    setGlenEdge(morning ? 0xffdfa8 : 0xfff6dc, 0.46);
+    setGlenEdge(morning ? 0xffdfa8 : 0xffefcc, 0.56);
     ctx.onDispose(() => {
       this.replaceDynamicBg(null);
       setGlenEdge();
@@ -372,7 +372,10 @@ export class KotaLevel implements Level {
       this.applyShadowQuality();
       this.follower = new ShadowFollower(this.sun, this.sunOffset, Quality.shadowArea, Quality.shadowMapSize);
       // The quality tier can change while playing (Otomatis): a new map size and shadow distance.
-      ctx.onDispose(onQualityChange(() => this.applyShadowQuality()));
+      ctx.onDispose(onQualityChange(() => {
+        this.applyShadowQuality();
+        if (this.groundShadeMap) groundShade(CITY_LAYOUT, this.sunOffset, this.castStrength, this.groundShadeMap);
+      }));
     }
     // Pre-mount the warm night light pool at intensity 0 so toggling Night <-> Day/Sunset never triggers shader recompilation!
     this.lampPool = new THREE.PointLight(NIGHT.lampColor, 0, NIGHT.lampDistance, 1.6);
@@ -396,7 +399,7 @@ export class KotaLevel implements Level {
     mats.glow.polygonOffsetUnits = -8;
     // Terrain-draped road/ground levels: layered cleanly by depth bias above the subdivided island terrain.
     const flatCount = Math.max(BUILT.flatLayers.length, BUILT.drapedLayers.length);
-    const shade = Quality.cheapMaterials ? undefined : groundShade(CITY_LAYOUT, this.sunOffset);
+    const shade = Quality.cheapMaterials ? undefined : groundShade(CITY_LAYOUT, this.sunOffset, this.castStrength);
     this.groundShadeMap = shade;
     if (shade) ctx.onDispose(() => { shade.dispose(); this.groundShadeMap = undefined; });
     const flatMats = Array.from({ length: flatCount }, (_, lv) =>
@@ -720,6 +723,14 @@ export class KotaLevel implements Level {
     this.applyAtmosphere();
   }
 
+  // Ground contact stays readable in all weather. Only cast shadows soften in
+  // diffuse light, and hardware prop shadows already supply the nearby detail.
+  private get castStrength(): number {
+    if (this.weather === 'rain') return 0.34;
+    if (this.mood === 'night') return 0.43;
+    return Quality.propShadows ? 0.69 : 1;
+  }
+
   /** Apply cohesive sky, fog, sun/moon lighting, soft shadows, clouds, lanterns, stars, and rain for the current mood + weather. */
   private applyAtmosphere(): void {
     const { scene } = this.ctx;
@@ -761,7 +772,7 @@ export class KotaLevel implements Level {
         this.lampPool.distance = NIGHT.lampDistance;
       }
     } else if (mood === 'sunset') {
-      setGlenEdge(rainy ? 0xf2bf9e : 0xffb575, rainy ? 0.50 : 0.62);
+      setGlenEdge(rainy ? 0xf2bf9e : 0xffb575, rainy ? 0.50 : 0.82);
       const bg = sunsetBackground();
       this.replaceDynamicBg(bg);
       scene.background = bg;
@@ -782,7 +793,7 @@ export class KotaLevel implements Level {
       if (this.lampPool) this.lampPool.intensity = 0;
     } else {
       const daylight = this.morningTone ? MORNING : DAY;
-      setGlenEdge(rainy ? 0xd9ecfa : this.morningTone ? 0xffdfa8 : 0xfff6dc, 0.46);
+      setGlenEdge(rainy ? 0xd9ecfa : this.morningTone ? 0xffdfa8 : 0xffefcc, 0.56);
       const envIntensity = daylight.envIntensity * (rainy ? RAIN.envScale : 1);
       const hemiIntensity = daylight.hemiIntensity * (rainy ? RAIN.hemiScale : 1);
       if (rainy) {
@@ -816,7 +827,7 @@ export class KotaLevel implements Level {
       if (this.lampPool) this.lampPool.intensity = 0;
     }
 
-    if (this.groundShadeMap) groundShade(CITY_LAYOUT, this.sunOffset, this.groundShadeMap);
+    if (this.groundShadeMap) groundShade(CITY_LAYOUT, this.sunOffset, this.castStrength, this.groundShadeMap);
     if (this.follower) this.follower = new ShadowFollower(this.sun, this.sunOffset, Quality.shadowArea, Quality.shadowMapSize);
     this.fitShadowBias();
     this.atmo.setMood(mood, weather);
@@ -842,8 +853,8 @@ export class KotaLevel implements Level {
     s.camera.bottom = -a;
     s.camera.updateProjectionMatrix();
     const texel = (a * 2) / Quality.shadowMapSize;
-    // Keep the penumbra about 8 cm wide as the automatic quality tier changes.
-    s.radius = THREE.MathUtils.clamp(0.08 / texel, 2, 3.4);
+    // Keep the penumbra about 11 cm wide as the automatic quality tier changes.
+    s.radius = THREE.MathUtils.clamp(0.11 / texel, 2, 4);
     // Normal offset scales with the texel: kills acne / blocky shadow steps on walls seen at grazing light.
     s.normalBias = Math.max(0.03, texel * 3);
     this.fitShadowBias();

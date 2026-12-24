@@ -122,6 +122,8 @@ varying vec2 vAo;`,
         '#include <map_fragment>',
         `#include <map_fragment>
         float shade = texture2D(uGroundShade, vShadeUv).r;
+        // Soften distant imprints before their source plants leave the visible batches.
+        shade *= 1.0 - 0.78 * smoothstep(24.0, 62.0, vViewPosition.z);
         diffuseColor.rgb *= 1.0 - vec3(0.88, 0.74, 0.48) * shade;`,
       );
     }
