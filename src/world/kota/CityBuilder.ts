@@ -1,5 +1,5 @@
 import { parkBranch } from './ParkBranch';
-import { eachBed, groveFlower, groveTuft, onGroveLawn } from './GrovePath';
+import { eachBed, groveFlower, groveShrub, groveTuft, onGroveLawn } from './GrovePath';
 import { homeStyle, isInGlenGardenVerge, isInGlenShowcaseBlock } from './BotanicaHomes';
 import * as THREE from 'three';
 import { C } from '../bab1/Kit';
@@ -1093,20 +1093,25 @@ function scatterGreen(B: Builder, L: CityLayout): void {
   // Low scalloped borders, with clusters of flowers set back from the walking line.
   eachBed((x, z, side, j) => {
     const y = groundY(x, z);
-    const r = B.at(x, z).lit;
+    // The garden already bakes contact under each bed. Receive tree shadows
+    // without drawing the flowers and grass again in the sun's depth pass.
+    const r = B.at(x, z).deco;
     // Overlapping low cushions behind the flowers, clear of the stepping stones.
     const rise = 0.30 + 0.08 * Math.sin(j * 2.4 + side);
-    r.ball(1, [x + side * 0.87, y, z], 0x76ad42, [0.78, rise, 1.22]);
-    r.ball(1, [x + side * 1.07, y, z - 0.64], 0xa2c945, [0.56, rise * 0.84, 0.69]);
-    r.ball(0.51, [x, y + 0.04, z], 0x568d48, [0.95, 0.47, 1.25]);
-    r.ball(0.31, [x + 0.25 * side, y + 0.16, z + 0.24], 0x87b640, [1, 0.76, 1]);
+    r.add(groveShrub(), [x + side * 0.87, y, z], [0.74, rise, 1.08], 0x8cc655, [0, 0.34 * side, 0]);
+    r.add(groveShrub(), [x + side * 1.12, y, z - 0.66], [0.51, rise * 0.88, 0.58], 0xaacd58);
+    r.add(groveShrub(), [x, y, z], [0.46, 0.31, 0.59], 0x6bae58);
     for (let k = -1; k <= 1; k++) {
-      const h = y + (k === side ? 0.37 : k === 0 ? 0.27 : 0.22);
+      const h = y + (k === 0 ? 0.335 : 0.26);
       const px = x + 0.21 * k, pz = z + 0.22 * k;
-      r.add(groveFlower(), [px, h, pz], [1, 1, 1], [0xff7399, 0xffaa44, 0xfff4da][j % 3], [0.12 * k, 0, side * 0.43]);
-      r.coneOpen(0.067, 0.075, [px, h + 0.033, pz], 0xffce49);
+      const scale = k === 0 ? 1.16 : 0.89;
+      r.add(groveFlower(), [px, h, pz], [scale, scale, scale], [0xff7399, 0xffaa44, 0xfff4da][j % 3], [0.27 + k * 0.22, 0, side * 0.43]);
+      r.ball(0.056 * scale, [px, h + 0.03, pz], 0xffbf35, [1, 0.85, 1]);
       const tx = x - side * (0.64 + 0.14 * Math.sin(j + k)), tz = z + k * 0.56;
       r.add(groveTuft(), [tx, groundY(tx, tz), tz], [1, 0.84 + 0.22 * k, 1], 0xb5dc50, [0, j * 2.4 + k, 0]);
+      if (k !== 0) continue;
+      const edge = tx - side * 0.26;
+      r.add(groveTuft(), [edge, groundY(edge, tz), tz], [0.74, 0.45, 0.63], 0x92cc55, [0, j + k, 0]);
     }
   });
   // Front gardens: a bush at both front corners, flowers between.

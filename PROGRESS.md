@@ -2,6 +2,29 @@
 
 ## Laporan Antigravity / Codex
 
+### Botanica · Tahap 2 · Bentuk tanaman dan batu
+- [Taman Selatan di HP](docs/c2/grove-mobile.jpg) dan [desktop](docs/c2/grove-desktop.jpg). Kiri #270, kanan revisi. Urutan dari atas adalah jalur siang, detail tajuk dan jalur senja. Buka `?level=kota&free=1&spot=taman-selatan`.
+- Batang dan tajuk Taman Selatan dan Perumahan memakai percabangan melengkung dan tekstur daun baru. Model tajuk yang lebih rinci khusus taman ini. Rumpun semak, kelopak dan rumput mengikuti lekukan jalan lewat template chunk yang ada. Batu pijakan taman memakai satu geometri berindeks per batu dalam satu batch. Batu alam memakai satu permukaan asimetris dengan dimensi aset asal. Tidak ada perubahan kamera, collider, pijakan parkour atau model rumah.
+- Chromium SwiftShader, kualitas low tetap. Kamera sama per baris, 11,5 detik pemanasan, FPS sampel 10 frame sebelum kamera dikunci. Angka FPS software dipengaruhi beban CPU dan kompilasi shader. Perlu pengukuran perangkat fisik. Objek bergerak dapat berbeda antar rekaman. Draw call di titik ini masih di atas 70.
+
+| Lebar | Versi | Sudut | Calls | Segitiga | Tekstur | FPS awal |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 844 | #270 | day | 124 | 460140 | 41 | 0.60 |
+| 844 | #270 | sunset | 129 | 459324 | 43 | — |
+| 844 | #270 | crown | 101 | 310764 | 41 | — |
+| 844 | Tahap 2 | day | 124 | 460308 | 41 | 0.53 |
+| 844 | Tahap 2 | sunset | 129 | 459492 | 43 | — |
+| 844 | Tahap 2 | crown | 101 | 313092 | 41 | — |
+| 1280 | #270 | day | 118 | 432619 | 40 | 0.40 |
+| 1280 | #270 | sunset | 123 | 431803 | 42 | — |
+| 1280 | #270 | crown | 97 | 298214 | 40 | — |
+| 1280 | Tahap 2 | day | 118 | 433159 | 40 | 0.29 |
+| 1280 | Tahap 2 | sunset | 123 | 432343 | 42 | — |
+| 1280 | Tahap 2 | crown | 97 | 300570 | 40 | — |
+
+Build, check:reach (0 error dan 0 warning), peti ke atap Rumah Glen dan check:quiz (0 warning) lulus. Playwright di kedua ukuran memeriksa jalan dan terbang.
+
+
 ### Pencahayaan Botanica · Tahap 1
 - [Taman Selatan 844×390](docs/c2/lighting-mobile.jpg) dan [1280×720](docs/c2/lighting-desktop.jpg). Kiri #269, kanan tahap 1. Baris atas siang dan bawah senja. Coba `?level=kota&free=1&spot=taman-selatan` lalu ganti waktu dari HUD.
 - Arah matahari memandu tepi cahaya Glen dan Superglen serta cahaya tembus daun. Pantulan langit dan tanah memakai hemisphere light. Kabut memisahkan bangunan jauh, sementara bayangan kontak akar, batu, semak dan bedeng bunga memakai peta 1 MiB yang sama dengan permukaan kota. Bayangan yang diproyeksikan melemah saat gerimis dan malam.
