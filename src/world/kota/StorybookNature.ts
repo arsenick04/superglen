@@ -1,13 +1,11 @@
 import { bend, groveStride, onGroveLawn, wornStone } from './GrovePath';
 import * as THREE from 'three';
-import { RoundedBoxGeometry } from 'three/examples/jsm/geometries/RoundedBoxGeometry.js';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { isInGlenShowcaseBlock } from './BotanicaHomes';
 import type { CityLayout, DistrictId } from './CityData';
 import { inSawahZone, inWorshipSite } from './CityLandmarks';
 import { inRiverChannel, inUnderpass, onRiverBridge } from './CityRiver';
 import { groundY } from './CityTerrain';
-import { cyl, merge, type Part } from './ColorMesh';
 
 export interface StorybookNatureGeometries {
   treeTrunk: THREE.BufferGeometry;
@@ -90,8 +88,6 @@ export function buildStorybookNatureGeometries(sizes: {
   // 1a. Organic branching tree trunk (graceful slimmer proportions, normalized height 1.0 -> scaled to tree_a.y).
   const th = sizes.tree_a.y;
   const trunkParts: THREE.BufferGeometry[] = [
-    // Subtle grounded root shadow disc
-    shadePart(new THREE.CylinderGeometry(0.14, 0.16, 0.006, 7), 0x45744a, 0x45744a, 0x3b6742, 0, 0.01, [0, 0.004, 0]),
     // Flared warm oak lower trunk
     shadePart(new THREE.CylinderGeometry(0.036, 0.058, 0.34, 7), 0x91603d, 0x825335, 0x674027, 0, 0.34, [0, 0.17, 0]),
     // Gently leaning upper trunk
@@ -125,7 +121,6 @@ export function buildStorybookNatureGeometries(sizes: {
   // 2. Soft rounded storybook toy-pine (IMG_3900): warm oak trunk + 3 plush rounded-bottom pine tiers + soft tip cap.
   const ph = sizes.pine_a.y;
   const pineParts: THREE.BufferGeometry[] = [
-    shadePart(new THREE.CylinderGeometry(0.13, 0.15, 0.006, 7), 0x45744a, 0x45744a, 0x3b6742, 0, 0.01, [0, 0.004, 0]),
     shadePart(new THREE.CylinderGeometry(0.030, 0.048, 0.32, 6), 0x90603e, 0x7f5133, 0x653f27, 0, 0.32, [0, 0.16, 0]),
     // Lower tier + plush rounded underside cushion (solid from below!)
     shadePart(new THREE.ConeGeometry(0.265, 0.36, 7, 1, false), 0x94c966, 0x6ca855, 0x457c58, 0.23, 0.59, [0, 0.41, 0]),
@@ -141,10 +136,9 @@ export function buildStorybookNatureGeometries(sizes: {
   pine.scale(ph, ph, ph);
   pine.computeBoundingBox();
 
-  // 3. Velvety rounded storybook bush (3 overlapping plush domes + subtle contact shadow).
+  // The ground mask already shades the roots. Omit the buried base discs.
   const bh = sizes.bush.y;
   const bushParts: THREE.BufferGeometry[] = [
-    shadePart(new THREE.CylinderGeometry(0.62, 0.68, 0.02, 7), 0x447349, 0x447349, 0x3a6440, 0, 0.02, [0, 0.012, 0]),
     shadePart(new THREE.SphereGeometry(1, 6, 4), 0xb7dc76, 0x80b956, 0x477e5d, 0.02, 0.96, [0, 0.44, 0], [0, 0, 0], [0.58, 0.46, 0.56]),
     shadePart(new THREE.SphereGeometry(1, 6, 4), 0xc2e380, 0x8cc35e, 0x4f875d, 0.02, 0.82, [0.34, 0.35, 0.18], [0, 0, 0], [0.42, 0.36, 0.40]),
     shadePart(new THREE.SphereGeometry(1, 6, 4), 0xa9d26c, 0x73ae50, 0x427758, 0.02, 0.78, [-0.34, 0.33, -0.14], [0, 0, 0], [0.40, 0.34, 0.38]),
@@ -156,7 +150,6 @@ export function buildStorybookNatureGeometries(sizes: {
   // 4a. Flowerbed foliage cushion (fresh lush spring green, untinted).
   const fh = sizes.flowerbed.y;
   const flowerLeafParts: THREE.BufferGeometry[] = [
-    shadePart(new THREE.CylinderGeometry(0.56, 0.62, 0.02, 7), 0x46764b, 0x46764b, 0x3c6742, 0, 0.02, [0, 0.012, 0]),
     shadePart(new THREE.SphereGeometry(1, 6, 4), 0xa9d46d, 0x78b552, 0x477e5a, 0.0, 0.56, [0, 0.25, 0], [0, 0, 0], [0.54, 0.28, 0.52]),
     shadePart(new THREE.SphereGeometry(1, 5, 4), 0xb3da74, 0x82bd58, 0x4d845c, 0.0, 0.48, [0.28, 0.21, 0.16], [0, 0, 0], [0.35, 0.23, 0.33]),
   ];
@@ -206,15 +199,23 @@ export function buildStorybookNatureGeometries(sizes: {
   grass.scale(gh, gh, gh);
   grass.computeBoundingBox();
 
-  // 6. Smooth clay-storybook boulder (IMG_3901 / IMG_3902), scaled to MegaKit's exact rock bounds so visual matches hull collider.
-  const rs = sizes.rock;
-  const rockParts: THREE.BufferGeometry[] = [
-    shadePart(new THREE.SphereGeometry(1, 7, 5), 0xd2cbc0, 0xb2aaa0, 0x77736e, 0.0, 0.95, [0, 0.44, 0], [0, 0.2, 0], [0.47, 0.45, 0.44]),
-    shadePart(new THREE.SphereGeometry(1, 6, 4), 0xc7c2b6, 0xa8a197, 0x706c68, 0.0, 0.78, [0.22, 0.34, 0.14], [0, -0.4, 0], [0.30, 0.34, 0.29]),
-    shadePart(new THREE.SphereGeometry(1, 6, 4), 0xb8c49e, 0xa49e94, 0x6f6b67, 0.0, 0.76, [-0.20, 0.32, -0.14], [0, 0.5, 0], [0.28, 0.32, 0.27]),
-  ];
-  const rock = mergeSafe(rockParts);
-  rock.scale(rs.x, rs.y, rs.z);
+  // One weathered boulder per hull. Broaden the foot, shear the shoulder
+  // and flatten the top, then fit the original dimensions before instancing.
+  const stone = new THREE.SphereGeometry(1, 10, 6);
+  const points = stone.getAttribute('position');
+  for (let i = 0; i < points.count; i++) {
+    const x = points.getX(i), y = points.getY(i), z = points.getZ(i);
+    const r = 1 - y * 0.14 + 0.11 * Math.cos(4 * x - 2 * z) + 0.05 * Math.sin(z * 6);
+    points.setXYZ(i, x * r - 0.17 * y, Math.min(0.85, y + 0.15 * x - 0.06 * z), z * r);
+  }
+  stone.computeBoundingBox();
+  const bounds = stone.boundingBox!;
+  const span = bounds.getSize(new THREE.Vector3());
+  stone.translate(-bounds.min.x, -bounds.min.y, -bounds.min.z);
+  stone.scale(1 / span.x, 1 / span.y, 1 / span.z);
+  stone.translate(-0.5, 0, -0.5);
+  const rock = shadePart(stone, 0xe1d3bd, 0xa7a9a1, 0x656867, 0, 1);
+  rock.scale(sizes.rock.x, sizes.rock.y, sizes.rock.z);
   rock.computeBoundingBox();
 
   return {
@@ -292,21 +293,7 @@ function hash2(a: number, b: number, k = 0): number {
  * across neighborhood park paths, around city ponds, and along Alun-Alun corner garden walks (IMG_3902).
  */
 export function buildCityParkSteppingStones(layout: CityLayout): THREE.Mesh | null {
-  const parts: Part[] = [];
-  const push = (
-    g: THREE.BufferGeometry,
-    c: number,
-    px: number,
-    py: number,
-    pz: number,
-    r: [number, number, number] = [0, 0, 0],
-  ): void => {
-    const nonIdx = g.index ? g.toNonIndexed() : g;
-    if (nonIdx !== g) g.dispose();
-    nonIdx.deleteAttribute('uv');
-    parts.push({ g: nonIdx, c, p: [px, py, pz], r });
-  };
-
+  const parts: THREE.BufferGeometry[] = [];
   const blocked = (x: number, z: number): boolean =>
     isInGlenShowcaseBlock(x, z) ||
     inRiverChannel(x, z, 1.2) ||
@@ -335,15 +322,12 @@ export function buildCityParkSteppingStones(layout: CityLayout): THREE.Mesh | nu
     const sd = 0.54 + hash2(x, z, 23) * 0.16;
     const yaw = yawBias + (hash2(x, z, 31) - 0.5) * (garden ? 0.85 : 0.36);
     const y = groundY(x, z);
-    if (garden) {
-      const palette = [0xf3bb80, 0xc1bcaa, 0xffd6a3, 0xb6b9b5];
-      push(wornStone(sw, sd + 0.18, h), palette[Math.floor(h * 4) % 4], x, y + 0.052, z, [0, yaw, 0]);
-      return;
-    }
-    const col = idx % 2 === 0 ? 0xe7c79d : 0xb7aea2;
-    push(cyl(Math.max(sw, sd) * 0.58, Math.max(sw, sd) * 0.62, 0.025, 8), 0x497c4c, x, y + 0.014, z);
-    const stone = new RoundedBoxGeometry(sw, 0.11, sd, 1, 0.045);
-    push(stone, col, x, y + 0.052, z, [0, yaw, 0]);
+    // One open-bottom indexed shape. The rolled edge takes the place of a
+    // separate ground disc, so the foot follows the outline on every path.
+    const col = garden ? [0xecaa65, 0xb8aea3, 0xffcd91, 0x9caab1][Math.floor(idx / 2) % 4]
+      : idx % 2 === 0 ? 0xe7c79d : 0xb7aea2;
+    const stone = wornStone(sw, sd + (garden ? 0.21 : 0), h, col);
+    parts.push(stone.rotateY(yaw).translate(x, y + 0.052, z));
   };
 
   let idx = 0;
@@ -395,7 +379,7 @@ export function buildCityParkSteppingStones(layout: CityLayout): THREE.Mesh | nu
   }
 
   if (!parts.length) return null;
-  const geom = merge(parts);
+  const geom = mergeSafe(parts);
   const mat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.9, metalness: 0 });
   const mesh = new THREE.Mesh(geom, mat);
   mesh.name = 'storybook-park-stones';

@@ -11,22 +11,15 @@ export const inGrove = (x: number, z: number) => x > -89 && x < -56 && z > 56 &&
 export function groveTree(ctx: LevelContext, height: number) {
   const wood: THREE.BufferGeometry[] = [],
     leaves: THREE.BufferGeometry[] = [];
-  const up = new THREE.Vector3(0, 1, 0);
-  function limb(a: THREE.Vector3, b: THREE.Vector3, base: number, tip: number) {
-    const delta = b.clone().sub(a);
-    const g = new THREE.CylinderGeometry(tip, base, delta.length() + 0.027, 5, 1, true);
-    g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(up, delta.normalize()));
-    g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
-    wood.push(g);
-  }
   // Shared rings keep the bends watertight, including at the flared roots.
-  const fork = new THREE.Vector3(-0.01, 0.39, 0);
+  const fork = new THREE.Vector3(-0.022, 0.36, 0);
   // Spend the triangles saved on narrow branches on five twisting root ridges.
   // Radius, height, lateral bend, ridge strength, twist in radians.
   const profile = [
-    [0.016, 0.89, 0, 0, 0],
-    [0.035, fork.y, fork.x, 0.06, -0.14],
-    [0.039, 0.19, 0.008, 0.11, 0.06],
+    [0.013, 0.89, 0, 0, 0],
+    [0.03, 0.52, 0.006, 0.11, -0.21],
+    [0.041, fork.y, fork.x, 0.06, -0.14],
+    [0.037, 0.19, -0.004, 0.11, 0.06],
     [0.049, 0.069, 0.005, 0.22, 0.18],
     [0.085, -0.008, 0, 0.43, 0.31],
   ];
@@ -55,13 +48,31 @@ export function groveTree(ctx: LevelContext, height: number) {
     const angle = i * 2.4,
       x = Math.cos(angle),
       z = Math.sin(angle);
-    const elbow = new THREE.Vector3(0.16 * x, 0.51 + 0.04 * (i % 2), 0.16 * z);
-    limb(fork, elbow, 0.032, 0.021);
-    limb(elbow, new THREE.Vector3(0.225 * x, 0.72, 0.225 * z), 0.022, 0.012);
+    // Vary the fork heights. A tapered continuous sweep avoids the hard
+    // elbow and exposed cylinder ends seen from underneath the tree.
+    const start = fork.clone();
+    start.y += 0.046 * Math.sin(i * 3.7);
+    const curve = new THREE.CubicBezierCurve3(
+      start,
+      new THREE.Vector3(x * 0.07 - 0.012, start.y + 0.144, z * 0.07),
+      new THREE.Vector3(x * 0.23 + z * 0.067, 0.41 + 0.04 * i, z * 0.23 - x * 0.067),
+      new THREE.Vector3(x * 0.242, 0.685 + 0.064 * Math.sin(4 * i), z * 0.242),
+    );
+    const branch = new THREE.TubeGeometry(curve, 3, 1, 4, false);
+    const pos = branch.getAttribute('position');
+    const point = new THREE.Vector3(), offset = new THREE.Vector3();
+    for (let j = 0; j <= 3; j++) {
+      curve.getPointAt(j / 3, point);
+      for (let k = j * 5; k < (j + 1) * 5; k++) {
+        offset.fromBufferAttribute(pos, k).sub(point).multiplyScalar(0.032 - j * 0.007).add(point);
+        pos.setXYZ(k, offset.x, offset.y, offset.z);
+      }
+    }
+    wood.push(branch);
   }
   // Separate sprays at the five branch tips, with small hanging clusters and a high centre.
-  function spray(angle: number, reach: number, y: number, width: number, rise: number, small = false) {
-    const g = new THREE.SphereGeometry(1, 6, small ? 3 : 4);
+  function spray(angle: number, reach: number, y: number, width: number, rise: number, small = false, distant = false) {
+    const g = new THREE.SphereGeometry(1, distant ? 6 : small ? 6 : 8, distant ? 3 : small ? 4 : 5);
     const pos = g.getAttribute('position');
     for (let k = 0; k < pos.count; k++) {
       const x = pos.getX(k), v = pos.getY(k), z = pos.getZ(k);
@@ -77,30 +88,30 @@ export function groveTree(ctx: LevelContext, height: number) {
   // Street trees reuse the trunk, atlas and crown profile but need fewer hanging clusters.
   const street: THREE.BufferGeometry[] = [];
   for (let i = 0; i < 5; i++) {
-    const angle = i * 2.4, y = 0.682 + 0.064 * Math.sin(4 * i);
+    const angle = i * 2.4, y = 0.673 + 0.064 * Math.sin(4 * i);
     leaves.push(spray(angle, 0.254, y, 0.193 + 0.017 * Math.cos(i), 0.147));
-    leaves.push(spray(angle + 0.36, 0.323, y - 0.045, 0.112, 0.096, true));
-    street.push(spray(angle, 0.22, y, 0.209, 0.164, true));
+    leaves.push(spray(angle + 0.36, 0.346, y - 0.049, 0.106, 0.089, true));
+    street.push(spray(angle, 0.22, y, 0.209, 0.164, true, true));
   }
   for (let i = 0; i < 3; i++) {
     const angle = 0.5 + i * Math.PI * 2 / 3, y = 0.79 + i * 0.023;
-    leaves.push(spray(angle, 0.136, y, 0.194, 0.145));
-    street.push(spray(angle, 0.123, y, 0.196, 0.145, true));
+    leaves.push(spray(angle, 0.136, y, 0.194, 0.145, true));
+    street.push(spray(angle, 0.123, y, 0.196, 0.145, true, true));
   }
   leaves.push(spray(0, 0.015, 0.874, 0.184, 0.126));
-  street.push(spray(0, 0.015, 0.874, 0.184, 0.126));
+  street.push(spray(0, 0.015, 0.874, 0.184, 0.126, true, true));
   function bake(parts: THREE.BufferGeometry[], bark: boolean) {
     const geo = mergeGeometries(parts);
     const pos = geo.getAttribute('position'),
       normal = geo.getAttribute('normal');
     const colors = new Float32Array(pos.count * 3);
     const color = new THREE.Color(),
-      dark = new THREE.Color(bark ? 0x75402c : 0x415d74),
-      light = new THREE.Color(bark ? 0xda9962 : 0xfff5a6);
+      dark = new THREE.Color(bark ? 0x653b30 : 0x637d85),
+      light = new THREE.Color(bark ? 0xe4ab78 : 0xfff7b9);
     for (let j = 0; j < pos.count; j++) {
       const sun = normal.getY(j) * 0.34 - normal.getX(j) * 0.17;
       const groove = bark && j < vertices.count && (j % (sides + 1)) % 2 ? 0.24 : 0;
-      const t = bark ? 0.36 + pos.getY(j) * 0.34 + sun * 0.55 - groove : (pos.getY(j) - 0.57) * 1.88 + sun * 1.35;
+      const t = bark ? 0.36 + pos.getY(j) * 0.34 + sun * 0.55 - groove : (pos.getY(j) - 0.53) * 2.1 + sun * 1.06;
       color
         .copy(dark)
         .lerp(light, THREE.MathUtils.clamp(t, 0, 1))
@@ -118,30 +129,43 @@ export function groveTree(ctx: LevelContext, height: number) {
   const c = canvas.getContext('2d')!;
   c.fillStyle = '#759479';
   c.fillRect(0, 0, 256, 256);
-  // Layer broad sprays from the shaded underside to the sunlit tips. Wrap both seams.
-  const blade = c.createLinearGradient(0, -13, 0, 13);
-  blade.addColorStop(0, '#698b69');
-  blade.addColorStop(0.52, '#d4e9ab');
-  blade.addColorStop(1, '#fffbd2');
-  for (let j = -1; j <= 16; j++) {
-    for (let i = -1; i <= 16; i++) {
-      const phase = (i & 15) * 17 + (j & 15) * 43;
+  // Stagger the rows with a deterministic jitter. Curved sides, a shaded
+  // fold and a lit tip break up the old regular scallop pattern.
+  const blade = c.createLinearGradient(0, -8, 0, 9);
+  blade.addColorStop(0, '#58785b');
+  blade.addColorStop(0.58, '#c6dfa3');
+  blade.addColorStop(1, '#fffed8');
+  for (let j = -2; j < 34; j++) {
+    for (let i = -2; i < 18; i++) {
+      const phase = (i & 15) * 17 + (j & 31) * 43;
       c.save();
-      c.translate(i * 16 + (j & 1) * 8, j * 16 + 3 * Math.cos(phase));
-      c.rotate(Math.sin(phase) * 0.44);
+      c.translate(i * 16 + (j & 1) * 8 + 3 * Math.cos(phase), j * 8 + 2 * Math.sin(phase));
+      c.rotate(Math.sin(phase * 2) * 0.67);
       for (const side of [-1, 1]) {
+        c.save();
+        c.translate(side * 4, 0);
+        c.rotate(-side * (0.4 + 0.25 * Math.sin(phase)));
         c.beginPath();
-        c.ellipse(side * 4, 0, 6, 13, -side * 0.42, 0, Math.PI * 2);
+        c.moveTo(0, -8);
+        c.bezierCurveTo(-9, -2, -6, 6, 0, 9);
+        c.bezierCurveTo(6, 6, 9, -2, 0, -8);
         c.fillStyle = blade;
         c.fill();
-        c.strokeStyle = '#668b5c';
+        c.strokeStyle = '#5b804f';
         c.stroke();
+        c.beginPath();
+        c.moveTo(0, -6);
+        c.quadraticCurveTo(side * 2, 1, 0, 6);
+        c.strokeStyle = 'rgba(70,99,41,0.42)';
+        c.stroke();
+        c.restore();
       }
       c.restore();
     }
   }
   const map = new THREE.CanvasTexture(canvas);
   map.colorSpace = THREE.SRGBColorSpace;
+  map.wrapS = THREE.RepeatWrapping;
   ctx.onDispose(() => map.dispose());
   return { trunk: bake(wood, true), crown: bake(leaves, false), streetCrown: bake(street, false), map };
 }
@@ -155,7 +179,7 @@ export function gardenShade(ctx: LevelContext, trees: NaturePut[], height: numbe
   c.translate(104, -48);
   // Soft grass grain and worn verges fade at the perimeter of the sample garden.
   const meadow = c.createRadialGradient(-72.5, 72.5, 4, -72.5, 72.5, 16);
-  meadow.addColorStop(0, 'rgba(139,194,73,.46)');
+  meadow.addColorStop(0, 'rgba(114,179,68,.46)');
   meadow.addColorStop(0.6, 'rgba(86,154,65,.29)');
   meadow.addColorStop(1, 'rgba(126,186,76,0)');
   c.fillStyle = meadow;
@@ -170,7 +194,7 @@ export function gardenShade(ctx: LevelContext, trees: NaturePut[], height: numbe
     }
     for (const width of [2.3, 1.85, 1.4]) {
       c.lineWidth = width;
-      c.strokeStyle = 'rgba(224,195,116,.24)';
+      c.strokeStyle = 'rgba(196,167,93,.16)';
       c.stroke();
     }
   }
@@ -240,8 +264,8 @@ export function gardenShade(ctx: LevelContext, trees: NaturePut[], height: numbe
   for (const dir of [-1, 1]) {
     for (let t = 3.2; t <= 11.2; t += groveStride) {
       const u = dir * t;
-      spot(groveX + bend(u), groveZ + u, 0.95, 0.63, 0.32);
-      spot(groveX + u, groveZ + bend(u), 0.63, 0.95, 0.32);
+      spot(groveX + bend(u), groveZ + u, 0.98, 0.69, 0.57);
+      spot(groveX + u, groveZ + bend(u), 0.69, 0.98, 0.57);
     }
   }
   for (const x of [-80.9, -72.5, -64.1]) {
