@@ -36,7 +36,7 @@ export class LabVisit {
       this.disposed = true;
       this.aara.dispose();
     });
-    this.follower = new AaraFollower(this.aara, ctx.player);
+    this.follower = new AaraFollower(this.aara, ctx.player, LAB_FLOOR);
     if ((window as unknown as { __SG_TEST?: boolean }).__SG_TEST === true) {
       const w = window as unknown as { __labVisit?: unknown };
       w.__labVisit = {

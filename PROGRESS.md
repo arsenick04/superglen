@@ -2,6 +2,27 @@
 
 ## Laporan Antigravity / Codex
 
+### Botanica · Pemancing, Aara dan pantai Pasar
+- [Sebelum dan sesudah di HP](docs/c2/shore-mobile.jpg) dan [desktop](docs/c2/shore-desktop.jpg). Kiri #271, kanan revisi. Baris pertama mengikuti pemancing yang dipindah dari tikungan ke tepian kering. Di baris kedua kamera tetap di titik yang sama di pantai timur. [Semua enam pemancing](docs/c2/shore-anglers.jpg).
+- Empat pemancing kini memakai tinggi segitiga tanah dan dua lainnya memakai koordinat dek. Pose memancing menggantikan lambaian. Joran mengikuti telapak tangan, senar terhubung ke pelampung. Caping, ember, kotak dan pancing ikut hilang saat warga tidak digambar. Empat batch instans berbagi geometri untuk semua pemancing.
+- Jika simpanan dibuka di atap, Aara mencari tanah kosong di luar fondasi. Aara menunggu saat Glen terbang, melompat atau mendarat di genteng, lalu mengikuti lagi di jalan. Jalur hanya menyimpan X dan Z. Tinggi mengikuti tanah, jembatan, dermaga, air atau lantai lab.
+- Bukit latar dipindah dari area renang dan ruang kamera, tanpa mengubah FOV. `node --import tsx scripts/shore-check.ts` memeriksa kaki dan peralatan, serta sampel segitiga bukit. Jarak minimum yang terukur di luar tali pelampung 14,87 m.
+- Chromium SwiftShader low, adaptasi mati, kamera pembanding tetap relatif terhadap pemancing. FPS awal dari delapan frame di dekat sungai sesudah pemanasan 11,5 detik. Angka perangkat fisik belum diketahui. Perbedaan posisi pemancing memengaruhi objek yang terlihat. Draw call tetap di atas 70.
+
+| Lebar | Versi | Area | Calls | Segitiga | Tekstur | FPS awal |
+| --- | --- | --- | ---: | ---: | ---: | ---: |
+| 844 | #271 | Sungai | 129 | 330018 | 52 | 0.85 |
+| 844 | #271 | Pantai | 98 | 445415 | 63 | — |
+| 844 | Revisi | Sungai | 126 | 327190 | 50 | 1.18 |
+| 844 | Revisi | Pantai | 93 | 444667 | 61 | — |
+| 1280 | #271 | Sungai | 122 | 305425 | 52 | 0.39 |
+| 1280 | #271 | Pantai | 96 | 436047 | 61 | — |
+| 1280 | Revisi | Sungai | 127 | 308865 | 50 | 0.28 |
+| 1280 | Revisi | Pantai | 93 | 435491 | 59 | — |
+
+Build, check:reach (0 error dan 0 warning), rute peti ke atap Rumah Glen dan check:quiz (0 warning) lulus. Playwright di kedua ukuran menguji enam posisi, berenang dan kembali ke pantai sekitar Z = −9 serta Aara menunggu saat Glen mendarat di 16 atap. Tidak ada error konsol atau halaman. Smoke produksi kota, kota-touch dan kota-aara lulus (19/19, 5/5 dan 3/3 pemeriksaan gameplay). Waktu tunggu muat lokal diperpanjang untuk SwiftShader.
+
+
 ### Botanica · Tahap 2 · Bentuk tanaman dan batu
 - [Taman Selatan di HP](docs/c2/grove-mobile.jpg) dan [desktop](docs/c2/grove-desktop.jpg). Kiri #270, kanan revisi. Urutan dari atas adalah jalur siang, detail tajuk dan jalur senja. Buka `?level=kota&free=1&spot=taman-selatan`.
 - Batang dan tajuk Taman Selatan dan Perumahan memakai percabangan melengkung dan tekstur daun baru. Model tajuk yang lebih rinci khusus taman ini. Rumpun semak, kelopak dan rumput mengikuti lekukan jalan lewat template chunk yang ada. Batu pijakan taman memakai satu geometri berindeks per batu dalam satu batch. Batu alam memakai satu permukaan asimetris dengan dimensi aset asal. Tidak ada perubahan kamera, collider, pijakan parkour atau model rumah.

@@ -26,7 +26,7 @@ export const CrowdConfig = {
 /** Softer silhouettes while retaining stride length and the grip positions of riders. */
 export const Cartoon = { head: 1.19, neck: 1.0, torso: 1.0, legLen: 1.0, legThick: 1.13, armLen: 1.0, armThick: 1.13, hands: 1.04, scale: 0.96 } as const;
 
-export const Clip = { idle: 0, walk: 1, run: 2, wave: 3, ride: 4 } as const;
+export const Clip = { idle: 0, walk: 1, run: 2, wave: 3, ride: 4, fish: 5 } as const;
 /** The static seated riding pose (one baked frame, made from the idle pose by aiming bones, see `bake`): hands on the bars, feet on the pegs. */
 export const RidePose = { seatY: 0.7, seatZ: -0.2 } as const;
 /** Size of a rider relative to a walker (seat height and the bars are tuned for this). */
@@ -93,6 +93,7 @@ export function skinColorIndex(i: number): number {
 // ---- Assets (loaded once) -------------------------------------------------------------------------------------------------------
 
 interface GenderBake {
+  grip: THREE.Vector3;
   texture: THREE.DataTexture;
   material: THREE.MeshStandardMaterial;
   /** First texture row and frame count of every clip. */
@@ -307,6 +308,11 @@ export class CrowdModels {
     row0.push(rideAt);
     frames.push(1);
     dur.push(1);
+    const fishAt = rows++;
+    row0.push(fishAt);
+    frames.push(1);
+    dur.push(1);
+    const grip = new THREE.Vector3();
     const width = bones.length * 3;
     const data = new Float32Array(width * rows * 4);
     const scene = gltf.scene;
@@ -431,6 +437,21 @@ export class CrowdModels {
         b.quaternion.copy(qp.invert().multiply(qa).multiply(qw));
         b.updateWorldMatrix(false, true);
       };
+      // The right hand holds the rod. Keep the feet in the idle stance
+      // and store the grip in the same space as the baked skinned vertices.
+      aim('UpperArmR', -0.16, -1, 0.32);
+      aim('LowerArmR', 0.10, 0.15, 1);
+      aim('UpperArmL', 0.07, -1, 0.25);
+      aim('LowerArmL', -0.9, 0.22, 1);
+      scene.updateMatrixWorld(true);
+      writeRow(fishAt, 0, 0);
+      const hand = bones[byName.get(pfx + 'MiddleHandR')!];
+      grip.setFromMatrixPosition(hand.matrixWorld);
+      grip.y -= drop;
+      grip.multiplyScalar(C.scale);
+      for (const lifts of variantLifts.values()) lifts[fishAt] = lifts[row0[Clip.idle]];
+
+      setFrame(clips[0] as THREE.AnimationClip, 0);
       const R = RideAim;
       aim('Abdomen', 0, 1, R.lean);
       aim('Neck', 0, 1, -R.lean * 0.6);
@@ -463,7 +484,7 @@ export class CrowdModels {
     texture.needsUpdate = true;
     const gk = pfx === 'm_' ? 'm' : 'f';
     const stride = Cartoon.legLen * Cartoon.scale;
-    return { texture, material: makeMaterial(texture), row0, frames, dur, walkSpeed: (speeds[`${gk}_walk`] || 1.4) * stride, runSpeed: (speeds[`${gk}_run`] || 3) * stride, variantLifts };
+    return { texture, grip, material: makeMaterial(texture), row0, frames, dur, walkSpeed: (speeds[`${gk}_walk`] || 1.4) * stride, runSpeed: (speeds[`${gk}_run`] || 3) * stride, variantLifts };
   }
 }
 
@@ -523,6 +544,13 @@ export class Crowd {
     const n = gb.frames[clip];
     const f = Math.floor(ct * n);
     return gb.row0[clip] + (f >= n ? n - 1 : f < 0 ? 0 : f);
+  }
+
+  /** Local grip of the fishing pose, including the variant's shoe correction. */
+  fishingGrip(variant: number, out: THREE.Vector3): void {
+    const gb = crowdModels.gender[VARIANTS[variant].gender];
+    out.copy(gb.grip);
+    out.y += crowdModels.variantLift[variant][gb.row0[Clip.fish]];
   }
 
   /** Reuse the two crossfade samples for subframe motion on nearby people. */

@@ -9900,6 +9900,31 @@ const ch5Draw = (page, x, z) => page.evaluate(([x, z]) => {
   return { calls, tris };
 }, [x, z]);
 
+// A roof is grounded for Glen, but cannot be a trail point or catch-up
+// destination for Aara. Exercise all sampled roofs, including distant chunks.
+async function kotaAaraScenario(page, check) {
+  await kotaBoot(page, false);
+  const result = await page.evaluate(() => {
+    const g = window.__superglen;
+    const place = (x, y, z) => { g.teleportFeet(x, y, z); g.advance(100, false); };
+    const before = window.__ch5.aara();
+    let landed = 0, drift = 0;
+    for (const r of JSON.parse(g.levelInfo.roofSamples)) {
+      place(r.x, r.top + 1, r.z);
+      if (g.grounded && g.feetY >= r.top - 0.15) landed++;
+      const a = window.__ch5.aara();
+      drift = Math.max(drift, Math.hypot(a.x - before.x, a.y - before.y, a.z - before.z));
+    }
+    place(-50, 1, 0);
+    const after = window.__ch5.aara();
+    return { landed, drift, before, after, gap: Math.hypot(after.x - g.player.x, after.z - g.player.z) };
+  });
+  check('Aara starts outside the clock tower podium', Math.max(Math.abs(result.before.x), Math.abs(result.before.z)) > 6 &&
+    result.before.y < 1, JSON.stringify(result.before));
+  check('Aara waits below throughout rooftop travel', result.landed >= 10 && result.drift < 0.05, JSON.stringify(result));
+  check('Aara rejoins Glen on the street', result.gap < 4 && result.after.teleports > result.before.teleports, JSON.stringify(result));
+}
+
 async function bab5FlowScenario(page, check, touch) {
   const tag = touch ? 'touch 844x390' : 'desktop';
   await page.waitForFunction(() => !!window.__superglen, null, { timeout: 30000 });
@@ -14881,6 +14906,11 @@ async function main() {
     results.push(await runScenario(browser, 'bab4-clues-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, (p, c) => bab4CluesScenario(p, c, true), '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'bab4-end', { viewport: { width: 1280, height: 720 } }, (p, c) => bab4EndScenario(p, c, false), '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'bab4-end-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, (p, c) => bab4EndScenario(p, c, true), '?level=kota&fps=0&reset=1'));
+    const walkSave = ch5Save({ lastMode: 'glen', bab5: { step: 'walk' }, slot: { level: 'kota', x: 0, y: 16, z: 0, yaw: 0, mode: 'glen', t: Date.now() } });
+    results.push(await runScenario(browser, 'kota-aara', {
+      initScript: `localStorage.setItem('superglen.opening-seen.v1','1');localStorage.setItem('superglen.save.v1', ${JSON.stringify(JSON.stringify(walkSave))});`,
+      viewport: { width: 1280, height: 720 },
+    }, kotaAaraScenario, '?fps=0'));
     results.push(await runScenario(browser, 'bab5-flow', { viewport: { width: 1280, height: 720 } }, (p, c) => bab5FlowScenario(p, c, false), '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'bab5-flow-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, (p, c) => bab5FlowScenario(p, c, true), '?level=kota&fps=0&reset=1'));
     results.push(await runScenario(browser, 'dialog-name', { viewport: { width: 1280, height: 720 } }, dialogNameScenario, '?level=kota&fps=0&reset=1'));
