@@ -1,40 +1,37 @@
 import * as THREE from 'three';
+import { PlayerConfig } from '../../player/PlayerConfig';
 import type { Player } from '../../player/Player';
 import { SkateConfig } from '../../config/skate';
 import type { AaraActor } from './Aara';
+import { CITY_LAYOUT } from './CityData';
+import { makeFree } from './CityPlaces';
 import { FOLLOW } from './Bab5Data';
 import { BikeVisual, bikeTemplateNow, loadBikeTemplate, type BikeMotionSource } from './BikeModel';
 import { SkateVisual, type SkateMotionSource } from './SkateboardModel';
 import { bicycleGeo } from './Scooter';
-import { RIVER_DOCKS, inRiverChannel, onRiverBridge, riverSample } from './CityRiver';
+import { RIVER_DOCKS, inRiverChannel, onRiverBridge, riverWaterY } from './CityRiver';
 import { SEA_LEVEL, charGroundY, islandCoastDist, mountainRimWeight, terrainHeight } from './CityTerrain';
 
-const FEET = 0.55;
+const FEET = PlayerConfig.height / 2;
+const clearGround = makeFree(CITY_LAYOUT);
 /** Aara's cheerful coral-orange bicycle paint matching her vest & shoes. */
 const AARA_BIKE_COLOR = 0xff7a5c;
 
 export type AaraBehavior = 'walk' | 'bike' | 'skateboard' | 'swim';
 
-/** One spot of Glen's trail (feet position). */
-interface Crumb {
-  x: number;
-  y: number;
-  z: number;
-  water: boolean;
-}
-
-function onRiverDock(x: number, z: number): boolean {
+// Aara can use the walking deck, but a roof or a parkour ledge is not a trail.
+function dockY(x: number, z: number): number | null {
   for (let i = 0; i < RIVER_DOCKS.length; i++) {
     const d = RIVER_DOCKS[i];
-    if (Math.abs(x - d.x) <= d.length * 0.55 && Math.abs(z - d.z) <= d.width * 0.55) return true;
+    if (Math.abs(x - d.x) <= d.length / 2 && Math.abs(z - d.z) <= d.width / 2) return d.deckY;
   }
-  return false;
+  return null;
 }
 
 /** Water surface Y if (x, z) is in swimmable river/coastal water (and not on a bridge or wooden dock), else null. */
 function waterSurfaceAt(x: number, z: number): number | null {
-  if (onRiverBridge(x, z, 0.35) || onRiverDock(x, z)) return null;
-  if (inRiverChannel(x, z, -0.25)) return riverSample(x, z).waterY;
+  if (onRiverBridge(x, z, 0.35) || dockY(x, z) !== null) return null;
+  if (inRiverChannel(x, z, -0.25)) return riverWaterY(z);
   if (mountainRimWeight(x, z) < 0.34 && islandCoastDist(x, z) > -4 && terrainHeight(x, z) <= SEA_LEVEL - 0.14) {
     return SEA_LEVEL;
   }
@@ -47,9 +44,18 @@ function waterSurfaceAt(x: number, z: number): number | null {
  * Pure visual companion: no collider, never pushes Glen, zero per-frame allocations.
  */
 export class AaraFollower {
-  private readonly trail: Crumb[] = [];
-  private last: Crumb = { x: 0, y: 0, z: 0, water: false };
-  private haveLast = false;
+  // Only XZ coordinates are shared. Aara always stands on her own surface.
+  private readonly trail = Array.from({ length: 180 }, () => ({ x: 0, z: 0 }));
+  private head = 0;
+  private count = 0;
+  private floor(x: number, z: number): number {
+    return this.indoorFloor ?? dockY(x, z) ?? charGroundY(x, z);
+  }
+
+  private water(x: number, z: number): number | null {
+    return this.indoorFloor === undefined ? waterSurfaceAt(x, z) : null;
+  }
+
   /** Test counters & live state. */
   teleports = 0;
   distance = 0;
@@ -73,6 +79,7 @@ export class AaraFollower {
   constructor(
     private readonly aara: AaraActor,
     private readonly player: Player,
+    private readonly indoorFloor?: number,
   ) {
     const g = aara.group;
     const vel = this.vel;
@@ -183,17 +190,33 @@ export class AaraFollower {
   reset(): void {
     const p = this.player.position;
     const f = this.player.facing;
-    this.trail.length = 0;
-    this.haveLast = false;
+    this.count = 0;
     this.vel.x = 0;
     this.vel.z = 0;
     this.moving = false;
     this.slopePitch = 0;
     this.aara.setSlopePitch(0);
-    const tx = p.x - Math.sin(f) * 2;
-    const tz = p.z - Math.cos(f) * 2;
-    const wy = waterSurfaceAt(tx, tz);
-    if (wy !== null && this.player.isSwimming) {
+    let tx = p.x - Math.sin(f) * 2;
+    let tz = p.z - Math.cos(f) * 2;
+    // A save may resume on a roof. Dropping the companion straight down
+    // there would put her inside the building (or the clock tower podium).
+    if (this.indoorFloor === undefined && !this.player.isSwimming &&
+        CITY_LAYOUT.buildings.some(b => Math.abs(tx - b.x) < (b.tower ? 6 : b.w / 2) + 0.4 &&
+          Math.abs(tz - b.z) < (b.tower ? 6 : b.d / 2) + 0.4)) {
+      search: for (let r = 2; r <= 24; r++) {
+        for (let i = 0; i < 12; i++) {
+          const angle = f + i * Math.PI / 6;
+          const x = p.x - r * Math.sin(angle), z = p.z - r * Math.cos(angle);
+          if (clearGround(x, z, 0.45) && this.water(x, z) === null) {
+            tx = x;
+            tz = z;
+            break search;
+          }
+        }
+      }
+    }
+    const wy = this.water(tx, tz);
+    if (wy !== null) {
       this.swimWeight = 1;
       this.setBehavior('swim');
       this.aara.setSwim(1, this.swimPhase, 0);
@@ -203,8 +226,7 @@ export class AaraFollower {
       this.aara.setSwim(0, 0, 0);
       const want: AaraBehavior = this.player.rideKind === 'bike' ? 'bike' : this.player.rideKind === 'skateboard' ? 'skateboard' : 'walk';
       this.setBehavior(want);
-      const floorY = this.player.grounded ? Math.max(p.y - FEET, charGroundY(tx, tz)) : Math.max(this.aara.group.position.y, charGroundY(tx, tz));
-      this.aara.group.position.set(tx, floorY, tz);
+      this.aara.group.position.set(tx, this.floor(tx, tz), tz);
     }
     this.aara.group.rotation.y = f;
   }
@@ -217,12 +239,19 @@ export class AaraFollower {
     const fy = p.y - FEET;
     const playerSwimming = this.player.isSwimming;
 
-    if (this.player.grounded || playerSwimming) {
-      if (!this.haveLast || Math.hypot(p.x - this.last.x, p.z - this.last.z) > 0.28 || Math.abs(fy - this.last.y) > 0.25) {
-        this.last = { x: p.x, y: fy, z: p.z, water: playerSwimming };
-        this.haveLast = true;
-        this.trail.push(this.last);
-        if (this.trail.length > 180) this.trail.shift();
+    // Grounded also means standing on cars, ledges or roofs. Wait below
+    // until Glen actually lands on a walkable surface or enters the water.
+    const follow = !this.player.flying && (playerSwimming ||
+      (this.player.grounded && Math.abs(fy - this.floor(p.x, p.z)) <= 0.38));
+    if (follow) {
+      const n = this.trail.length;
+      const last = this.trail[(this.head + this.count + n - 1) % n];
+      if (!this.count || Math.hypot(p.x - last.x, p.z - last.z) > 0.28) {
+        const next = this.trail[(this.head + this.count) % n];
+        next.x = p.x;
+        next.z = p.z;
+        if (this.count === n) this.head = (this.head + 1) % n;
+        else this.count++;
       }
     }
 
@@ -233,7 +262,7 @@ export class AaraFollower {
     this.distance = dp;
 
     // Choose Aara's live locomotion behavior: swim when physically in water, else match Glen's bike / skateboard / walk!
-    const hereWater = waterSurfaceAt(g.position.x, g.position.z);
+    const hereWater = this.water(g.position.x, g.position.z);
     const inWater = hereWater !== null;
     const targetBehavior: AaraBehavior = inWater
       ? 'swim'
@@ -251,14 +280,10 @@ export class AaraFollower {
       targetBehavior === 'bike' ? 10.8 : targetBehavior === 'skateboard' ? 8.6 : targetBehavior === 'swim' ? 5.2 : FOLLOW.maxSpeed;
     const followGap = targetBehavior === 'bike' || targetBehavior === 'skateboard' ? 2.8 : FOLLOW.gap;
 
-    if (dp > FOLLOW.teleportDist) {
-      // Left far behind: appear at Glen's last recorded ground/water spot (never mid-air).
-      const c = this.trail.length > 0 ? this.trail[this.trail.length - 1] : null;
-      if (!c) return;
-      const cWater = waterSurfaceAt(c.x, c.z);
-      const ny = cWater !== null ? cWater - 0.59 : Math.max(c.y, charGroundY(c.x, c.z));
-      g.position.set(c.x, ny, c.z);
-      this.trail.length = 0;
+    if (follow && dp > FOLLOW.teleportDist) {
+      const surface = this.water(p.x, p.z);
+      g.position.set(p.x, surface !== null ? surface - 0.59 : this.floor(p.x, p.z), p.z);
+      this.count = 0;
       this.vel.x = 0;
       this.vel.z = 0;
       this.moving = false;
@@ -268,48 +293,43 @@ export class AaraFollower {
 
     this.moving = false;
     // Follow the trail while Glen is further than the gap.
-    while (this.trail.length > 0 && dp > followGap) {
-      const c = this.trail[0];
+    while (follow && this.count > 0 && dp > followGap) {
+      const c = this.trail[this.head];
       const dx = c.x - g.position.x;
       const dz = c.z - g.position.z;
       const d = Math.hypot(dx, dz);
-      const speed = Math.min(topSpeed, baseSpeed + this.trail.length * 0.45);
+      const speed = Math.min(topSpeed, baseSpeed + this.count * 0.45);
       const step = speed * dt;
       if (d <= step) {
-        const cWater = waterSurfaceAt(c.x, c.z);
-        const ny = cWater !== null ? cWater - 0.59 : Math.max(c.y, charGroundY(c.x, c.z));
+        const cWater = this.water(c.x, c.z);
+        const ny = cWater !== null ? cWater - 0.59 : this.floor(c.x, c.z);
         g.position.set(c.x, ny, c.z);
-        this.trail.shift();
+        this.head = (this.head + 1) % this.trail.length;
+        this.count--;
         this.moving = true;
         if (Math.hypot(p.x - g.position.x, p.z - g.position.z) <= followGap) break;
         continue;
       }
       g.position.x += (dx / d) * step;
       g.position.z += (dz / d) * step;
-      const nw = waterSurfaceAt(g.position.x, g.position.z);
-      const targetY = nw !== null ? nw - 0.59 : Math.max(c.y, charGroundY(g.position.x, g.position.z));
-      g.position.y += (targetY - g.position.y) * Math.min(1, dt * 10);
-      if (nw === null && g.position.y < charGroundY(g.position.x, g.position.z)) {
-        g.position.y = charGroundY(g.position.x, g.position.z);
-      }
       g.rotation.y = turn(g.rotation.y, Math.atan2(dx, dz), dt * 10);
       this.moving = true;
       break;
     }
 
     // If Glen is swimming nearby without new trail crumbs yet, wade/paddle toward his flank smoothly.
-    if (!this.moving && (inWater || playerSwimming) && dp > followGap + 0.35) {
+    if (follow && !this.moving && (inWater || playerSwimming) && dp > followGap + 0.35) {
       const dx = p.x - g.position.x;
       const dz = p.z - g.position.z;
       const step = Math.min(dp - followGap, baseSpeed * dt);
       g.position.x += (dx / dp) * step;
       g.position.z += (dz / dp) * step;
-      const nw = waterSurfaceAt(g.position.x, g.position.z);
-      const targetY = nw !== null ? nw - 0.59 : charGroundY(g.position.x, g.position.z);
-      g.position.y += (targetY - g.position.y) * Math.min(1, dt * 10);
       g.rotation.y = turn(g.rotation.y, Math.atan2(dx, dz), dt * 8);
       this.moving = true;
     }
+
+    const curWater = this.water(g.position.x, g.position.z);
+    if (curWater === null) g.position.y = this.floor(g.position.x, g.position.z);
 
     // Compute smooth velocity & slope pitch for Aara's BikeVisual / SkateVisual / SwimLayer!
     if (dt > 0) {
@@ -328,7 +348,6 @@ export class AaraFollower {
     }
 
     // Smooth swimming blend, waterline float & freestyle stroke cycles!
-    const curWater = waterSurfaceAt(g.position.x, g.position.z);
     const wantSwim = curWater !== null || targetBehavior === 'swim' ? 1 : 0;
     this.swimWeight += (wantSwim - this.swimWeight) * Math.min(1, dt * 6);
     if (this.swimWeight < 0.005) this.swimWeight = 0;

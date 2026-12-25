@@ -699,17 +699,19 @@ function appendSculptedPeak(
 export function buildMountainsAndIslets(): THREE.Mesh {
   const buf: MergeBuf = { pos: [], nrm: [], col: [], idx: [] };
 
-  // Layer A: Foreground lush forested mountain ridges wrapping North & Northeast of the island.
+  // These are scenery, not physics surfaces. Keep the entire noisy skirt
+  // beyond the northern fence or the buoy line plus the zoomed-out camera.
+  // Check triangle interiors as well as summits in scripts/shore-check.ts.
   const nearPeaks: [number, number, number, number, number, number, number][] = [
     // [cx, cz, rx, rz, height, yaw, seed]
-    [-125, -180, 54, 42, 26, 0.25, 1.1],
-    [-64, -192, 62, 46, 36, -0.18, 2.4],
-    [4, -198, 68, 50, 44, 0.12, 3.7],
-    [76, -194, 66, 48, 48, -0.24, 4.9],
-    [144, -176, 64, 52, 45, 0.35, 6.2],
-    [188, -130, 56, 58, 38, -0.32, 7.5],
-    [200, -68, 50, 56, 29, 0.18, 8.8],
-    [196, -6, 44, 46, 20, -0.22, 9.4],
+    [-125, -212, 54, 42, 26, 0.25, 1.1],
+    [-64, -218, 62, 46, 36, -0.18, 2.4],
+    [4, -216, 68, 50, 44, 0.12, 3.7],
+    [76, -216, 66, 48, 48, -0.24, 4.9],
+    [144, -218, 64, 52, 45, 0.35, 6.2],
+    [225, -136, 56, 58, 38, -0.32, 7.5],
+    [242, -68, 50, 56, 29, 0.18, 8.8],
+    [244, -6, 44, 46, 20, -0.22, 9.4],
   ];
   for (const [cx, cz, rx, rz, h, yaw, seed] of nearPeaks) {
     appendSculptedPeak(buf, cx, cz, rx, rz, h, yaw, seed, 0.08, -1.5, 10, 22);
@@ -722,7 +724,7 @@ export function buildMountainsAndIslets(): THREE.Mesh {
     [32, -248, 104, 72, 74, 0.14, 14.1],
     [138, -232, 96, 70, 68, -0.28, 15.6],
     [224, -182, 86, 74, 58, 0.32, 17.2],
-    [244, -92, 78, 72, 46, -0.18, 18.5],
+    [263, -92, 78, 72, 46, -0.18, 18.5],
   ];
   for (const [cx, cz, rx, rz, h, yaw, seed] of farPeaks) {
     appendSculptedPeak(buf, cx, cz, rx, rz, h, yaw, seed, 0.42, -2.5, 9, 20);
@@ -731,7 +733,7 @@ export function buildMountainsAndIslets(): THREE.Mesh {
   // Layer C: Scenic tropical offshore islets out in the blue ocean (West, South-West, South, East) so the sea feels alive!
   const islets: [number, number, number, number, number, number, number][] = [
     [-232, -38, 34, 26, 15, 0.4, 21.1],
-    [-222, 110, 40, 30, 18, -0.5, 22.8],
+    [-240, 110, 40, 30, 18, -0.5, 22.8],
     [-82, 228, 44, 32, 19, 0.25, 24.3],
     [106, 224, 42, 28, 16, -0.35, 25.9],
     [228, 118, 36, 28, 15, 0.6, 27.4],
@@ -1140,7 +1142,7 @@ export const SWIM_BUOY_COAST_DIST = 17.5;
 export const NORTH_FENCE_Z = -138.5;
 
 /** Binary-search exact polar radius where `islandCoastDist(r * cos(ang), r * sin(ang)) == targetDist`. */
-function solveCoastRadius(ang: number, targetDist: number): number {
+export function solveCoastRadius(ang: number, targetDist: number): number {
   const ca = Math.cos(ang);
   const sa = Math.sin(ang);
   let lo = 115;
@@ -1288,7 +1290,8 @@ function appendBoulder(
  *   4. Continuous sloped North mountain reserve fence (`z = -138.5`), highway-end red/white guardrails & Sungai Botanica river log boom
  *   5. NW & NE coastal cliff boulders sealing the beach-to-mountain rim cleanly with solid colliders
  */
-export function mountMapBoundariesAndReef(ctx: LevelContext, physics: SceneryColliders, coast?: Solid[]): void {
+export function mountMapBoundariesAndReef(ctx: LevelContext, physics: SceneryColliders, coast?: Solid[]) {
+  const reefPlants: { x: number; z: number; radius: number }[] = [];
   const buf: MergeBuf = { pos: [], nrm: [], col: [], idx: [] };
 
   // =========================================================================================================================
@@ -1392,6 +1395,7 @@ export function mountMapBoundariesAndReef(ctx: LevelContext, physics: SceneryCol
       if (bedY > SEA_LEVEL - 0.55) continue;
       const roll = hash2(gx * 3.7, gz * 5.1);
       if (roll > 0.78) continue;
+      if (roll < 0.62) reefPlants.push({ x, z, radius: roll < 0.36 ? 1.15 : 0.6 });
 
       if (roll < 0.36) {
         // Tall, vivid tropical staghorn & fan coral cluster rooted firmly on the sandy seabed!
@@ -1618,5 +1622,5 @@ export function mountMapBoundariesAndReef(ctx: LevelContext, physics: SceneryCol
     geo.dispose();
     mat.dispose();
   });
+  return reefPlants;
 }
-

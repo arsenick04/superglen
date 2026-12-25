@@ -34,6 +34,7 @@ import {
 import { mountAlunWorship } from './AlunWorship';
 import { mountRegionalScenery } from './RegionalScenery';
 import { mountRiverVisuals, type RiverVisualsHandle } from './RiverVisuals';
+import { ReefLife } from './ReefLife';
 import { mountRiverLife, type RiverLifeHandle } from './RiverLife';
 import { RIVER_DOCKS, onRiverBridge, riverCenterX, riverHalfWidth, riverSlopeDXDZ } from './CityRiver';
 import { RiverSwim } from './RiverSwim';
@@ -168,6 +169,7 @@ export class KotaLevel implements Level {
   private scenery!: VisibleScenery;
   private furniture: StorybookFurnitureHandle | null = null;
   private river: RiverVisualsHandle | null = null;
+  private reefLife: ReefLife | null = null;
   private riverLife: RiverLifeHandle | null = null;
   private riverSwim: RiverSwim | null = null;
   private follower: ShadowFollower | null = null;
@@ -341,7 +343,9 @@ export class KotaLevel implements Level {
     const scenery = new SceneryColliders();
     mountRegionalScenery(ctx, scenery);
     // Visible map boundaries (North mountain reserve fence, road-end guardrails, river log boom, NW/NE coastal cliffs) + coastal swim buoys & underwater coral reef!
-    mountMapBoundariesAndReef(ctx, scenery, coast);
+    const plants = mountMapBoundariesAndReef(ctx, scenery, coast);
+    this.reefLife = new ReefLife(root, plants);
+    ctx.onDispose(() => { this.reefLife?.dispose(); this.reefLife = null; });
     // Sungai Botanica: flowing river shader, 5 zonal bridges, 2 wooden swimming docks & kid-safe swimming for Glen/Superglen!
     this.river = mountRiverVisuals(ctx, scenery);
     ctx.onDispose(() => { this.river = null; });
@@ -1233,6 +1237,7 @@ export class KotaLevel implements Level {
     // Spatial procedural ambient soundscape: Pantai waves, Sungai Botanica flow, Bukit/Alun-Alun breeze & birds, underwater rumble.
     // Follow the playable shoreline, including the west and east coves north of z=40.
     const shore = Math.min(1, Math.max(0, (islandCoastDist(p.x, p.z) + 25) / 24));
+    this.reefLife?.update(dt, camera, shore > 0);
     const oceanAmt = this.riverSwim?.inSea ? 1 : shore * Math.max(0, 1 - 3 * mountainRimWeight(p.x, p.z));
     let riverAmt = 0;
     if (p.z > -180 && p.z < 164) {

@@ -1,56 +1,10 @@
 import * as THREE from 'three';
-import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { fishGeometry, jellyBatch } from './ReefModels';
 import { Quality } from '../../../core/Quality';
 import { SEA, mulberry, patchSea, seabedY, seaUniforms, tierCount } from './SeaShared';
 import { loadSeaModels, type SeaModelName } from './SeaModels';
 
 type Disposables = { dispose(): void }[];
-
-/** One fish: small body (length 1 along +Z), flat tail, dorsal fin and two eyes. Vertex colours: body white, eyes dark. */
-function fishGeometry(): THREE.BufferGeometry {
-  const parts: THREE.BufferGeometry[] = [];
-  const paint = (g: THREE.BufferGeometry, r: number, gr: number, b: number): THREE.BufferGeometry => {
-    for (const k of Object.keys(g.attributes)) if (k !== 'position' && k !== 'normal' && k !== 'uv') g.deleteAttribute(k);
-    const n = g.attributes.position.count;
-    const c = new Float32Array(n * 3);
-    for (let i = 0; i < n; i++) {
-      c[i * 3] = r;
-      c[i * 3 + 1] = gr;
-      c[i * 3 + 2] = b;
-    }
-    g.setAttribute('color', new THREE.BufferAttribute(c, 3));
-    return g;
-  };
-  const body = paint(new THREE.SphereGeometry(0.5, 10, 7), 1, 1, 1);
-  body.scale(0.34, 0.52, 0.86);
-  // Paler belly: darken the back a little.
-  const bp = body.attributes.position as THREE.BufferAttribute;
-  const bc = body.attributes.color as THREE.BufferAttribute;
-  for (let i = 0; i < bp.count; i++) {
-    const k = 0.78 + 0.22 * Math.min(1, Math.max(0, (0.26 - bp.getY(i)) / 0.5 + 0.5));
-    bc.setXYZ(i, k, k, k);
-  }
-  body.translate(0, 0, 0.1);
-  parts.push(body);
-  const tail = paint(new THREE.ConeGeometry(0.3, 0.42, 4), 0.92, 0.92, 0.92);
-  tail.rotateX(Math.PI / 2); // apex toward the body (+Z), wide end points back
-  tail.scale(0.12, 1.15, 1);
-  tail.translate(0, 0, -0.52);
-  parts.push(tail);
-  const fin = paint(new THREE.ConeGeometry(0.14, 0.3, 4), 0.9, 0.9, 0.9);
-  fin.rotateX(-Math.PI / 2);
-  fin.scale(0.18, 1, 1);
-  fin.translate(0, 0.27, -0.02);
-  parts.push(fin);
-  for (const s of [-1, 1]) {
-    const eye = paint(new THREE.SphereGeometry(0.055, 6, 5), 0.04, 0.04, 0.06);
-    eye.translate(s * 0.15, 0.08, 0.38);
-    parts.push(eye);
-  }
-  const g = mergeGeometries(parts, false)!;
-  parts.forEach((p) => p.dispose());
-  return g;
-}
 
 const WHITE = new THREE.Color(0xffffff);
 
@@ -408,6 +362,8 @@ class Turtle {
 export class SeaCreatures {
   readonly group = new THREE.Group();
   private readonly turtles: { t: Turtle; cx: number; cz: number; r: number; w: number; y: number; ph: number }[] = [];
+  private readonly jellies = jellyBatch(5);
+  private readonly drift = new THREE.Object3D();
   private readonly ray: THREE.Mesh;
   private readonly rayGeo: THREE.PlaneGeometry;
   private readonly rayBase: Float32Array;
@@ -418,6 +374,8 @@ export class SeaCreatures {
       disposables.push(x);
       return x;
     };
+    disposables.push(this.jellies);
+    this.group.add(this.jellies.mesh);
     const shellGeo = track(new THREE.SphereGeometry(0.5, 14, 9));
     shellGeo.scale(0.9, 0.42, 1.15);
     const bellyGeo = track(new THREE.SphereGeometry(0.46, 12, 7));
@@ -525,6 +483,18 @@ export class SeaCreatures {
       g.rotation.z = Math.sin(t * 1.1 + e.ph) * 0.06;
       e.t.flap(t + e.ph);
     }
+    const j = this.jellies.mesh;
+    this.jellies.time.value = t;
+    j.count = 5;
+    for (let i = 0; i < j.count; i++) {
+      const a = t * 0.44 + i * 2.1;
+      this.drift.position.set((i < 3 ? -7 : 5) + i % 3 * 1.45 + Math.sin(a) * 0.64,
+        -1.25 - i % 3 * 0.54 + Math.sin(2.7 * t + i) * 0.13, -10 - i * 2.1 + Math.cos(a));
+      this.drift.scale.setScalar(0.84 + i % 3 * 0.18);
+      this.drift.updateMatrix();
+      j.setMatrixAt(i, this.drift.matrix);
+    }
+    j.instanceMatrix.needsUpdate = true;
     // Ray: wide slow loop deep in the bay.
     const ra = t * 0.07 + 1;
     const rx = Math.cos(ra) * 11;
