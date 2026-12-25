@@ -2,6 +2,20 @@
 
 ## Laporan Antigravity / Codex
 
+### Botanica · Kehidupan bawah laut
+- [Dua arah pandang di HP](docs/c2/shore-reef-mobile.jpg) dan [perbandingan desktop](docs/c2/shore-reef-desktop.jpg). Kiri sebelum, kanan sesudah. Berenang mendekati pelampung di pantai dekat Pasar, lalu tahan Selam. Di desktop gunakan C atau Shift.
+- Di 52 titik sepanjang pantai timur, selatan dan barat ada kombinasi kawanan ikan, penyu dan ubur-ubur. Dua spesies ikan memakai model CC0 Quaternius yang sudah tersedia. Ekor bergerak, penyu mengayuh dan ubur-ubur berdenyut. Di mode Pantai ada lima ubur-ubur baru bersama ikan, penyu dan pari yang sudah ada. Semua hewan baru hanya dekorasi.
+- Empat kelompok instans di kota berbagi geometri dan memakai kamera untuk melewatkan hewan yang jauh atau di luar pandangan. Model ikan dimuat ketika dekat jalur kawanan. Saat di darat jauh dari pantai, animasi dan penggambaran berhenti.
+- `node --import tsx scripts/reef-check.ts` memeriksa 55.083 sampel posisi terhadap dasar laut, permukaan, tali, karang dan rumput laut. Uji ini juga memeriksa bahwa instans disembunyikan di kota dan dilepas ketika level selesai.
+- Playwright Chromium SwiftShader kualitas rendah, adaptasi mati, dekat Pasar (175, −9). Kamera permainan saat menyelam, sebelum dari ab3606f, delapan frame setelah pemanasan. FPS emulasi dipengaruhi beban CPU dan belum mewakili perangkat fisik. Di kedua ukuran Glen bisa masuk laut dan naik ke darat lagi, Aara menunggu selama uji 16 atap. Tidak ada error konsol atau halaman dalam kedua uji visual.
+
+| Lebar | Versi | Calls | Segitiga | Tekstur | FPS |
+| --- | --- | ---: | ---: | ---: | ---: |
+| 844 | Sebelum | 36 | 224256 | 52 | 1.71 |
+| 844 | Sesudah | 40 | 232340 | 52 | 1.74 |
+| 1280 | Sebelum | 33 | 217247 | 52 | 0.86 |
+| 1280 | Sesudah | 37 | 224431 | 52 | 0.87 |
+
 ### Botanica · Pemancing, Aara dan pantai Pasar
 - [Sebelum dan sesudah di HP](docs/c2/shore-mobile.jpg) dan [desktop](docs/c2/shore-desktop.jpg). Kiri #271, kanan revisi. Baris pertama mengikuti pemancing yang dipindah dari tikungan ke tepian kering. Di baris kedua kamera tetap di titik yang sama di pantai timur. [Semua enam pemancing](docs/c2/shore-anglers.jpg).
 - Empat pemancing kini memakai tinggi segitiga tanah dan dua lainnya memakai koordinat dek. Pose memancing menggantikan lambaian. Joran mengikuti telapak tangan, senar terhubung ke pelampung. Caping, ember, kotak dan pancing ikut hilang saat warga tidak digambar. Empat batch instans berbagi geometri untuk semua pemancing.

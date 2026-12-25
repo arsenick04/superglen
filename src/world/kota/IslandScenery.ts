@@ -1142,7 +1142,7 @@ export const SWIM_BUOY_COAST_DIST = 17.5;
 export const NORTH_FENCE_Z = -138.5;
 
 /** Binary-search exact polar radius where `islandCoastDist(r * cos(ang), r * sin(ang)) == targetDist`. */
-function solveCoastRadius(ang: number, targetDist: number): number {
+export function solveCoastRadius(ang: number, targetDist: number): number {
   const ca = Math.cos(ang);
   const sa = Math.sin(ang);
   let lo = 115;
@@ -1290,7 +1290,8 @@ function appendBoulder(
  *   4. Continuous sloped North mountain reserve fence (`z = -138.5`), highway-end red/white guardrails & Sungai Botanica river log boom
  *   5. NW & NE coastal cliff boulders sealing the beach-to-mountain rim cleanly with solid colliders
  */
-export function mountMapBoundariesAndReef(ctx: LevelContext, physics: SceneryColliders, coast?: Solid[]): void {
+export function mountMapBoundariesAndReef(ctx: LevelContext, physics: SceneryColliders, coast?: Solid[]) {
+  const reefPlants: { x: number; z: number; radius: number }[] = [];
   const buf: MergeBuf = { pos: [], nrm: [], col: [], idx: [] };
 
   // =========================================================================================================================
@@ -1394,6 +1395,7 @@ export function mountMapBoundariesAndReef(ctx: LevelContext, physics: SceneryCol
       if (bedY > SEA_LEVEL - 0.55) continue;
       const roll = hash2(gx * 3.7, gz * 5.1);
       if (roll > 0.78) continue;
+      if (roll < 0.62) reefPlants.push({ x, z, radius: roll < 0.36 ? 1.15 : 0.6 });
 
       if (roll < 0.36) {
         // Tall, vivid tropical staghorn & fan coral cluster rooted firmly on the sandy seabed!
@@ -1620,5 +1622,5 @@ export function mountMapBoundariesAndReef(ctx: LevelContext, physics: SceneryCol
     geo.dispose();
     mat.dispose();
   });
+  return reefPlants;
 }
-
