@@ -266,8 +266,10 @@ export class Bab1Level implements Level {
           ctx.sfx.alarm();
           await ctx.seq.wait(1.1);
           alert.remove();
+          // Only the alarm needs the level lock. The film and the line each
+          // own their own lock, including when the film is skipped or missing.
+          ctx.game.setControlsEnabled(true);
           await ctx.game.playCinematic('elang-chaos');
-          ctx.game.setControlsEnabled(false);
           await ctx.dialog.say('elang_glen_berangkat', { lockControls: true });
         });
       }

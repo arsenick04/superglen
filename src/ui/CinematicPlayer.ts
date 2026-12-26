@@ -46,7 +46,8 @@ export function cinematicsForLevel(levelId: string, done: readonly string[]): Ci
 const MAX_VIDEOS = 3;
 const MAX_BYTES = 40 * 1024 * 1024;
 /** How long play() waits for a download that is still running before it streams the file directly. */
-const LOAD_WAIT_MS = 20000;
+const LOAD_WAIT_MS = 10000;
+const STALL_MS = 12000;
 
 interface CacheEntry {
   state: 'loading' | 'ready' | 'failed';
@@ -253,7 +254,18 @@ export class CinematicPlayer {
     this.running = true;
     this.lock(true);
     this.layer.hidden = false;
-    this.layer.style.visibility = 'hidden';
+    // Cover the canvas before decoding, including when the file is cached.
+    // Let the browser composite the overlay and retire queued WebGL work.
+    // The opening film keeps its synchronous user-gesture path.
+    const covered = id === 'open' ? null : new Promise<void>(resolve => {
+      requestAnimationFrame(() => requestAnimationFrame(() => resolve()));
+    });
+    // A priming clip that ends while we are buffering must not end this film.
+    if (this.priming) {
+      this.video.pause();
+      this.video.removeAttribute('src');
+      this.video.load();
+    }
     this.video.muted = false;
     this.video.volume = 1;
     this.unmuteBtn.hidden = true;
@@ -262,28 +274,27 @@ export class CinematicPlayer {
     const entry = this.begin(id, false);
     if (entry.state === 'loading') {
       // Not downloaded yet: show a friendly waiting state over the dark layer (skip stays available).
-      this.layer.style.visibility = '';
       this.loader.hidden = false;
     }
     // Silence gameplay audio before buffering starts, so no VO/music leaks into the first video frames.
     this.onPlayback(true);
     return new Promise<void>((resolve) => {
-      let started = false;
       let holding = false;
       let holdStarted = false;
-      let timeout = window.setTimeout(() => finish(), 12000);
+      // Downloads and playback have separate deadlines. A stale play() or
+      // fetch completion after Skip must not touch the next film or credits.
+      let timeout = 0;
+      const current = (): boolean => this.active === id && !holdStarted;
       const onPlaying = (): void => {
         window.clearTimeout(timeout);
-        if (started || !this.running) return;
-        started = true;
         this.loader.hidden = true;
-        this.layer.style.visibility = '';
       };
       const onWaiting = (): void => {
         window.clearTimeout(timeout);
-        timeout = window.setTimeout(() => finish(), 12000);
+        timeout = window.setTimeout(() => finish(), STALL_MS);
       };
       const finish = (): void => {
+        if (this.active !== id || holding) return;
         window.clearTimeout(timeout);
         if (opts.hold && !holdStarted && this.running) {
           // Keep the last frame and run the overlay; the real finish comes when it is done.
@@ -295,7 +306,6 @@ export class CinematicPlayer {
           this.video.removeEventListener('error', finish);
           this.video.pause();
           this.loader.hidden = true;
-          this.layer.style.visibility = '';
           this.skip.hidden = true;
           if (!this.video.videoWidth) this.layer.classList.add('cinematic-sky'); // nothing decoded: gradient instead of a black screen
           this.onPlayback(false); // the voice-over plays on top
@@ -303,14 +313,12 @@ export class CinematicPlayer {
           void opts.hold(stage).catch(() => undefined).then(() => { stage.remove(); holding = false; this.skip.hidden = false; this.layer.classList.remove('cinematic-sky'); finish(); });
           return;
         }
-        if (holding) return;
         this.video.removeEventListener('playing', onPlaying);
         this.video.removeEventListener('waiting', onWaiting);
         this.video.removeEventListener('ended', finish);
         this.video.removeEventListener('error', finish);
-        this.onPlayback(false);
+        if (!holdStarted) this.onPlayback(false);
         this.layer.hidden = true;
-        this.layer.style.visibility = '';
         this.loader.hidden = true;
         this.video.pause();
         this.unmuteBtn.hidden = true;
@@ -335,19 +343,29 @@ export class CinematicPlayer {
           const timedOut = new Promise<void>((r) => { timer = window.setTimeout(r, LOAD_WAIT_MS); });
           await Promise.race([entry.done, timedOut]);
           window.clearTimeout(timer);
-          if (!this.running) return; // skipped while waiting
+          if (!current()) return; // skipped while waiting
         }
         if (entry.state === 'failed') { finish(); return; } // no download: the story just continues
+        if (covered) await covered;
+        if (!current()) return;
+        // Avoid competing for bandwidth with the same file if we switch to streaming.
+        if (entry.state === 'loading') entry.abort.abort();
+        onWaiting();
         // Ready: the cached blob. Still loading after the wait: stream the file directly instead.
         this.video.src = entry.state === 'ready' ? entry.url : `${import.meta.env.BASE_URL}cinematics/cin_${id}.mp4`;
         try {
           await this.video.play();
-          this.primed = true;
+          if (current()) this.primed = true;
         } catch {
-          if (!this.running) return;
+          if (!current()) return;
           // Audible play was refused (no gesture): play muted and offer a big button to switch the sound on.
           this.video.muted = true;
-          try { await this.video.play(); this.unmuteBtn.hidden = false; } catch { finish(); }
+          try {
+            await this.video.play();
+            if (current()) this.unmuteBtn.hidden = false;
+          } catch {
+            if (current()) finish();
+          }
         }
       };
       void start();

@@ -1,4 +1,9 @@
 /* Cinematics fill the screen on desktop and phones. */
+/* Keep the canvas mounted for pointer lock and sizing. Exclude the hidden
+   WebGL surface and animated HUD layers from video compositing. */
+html.cinematic-active #game,
+html.cinematic-active #ui > :not(.cinematic-layer) { visibility: hidden !important; }
+html.cinematic-active #ui > :not(.cinematic-layer) * { animation-play-state: paused !important; }
 .cinematic-layer { position: fixed; inset: 0; z-index: 100; display: grid; place-items: center; background: #000; }
 .cinematic-layer[hidden] { display: none; }
 .cinematic-video { width: 100vw; height: 100vh; object-fit: cover; display: block; background: #000; }
