@@ -198,8 +198,8 @@ export class RiverSwim {
   // Underwater atmosphere state (reused objects -> zero per-frame allocations)
   private aboveFog: THREE.Fog | THREE.FogExp2 | null = null;
   private aboveBg: THREE.Scene['background'] = null;
-  private readonly uwFog = new THREE.Fog(0x21a0c9, 0.8, 44);
-  private readonly uwBg = new THREE.Color(0x21a0c9);
+  private readonly uwFog = new THREE.Fog(0x1689ab, 1.7, 19);
+  private readonly uwBg = new THREE.Color(0x1689ab);
   private readonly fwd = new THREE.Vector3();
   private readonly lookT = new THREE.Vector3();
   private readonly tmpV = new THREE.Vector3();

@@ -2,6 +2,22 @@
 
 ## Laporan Antigravity / Codex
 
+### Botanica · Taman karang dan cahaya di laut
+- [Perbandingan 844×390](docs/c2/lagoon-mobile.jpg) dan [1280×720](docs/c2/lagoon-desktop.jpg). Kiri dari `7dd3a43`, kanan revisi ini. Di Kota, berenang ke pelampung pantai dekat Pasar. Tahan Selam (C atau Shift) untuk melihat karang, lalu lepas untuk melihatnya dari permukaan.
+- Karang bercabang, spons berongga dan daun melengkung mengikuti kontur pasir. Hanya daun yang bergoyang mengikuti arus. Garis cahaya bergeser di atas punggung pasir yang tetap diam. Saat menyelam, permukaan memantulkan warna laut dan jarak pandang berkurang bertahap. Di luar air, kilau ombak lebih kecil dan air dangkal lebih jernih.
+- `ReefGarden` menyusun 196 rumpun sekali saat masuk kota. Satu rentang indeks per gambar untuk rumpun sekitar kamera dalam radius 26 m. Di darat jauh dari pantai, animasi dan penggambaran berhenti. Bayangan kontak memakai peta tanah yang sudah tersedia pada kualitas yang mendukungnya. Tanpa tekstur tambahan, perubahan kamera, collider atau kontrol berenang.
+- `node --import tsx scripts/reef-check.ts` menguji 55.083 posisi hewan di tiga pesisir, jarak minimum puncak karang dan daun ke air (16 cm), serta pelepasan objek. Sampel dari setiap rumpun menggambar paling banyak 8.928 dari 83.668 segitiga taman. `scripts/shore-check.ts` memeriksa enam pemancing dan ruang di luar pelampung. Build, rute peti sampai atap Rumah Glen, check:reach (0 error, 0 warning) dan check:quiz (0 warning) lulus.
+- Ketika unduhan atau dekode `sea.glb` memerlukan lebih dari delapan detik, sebelumnya ikan dapat terus memakai model sementara. Sekarang di Kota dan mini-game Pantai model 3D tetap dipasang ketika siap. Objek yang sudah keluar dari level mengabaikan hasilnya. Bila permintaan gagal, ikan sementara tetap tersedia.
+- Playwright lulus di Kota (19/19), Kota sentuh (5/5) dan Pantai (39/39). Pada kedua ukuran layar Glen dapat masuk dan keluar laut dekat Pasar. Aara menunggu di tanah saat Glen naik ke 16 atap. Tidak ada error konsol atau halaman. Uji 844×390 menahan respons model 9,4 detik. Kedua jenis ikan berhasil berganti ke model 3D.
+- Chromium SwiftShader, kualitas rendah, adaptasi mati, (175, −9), kamera permainan saat menyelam. Delapan frame sesudah pemanasan. Jumlah hewan yang terlihat bergantung pada fase gerakan. FPS dan waktu per frame dipengaruhi beban CPU emulasi. Performa perangkat fisik belum diukur. Pandangan ke arah kota di 844×390 masih melampaui target 70 draw call (80 menjadi 81).
+
+| Lebar | Versi | Calls | Segitiga | Tekstur | FPS | ms/frame |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 844 | Sebelum | 40 | 232340 | 52 | 1.24 | 805 |
+| 844 | Sesudah | 41 | 238494 | 52 | 1.41 | 709 |
+| 1280 | Sebelum | 37 | 224431 | 52 | 0.89 | 1123 |
+| 1280 | Sesudah | 38 | 229627 | 52 | 0.88 | 1132 |
+
 ### Botanica · Kehidupan bawah laut
 - [Dua arah pandang di HP](docs/c2/shore-reef-mobile.jpg) dan [perbandingan desktop](docs/c2/shore-reef-desktop.jpg). Kiri sebelum, kanan sesudah. Berenang mendekati pelampung di pantai dekat Pasar, lalu tahan Selam. Di desktop gunakan C atau Shift.
 - Di 52 titik sepanjang pantai timur, selatan dan barat ada kombinasi kawanan ikan, penyu dan ubur-ubur. Dua spesies ikan memakai model CC0 Quaternius yang sudah tersedia. Ekor bergerak, penyu mengayuh dan ubur-ubur berdenyut. Di mode Pantai ada lima ubur-ubur baru bersama ikan, penyu dan pari yang sudah ada. Semua hewan baru hanya dekorasi.

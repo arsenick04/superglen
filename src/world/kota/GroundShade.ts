@@ -8,7 +8,8 @@ export const SHADE_SPAN = 384;
 const SIZE = 1024;
 const SCALE = SIZE / SHADE_SPAN;
 
-export function groundShade(city: CityLayout, light: THREE.Vector3, direct: number, existing?: THREE.DataTexture): THREE.DataTexture {
+export function groundShade(city: CityLayout, light: THREE.Vector3, direct: number, existing?: THREE.DataTexture,
+  reef?: readonly { x: number; z: number; radius: number }[]): THREE.DataTexture {
   const pixels = existing ? (existing.image.data as Uint8Array).fill(0) : new Uint8Array(SIZE * SIZE);
   // Rounded boxes with a smooth penumbra. Keep the strongest stamp where they
   // overlap so a cluster of trees cannot turn the ground black.
@@ -30,6 +31,11 @@ export function groundShade(city: CityLayout, light: THREE.Vector3, direct: numb
   // Limit the reach of these soft shadows on slopes. Dynamic shadows still
   // supply the fine silhouette on devices with prop shadows enabled.
   const sx = -light.x / Math.max(26, light.y), sz = -light.z / Math.max(26, light.y);
+  // Broad contact under the reef plus a softer lobe away from the light.
+  if (reef) for (const p of reef) {
+    stamp(p.x, p.z, 0, 0, p.radius + 0.46, 0.87);
+    stamp(p.x + sx * 0.52, p.z + sz * 0.52, 0, 0, p.radius + 0.35, direct * 0.53);
+  }
   for (const b of city.buildings) {
     const w = b.w / 2, d = b.d / 2;
     stamp(b.x, b.z, w, d, 1.8, 0.83);

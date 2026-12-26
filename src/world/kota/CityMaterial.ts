@@ -136,12 +136,16 @@ varying vec2 vAo;`,
         `#include <color_fragment>
         vec2 coastXZ = (vShadeUv - 0.5) * ${SHADE_SPAN.toFixed(1)};
         if (vAo.x < -0.60 && max(abs(coastXZ.x), abs(coastXZ.y)) > 138.0) {
-          vec2 q = coastXZ * 2.7;
-          vec2 warped = q + sin(q.yx * 0.71 + uTide * vec2(0.8, -0.6));
-          vec2 bands = sin(warped + uTide * vec2(-0.5, 0.7));
-          float line = 1.0 - smoothstep(0.0, 0.22, abs(bands.x + bands.y));
-          float depth = smoothstep(0.6, 1.5, -vAo.x);
-          diffuseColor.rgb *= 1.0 + depth * (0.54 * line + 0.12 * bands.x - 0.10);
+          // Stationary sand ridges beneath a finer, drifting web of sunlight.
+          float nearBed = 1.0 - smoothstep(6.0, 20.0, vViewPosition.z);
+          vec2 q = coastXZ * 3.45;
+          vec2 warped = q + sin(q.yx * 0.73 + uTide * vec2(0.59, -0.41));
+          vec2 bands = sin(warped + uTide * vec2(-0.38, 0.55));
+          float line = 1.0 - smoothstep(0.0, 0.2, abs(bands.x + bands.y));
+          float ripple = sin(dot(q, vec2(2.0, 3.6)) + 1.9 * sin(q.x + q.y * 0.25));
+          float ridge = ripple * (0.057 - 0.026 * ripple);
+          float depth = smoothstep(0.6, 1.3, -vAo.x);
+          diffuseColor.rgb *= 1.0 + depth * (nearBed * (ridge + 0.34 * line) + 0.13 * bands.x - 0.09);
         }`,
       );
     }

@@ -15,13 +15,13 @@ let promise: Promise<Map<SeaModelName, THREE.BufferGeometry>> | null = null;
 export function loadSeaModels(): Promise<Map<SeaModelName, THREE.BufferGeometry>> {
   promise ??= new Promise((resolve) => {
     const out = new Map<SeaModelName, THREE.BufferGeometry>();
-    const timer = setTimeout(() => resolve(out), 8000);
+    // All callers display stand-ins while loading. Resolving an empty map on a
+    // timer would discard successful decodes on slow connections for the whole dive.
     const loader = new GLTFLoader();
     loader.setMeshoptDecoder(MeshoptDecoder);
     loader.load(
       `${import.meta.env.BASE_URL}models/sea/sea.glb`,
       (gltf) => {
-        clearTimeout(timer);
         for (const name of ['fish_a', 'idol', 'cardinal', 'manta'] as const) {
           const mesh = gltf.scene.getObjectByName(name) as THREE.Mesh | undefined;
           const g = mesh?.isMesh ? mesh.geometry : null;
@@ -31,7 +31,6 @@ export function loadSeaModels(): Promise<Map<SeaModelName, THREE.BufferGeometry>
       },
       undefined,
       () => {
-        clearTimeout(timer);
         resolve(out);
       },
     );
