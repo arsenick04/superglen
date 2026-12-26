@@ -15,7 +15,8 @@ html.game-started .fun-dock {
   display: flex;
 }
 html.touch-ui .fun-dock {
-  top: calc(env(safe-area-inset-top) + 48px);
+  /* Between the FPS label and the drum strip, with room for the hover scale. */
+  top: calc(env(safe-area-inset-top) + 30px);
   left: calc(env(safe-area-inset-left) + 64px);
   gap: 5px;
 }
@@ -77,6 +78,7 @@ html.touch-ui .fun-btn {
 /* ---- Photo Mode hides gameplay HUD clutter cleanly ---- */
 html.photo-mode .set-gear,
 html.photo-mode .hud-fps,
+html.photo-mode .drums,
 html.photo-mode .hud-bar,
 html.photo-mode .hud-card,
 html.photo-mode .minimap,

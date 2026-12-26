@@ -2,6 +2,10 @@
 
 ## Laporan Antigravity / Codex
 
+### Indikator Lompat Irama Barongsai
+- Empat tombol pintasan menutupi tambur di desktop dan sebagian ikon di HP. Di desktop, kelima tambur kini berada di kanan pintasan. Di HP, pintasan dan angka FPS naik agar tambur punya baris sendiri di atas nyawa dan tetap di kiri balon dialog. Mode foto menyembunyikan tambur. Mekanisme lompat tetap sama.
+- [Perbandingan sebelum dan sesudah di HP dan desktop](docs/c2/drum-hud.jpg). Uji Playwright untuk minimap dan parkour kini ikut memeriksa benturan dengan tombol pintasan, pengaturan, minimap dan nyawa.
+
 ### Kontrol setelah alarm Lab dan video desktop
 - Setelah tiga latihan terbang dan pesan Nino, Glen kembali dari hangar ke Lab. Pada `5b18046` alarm mematikan kontrol level, lalu sesudah video Elang Belang skrip mematikannya lagi tanpa pernah mengaktifkannya kembali. Setelah kalimat “Aku akan terbang ke Bank dan menolong mereka!” sudah hilang, Glen tetap tidak bergerak (0 m). Memuat ulang melewati adegan kedatangan itu.
 - Sekarang alarm melepaskan kontrol level saat selesai. Video dan dialog masing-masing punya kunci terpisah. Menu, kuis dan adegan lain tetap bisa menahan kontrol. Audit kode mencakup 64 pemanggilan `setControlsEnabled` di 15 berkas level. Pengujian langsung berfokus pada jalur Lab. Seluruh chapter belum dimainkan ulang dari awal sampai akhir.

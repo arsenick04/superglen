@@ -3721,7 +3721,7 @@ const drumOverlapInfo = () => {
   const vh = window.innerHeight;
   const touch = document.documentElement.classList.contains('touch-ui');
   const hit = [];
-  const sels = ['.tc-button', '.tc-hint', '.tc-base', '.hud-fps', '.b2-row', '.dlg-card', '.interact-prompt', '.prompt', '.objective', '.hud-card'];
+  const sels = ['.fun-dock .fun-btn', '.set-gear', '.minimap', '.hearts', '.tc-button', '.tc-hint', '.tc-base', '.hud-fps', '.b2-row', '.dlg-card', '.interact-prompt', '.prompt', '.objective', '.hud-card'];
   for (const sel of sels) {
     for (const e of document.querySelectorAll(sel)) {
       const hidden = e.hidden || getComputedStyle(e).display === 'none';
@@ -7959,6 +7959,7 @@ async function minimapScenario(page, check, touch) {
     document.querySelectorAll('.fun-dock .fun-btn').forEach((e, i) => add('quick' + i, e));
     add('fps', document.querySelector('.hud-fps'));
     add('drums', document.querySelector('.drums'));
+    add('hearts', document.querySelector('.hearts'));
     add('toast', document.querySelector('.city-toast.show'));
     add('coin', document.querySelector('.coin-hud'));
     add('hint', document.querySelector('.tc-hint'));
@@ -7970,8 +7971,8 @@ async function minimapScenario(page, check, touch) {
     const p = boxes[i], q = boxes[j];
     if (p.x < q.r && q.x < p.r && p.y < q.b && q.y < p.b) clashes.push(`${p.name}/${q.name}`);
   }
-  const mine = clashes.filter((c) => /gear|minimap/.test(c));
-  check(`minimap ${tag}: gear and mini map overlap no other HUD element or touch button (${boxes.map((b) => b.name).join(',')})`, boxes.length >= 3 && mine.length === 0, JSON.stringify({ mine, boxes }));
+  const mine = clashes.filter((c) => /gear|minimap|drums/.test(c));
+  check(`minimap ${tag}: gear, mini map and drums overlap no other HUD element or touch button (${boxes.map((b) => b.name).join(',')})`, boxes.some(b => b.name === 'drums') && boxes.some(b => b.name.startsWith('quick')) && boxes.length >= 3 && mine.length === 0, JSON.stringify({ mine, boxes }));
   await uiShot(page, `minimap-${touch ? 'touch' : 'desktop'}-superglen`);
 
   // Full map.
