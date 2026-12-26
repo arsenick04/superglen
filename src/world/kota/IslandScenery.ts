@@ -86,7 +86,7 @@ export function buildIslandTerrainMesh(mat: THREE.Material): THREE.Mesh {
   const cSunny = new THREE.Color(0xa8d669);
   const cSand = new THREE.Color(0xf4dca8);
   const cWetSand = new THREE.Color(0xd8b77c);
-  const cSeabed = new THREE.Color(0x55bbb8);
+  const cSeabed = new THREE.Color(0x77bdbc);
   const cRiverBank = new THREE.Color(0xcab690);
   const cRiverBed = new THREE.Color(0x5cb3b0);
   const cRock = new THREE.Color(0xc8967a);
@@ -152,7 +152,8 @@ export function buildIslandTerrainMesh(mat: THREE.Material): THREE.Mesh {
         const wet = smoothstep(0.1, -0.55, y);
         tmpColB.lerp(cWetSand, wet * 0.8);
         const deep = smoothstep(-0.55, -1.9, y);
-        tmpColB.lerp(cSeabed, deep);
+        // Keep patches of warm sand between the deeper, blue-green channels.
+        tmpColB.lerp(cSeabed, deep * (0.56 + 0.38 * fine));
         tmpCol.lerp(tmpColB, beachMix);
       }
 
@@ -392,12 +393,30 @@ void main() {
   vec2 chop = sin(vWorld.xz * vec2(2.4, 3.8) + vec2(w2, w1) * 2.8 + uTime * vec2(1.6, -2.1));
   vec2 tilt = vec2(w1, w2) * 0.065 + chop * (0.047 * detail);
   vec3 N = normalize(vec3(tilt.x, 1.0, tilt.y));
+  if (!gl_FrontFacing) {
+    // The surface seen from below reflects the lagoon at grazing angles.
+    // Break the light into moving scallops and keep the distant sky out.
+    float windowLight = smoothstep(0.06, 0.75, dot(N, -V));
+    vec2 web = sin(vWorld.xz * vec2(3.6, 4.9) + chop * 1.4 + uTime * vec2(-0.56, 0.75));
+    float glimmer = 1.0 - smoothstep(0.0, 0.26, abs(web.x + web.y));
+    float veil = (0.56 + 0.23 * ripple + 0.14 * chop.x + 0.07 * chop.y);
+    vec3 ceiling = mix(uDeep * 0.54, uShallow, veil * 0.67 + windowLight * 0.3);
+    ceiling += (uSky + uGlint) * (windowLight * 0.28 + glimmer * 0.15 * (0.24 + windowLight));
+    ceiling = mix(ceiling, uDeep * 0.77, smoothstep(2.0, 17.0, range));
+    gl_FragColor = vec4(ceiling, 0.96);
+    #include <colorspace_fragment>
+    return;
+  }
+
   float grazing = 1.0 - clamp(dot(N, V), 0.0, 1.0);
   water = mix(water, uSky, 0.36 * grazing * grazing * grazing);
   vec3 reflected = reflect(-V, N);
   float alignment = max(dot(reflected, uSunDir), 0.0);
   float sparkle = pow(alignment, 170.0);
-  float flecks = smoothstep(0.76, 0.95, chop.x * chop.y) * smoothstep(0.1, 0.65, ripple);
+  // Narrow broken highlights along the wavelets, fading before they alias.
+  float flash = sin(vWorld.x * 11.0 + 5.0 * chop.y + 2.0 * chop.x - uTime * 2.4);
+  float flecks = smoothstep(0.72, 0.96, chop.x * chop.y) * smoothstep(0.78, 1.0, flash)
+               * smoothstep(0.1, 0.65, ripple) * (1.0 - smoothstep(14.0, 45.0, range));
   water += uGlint * (sparkle * (0.62 + 0.51 * chop.x * detail) + 0.13 * pow(alignment, 18.0) + 0.45 * flecks * detail);
 
   // Coast distance increases offshore. Fronts travel toward the sand, where
@@ -413,21 +432,8 @@ void main() {
   float haze = smoothstep(185.0, 520.0, dist);
   water = mix(water, uSky, haze * 0.88);
 
-  if (!gl_FrontFacing) {
-    // Shimmering sunlit turquoise ocean ceiling when diving underwater!
-    vec3 ceilCol = mix(vec3(0.46, 0.92, 0.97), vec3(0.88, 0.99, 1.0), smoothstep(0.08, 0.86, ripple * 0.5 + 0.5));
-    ceilCol += vec3(0.96, 1.0, 1.0) * smoothstep(0.25, 0.95, foam) * 0.36;
-    float uwDist = length(cameraPosition - vWorld);
-    float uwFade = 1.0 - smoothstep(10.0, 48.0, uwDist);
-    float shafts = smoothstep(0.2, 0.9, w1 * w2 + 0.2 * chop.y);
-    ceilCol = mix(uSky * 0.46, ceilCol * uSky, 0.58 + shafts * 0.42);
-    gl_FragColor = vec4(ceilCol, mix(0.32, 0.76, uwFade));
-    #include <colorspace_fragment>
-    return;
-  }
-
   // Translucent shallow turquoise reef near shore so golden seabed, colorful corals & submerged legs remain clearly visible!
-  float alpha = mix(0.56, 0.96, depthT) + foam * 0.38;
+  float alpha = mix(0.43, 0.96, depthT) + foam * 0.38 + 0.12 * grazing;
   gl_FragColor = vec4(water, alpha);
   #include <colorspace_fragment>
 }
@@ -1381,8 +1387,6 @@ export function mountMapBoundariesAndReef(ctx: LevelContext, physics: SceneryCol
   // =========================================================================================================================
   // 3. COLORFUL UNDERWATER CORAL REEF GARDEN & SEAGRASS (lush tropical reef rewarding coastal ocean diving!)
   // =========================================================================================================================
-  const coralColors = [0xff6b7a, 0xff9f43, 0xffd15c, 0xc084fc, 0x2dd4bf, 0xf472b6];
-  const grassColors = [0x2f9e44, 0x40c057, 0x22c55e];
   for (let gx = -176; gx <= 176; gx += 6) {
     for (let gz = -110; gz <= 176; gz += 6) {
       const x = gx + (hash2(gx + 19, gz - 7) - 0.5) * 4.6;
@@ -1398,47 +1402,19 @@ export function mountMapBoundariesAndReef(ctx: LevelContext, physics: SceneryCol
       if (roll < 0.62) reefPlants.push({ x, z, radius: roll < 0.36 ? 1.15 : 0.6 });
 
       if (roll < 0.36) {
-        // Tall, vivid tropical staghorn & fan coral cluster rooted firmly on the sandy seabed!
-        const cHex = coralColors[Math.floor(hash2(gx + 3, gz + 9) * coralColors.length)];
-        const branches = 5 + Math.floor(hash2(gx + 17, gz) * 3);
-        appendBoulder(coast, buf, x, bedY - 0.16, z, 0.56, 0.42, 0.56, gx + gz, 0x948c7e, 0xb0a796, false);
-        for (let b = 0; b < branches; b++) {
-          const ba = (b / branches) * Math.PI * 2 + hash2(gx + b, gz) * 0.5;
-          const h = 0.85 + hash2(gx + b * 7, gz + 3) * 0.85;
-          const spread = 0.38 + hash2(gx, gz + b * 5) * 0.46;
-          const tx = x + Math.cos(ba) * spread;
-          const tz = z + Math.sin(ba) * spread;
-          appendTaperedSeg(buf, x, bedY + 0.08, z, 0.15, tx, bedY + h, tz, 0.075, cHex, 5);
-          const fx = tx + Math.cos(ba + 0.48) * 0.24;
-          const fz = tz + Math.sin(ba + 0.48) * 0.24;
-          appendTaperedSeg(buf, tx, bedY + h * 0.68, tz, 0.08, fx, bedY + h * 1.12, fz, 0.045, cHex, 5);
-        }
-      } else if (roll < 0.62) {
-        // Tall lush underwater seagrass meadow tufts
-        const gHex = grassColors[Math.floor(hash2(gx + 7, gz + 13) * grassColors.length)];
-        for (let s = 0; s < 6; s++) {
-          const sa = (s / 6) * Math.PI * 2 + hash2(gx + s, gz) * 0.4;
-          const ox = x + Math.cos(sa) * 0.28;
-          const oz = z + Math.sin(sa) * 0.28;
-          const h = 0.85 + hash2(gx + s * 3, gz - s) * 0.72;
-          appendTaperedSeg(
-            buf,
-            ox, bedY - 0.06, oz, 0.075,
-            ox + Math.cos(sa) * 0.28, bedY + h, oz + Math.sin(sa) * 0.28, 0.018,
-            gHex,
-            4,
-          );
-        }
-      } else {
+        // Keep the original base and its collider. ReefGarden draws the living tips nearby.
+        appendBoulder(coast, buf, x, bedY - 0.16, z, 0.56, 0.42, 0.56, gx + gz, 0x526882, 0xe5be9f, false);
+      } else if (roll >= 0.62) {
         // Cheerful bright tropical starfish resting flat on the sandy seabed!
         const sHex = hash2(gx + 2, gz + 5) < 0.5 ? 0xff5252 : 0xff922b;
         const baseAng = hash2(gx, gz) * Math.PI * 2;
         for (let arm = 0; arm < 5; arm++) {
           const aa = baseAng + (arm / 5) * Math.PI * 2;
+          const tx = x + Math.cos(aa) * 0.52, tz = z + Math.sin(aa) * 0.52;
           appendTaperedSeg(
             buf,
             x, bedY + 0.08, z, 0.15,
-            x + Math.cos(aa) * 0.52, bedY + 0.05, z + Math.sin(aa) * 0.52, 0.04,
+            tx, terrainHeight(tx, tz) + 0.04, tz, 0.04,
             sHex,
             4,
           );

@@ -6,6 +6,15 @@ import { loadSeaModels, type SeaModelName } from './SeaModels';
 
 type Disposables = { dispose(): void }[];
 
+// A slow model request can outlive the beach level that started it.
+function whenModelsReady(disposables: Disposables, apply: (models: Map<SeaModelName, THREE.BufferGeometry>) => void): void {
+  let disposed = false;
+  disposables.push({ dispose() { disposed = true; } });
+  void loadSeaModels().then(models => {
+    if (!disposed) apply(models);
+  });
+}
+
 const WHITE = new THREE.Color(0xffffff);
 
 interface School {
@@ -171,7 +180,7 @@ export class FishSchools {
     this.phaseBySpec = phaseBySpec;
     this.marr = this.meshes.map((m) => m.instanceMatrix.array as Float32Array);
     this.paintColors(false);
-    void loadSeaModels().then((models) => this.useModels(models));
+    whenModelsReady(disposables, (models) => this.useModels(models));
     this.update(0, 0, -99, -99, false);
     for (let i = 0; i < total; i++) {
       this.prev[i * 3] = this.pos[i * 3];
@@ -416,7 +425,7 @@ export class SeaCreatures {
     if (Quality.tier !== 'tv') {
       this.group.add(this.ray);
       // The CC0 manta model (flaps its wings in the vertex shader) replaces the procedural one when it has loaded.
-      void loadSeaModels().then((models) => {
+      whenModelsReady(disposables, (models) => {
         const src = models.get('manta');
         if (!src) return;
         const geo = src.clone();

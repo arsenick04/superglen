@@ -3,8 +3,8 @@ import { fishGeometry, jellyBatch, reefBatch, turtleGeometry } from '../minigame
 import { loadSeaModels } from '../minigames/beach/SeaModels';
 import { islandCoastDist, mountainRimWeight, SEA_LEVEL, terrainHeight } from './CityTerrain';
 import { solveCoastRadius, SWIM_BUOY_COAST_DIST } from './IslandScenery';
+import { ReefGarden, type Plant } from './ReefGarden';
 
-type Plant = { x: number; z: number; radius: number };
 const tail = /* glsl */ `
   float tailWeight = max(0.0, 0.14 - position.z);
   transformed.x += sin(uReefTime * 9.0 + phase - position.z * 3.0) * tailWeight * tailWeight * 0.47;
@@ -51,8 +51,9 @@ function reefSites(plants: readonly Plant[]) {
   return sites;
 }
 
-/** Four shared batches on the coast. No model download, animation or draw inland. */
+/** Four animal batches and one garden on the coast. No model download, animation or draw inland. */
 export class ReefLife {
+  readonly garden: ReefGarden;
   private readonly sites;
   private readonly animals = [
     reefBatch('idol', fishGeometry(), 24, tail),
@@ -71,6 +72,7 @@ export class ReefLife {
 
   constructor(root: THREE.Object3D, plants: readonly Plant[]) {
     this.sites = reefSites(plants);
+    this.garden = new ReefGarden(root, plants);
     for (const batch of this.animals) {
       batch.mesh.visible = false;
       root.add(batch.mesh);
@@ -119,6 +121,7 @@ export class ReefLife {
       mesh.visible = false;
       mesh.count = 0;
     }
+    this.garden.update(dt, camera.position, nearShore);
     if (!nearShore || camera.position.y > 13) return;
     this.eye.copy(camera.position);
     camera.updateMatrixWorld();
@@ -163,6 +166,7 @@ export class ReefLife {
 
   dispose(): void {
     this.disposed = true;
+    this.garden.dispose();
     for (const batch of this.animals) batch.dispose();
   }
 }

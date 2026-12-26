@@ -378,7 +378,7 @@ export class KotaLevel implements Level {
       // The quality tier can change while playing (Otomatis): a new map size and shadow distance.
       ctx.onDispose(onQualityChange(() => {
         this.applyShadowQuality();
-        if (this.groundShadeMap) groundShade(CITY_LAYOUT, this.sunOffset, this.castStrength, this.groundShadeMap);
+        if (this.groundShadeMap) groundShade(CITY_LAYOUT, this.sunOffset, this.castStrength, this.groundShadeMap, this.reefLife?.garden.beds);
       }));
     }
     // Pre-mount the warm night light pool at intensity 0 so toggling Night <-> Day/Sunset never triggers shader recompilation!
@@ -403,7 +403,7 @@ export class KotaLevel implements Level {
     mats.glow.polygonOffsetUnits = -8;
     // Terrain-draped road/ground levels: layered cleanly by depth bias above the subdivided island terrain.
     const flatCount = Math.max(BUILT.flatLayers.length, BUILT.drapedLayers.length);
-    const shade = Quality.cheapMaterials ? undefined : groundShade(CITY_LAYOUT, this.sunOffset, this.castStrength);
+    const shade = Quality.cheapMaterials ? undefined : groundShade(CITY_LAYOUT, this.sunOffset, this.castStrength, undefined, this.reefLife.garden.beds);
     this.groundShadeMap = shade;
     if (shade) ctx.onDispose(() => { shade.dispose(); this.groundShadeMap = undefined; });
     const flatMats = Array.from({ length: flatCount }, (_, lv) =>
@@ -831,7 +831,7 @@ export class KotaLevel implements Level {
       if (this.lampPool) this.lampPool.intensity = 0;
     }
 
-    if (this.groundShadeMap) groundShade(CITY_LAYOUT, this.sunOffset, this.castStrength, this.groundShadeMap);
+    if (this.groundShadeMap) groundShade(CITY_LAYOUT, this.sunOffset, this.castStrength, this.groundShadeMap, this.reefLife?.garden.beds);
     if (this.follower) this.follower = new ShadowFollower(this.sun, this.sunOffset, Quality.shadowArea, Quality.shadowMapSize);
     this.fitShadowBias();
     this.atmo.setMood(mood, weather);
