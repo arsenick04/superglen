@@ -3746,9 +3746,9 @@ const drumOverlapWithRow = (fnSrc) => {
 };
 
 async function parkourDesktopScenario(page, check) {
-  await sleep(1500);
+  await page.waitForFunction(() => window.__superglen.level === 'test' && !window.__superglen.loading);
   await page.mouse.click(640, 360);
-  await sleep(600);
+  await page.waitForFunction(() => window.__superglen.started && window.__superglen.controlsEnabled);
   await page.evaluate(() => window.__superglen.pause(true));
   const d = makeParkourDriver(page);
   const report = (label, v) => console.log(`   [parkour] ${label}: ${v}`);
@@ -4070,12 +4070,12 @@ async function parkourDesktopScenario(page, check) {
 
 /** Touch: the same rules through the on-screen jump button, plus layout at both phone heights. */
 async function parkourTouchScenario(page, check) {
-  await sleep(2500);
+  await page.waitForFunction(() => window.__superglen.level === 'test' && !window.__superglen.loading);
   const fingers = await makeFingers(page);
   await fingers.down(1, 120, 200);
   await sleep(100);
   await fingers.up(1);
-  await sleep(600);
+  await page.waitForFunction(() => window.__superglen.started && window.__superglen.controlsEnabled);
   await page.evaluate(() => window.__superglen.pause(true));
   await page.evaluate(() => document.fullscreenElement && document.exitFullscreen()).catch(() => {});
   const d = makeParkourDriver(page);
@@ -14963,8 +14963,10 @@ async function main() {
     results.push(await runScenario(browser, 'skills-perf', { viewport: { width: 1280, height: 720 } }, skillsPerfScenario, '?level=test&fps=0'));
     results.push(await runScenario(browser, 'skills-touch', { viewport: { width: 844, height: 281 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, skillsTouchScenario, '?level=test&fps=0'));
 
-    results.push(await runScenario(browser, 'parkour', { viewport: { width: 1280, height: 720 } }, parkourDesktopScenario, '?level=test&fps=0'));
-    results.push(await runScenario(browser, 'parkour-touch', { viewport: { width: 844, height: 281 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, parkourTouchScenario, '?level=test&fps=0'));
+    // Exercise the jump controls on a returning player's save, after the one-time opening.
+    const parkourInit = () => localStorage.setItem('superglen.opening-seen.v1', '1');
+    results.push(await runScenario(browser, 'parkour', { initScript: parkourInit, viewport: { width: 1280, height: 720 } }, parkourDesktopScenario, '?level=test&fps=0'));
+    results.push(await runScenario(browser, 'parkour-touch', { initScript: parkourInit, viewport: { width: 844, height: 281 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, parkourTouchScenario, '?level=test&fps=0'));
     results.push(await runScenario(browser, 'parkour-noeasy', { viewport: { width: 1280, height: 720 } }, parkourNoEasyScenario, '?level=test&fps=0&easy=0'));
     results.push(await runScenario(browser, 'parkour-audio', { viewport: { width: 1280, height: 720 }, initScript: AUDIO_STUB }, parkourAudioScenario, '?level=test&fps=0'));
     results.push(await runScenario(browser, 'parkour-mute', { viewport: { width: 1280, height: 720 }, initScript: AUDIO_STUB }, parkourMuteScenario, '?level=test&fps=0&mute=1'));
