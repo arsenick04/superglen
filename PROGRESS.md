@@ -2,6 +2,18 @@
 
 ## Laporan Antigravity / Codex
 
+### Indikator Lompat Irama Barongsai
+- Empat tombol pintasan menutupi tambur di desktop dan sebagian ikon di HP. Di desktop, kelima tambur kini berada di kanan pintasan. Di HP, pintasan dan angka FPS naik agar tambur punya baris sendiri di atas nyawa dan tetap di kiri balon dialog. Mode foto menyembunyikan tambur. Mekanisme lompat tetap sama.
+- [Perbandingan sebelum dan sesudah di HP dan desktop](docs/c2/drum-hud.jpg). Uji Playwright untuk minimap dan parkour kini ikut memeriksa benturan dengan tombol pintasan, pengaturan, minimap dan nyawa.
+
+### Kontrol setelah alarm Lab dan video desktop
+- Setelah tiga latihan terbang dan pesan Nino, Glen kembali dari hangar ke Lab. Pada `5b18046` alarm mematikan kontrol level, lalu sesudah video Elang Belang skrip mematikannya lagi tanpa pernah mengaktifkannya kembali. Setelah kalimat “Aku akan terbang ke Bank dan menolong mereka!” sudah hilang, Glen tetap tidak bergerak (0 m). Memuat ulang melewati adegan kedatangan itu.
+- Sekarang alarm melepaskan kontrol level saat selesai. Video dan dialog masing-masing punya kunci terpisah. Menu, kuis dan adegan lain tetap bisa menahan kontrol. Audit kode mencakup 64 pemanggilan `setControlsEnabled` di 15 berkas level. Pengujian langsung berfokus pada jalur Lab. Seluruh chapter belum dimainkan ulang dari awal sampai akhir.
+- Selama video menutup layar, simulasi dan render 3D berhenti. Kanvas dan HUD disembunyikan agar browser bisa menampilkan video tanpa menggambar lapisan permainan di belakangnya. Saat kembali, input lama dan sisa waktu simulasi dibersihkan. Batas tunggu unduhan dipisah dari batas tunggu pemutaran. Saat beralih ke streaming, unduhan yang sama dibatalkan. Hasil pemuatan video yang sudah dilewati tidak mengambil alih video berikutnya.
+- Uji ulang dengan `node scripts/check-lab-alarm.cjs` memakai Playwright dan Chromium yang mendukung H.264. Di 1280×720 tonton video sampai habis, di 844×390 tekan Lewati. Kontrol tetap terkunci saat Glen berbicara, lalu Glen berjalan 1,91 m tanpa simpan atau muat ulang. Uji kedua memutar video saat kontrol level sengaja terkunci.
+- Pada satu perbandingan Chromium SwiftShader desktop untuk `elang-chaos` (10 detik, 24 fps), frame 3D selama pemutaran turun dari 14 menjadi 0. Dengan waktu permainan normal, browser melaporkan 10 dari 240 frame video terlewat sebelum dan 8 dari 240 sesudah. Tes regresi yang mempercepat alarm melewatkan 4 frame di versi akhir. Klip yang sama di halaman kosong melewatkan 4 frame. Angka bergantung pada beban CPU. Belum diukur di desktop atau HP fisik.
+- Seluruh 22 MP4 lulus dekode FFmpeg dan uji putar lalu lewati di Chromium. Uji unduhan gagal dan lewati saat mengunduh juga lulus. Build, check:reach (0 error, 0 warning), peti ke atap Rumah Glen, check:quiz (0 warning), pemutaran bersuara dan tanpa suara (4/4), serta kredit akhir sampai ruang latihan (4/4) lulus.
+
 ### Botanica · Taman karang dan cahaya di laut
 - [Perbandingan 844×390](docs/c2/lagoon-mobile.jpg) dan [1280×720](docs/c2/lagoon-desktop.jpg). Kiri dari `7dd3a43`, kanan revisi ini. Di Kota, berenang ke pelampung pantai dekat Pasar. Tahan Selam (C atau Shift) untuk melihat karang, lalu lepas untuk melihatnya dari permukaan.
 - Karang bercabang, spons berongga dan daun melengkung mengikuti kontur pasir. Hanya daun yang bergoyang mengikuti arus. Garis cahaya bergeser di atas punggung pasir yang tetap diam. Saat menyelam, permukaan memantulkan warna laut dan jarak pandang berkurang bertahap. Di luar air, kilau ombak lebih kecil dan air dangkal lebih jernih.

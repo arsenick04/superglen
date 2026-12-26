@@ -398,6 +398,7 @@ export class Game {
 
   // ---- Controls gating and the touch button profile (see the level context API) ----
   private levelControls = true;
+  private cinematicLocked = false;
   private fading = false;
   private dialogLocked = false;
   private readonly profile: ControlProfile = { legacyTest: false, transform: false, laser: false, shield: false, flight: false, bike: false };
@@ -645,7 +646,12 @@ export class Game {
 
     const uiRoot = ui ?? document.body;
     this.cinematics = new CinematicPlayer(uiRoot, (locked) => {
-      this.levelControls = !locked;
+      // A film can be nested in a scripted scene. Never overwrite its lock.
+      this.cinematicLocked = locked;
+      document.documentElement.classList.toggle('cinematic-active', locked);
+      this.input.reset();
+      this.accumulator = 0;
+      this.clock.reset();
       this.updateControls();
     }, (playing) => {
       this.audio.setCinematicMuted(playing);
@@ -952,7 +958,7 @@ export class Game {
       this.input,
       this.dialog,
       this.cameraRig.camera,
-      () => this.levelControls && !this.fading && !this.quizLocked,
+      () => this.levelControls && !this.cinematicLocked && !this.fading && !this.quizLocked,
     );
     this.interactions.onNearChange((near) => {
       this.touch?.controls.setPulse('interact', near);
@@ -1197,8 +1203,11 @@ export class Game {
     this.rafId = requestAnimationFrame(this.frame);
     if (this.paused) return;
     this.pollPad(now);
-    if (this.menuOpen) {
-      this.padSource.sync(); // presses made inside the panel are not game presses
+    // The video (or credit roll) fills the screen and runs on browser time.
+    // Leave the GPU and main thread free for decoding and compositing. Pad
+    // navigation above stays live for Skip. Resume without a catch-up step.
+    if (this.menuOpen || this.cinematicLocked) {
+      this.padSource.sync();
       return;
     }
     if (tvPerf.shouldSkip(now)) return; // TV 30 fps cap: physics catches up with two fixed steps next frame
@@ -1669,7 +1678,7 @@ export class Game {
 
   /** Controls are live unless a level, a fade, photo mode or a locked dialog says otherwise. */
   get controlsEnabled(): boolean {
-    return this.levelControls && !this.fading && !this.dialogLocked && !this.quizLocked && !this.photoLocked;
+    return this.levelControls && !this.cinematicLocked && !this.fading && !this.dialogLocked && !this.quizLocked && !this.photoLocked;
   }
 
   private updateControls(): void {
@@ -1773,7 +1782,7 @@ export class Game {
   /** Tips wait for this: nothing else is asking for the child's attention (no fight, cinematic, dialog, quiz, menu, fade or load). */
   private tipsCalm(): boolean {
     const id = this.levels.currentId;
-    return startGate.started && !this.menuOpen && !this.shopPanel.opened && !this.album.openState && !this.trophies.openState && !this.photo.openState && !this.parents.open && !this.quizLocked && !this.fading && this.levelControls
+    return startGate.started && !this.menuOpen && !this.shopPanel.opened && !this.album.openState && !this.trophies.openState && !this.photo.openState && !this.parents.open && !this.quizLocked && !this.fading && this.levelControls && !this.cinematicLocked
       && !this.dialogLocked && !this.dialog.active && !this.battle.active && !this.levels.loading && !this.health.resting && !this.resting
       && !/^(battle-|practice-)/.test(id) && id !== 'ending' && !document.querySelector('.care-panel:not([hidden])');
   }

@@ -1328,11 +1328,12 @@ html.b2-hold .tc-button[data-action='jump']::after {
   html.b2-hold .tc-button[data-action='jump']::after { opacity: 1; }
 }
 
-/* ---- Lompat Irama: five drum icons, top-left under the fps pill (stays left of the touch dialog bubble) ---- */
+/* Lompat Irama. On desktop the four shortcuts end at x=178. Keep the
+   rhythm meter beside them, above the map, even when FPS is off. */
 .drums {
   position: absolute;
   top: calc(env(safe-area-inset-top) + 64px);
-  left: calc(env(safe-area-inset-left) + 8px);
+  left: calc(env(safe-area-inset-left) + 192px);
   display: flex;
   gap: 2px;
   padding: 2px 4px;
@@ -1354,9 +1355,21 @@ html.touch-ui .drum {
   width: 20px;
   height: 20px;
 }
+/* Touch reserves the leftmost 130px during dialogue. The drum strip
+   stays in that lane, below the shortcuts and above the hearts. */
 html.touch-ui .drums {
-  gap: 1px;
-  padding: 2px 3px;
+  left: calc(env(safe-area-inset-left) + 8px);
+  top: calc(env(safe-area-inset-top) + 68px);
+  gap: 2px;
+  padding: 2px 4px;
+}
+html.touch-ui .hud-fps {
+  top: calc(env(safe-area-inset-top) + 5px);
+  padding: 2px 10px;
+  font-size: 13px;
+}
+html.tv-ui .drums {
+  left: calc(env(safe-area-inset-left) + 8px);
 }
 .drum svg {
   width: 100%;
