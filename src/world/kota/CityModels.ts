@@ -308,6 +308,14 @@ if (aMask > 0.75) {
 #endif`,
     );
     if (wheels) {
+      // The tyre, paint and glazing share one instanced batch. The existing
+      // wheel pivot attribute identifies rubber independently of body colour.
+      s.vertexShader = 'varying float vFinish;\n' + s.vertexShader
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vFinish = aWheel.w > 0.0 ? 0.94 :
+            (aMask < 0.75 && color.b > 0.74 && color.r < 0.35 && color.g > 0.45 ? 0.18 : 0.39);`);
+      s.fragmentShader = 'varying float vFinish;\n' + s.fragmentShader.replace(
+        '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vFinish;');
       s.vertexShader = s.vertexShader
         .replace('#include <beginnormal_vertex>', '#include <beginnormal_vertex>\nif (aWheel.w > 0.0) objectNormal = sgSpin(objectNormal, vec3(0.0), max(aWheel.w - 10.0 * step(10.0, aWheel.w), 0.05), false);')
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (aWheel.w > 0.0) transformed = sgSpin(transformed, aWheel.xyz, max(aWheel.w - 10.0 * step(10.0, aWheel.w), 0.05), true);');

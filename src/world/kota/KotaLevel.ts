@@ -4,7 +4,8 @@ import { VisibleScenery } from './VisibleScenery';
 import * as THREE from 'three';
 import { CityDressing } from './CityDressing';
 import { CityNature } from './CityNature';
-import { applySky } from './Sky';
+import { CityFinish } from './CityFinish';
+import { applySky, setCityEnvironment } from './Sky';
 import { buildSkyClouds, type SkyCloudsHandle } from './SkyClouds';
 import { mountStorybookFurniture, type StorybookFurnitureHandle } from './StorybookFurniture';
 import { nightBackground, rainDayBackground, sunsetBackground, StarField } from './NightSky';
@@ -174,6 +175,7 @@ export class KotaLevel implements Level {
   private riverSwim: RiverSwim | null = null;
   private follower: ShadowFollower | null = null;
   private readonly sunOffset = new THREE.Vector3(...DAY.sunOffset);
+  private finish?: CityFinish;
   private groundShadeMap?: THREE.DataTexture;
   private glimmer!: THREE.Mesh;
   private glimmerMat!: THREE.MeshBasicMaterial;
@@ -347,7 +349,9 @@ export class KotaLevel implements Level {
     this.reefLife = new ReefLife(root, plants);
     ctx.onDispose(() => { this.reefLife?.dispose(); this.reefLife = null; });
     // Sungai Botanica: flowing river shader, 5 zonal bridges, 2 wooden swimming docks & kid-safe swimming for Glen/Superglen!
-    this.river = mountRiverVisuals(ctx, scenery);
+    const finish = this.finish = Quality.cheapMaterials ? undefined : new CityFinish(ctx);
+    ctx.onDispose(() => { this.finish = undefined; });
+    this.river = mountRiverVisuals(ctx, scenery, finish);
     ctx.onDispose(() => { this.river = null; });
     this.riverSwim = new RiverSwim(ctx, () => ctx.dialog.active || !ctx.game.controlsEnabled);
     ctx.onDispose(() => { this.riverSwim = null; });
@@ -395,9 +399,9 @@ export class KotaLevel implements Level {
     BUILT ??= buildCity(CITY_LAYOUT, coast);
     const mats = makeMaterials();
     this.lit = mats.lit;
-    this.cityLit = makeCityMaterial();
+    this.cityLit = makeCityMaterial(undefined, undefined, undefined, finish);
     // Depth bias (see CityMaterial): decorations (deco) lie on the lit parts, the bright climbing edges (glow) on top of both.
-    this.cityDeco = makeCityMaterial([-1, -4]);
+    this.cityDeco = makeCityMaterial([-1, -4], undefined, undefined, finish);
     mats.glow.polygonOffset = true;
     mats.glow.polygonOffsetFactor = -2;
     mats.glow.polygonOffsetUnits = -8;
@@ -407,7 +411,7 @@ export class KotaLevel implements Level {
     this.groundShadeMap = shade;
     if (shade) ctx.onDispose(() => { shade.dispose(); this.groundShadeMap = undefined; });
     const flatMats = Array.from({ length: flatCount }, (_, lv) =>
-      makeCityMaterial(lv === 0 ? undefined : [-1.25 * lv, -lv * FLAT_BIAS_UNITS], shade, lv === 0 ? this.ocean?.clock : undefined));
+      makeCityMaterial(lv === 0 ? undefined : [-1.25 * lv, -lv * FLAT_BIAS_UNITS], shade, lv === 0 ? this.ocean?.clock : undefined, finish));
     applyStreamQuality();
     ctx.onDispose(onQualityChange(applyStreamQuality));
     this.streamer = new ChunkStreamer(BUILT, physics, root, this.cityLit, mats.glow, this.cityDeco, flatMats, scenery.solids);
@@ -834,6 +838,8 @@ export class KotaLevel implements Level {
     if (this.groundShadeMap) groundShade(CITY_LAYOUT, this.sunOffset, this.castStrength, this.groundShadeMap, this.reefLife?.garden.beds);
     if (this.follower) this.follower = new ShadowFollower(this.sun, this.sunOffset, Quality.shadowArea, Quality.shadowMapSize);
     this.fitShadowBias();
+    setCityEnvironment(scene, mood);
+    this.finish?.setMood(mood, rainy);
     this.atmo.setMood(mood, weather);
     this.ocean?.setMood(mood, weather);
     this.river?.setMood(mood, weather);
@@ -1232,6 +1238,7 @@ export class KotaLevel implements Level {
     this.ocean?.update(dt);
     this.skyClouds?.update(dt);
     this.skySun?.update(dt, this.sunOffset, this.ctx.cameraRig.camera);
+    this.finish?.update(this.ctx.player);
     this.river?.update(dt);
     this.riverSwim?.update(dt);
     // Spatial procedural ambient soundscape: Pantai waves, Sungai Botanica flow, Bukit/Alun-Alun breeze & birds, underwater rumble.
@@ -1257,7 +1264,7 @@ export class KotaLevel implements Level {
     this.crowd.begin();
     this.riverLife?.update(dt);
     this.d3?.update(dt); T = PF('d3', T);
-    this.life?.update(); T = PF('life', T);
+    this.life?.update(this.mood, this.weather); T = PF('life', T);
     this.ch3?.update(dt);
     this.ch4?.update(dt);
     this.ch5?.update(dt);

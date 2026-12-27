@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Quality } from '../../core/Quality';
-import { DAY } from '../../config/sky';
+import { DAY, SUNSET } from '../../config/sky';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 
 /**
@@ -158,6 +158,7 @@ export function applySky(scene: THREE.Scene, onApplied: () => void): void {
   if (!env && hdr && R) {
     const pm = new THREE.PMREMGenerator(R);
     env = pm.fromEquirectangular(hdr).texture;
+    evening = sunsetProbe(pm);
     pm.dispose();
     hdr.dispose();
     hdr = null;
@@ -166,4 +167,43 @@ export function applySky(scene: THREE.Scene, onApplied: () => void): void {
   scene.environment = env;
   scene.environmentIntensity = 0.52;
   onApplied();
+}
+
+// Bake a small linear, high-dynamic-range western sky once, with radiance
+// above 1 around the sun. Keep the visible storybook sky and its single disc.
+let evening: THREE.Texture | null = null;
+function sunsetProbe(pm: THREE.PMREMGenerator): THREE.Texture {
+  const w = 256, h = 128;
+  const data = new Uint16Array(w * h * 4);
+  const color = new THREE.Color();
+  const west = new THREE.Color(0xff9a53), east = new THREE.Color(0xf4adc6);
+  const zenith = new THREE.Color(0x5969bc), earth = new THREE.Color(0x885743);
+  const sun = new THREE.Vector3(...SUNSET.discOffset).normalize();
+  const half = THREE.DataUtils.toHalfFloat;
+  for (let j = 0; j < h; j++) {
+    const lat = Math.PI * ((j + 0.5) / h - 0.5);
+    const y = Math.sin(lat);
+    for (let i = 0; i < w; i++) {
+      const lon = Math.PI * 2 * ((i + 0.5) / w - 0.5);
+      const x = Math.cos(lon) * Math.cos(lat), z = Math.sin(lon) * Math.cos(lat);
+      const dot = Math.max(0, sun.x * x + sun.y * y + sun.z * z);
+      const glow = 3.8 * dot ** 24 + 21 * dot ** 820;
+      color.copy(east).lerp(west, dot).lerp(zenith, Math.sqrt(Math.max(0, y))).lerp(earth, Math.min(1, -Math.min(y, 0) * 7));
+      const k = (j * w + i) * 4;
+      data[k] = half(color.r + glow);
+      data[k + 1] = half(color.g + 0.42 * glow);
+      data[k + 2] = half(color.b + 0.11 * glow);
+      data[k + 3] = half(1);
+    }
+  }
+  const source = new THREE.DataTexture(data, w, h, THREE.RGBAFormat, THREE.HalfFloatType);
+  source.mapping = THREE.EquirectangularReflectionMapping;
+  source.needsUpdate = true;
+  const texture = pm.fromEquirectangular(source).texture;
+  source.dispose();
+  return texture;
+}
+
+export function setCityEnvironment(scene: THREE.Scene, mood: string): void {
+  if (env && !Quality.cheapMaterials) scene.environment = mood === 'sunset' ? evening ?? env : env;
 }

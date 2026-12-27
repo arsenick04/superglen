@@ -1,3 +1,4 @@
+import type { CityFinish } from './CityFinish';
 import type { SceneryColliders } from './CollisionCells';
 import { DAY, NIGHT, SUNSET } from '../../config/sky';
 import * as THREE from 'three';
@@ -23,6 +24,7 @@ import { box, cyl, sph, merge, type Part } from './ColorMesh';
 
 const RIVER_VERT = /* glsl */ `
 attribute vec2 aFlowUv;
+varying vec4 vClip;
 varying vec3 vWorld;
 varying vec2 vFlowUv;
 uniform float uTime;
@@ -34,6 +36,7 @@ void main() {
   vWorld = wp.xyz;
   vFlowUv = aFlowUv;
   gl_Position = projectionMatrix * viewMatrix * wp;
+  vClip = gl_Position;
 }
 `;
 
@@ -44,6 +47,11 @@ uniform vec3 uCenter;
 uniform vec3 uSunDir;
 uniform vec3 uGlint;
 uniform vec3 uSky;
+#ifdef PLANAR
+uniform sampler2D uMirror;
+uniform float uReflection;
+#endif
+varying vec4 vClip;
 varying vec3 vWorld;
 varying vec2 vFlowUv;
 
@@ -103,6 +111,14 @@ void main() {
   vec3 N = normalize(vec3((n1 - 0.5) * 0.22, 1.0, (n2 - 0.5) * 0.16));
   float grazing = 1.0 - clamp(dot(V, N), 0.0, 1.0);
   water = mix(water, uSky, 0.44 * grazing * grazing);
+  #ifdef PLANAR
+  if (uReflection > 0.0 && V.y > 0.0) {
+    vec2 ripple = vec2(n1 - 0.5, n2 - 0.5) * vec2(0.029, 0.047);
+    vec4 echo = texture2D(uMirror, vClip.xy / vClip.w * 0.5 + 0.5 + ripple);
+    float fresnel = 0.21 + 0.53 * grazing * grazing;
+    water = mix(water, echo.rgb * (uSky * 0.64 + 0.49), uReflection * echo.a * fresnel * (1.0 - 0.58 * bankT));
+  }
+  #endif
   float spec = pow(max(dot(reflect(-V, N), uSunDir), 0.0), 130.0);
   float riffle = sin(vFlowUv.y * 5.1 - t * 3.8 + n2 * 19.0);
   float flecks = smoothstep(0.88, 0.99, riffle) * smoothstep(0.46, 0.72, n1);
@@ -714,9 +730,14 @@ export interface RiverVisualsHandle {
   dispose(): void;
 }
 
-export function mountRiverVisuals(ctx: LevelContext, physics: SceneryColliders): RiverVisualsHandle {
+export function mountRiverVisuals(ctx: LevelContext, physics: SceneryColliders, finish?: CityFinish): RiverVisualsHandle {
   const { root } = ctx;
   const { mesh: waterMesh, mat: waterMat } = buildRiverRibbon();
+  if (finish) {
+    waterMat.defines.PLANAR = 1;
+    waterMat.uniforms.uMirror = finish.mirror;
+    waterMat.uniforms.uReflection = finish.strength;
+  }
   root.add(waterMesh);
 
   const solidParts: Part[] = [];

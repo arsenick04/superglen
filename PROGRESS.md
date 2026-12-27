@@ -2,6 +2,29 @@
 
 ## Laporan Antigravity / Codex
 
+### Botanica · Material, hujan dan pencahayaan kota
+
+[Detail kualitas tinggi](docs/c2/botanica-film-high.jpg) · [Kamera permainan 1280×720](docs/c2/botanica-film-1280.jpg) · [Kamera permainan 844×390](docs/c2/botanica-film-844.jpg). Kiri dari `68b942d`, kanan revisi ini. Untuk mencoba, pilih Gerimis di pengaturan dan ubah waktu ke senja atau malam. Amati mobil dari trotoar Sekolah dan lihat sungai dari dermaga Alun-Alun. Kembalikan hari cerah untuk melihat alur ban kering dan bayangan pohon.
+
+- **Permukaan.** `CityFinish` dan `CityMaterial` memakai tekstur prosedural 128×128 bersama untuk butir permukaan, normal dan sebaran air. Profil cekung mengikuti lajur aspal. Alur ini menyimulasikan keausan tetap. Jalan basah lebih mengilap dan roda lalu lintas memakai tingkat kekasaran terpisah dari kaca serta cat.
+- **Cahaya.** `GroundShade` memisahkan keteduhan akar dari bayangan lembut tajuk yang memanjang mengikuti arah cahaya. `CityNature` memperkirakan hamburan belakang dari ketebalan optik daun. `Sky` menyiapkan panorama HDR prosedural senja dengan sorotan dari barat, di samping HDRI siang yang sudah ada. Pewarnaan material kota menyejukkan bayangan dan menghangatkan bagian terang saat senja.
+- **Pantulan.** Satu target 256×144 memproyeksikan siluet statis pohon, bangunan, dermaga dan jembatan ke sungai atau jalan basah. Posisi kamera tetap dapat memakai ulang hasilnya. Level sungai didekati dengan bidang lokal. Kendaraan, Glen, laut dan bangunan detail tidak dirender ulang di pantulan.
+- **Gerak.** `TrafficLightFx` menggambar berkas lampu dengan volume kerucut transparan dan sorotan di jalan. Percikan berasal dari empat kontak roda mobil yang bergerak saat hujan. Dua batch untuk maksimal 12 mobil dekat kamera. Mode rendah memakai separuh partikel. Mode TV ringan melewati efek ini dan pantulan. Blur arah hanya pada tekstur tanah di tepi pandangan saat berkendara atau terbang cepat, mati pada kualitas rendah dan preferensi pengurangan gerak. Kamera, karakter, teks, kontrol dan fisika tetap.
+- **Pemeriksaan.** Build, rute (0 error, 0 warning), tiga peti dan atap Rumah Glen, kuis (0 warning). Playwright Kota 19/19 dan Kota sentuh 5/5, waktu tunggu muat diperpanjang lokal untuk SwiftShader. `node scripts/check-city-finish.cjs` memeriksa sumber percikan, kendaraan berhenti, batas batch, penggunaan ulang pantulan, kamera bawah air, gerak, mode hemat serta pelepasan resource. Uji visual produksi di dua ukuran dan perpindahan Kota → Lab → Kota pada kualitas tinggi tanpa error konsol atau halaman.
+
+Chromium SwiftShader dengan dua CPU virtual, adaptasi mati, posisi (50, −85) menghadap jalan Sekolah. Pengukuran kualitas rendah memakai enam langkah render setelah pemanasan saat senja gerimis. Angka ini mencakup waktu tunggu browser, bukan pengukuran GPU HP atau desktop fisik.
+
+| Layar | Versi | Calls cerah | Calls gerimis | Segitiga gerimis | Tekstur gerimis | FPS sampel |
+| --- | --- | ---: | ---: | ---: | ---: | ---: |
+| 844×390 | Sebelum | 61 | 65 | 253334 | 52 | 2,38 |
+| 844×390 | Sesudah | 61 | 68 | 256502 | 55 | 1,72 |
+| 1280×720 | Sebelum | 61 | 65 | 249839 | 52 | 1,33 |
+| 1280×720 | Sesudah | 61 | 68 | 253007 | 55 | 0,79 |
+
+Pada uji berpasangan kedua di 844×390, dua tab merender pemandangan yang sama secara bergantian. Delapan sampel tiap versi, memakai pembacaan satu piksel untuk menunggu GPU menyelesaikan tiap frame. Median 561 → 627 ms per frame (+12%). Hasil perangkat lunak sensitif terhadap beban CPU.
+
+Batas 70 panggilan dan 480 ribu segitiga belum terpenuhi di seluruh kota. Pada kualitas rendah dari dermaga, 139 → 141 panggilan di desktop dan 145 → 147 di layar sentuh. Pada kualitas tinggi, sudut taman dekat rambu tetap 443 panggilan dan 787.513 segitiga pada kedua versi. Sudut lampu mobil malam berubah dari 94 menjadi 97 panggilan. Perlu ukur ulang di perangkat fisik sebelum menyimpulkan target 30/60 FPS tercapai.
+
 ### Indikator Lompat Irama Barongsai
 - Empat tombol pintasan menutupi tambur di desktop dan sebagian ikon di HP. Di desktop, kelima tambur kini berada di kanan pintasan. Di HP, pintasan dan angka FPS naik agar tambur punya baris sendiri di atas nyawa dan tetap di kiri balon dialog. Mode foto menyembunyikan tambur. Mekanisme lompat tetap sama.
 - [Perbandingan sebelum dan sesudah di HP dan desktop](docs/c2/drum-hud.jpg). Uji Playwright untuk minimap dan parkour kini ikut memeriksa benturan dengan tombol pintasan, pengaturan, minimap dan nyawa.

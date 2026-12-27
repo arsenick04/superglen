@@ -217,9 +217,12 @@ export class CityNature {
               vec3 viewDir = normalize(vViewPosition);
               float backlit = smoothstep(0.15, 0.98, dot(-sunDir, viewDir));
               float edge = 1.0 - saturate(dot(normal, viewDir));
-              float wrap = smoothstep(-0.68, 0.18, dot(normal, sunDir));
+              // Approximate optical thickness from crown shading and incidence.
+              float thickness = 1.0 - smoothstep(0.06, 0.62, max(diffuseColor.g, diffuseColor.r));
+              float wrap = smoothstep(-0.86, 0.24, dot(normal, sunDir));
+              float scatter = exp2(-2.8 * thickness) * edge * (0.15 + 0.75 * backlit);
               vec3 transmitted = diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.91, 0.48);
-              totalEmissiveRadiance += transmitted * wrap * (0.035 + backlit * (0.11 + 0.19 * edge));
+              totalEmissiveRadiance += transmitted * wrap * (0.035 + backlit * (0.11 + 0.19 * edge) + scatter);
             #endif`);
         };
         m.customProgramCacheKey = () => 'botanica-leaves';

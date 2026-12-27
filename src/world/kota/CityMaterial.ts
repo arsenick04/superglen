@@ -1,3 +1,4 @@
+import { finishGround, type CityFinish } from './CityFinish';
 import * as THREE from 'three';
 import { ATLAS_PX, ATLAS_TILES } from './CityAtlas';
 import { Quality } from '../../core/Quality';
@@ -58,7 +59,7 @@ const NT = ATLAS_TILES.length;
  * crate straps ...). Negative = nearer. It is the safety net behind the real 2-3 cm separations of CityBuilder: slope-scaled, so it
  * also holds at grazing angles, and in depth-buffer units, so it grows with the distance like the depth resolution does.
  */
-export function makeCityMaterial(offset?: readonly [number, number], shade?: THREE.DataTexture, tide?: { value: number }): THREE.MeshStandardMaterial {
+export function makeCityMaterial(offset?: readonly [number, number], shade?: THREE.DataTexture, tide?: { value: number }, fx?: CityFinish): THREE.MeshStandardMaterial {
   loadAtlas();
   // 'TV ringan': Lambert (no PBR) with the same atlas injection (the shader chunks used below exist in both materials).
   const cheap = Quality.cheapMaterials;
@@ -175,8 +176,18 @@ varying vec2 vAo;`,
   else if (metTi >= 21) metalnessFactor = 0.08;                // painted metal shop signs
 }`,
         );
+      if (fx) {
+        if (shade) finishGround(shader, fx);
+        shader.uniforms.uGrade = fx.grade;
+        shader.fragmentShader = 'uniform vec3 uGrade;\n' + shader.fragmentShader.replace(
+          '#include <opaque_fragment>', `
+          // Cool shadow toe, warmer upper mids, preserve neutral whites.
+          float light = smoothstep(0.04, 0.75, dot(outgoingLight, vec3(0.21, 0.72, 0.07)));
+          outgoingLight *= mix(vec3(0.90, 0.96, 1.055), uGrade, light);
+          #include <opaque_fragment>`);
+      }
     }
   };
-  m.customProgramCacheKey = () => `city-atlas-v5-${cheap ? 'lambert' : 'pbr'}-${shade && tide ? 'lagoon' : shade ? 'ground' : 'prop'}`;
+  m.customProgramCacheKey = () => `city-atlas-v6-${fx ? 'film' : 'base'}-${cheap ? 'lambert' : 'pbr'}-${shade && tide ? 'lagoon' : shade ? 'ground' : 'prop'}`;
   return m;
 }
