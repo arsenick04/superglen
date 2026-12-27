@@ -6,7 +6,8 @@ import { envModels } from './EnvModels';
 import { cityModels, paintMaterial } from './CityModels';
 import * as THREE from 'three';
 import { Quality } from '../../core/Quality';
-import type { LevelContext } from '../Level';
+import { TrafficLightFx } from './TrafficLightFx';
+import type { LevelContext, TimeOfDay, WeatherMode } from '../Level';
 import { CITY, CITY_LAYOUT, districtAt, FACE_VEC } from './CityData';
 import { inRiverChannel } from './CityRiver';
 import { charGroundY, groundY, roadGroundY } from './CityTerrain';
@@ -258,7 +259,8 @@ export class CityLife {
   private readonly meshes: THREE.InstancedMesh[];
   /** Bounding box of every car model (index = Agent.model); the first one is the old single car. */
   private readonly shadows: StreetShadows;
-  private readonly axles: { front: number; rear: number; bottom: number }[] = [];
+  private readonly trafficFx: TrafficLightFx;
+  private readonly axles: { front: number; rear: number; bottom: number; track: number }[] = [];
   private readonly carBoxes: THREE.Box3[] = [];
   /** Main crossings with traffic lights, and one light per approach (position, yaw, the junction and the axis of the traffic it serves). */
   private readonly junctions: { x: number; z: number }[] = [];
@@ -573,6 +575,7 @@ export class CityLife {
       }
     }
 
+    this.trafficFx = new TrafficLightFx(ctx);
     this.shadows = new StreetShadows(ctx, this.agents.length);
     // Meshes.
     const carMat = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.55, metalness: 0.1 });
@@ -643,14 +646,16 @@ export class CityLife {
       let front = -Infinity;
       let rear = Infinity;
       let bottom = Infinity;
+      let track = 0;
       for (let i = 0; wheel && i < wheel.count; i++) {
         const r = wheel.getW(i);
         if (r <= 0) continue;
+        track = Math.max(track, Math.abs(wheel.getX(i)));
         front = Math.max(front, wheel.getZ(i));
         rear = Math.min(rear, wheel.getZ(i));
         bottom = Math.min(bottom, wheel.getY(i) - (r >= 10 ? r - 10 : r));
       }
-      this.axles.push(front > rear ? { front, rear, bottom } : { front: 1.35, rear: -1.35, bottom: 0 });
+      this.axles.push(front > rear ? { front, rear, bottom, track } : { front: 1.35, rear: -1.35, bottom: 0, track: 0 });
       this.rollOf.push(rolls.get(m.geometry) ?? null);
     }
     this.carBoxes.push(this.cars.geometry.boundingBox as THREE.Box3);
@@ -996,7 +1001,8 @@ export class CityLife {
     return hit !== null;
   }
 
-  update(): void {
+  update(mood: TimeOfDay, weather: WeatherMode): void {
+    this.trafficFx.begin(mood, weather);
     const p = this.ctx.player.visualPosition;
     const showR = LifeConfig.showRadius * Quality.crowdRadius;
     const show2 = showR * showR;
@@ -1098,6 +1104,10 @@ export class CityLife {
       const width = box ? (box.max.x - box.min.x) * 0.77 : 0.54;
       const length = box ? (box.max.z - box.min.z) * 0.66 : 1.14;
       this.shadows.add(a.x, a.y, a.z, cy, sy_, width * sx, length * sz, slope);
+      if (box && ex * ex + ez * ez < 26 * 26) {
+        this.trafficFx.car(a.x, yB - rear * slope, a.z, cy, sy_, slope, front, rear,
+          (axle.track || (box.max.x - box.min.x) * 0.36) * sx, box.max.z * sz, a.v, a.roll);
+      }
       m[o + 14] = a.z;
       m[o + 15] = 1;
       const mesh = this.meshes[k];
@@ -1142,6 +1152,7 @@ export class CityLife {
       }
     }
     this.shadows.end();
+    this.trafficFx.end();
     this.shown = 0;
     for (let k = 0; k < this.meshes.length; k++) this.shown += n[k];
     const info = this.ctx.game.debugInfo;

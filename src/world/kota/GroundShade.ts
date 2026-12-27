@@ -49,6 +49,9 @@ export function groundShade(city: CityLayout, light: THREE.Vector3, direct: numb
   // silhouette along the trunk, leaving broken light at the edge of the crown.
   function tree(x: number, z: number, height: number, radius: number): void {
     stamp(x, z, 0, 0, Math.max(0.85, radius * 0.72), 0.85);
+    // Diffuse occlusion extends beyond the root into the canopy footprint,
+    // even when rain softens the directional shadow.
+    stamp(x, z, 0, 0, radius * 1.48, 0.34);
     const dx = sx * height * 0.72;
     const dz = sz * height * 0.72;
     const steps = Math.ceil(Math.hypot(dx, dz) * 2.5);
@@ -56,7 +59,12 @@ export function groundShade(city: CityLayout, light: THREE.Vector3, direct: numb
       const f = i / steps;
       stamp(x + dx * f, z + dz * f, 0, 0, 0.43 + f * 0.22, direct * (0.62 - f * 0.26));
     }
-    stamp(x + dx, z + dz, 0, 0, radius * 1.15, direct * 0.76);
+    // The crown occupies a range of heights. Spread its soft shadow along
+    // the light vector on low-sun evenings, including the road past the kerb.
+    for (let i = -2; i <= 2; i++) {
+      const stretch = 1 + i * 0.115;
+      stamp(x + dx * stretch, z + dz * stretch, 0, 0, radius * 1.25, direct * (0.78 - 0.08 * Math.abs(i)));
+    }
     for (let i = 0; i < 7; i++) {
       const a = x + z * 3 + i * 2.4;
       const f = 0.92 + 0.07 * (i % 3);
