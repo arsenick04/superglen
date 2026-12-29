@@ -4,6 +4,7 @@ import { ShadowFollower } from '../../core/ShadowSnap';
 import { startGate } from '../../core/StartGate';
 import type { Level, LevelContext } from '../Level';
 import { applySky } from '../kota/Sky';
+import { mountWorldVisualPolish, type WorldPolishHandle } from '../../fx/WorldVisualPolish';
 import { WorldAtmosphere } from '../../fx/WorldAtmosphere';
 import { AaraActor } from '../kota/Aara';
 import { makeMaterials } from '../bab1/Batch';
@@ -68,6 +69,7 @@ export class BeachHubLevel implements Level {
   private shark!: SharkModel;
   private aara!: AaraActor;
   private atmo!: WorldAtmosphere;
+  private polish: WorldPolishHandle | null = null;
   private talkRing!: THREE.Mesh;
   private waterMap: THREE.CanvasTexture | null = null;
   private waterBump: THREE.CanvasTexture | null = null;
@@ -123,6 +125,19 @@ export class BeachHubLevel implements Level {
       this.follower = new ShadowFollower(this.sun, this.sunOffset, 28, Quality.shadowMapSize);
     }
     ctx.root.add(hemi, this.sun, this.sun.target);
+    this.polish = mountWorldVisualPolish(ctx, {
+      mood: 'day',
+      surface: 'sand',
+      inWater: () => Boolean(this.dive?.swimming),
+      sunOffset: [24, 34, 18],
+      rayColor: 0xfff5ce,
+      rayStrength: 0.16,
+      rays: [
+        [-14, 0, -12, 1.2], [14, 0, -10, 1.2], [0, 0, -24, 1.25],
+        [-18, 0, 8, 1.15], [18, 0, 8, 1.15],
+      ],
+    });
+    ctx.onDispose(() => { this.polish = null; });
 
     ctx.audio.music.setScene('jelajah');
 
@@ -255,8 +270,9 @@ export class BeachHubLevel implements Level {
         map: wMap,
         bumpMap: wBump,
         bumpScale: 0.2,
-        roughness: 0.12,
-        metalness: 0.1,
+        roughness: 0.07,
+        metalness: 0.22,
+        envMapIntensity: 1.55,
       }),
     );
     patchOcean(oceanMat); // waves, depth gradient, shoreline foam; see-through over the shallows
@@ -491,6 +507,7 @@ export class BeachHubLevel implements Level {
     }
 
     this.shark.updateIdle(dt);
+    this.polish?.update(dt);
 
     this.aara.update(dt);
     this.atmo.update(dt, p.x, p.y, p.z);

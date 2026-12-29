@@ -10,6 +10,7 @@ import { Hangar } from '../bab2/Hangar';
 import { HALL } from '../bab2/Layout';
 import type { Level, LevelContext } from '../Level';
 import { travel } from '../progress';
+import { mountWorldVisualPolish, type WorldPolishHandle } from '../../fx/WorldVisualPolish';
 
 const ROUTES = [
   { radius: 2.5, points: [[0, -12], [-7, -22], [7, -31], [0, -37]] },
@@ -32,6 +33,7 @@ export class FlightTrainingLevel implements Level {
   readonly spawn = { x: 0, y: 0, z: -3, yaw: Math.PI };
   private ctx: LevelContext | null = null;
   private hangar: Hangar | null = null;
+  private polish: WorldPolishHandle | null = null;
   private rings: FlyRing[][] = [];
   private targets: PracticeTarget[] = [];
   private round = 0;
@@ -55,6 +57,22 @@ export class FlightTrainingLevel implements Level {
     ctx.root.add(sun);
     const kit = new Kit(ctx.physics, makeMaterials(), false);
     this.hangar = new Hangar(ctx, kit);
+    this.polish = mountWorldVisualPolish(ctx, {
+      mood: 'day',
+      surface: 'asphalt',
+      applyHdri: true,
+      preserveBackground: true,
+      clouds: false,
+      sunOffset: [12, 24, 6],
+      rayColor: 0xfff5d8,
+      rayStrength: 0.11,
+      rays: [
+        [-8, 0, -18, 0.75],
+        [8, 0, -18, 0.75],
+        [0, 0, -30, 0.85],
+      ],
+    });
+    ctx.onDispose(() => { this.polish = null; });
     kit.build(ctx.root);
 
     ctx.game.setPlayerMode('superglen', false);
@@ -102,6 +120,7 @@ export class FlightTrainingLevel implements Level {
 
   update(dt: number): void {
     this.hangar?.update(dt);
+    this.polish?.update(dt);
   }
 
   dispose(): void {

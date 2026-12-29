@@ -11,6 +11,7 @@ import { buildForestScenery } from './ForestScenery';
 import { ForestFireEffects } from './ForestFireEffects';
 import { ForestRescueSound } from './ForestRescueSound';
 import { poseGorillaArms } from './GorillaPose';
+import { mountWorldVisualPolish, type WorldPolishHandle } from '../../fx/WorldVisualPolish';
 
 const C = Combat.gorilla, A = C.anim, PO = C.pound, P = Parkour.gorillaCanopy;
 type Phase = 'wait' | 'wind' | 'leap' | 'retreat' | 'recover' | 'open' | 'done';
@@ -35,6 +36,7 @@ export class GorillaArena implements Level {
   private visualTime = 0;
   private fire!: ForestFireEffects;
   private sound!: ForestRescueSound;
+  private polish: WorldPolishHandle | null = null;
   private phase: Phase = 'wait';
   private timer = 0;
   private misses = 0;
@@ -66,6 +68,23 @@ export class GorillaArena implements Level {
     }
     kit.build(ctx.root);buildForestScenery(ctx,true);
     this.fire=new ForestFireEffects(ctx);this.sound=new ForestRescueSound(ctx);
+    this.polish = mountWorldVisualPolish(ctx, {
+      mood: 'sunset',
+      surface: 'grass',
+      applyHdri: true,
+      preserveBackground: true,
+      sunOffset: [-12, 25, 10],
+      rayColor: 0xffc680,
+      rayStrength: 0.18,
+      rays: [
+        [-16, 0, -14, 1.15],
+        [16, 0, -14, 1.15],
+        [-16, 0, 14, 1.15],
+        [16, 0, 14, 1.15],
+        [0, 0, 0, 1.2],
+      ],
+    });
+    ctx.onDispose(() => { this.polish = null; });
     ctx.root.add(this.boss);this.installModel();
     this.alert=new THREE.Mesh(new THREE.CircleGeometry(C.hitRadius,48),new THREE.MeshBasicMaterial({color:0xff2525,transparent:true,opacity:.7,depthWrite:false,side:THREE.DoubleSide,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-2}));
     this.alert.rotation.x=-Math.PI/2;this.alert.visible=false;this.alert.renderOrder=3;ctx.root.add(this.alert);
@@ -200,7 +219,7 @@ export class GorillaArena implements Level {
     });
   }
   update(dt: number): void {
-    if(!this.modelReady)this.installModel();this.fire.update(dt);this.sound.update(dt,false);
+    if(!this.modelReady)this.installModel();this.fire.update(dt);this.sound.update(dt,false);this.polish?.update(dt);
     this.visualTime+=dt;const t=this.visualTime,ps=this.pose;
     this.impact=Math.max(0,this.impact-dt);this.hurtLeft=Math.max(0,this.hurtLeft-dt);this.tiredLeft=Math.max(0,this.tiredLeft-dt);this.poundTime=Math.max(0,this.poundTime-dt);
     const ph=this.phase,airborne=ph==='leap',striking=this.impact>0,hurt=this.hurtLeft>0,tired=this.tiredLeft>0,open=ph==='open';

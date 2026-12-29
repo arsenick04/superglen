@@ -5,6 +5,7 @@ import { startGate } from '../../core/StartGate';
 import { buildShowCourse, DolphinShow as D, leapApex, LAP, type ShowCourse } from '../../config/dolphinShow';
 import type { Level, LevelContext } from '../Level';
 import { applySky } from '../kota/Sky';
+import { mountWorldVisualPolish, type WorldPolishHandle } from '../../fx/WorldVisualPolish';
 import { box, cyl, merge, sph, type Part } from '../kota/ColorMesh';
 import { Crowd } from '../kota/Crowd';
 import { makeZooBanner } from '../kota/Chapter12';
@@ -95,6 +96,7 @@ export class DolphinShowLevel implements Level {
   private ctx!: LevelContext;
   private course!: ShowCourse;
   private sun!: THREE.DirectionalLight;
+  private polish: WorldPolishHandle | null = null;
   private follower: ShadowFollower | null = null;
   private readonly sunOffset = new THREE.Vector3(24, 34, 18);
   private readonly disposables: { dispose(): void }[] = [];
@@ -201,6 +203,16 @@ export class DolphinShowLevel implements Level {
       this.follower = new ShadowFollower(this.sun, this.sunOffset, 26, Quality.shadowMapSize);
     }
     ctx.root.add(hemi, this.sun, this.sun.target);
+    this.polish = mountWorldVisualPolish(ctx, {
+      mood: 'day',
+      particles: false,
+      rayColor: 0xecfbff,
+      rayStrength: 0.16,
+      rays: [
+        [-18, 0, -18, 1.25], [18, 0, -18, 1.25], [-16, 0, 18, 1.2], [16, 0, 18, 1.2], [0, 0, -28, 1.3],
+      ],
+    });
+    ctx.onDispose(() => { this.polish = null; });
     ctx.audio.music.setScene('berubah');
 
     ctx.game.setPlayerMode('superglen', false);
@@ -269,7 +281,7 @@ export class DolphinShowLevel implements Level {
     waterGeo.rotateX(-Math.PI / 2);
     const water = new THREE.Mesh(
       waterGeo,
-      this.track(new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.06, roughness: 0.16, metalness: 0.1, color: 0xc4f0ff, transparent: true, opacity: 0.5, depthWrite: false })),
+      this.track(new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.06, roughness: 0.07, metalness: 0.24, envMapIntensity: 1.65, color: 0xc4f0ff, transparent: true, opacity: 0.56, depthWrite: false })),
     );
     water.renderOrder = 2;
     water.receiveShadow = Quality.shadows;
@@ -1067,6 +1079,7 @@ export class DolphinShowLevel implements Level {
     }
     if (this.waterMap) this.waterMap.offset.y = (this.time * 0.04) % 1;
     if (this.waterBump) this.waterBump.offset.y = (this.time * 0.06) % 1;
+    this.polish?.update(dt);
 
     // Rings: bob, the next one is bright with a halo, collected ones pop away, far ones are hidden.
     const s = this.s;

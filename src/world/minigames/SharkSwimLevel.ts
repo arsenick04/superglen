@@ -5,6 +5,7 @@ import { startGate } from '../../core/StartGate';
 import { GateVoice, englishGateClips } from '../../audio/GateVoice';
 import type { Level, LevelContext } from '../Level';
 import { applySky } from '../kota/Sky';
+import { mountWorldVisualPolish, type WorldPolishHandle } from '../../fx/WorldVisualPolish';
 import { natureAsset } from '../kota/CityNature';
 import { leaveSharkSwim, sharkStoryMode } from '../progress';
 import { addOverheadBunting } from './SavanaAssets';
@@ -180,6 +181,7 @@ export class SharkSwimLevel implements Level {
   private ctx!: LevelContext;
   private shark!: SharkModel;
   private sun!: THREE.DirectionalLight;
+  private polish: WorldPolishHandle | null = null;
   private follower: ShadowFollower | null = null;
   private readonly sunOffset = new THREE.Vector3(24, 34, 18);
   private waterMap: THREE.CanvasTexture | null = null;
@@ -344,6 +346,17 @@ export class SharkSwimLevel implements Level {
       this.follower = new ShadowFollower(this.sun, this.sunOffset, 26, Quality.shadowMapSize);
     }
     ctx.root.add(hemi, this.sun, this.sun.target);
+    this.polish = mountWorldVisualPolish(ctx, {
+      mood: 'day',
+      particles: false,
+      rayColor: 0xe6fbff,
+      rayStrength: 0.16,
+      rays: [
+        [-14, 0, -25, 1.25], [14, 0, -65, 1.25], [-16, 0, -110, 1.25],
+        [15, 0, -155, 1.25], [-14, 0, -205, 1.25], [14, 0, -255, 1.25],
+      ],
+    });
+    ctx.onDispose(() => { this.polish = null; });
 
     ctx.audio.music.setScene('pertarungan');
     this.gateVoice = new GateVoice(ctx.audio);
@@ -476,8 +489,9 @@ export class SharkSwimLevel implements Level {
         map: wMap,
         bumpMap: wBump,
         bumpScale: 0.08,
-        roughness: 0.16,
-        metalness: 0.14,
+        roughness: 0.08,
+        metalness: 0.22,
+        envMapIntensity: 1.55,
         transparent: true,
         opacity: 0.84,
       }),
@@ -1724,6 +1738,7 @@ export class SharkSwimLevel implements Level {
 
     if (this.waterMap) this.waterMap.offset.y = (this.totalTime * 0.25) % 1;
     if (this.waterBump) this.waterBump.offset.y = (this.totalTime * 0.32) % 1;
+    this.polish?.update(dt);
 
     const spin = this.totalTime * 3.4;
     for (let i = 0; i < this.coins.length; i++) {

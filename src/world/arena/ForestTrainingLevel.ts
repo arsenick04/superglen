@@ -8,6 +8,7 @@ import type { Level, LevelContext } from '../Level';
 import type { MapSource } from '../MapSource';
 import { travel } from '../progress';
 import { buildForestScenery } from './ForestScenery';
+import { mountWorldVisualPolish, type WorldPolishHandle } from '../../fx/WorldVisualPolish';
 
 interface TreeStep {
   readonly x: number;
@@ -104,6 +105,7 @@ export class ForestTrainingLevel implements Level {
   private ctx: LevelContext | null = null;
   private nino: NinoActor | null = null;
   private aara: AaraActor | null = null;
+  private polish: WorldPolishHandle | null = null;
   private stage = 0;
   private courseStarted = false;
   private advancing = false;
@@ -137,6 +139,23 @@ export class ForestTrainingLevel implements Level {
     kit.build(ctx.root);
     buildForestScenery(ctx);
     this.buildWindLeaves(ctx);
+    this.polish = mountWorldVisualPolish(ctx, {
+      mood: 'day',
+      surface: 'grass',
+      applyHdri: true,
+      sunOffset: [24, 38, 18],
+      rayColor: 0xfff2c2,
+      rayStrength: 0.18,
+      rays: [
+        [-26, 0, 8, 1.15],
+        [-16, 0, -10, 1.2],
+        [0, 0, -14, 1.25],
+        [16, 0, -8, 1.2],
+        [26, 0, 10, 1.15],
+        [0, 0, 18, 1.1],
+      ],
+    });
+    ctx.onDispose(() => { this.polish = null; });
 
     this.nino = new NinoActor(ctx, -4, 25);
     this.nino.sit = 1;
@@ -192,6 +211,7 @@ export class ForestTrainingLevel implements Level {
     this.nino?.update(dt);
     this.aara?.update(dt);
     this.updateWindLeaves(dt);
+    this.polish?.update(dt);
   }
 
   dispose(): void {

@@ -5,6 +5,7 @@ import { buildMarketDressing } from './CurutDressing';
 import { MARKET, RATS } from './Bab3Data';
 import { backToTraining, isPractice, travel } from '../progress';
 import { Combat, CombatRng } from '../../config/combat';
+import { mountWorldVisualPolish, type WorldPolishHandle } from '../../fx/WorldVisualPolish';
 
 /** A separate real-time encounter scene. City geometry and traffic are unloaded. */
 export class CurutArena implements Level {
@@ -12,6 +13,7 @@ export class CurutArena implements Level {
   readonly spawn = { x: MARKET.hub.x, y: 0, z: Combat.rat.arena.entryZ, yaw: Math.PI };
   private ctx!: LevelContext;
   private rats!: MarketRats;
+  private polish: WorldPolishHandle | null = null;
   private leaving = false;
   /** Practice fight from the Lab training room: no story progress, back to the room at the end. */
   private practice = false;
@@ -32,6 +34,22 @@ export class CurutArena implements Level {
     root.add(sun, sun.target);
     // Market square: tiled plaza, a medallion that marks the fight ring, stalls with awnings, bunting, lanterns, houses far behind.
     buildMarketDressing(root, MARKET.hub.x, 0, 35);
+    const mx = MARKET.hub.x;
+    this.polish = mountWorldVisualPolish(ctx, {
+      mood: 'day',
+      surface: 'asphalt',
+      applyHdri: true,
+      sunOffset: [26, 20, 12],
+      rayColor: 0xfff3c8,
+      rayStrength: 0.14,
+      rays: [
+        [mx - 10, 0, -8, 1.0],
+        [mx + 10, 0, -8, 1.0],
+        [mx - 8, 0, 8, 0.95],
+        [mx + 8, 0, 8, 0.95],
+      ],
+    });
+    ctx.onDispose(() => { this.polish = null; });
     // Warm rim light from behind the enemy side, so Glen and the rats get a golden edge.
     const rim = new THREE.DirectionalLight(0xffc78a, 1.1);
     rim.position.set(MARKET.hub.x - 14, 9, -10);
@@ -133,6 +151,6 @@ export class CurutArena implements Level {
     if (d > edge) this.ctx.player.teleport(MARKET.hub.x + dx / d * (edge - Combat.rat.arena.returnInset), p.y, dz / d * (edge - Combat.rat.arena.returnInset));
   }
 
-  update(dt: number): void { this.rats.update(dt); }
+  update(dt: number): void { this.rats.update(dt); this.polish?.update(dt); }
   dispose(): void {}
 }

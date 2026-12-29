@@ -5,6 +5,7 @@ import type { Level, LevelContext } from '../Level';
 import { backToTraining, isPractice, travel } from '../progress';
 import { EagleBoss } from './EagleBoss';
 import { EAGLE_SKY, EagleScenery } from './EagleScenery';
+import { mountWorldVisualPolish, type WorldPolishHandle } from '../../fx/WorldVisualPolish';
 
 /** Separate night sky arena: the city is unloaded and Glen starts inside the fight. */
 export class EagleArena implements Level {
@@ -12,6 +13,7 @@ export class EagleArena implements Level {
   readonly spawn = { x: 0, y: 0, z: Combat.eagle.entryZ, yaw: Math.PI };
   private ctx!: LevelContext;
   private boss!: EagleBoss;
+  private polish: WorldPolishHandle | null = null;
   private finishing = false;
   /** Practice fight from the Lab training room: no story progress, back to the room at the end. */
   private practice = false;
@@ -32,6 +34,23 @@ export class EagleArena implements Level {
     this.buildNightCity(ctx);
     this.scenery = new EagleScenery(ctx.root);
     ctx.onDispose(() => this.scenery?.dispose());
+    this.polish = mountWorldVisualPolish(ctx, {
+      mood: 'night',
+      surface: 'asphalt',
+      applyHdri: true,
+      preserveBackground: true,
+      clouds: false,
+      sunOffset: [-14, 20, -10],
+      rayColor: 0xc8c0ff,
+      rayStrength: 0.14,
+      rays: [
+        [-14, 0, -14, 1.2],
+        [14, 0, -14, 1.2],
+        [-16, 0, 10, 1.1],
+        [16, 0, 10, 1.1],
+      ],
+    });
+    ctx.onDispose(() => { this.polish = null; });
     ctx.physics.addFixedCuboid({ x: 32, y: 0.5, z: 32 }, { x: 0, y: -0.5, z: 0 });
     ctx.game.setPlayerMode('superglen', false);
     ctx.game.setTransformAllowed(false);
@@ -88,8 +107,9 @@ export class EagleArena implements Level {
     ctx.game.debugInfo.elangVolleys = this.boss.volleys;
   }
 
-  update(): void {
+  update(dt: number): void {
     this.boss.update();
+    this.polish?.update(dt);
   }
 
   dispose(): void {}

@@ -5,6 +5,7 @@ import { startGate } from '../../core/StartGate';
 import { GateVoice, mathGateClips } from '../../audio/GateVoice';
 import type { Level, LevelContext } from '../Level';
 import { applySky } from '../kota/Sky';
+import { mountWorldVisualPolish, type WorldPolishHandle } from '../../fx/WorldVisualPolish';
 import { natureAsset } from '../kota/CityNature';
 import { cheetahStoryMode, leaveCheetahRace } from '../progress';
 import { CheetahModel } from './CheetahModel';
@@ -226,6 +227,7 @@ export class CheetahRaceLevel implements Level {
   private ctx!: LevelContext;
   private cheetah!: CheetahModel;
   private sun!: THREE.DirectionalLight;
+  private polish: WorldPolishHandle | null = null;
   private follower: ShadowFollower | null = null;
   private readonly sunOffset = new THREE.Vector3(24, 34, 18);
   private readonly obstacles: Obstacle[] = [];
@@ -370,6 +372,18 @@ export class CheetahRaceLevel implements Level {
       this.follower = new ShadowFollower(this.sun, this.sunOffset, 26, Quality.shadowMapSize);
     }
     ctx.root.add(hemi, this.sun, this.sun.target);
+    this.polish = mountWorldVisualPolish(ctx, {
+      mood: 'morning',
+      surface: 'sand',
+      sunOffset: [26, 36, 18],
+      rayColor: 0xffe49e,
+      rayStrength: 0.18,
+      rays: [
+        [-14, 0, -25, 1.2], [14, 0, -55, 1.25], [-16, 0, -95, 1.2], [16, 0, -135, 1.25],
+        [-14, 0, -175, 1.2], [15, 0, -215, 1.25], [-15, 0, -260, 1.2], [14, 0, -305, 1.25],
+      ],
+    });
+    ctx.onDispose(() => { this.polish = null; });
 
     ctx.audio.music.setScene('pertarungan');
     this.gateVoice = new GateVoice(ctx.audio);
@@ -1769,6 +1783,7 @@ export class CheetahRaceLevel implements Level {
       this.sun.position.copy(vp).add(this.sunOffset);
       this.sun.target.position.copy(vp);
     }
+    this.polish?.update(dt);
 
     const spin = this.totalTime * 3.4;
     for (let i = 0; i < this.coins.length; i++) {
