@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { Quality } from '../../core/Quality';
-import { DAY, SUNSET } from '../../config/sky';
+import { DAY, MORNING, NIGHT, SUNSET } from '../../config/sky';
 import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
 
 /**
@@ -158,7 +158,42 @@ export function applySky(scene: THREE.Scene, onApplied: () => void): void {
   if (!env && hdr && R) {
     const pm = new THREE.PMREMGenerator(R);
     env = pm.fromEquirectangular(hdr).texture;
-    evening = sunsetProbe(pm);
+    morningEnv = makeSkyProbe(pm, {
+      sun: MORNING.sunOffset,
+      sunNear: 0xffd594,
+      sunFar: 0xbce6ff,
+      zenith: 0x3b9ae8,
+      earth: 0xc29b7d,
+      haloPow: 18,
+      haloGain: 2.6,
+      discPow: 640,
+      discGain: 15.0,
+      glowRGB: [1.0, 0.72, 0.34],
+    });
+    evening = makeSkyProbe(pm, {
+      sun: SUNSET.discOffset,
+      sunNear: 0xff9a53,
+      sunFar: 0xf4adc6,
+      zenith: 0x5969bc,
+      earth: 0x885743,
+      haloPow: 24,
+      haloGain: 4.0,
+      discPow: 820,
+      discGain: 22.0,
+      glowRGB: [1.0, 0.44, 0.12],
+    });
+    nightEnv = makeSkyProbe(pm, {
+      sun: NIGHT.sunOffset,
+      sunNear: 0x9ec4ff,
+      sunFar: 0x263c73,
+      zenith: 0x101d45,
+      earth: 0x6b4528, // warm golden lantern bounce from the city below
+      haloPow: 16,
+      haloGain: 1.4,
+      discPow: 420,
+      discGain: 7.5,
+      glowRGB: [0.76, 0.88, 1.0],
+    });
     pm.dispose();
     hdr.dispose();
     hdr = null;
@@ -169,17 +204,35 @@ export function applySky(scene: THREE.Scene, onApplied: () => void): void {
   onApplied();
 }
 
-// Bake a small linear, high-dynamic-range western sky once, with radiance
-// above 1 around the sun. Keep the visible storybook sky and its single disc.
+// Procedural linear HDRI probes for morning, sunset, and moonlit lantern night (radiance > 1 around sun/moon).
+let morningEnv: THREE.Texture | null = null;
 let evening: THREE.Texture | null = null;
-function sunsetProbe(pm: THREE.PMREMGenerator): THREE.Texture {
+let nightEnv: THREE.Texture | null = null;
+
+interface SkyProbeSpec {
+  sun: readonly [number, number, number];
+  sunNear: number;
+  sunFar: number;
+  zenith: number;
+  earth: number;
+  haloPow: number;
+  haloGain: number;
+  discPow: number;
+  discGain: number;
+  glowRGB: readonly [number, number, number];
+}
+
+function makeSkyProbe(pm: THREE.PMREMGenerator, spec: SkyProbeSpec): THREE.Texture {
   const w = 256, h = 128;
   const data = new Uint16Array(w * h * 4);
   const color = new THREE.Color();
-  const west = new THREE.Color(0xff9a53), east = new THREE.Color(0xf4adc6);
-  const zenith = new THREE.Color(0x5969bc), earth = new THREE.Color(0x885743);
-  const sun = new THREE.Vector3(...SUNSET.discOffset).normalize();
+  const near = new THREE.Color(spec.sunNear);
+  const far = new THREE.Color(spec.sunFar);
+  const zenith = new THREE.Color(spec.zenith);
+  const earth = new THREE.Color(spec.earth);
+  const sun = new THREE.Vector3(...spec.sun).normalize();
   const half = THREE.DataUtils.toHalfFloat;
+  const [gr, gg, gb] = spec.glowRGB;
   for (let j = 0; j < h; j++) {
     const lat = Math.PI * ((j + 0.5) / h - 0.5);
     const y = Math.sin(lat);
@@ -187,12 +240,12 @@ function sunsetProbe(pm: THREE.PMREMGenerator): THREE.Texture {
       const lon = Math.PI * 2 * ((i + 0.5) / w - 0.5);
       const x = Math.cos(lon) * Math.cos(lat), z = Math.sin(lon) * Math.cos(lat);
       const dot = Math.max(0, sun.x * x + sun.y * y + sun.z * z);
-      const glow = 3.8 * dot ** 24 + 21 * dot ** 820;
-      color.copy(east).lerp(west, dot).lerp(zenith, Math.sqrt(Math.max(0, y))).lerp(earth, Math.min(1, -Math.min(y, 0) * 7));
+      const glow = spec.haloGain * dot ** spec.haloPow + spec.discGain * dot ** spec.discPow;
+      color.copy(far).lerp(near, dot).lerp(zenith, Math.sqrt(Math.max(0, y))).lerp(earth, Math.min(1, -Math.min(y, 0) * 6.5));
       const k = (j * w + i) * 4;
-      data[k] = half(color.r + glow);
-      data[k + 1] = half(color.g + 0.42 * glow);
-      data[k + 2] = half(color.b + 0.11 * glow);
+      data[k] = half(color.r + glow * gr);
+      data[k + 1] = half(color.g + glow * gg);
+      data[k + 2] = half(color.b + glow * gb);
       data[k + 3] = half(1);
     }
   }
@@ -204,6 +257,10 @@ function sunsetProbe(pm: THREE.PMREMGenerator): THREE.Texture {
   return texture;
 }
 
-export function setCityEnvironment(scene: THREE.Scene, mood: string): void {
-  if (env && !Quality.cheapMaterials) scene.environment = mood === 'sunset' ? evening ?? env : env;
+export function setCityEnvironment(scene: THREE.Scene, mood: string, morning = false): void {
+  if (!env || Quality.cheapMaterials) return;
+  if (mood === 'sunset') scene.environment = evening ?? env;
+  else if (mood === 'night') scene.environment = nightEnv ?? env;
+  else if (morning) scene.environment = morningEnv ?? env;
+  else scene.environment = env;
 }

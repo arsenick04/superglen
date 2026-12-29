@@ -381,7 +381,6 @@ export class Game {
   /** Mode Foto & Pose Superglen overlay. */
   readonly photo: PhotoMode;
   private photoLocked = false;
-  private funTodBtn: HTMLButtonElement | null = null;
   readonly maps: MapView;
   /** The settings panel is open: the game loop is paused (audio keeps playing so a volume slider can be heard). */
   private menuOpen = false;
@@ -645,6 +644,10 @@ export class Game {
     this.debug.skills = this.makeSkillsDebug();
 
     const uiRoot = ui ?? document.body;
+    const cinemaVignette = document.createElement('div');
+    cinemaVignette.className = 'cinema-vignette';
+    cinemaVignette.setAttribute('aria-hidden', 'true');
+    uiRoot.appendChild(cinemaVignette);
     this.cinematics = new CinematicPlayer(uiRoot, (locked) => {
       // A film can be nested in a scripted scene. Never overwrite its lock.
       this.cinematicLocked = locked;
@@ -801,9 +804,6 @@ export class Game {
       },
       canTransform: () => this.transformAllowed || flow.free || flow.sandbox,
       onToggleMode: () => this.setPlayerMode(this.player.mode === 'superglen' ? 'glen' : 'superglen', true, true),
-      hasTimeOfDay: () => typeof this.levels.current?.setTimeOfDay === 'function',
-      getTimeOfDay: () => this.levels.current?.getTimeOfDay?.() ?? 'day',
-      setTimeOfDay: (mood) => this.applyTimeOfDay(mood),
     });
     this.debug.photo = this.photo.debugHandle();
     this.settings = new SettingsMenu({
@@ -815,9 +815,6 @@ export class Game {
       openAlbum: () => this.album.open(),
       openTrophies: () => this.trophies.open(),
       openPhoto: () => this.photo.open(),
-      hasTimeOfDay: () => typeof this.levels.current?.setTimeOfDay === 'function',
-      getTimeOfDay: () => this.levels.current?.getTimeOfDay?.() ?? 'day',
-      setTimeOfDay: (mood) => this.applyTimeOfDay(mood),
       hasWeather: () => typeof this.levels.current?.setWeather === 'function',
       getWeather: () => this.levels.current?.getWeather?.() ?? 'clear',
       setWeather: (weather) => this.applyWeather(weather),
@@ -1135,7 +1132,6 @@ export class Game {
       },
       onAfterBuild: () => {
         this.applyLevelAudioDefaults(this.levels.currentId);
-        this.syncFunTod();
         // A practice fight lasts only while its own level (or the training room) is loaded.
         if (practice.level && this.levels.currentId !== practice.level && this.levels.currentId !== 'training-room') practice.level = '';
         this.hud?.setStoryHelp(this.levels.currentId !== 'test');
@@ -1686,7 +1682,7 @@ export class Game {
     this.refreshTransform();
   }
 
-  /** Compact top-left Quick-Fun Dock: Mode Foto (P), Album Stiker (B), and Pagi/Senja/Malam switcher (T, Kota only). */
+  /** Compact top-left Quick-Fun Dock: Mode Foto (P), Album Stiker (B), and Papan Trofi (Y). */
   private mountFunDock(uiRoot: HTMLElement): void {
     const dock = document.createElement('div');
     dock.className = 'fun-dock';
@@ -1713,9 +1709,7 @@ export class Game {
     const btnPhoto = mkBtn('fun-photo', 'Mode Foto (P)', icoPhoto, () => this.photo.open());
     const btnAlbum = mkBtn('fun-album', 'Album Stiker (B)', icoAlbum, () => this.album.open());
     const btnTrophy = mkBtn('fun-trophy', 'Papan Trofi & Rekor (Y)', icoTrophy, () => this.trophies.open());
-    const btnTod = mkBtn('fun-tod', 'Ganti Suasana: Pagi / Senja / Malam (T)', '', () => this.cycleTimeOfDay());
-    this.funTodBtn = btnTod;
-    dock.append(btnPhoto, btnAlbum, btnTrophy, btnTod);
+    dock.append(btnPhoto, btnAlbum, btnTrophy);
     uiRoot.appendChild(dock);
 
     window.addEventListener('keydown', (e) => {
@@ -1729,54 +1723,20 @@ export class Game {
       } else if (e.code === 'KeyY' && !this.photo.openState && !this.album.openState) {
         if (this.trophies.openState) this.trophies.close();
         else this.trophies.open();
-      } else if (e.code === 'KeyT' && !this.album.openState && !this.trophies.openState) {
-        this.cycleTimeOfDay();
       }
     });
-  }
-
-  private cycleTimeOfDay(): void {
-    const lv = this.levels.current;
-    if (!lv?.setTimeOfDay) return;
-    const cur = lv.getTimeOfDay?.() ?? 'day';
-    const next: TimeOfDay = cur === 'day' ? 'sunset' : cur === 'sunset' ? 'night' : 'day';
-    this.applyTimeOfDay(next);
-    this.sfx.blip();
-    this.haptics.play('tap');
   }
 
   private applyTimeOfDay(mood: TimeOfDay): void {
     const lv = this.levels.current;
     if (!lv?.setTimeOfDay) return;
     lv.setTimeOfDay(mood);
-    this.syncFunTod();
   }
 
   private applyWeather(weather: WeatherMode): void {
     const lv = this.levels.current;
     if (!lv?.setWeather) return;
     lv.setWeather(weather);
-  }
-
-  private syncFunTod(): void {
-    const btn = this.funTodBtn;
-    if (!btn) return;
-    const lv = this.levels.current;
-    const has = typeof lv?.setTimeOfDay === 'function';
-    btn.hidden = !has;
-    if (!has) return;
-    const mood = lv?.getTimeOfDay?.() ?? 'day';
-    btn.dataset.mood = mood;
-    if (mood === 'night') {
-      btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.5 14.5A8.5 8.5 0 0 1 9.5 3.5a8.5 8.5 0 1 0 11 11z" fill="currentColor"/></svg>';
-      btn.setAttribute('aria-label', 'Suasana Malam (ketuk untuk ganti ke Pagi)');
-    } else if (mood === 'sunset') {
-      btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 17h16v2H4v-2zm8-11l2.2 2.2-1.2 1.2V12h-2V9.4L9.8 8.2 12 6zm-5 9a5 5 0 0 1 10 0H7z" fill="currentColor"/></svg>';
-      btn.setAttribute('aria-label', 'Suasana Senja (ketuk untuk ganti ke Malam)');
-    } else {
-      btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.5" fill="currentColor"/><path d="M12 2v3m0 14v3M2 12h3m14 0h3M4.9 4.9l2.1 2.1m10 10 2.1 2.1M19.1 4.9 17 7m-10 10-2.1 2.1" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
-      btn.setAttribute('aria-label', 'Suasana Pagi (ketuk untuk ganti ke Senja)');
-    }
   }
 
   /** Tips wait for this: nothing else is asking for the child's attention (no fight, cinematic, dialog, quiz, menu, fade or load). */

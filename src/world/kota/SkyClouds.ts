@@ -1,16 +1,54 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
+import { DAY, MORNING, NIGHT, SUNSET } from '../../config/sky';
 
 export interface SkyCloudsHandle {
   readonly mesh: THREE.InstancedMesh;
   update(dt: number): void;
-  setMood(mood: 'day' | 'sunset' | 'night', weather?: 'clear' | 'rain'): void;
+  setMood(mood: 'day' | 'sunset' | 'night', weather?: 'clear' | 'rain', morning?: boolean): void;
   dispose(): void;
 }
 
+const CLOUD_VERT = /* glsl */ `
+  varying vec3 vColor;
+  varying vec3 vWorldNormal;
+  varying vec3 vWorldPos;
+  void main() {
+    vColor = color;
+    vec4 wp = modelMatrix * instanceMatrix * vec4(position, 1.0);
+    vWorldPos = wp.xyz;
+    vWorldNormal = normalize(mat3(modelMatrix) * mat3(instanceMatrix) * normal);
+    gl_Position = projectionMatrix * viewMatrix * wp;
+  }
+`;
+
+/** Pixar/storybook 3D clouds with warm sun-aligned subsurface scattering & silver-lining rim glow. */
+const CLOUD_FRAG = /* glsl */ `
+  uniform vec3 uTint;
+  uniform vec3 uRimColor;
+  uniform vec3 uSunDir;
+  uniform float uRimStrength;
+  uniform float uOpacity;
+  varying vec3 vColor;
+  varying vec3 vWorldNormal;
+  varying vec3 vWorldPos;
+  void main() {
+    vec3 N = normalize(vWorldNormal);
+    vec3 V = normalize(cameraPosition - vWorldPos);
+    // Warm sunlit top-side diffuse wrap + luminous backlit subsurface silver-lining
+    float sunWrap = smoothstep(-0.45, 0.85, dot(N, uSunDir));
+    float fresnel = pow(1.0 - clamp(dot(N, V), 0.0, 1.0), 2.1);
+    float forwardScatter = pow(max(dot(-V, uSunDir), 0.0), 3.2);
+    vec3 base = vColor * uTint * mix(0.90, 1.06, sunWrap);
+    vec3 sss = uRimColor * uRimStrength * (fresnel * (0.45 + 0.55 * sunWrap) + forwardScatter * (0.35 + 0.65 * fresnel));
+    gl_FragColor = vec4(base + sss, uOpacity);
+    #include <colorspace_fragment>
+  }
+`;
+
 /**
  * Single-draw-call 3D puffy cumulus cloud ring floating gently around Kota Botanica.
- * Styled after clay/storybook miniature clouds (#FFF7E4 warm cream tops + soft sky-blue undersides),
+ * Styled after clay/storybook miniature clouds with warm subsurface silver-lining glow,
  * placed high above `flyHeight` so Superglen never clips them while enjoying full parallax depth.
  */
 export function buildSkyClouds(): SkyCloudsHandle {
@@ -27,7 +65,7 @@ export function buildSkyClouds(): SkyCloudsHandle {
 
   const geos: THREE.BufferGeometry[] = [];
   const topCol = new THREE.Color(0xffffff);
-  const botCol = new THREE.Color(0xdcedfa);
+  const botCol = new THREE.Color(0xd7eafa);
   const tmpCol = new THREE.Color();
 
   for (const [px, py, pz, rx, ry, rz] of puffs) {
@@ -53,14 +91,20 @@ export function buildSkyClouds(): SkyCloudsHandle {
   const merged = mergeGeometries(geos);
   for (const g of geos) g.dispose();
 
-  // MeshBasicMaterial with baked top-to-bottom vertex gradient: crisp clay-white luminosity regardless of sun angle, fog disabled so clouds stay bright and clean on the horizon.
-  const mat = new THREE.MeshBasicMaterial({
+  const uTint = { value: new THREE.Color(0xffffff) };
+  const uRimColor = { value: new THREE.Color(0xfff1cc) };
+  const uSunDir = { value: new THREE.Vector3(...DAY.sunOffset).normalize() };
+  const uRimStrength = { value: 0.34 };
+  const uOpacity = { value: 0.96 };
+
+  const mat = new THREE.ShaderMaterial({
     vertexColors: true,
-    color: 0xffffff,
     fog: false,
     transparent: true,
-    opacity: 0.96,
     depthWrite: false,
+    uniforms: { uTint, uRimColor, uSunDir, uRimStrength, uOpacity },
+    vertexShader: CLOUD_VERT,
+    fragmentShader: CLOUD_FRAG,
   });
 
   // 14 well-spaced sculptural cumulus puffs so generous vivid blue sky shines between every cloud.
@@ -89,17 +133,32 @@ export function buildSkyClouds(): SkyCloudsHandle {
     update(dt: number): void {
       mesh.rotation.y += dt * 0.0042;
     },
-    setMood(mood: 'day' | 'sunset' | 'night', weather: 'clear' | 'rain' = 'clear'): void {
+    setMood(mood: 'day' | 'sunset' | 'night', weather: 'clear' | 'rain' = 'clear', morning = false): void {
       const rainy = weather === 'rain';
       if (mood === 'night') {
-        mat.color.setHex(rainy ? 0x4b5f8c : 0x6b82b8);
-        mat.opacity = rainy ? 0.48 : 0.36;
+        uTint.value.setHex(rainy ? 0x4b5f8c : 0x6b82b8);
+        uRimColor.value.setHex(0xbad6ff);
+        uSunDir.value.set(...NIGHT.sunOffset).normalize();
+        uRimStrength.value = rainy ? 0.14 : 0.36;
+        uOpacity.value = rainy ? 0.48 : 0.38;
       } else if (mood === 'sunset') {
-        mat.color.setHex(rainy ? 0xd6a59e : 0xffcca0);
-        mat.opacity = 0.94;
+        uTint.value.setHex(rainy ? 0xd6a59e : 0xffc699);
+        uRimColor.value.setHex(0xff9d4d);
+        uSunDir.value.set(...SUNSET.sunOffset).normalize();
+        uRimStrength.value = rainy ? 0.24 : 0.54;
+        uOpacity.value = 0.95;
+      } else if (morning) {
+        uTint.value.setHex(rainy ? 0xd4dbe6 : 0xfff5e4);
+        uRimColor.value.setHex(0xffd28a);
+        uSunDir.value.set(...MORNING.sunOffset).normalize();
+        uRimStrength.value = rainy ? 0.18 : 0.46;
+        uOpacity.value = 0.96;
       } else {
-        mat.color.setHex(rainy ? 0xc6d8ea : 0xffffff);
-        mat.opacity = rainy ? 0.97 : 0.96;
+        uTint.value.setHex(rainy ? 0xc6d8ea : 0xffffff);
+        uRimColor.value.setHex(0xfff1cc);
+        uSunDir.value.set(...DAY.sunOffset).normalize();
+        uRimStrength.value = rainy ? 0.16 : 0.34;
+        uOpacity.value = rainy ? 0.97 : 0.96;
       }
     },
     dispose(): void {

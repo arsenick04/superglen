@@ -7,6 +7,47 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { GTAOPass } from 'three/examples/jsm/postprocessing/GTAOPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
+import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+
+/** Lightweight Pixar-style final color grade (warm highlights, cool shadow toe, gentle S-curve, natural vibrance & soft vignette). */
+const FilmicGradeShader = {
+  uniforms: {
+    tDiffuse: { value: null as THREE.Texture | null },
+  },
+  vertexShader: /* glsl */ `
+    varying vec2 vUv;
+    void main() {
+      vUv = uv;
+      gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+    }
+  `,
+  fragmentShader: /* glsl */ `
+    uniform sampler2D tDiffuse;
+    varying vec2 vUv;
+    void main() {
+      vec4 texel = texture2D(tDiffuse, vUv);
+      vec3 c = texel.rgb;
+      float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      // Warm sunlit highlights + softly cool shadows
+      vec3 split = mix(vec3(0.955, 0.98, 1.035), vec3(1.035, 1.01, 0.975), smoothstep(0.12, 0.85, lum));
+      c *= split;
+      // Gentle filmic S-curve contrast
+      vec3 curved = c * c * (3.0 - 2.0 * clamp(c, 0.0, 1.0));
+      c = mix(c, curved, 0.08);
+      // Natural vibrance lift (preserves already saturated reds/golds)
+      float mx = max(c.r, max(c.g, c.b));
+      float mn = min(c.r, min(c.g, c.b));
+      float sat = mx - mn;
+      float l2 = dot(c, vec3(0.2126, 0.7152, 0.0722));
+      c = mix(vec3(l2), c, 1.0 + 0.09 * (1.0 - clamp(sat * 1.4, 0.0, 1.0)));
+      // Delicate cinema rim vignette (keeps center 100% pure)
+      vec2 d = vUv - 0.5;
+      float vig = 1.0 - smoothstep(0.42, 0.92, length(d)) * 0.11;
+      c *= vig;
+      gl_FragColor = vec4(clamp(c, 0.0, 1.0), texel.a);
+    }
+  `,
+};
 
 /**
  * L18 post-processing (desktop / high preset only; `?post=0` turns it off): ground-truth ambient occlusion (GTAO, half
@@ -231,6 +272,7 @@ export class Renderer {
     composer.addPass(ao);
     composer.addPass(bloom);
     composer.addPass(new OutputPass());
+    composer.addPass(new ShaderPass(FilmicGradeShader));
     return { composer, render, ao, bloom };
   }
 

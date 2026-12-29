@@ -179,15 +179,27 @@ varying vec2 vAo;`,
       if (fx) {
         if (shade) finishGround(shader, fx);
         shader.uniforms.uGrade = fx.grade;
-        shader.fragmentShader = 'uniform vec3 uGrade;\n' + shader.fragmentShader.replace(
+        shader.uniforms.uShadowTint = fx.shadowTint;
+        shader.uniforms.uVibrance = fx.vibrance;
+        shader.fragmentShader = 'uniform vec3 uGrade;\nuniform vec3 uShadowTint;\nuniform float uVibrance;\n' + shader.fragmentShader.replace(
           '#include <opaque_fragment>', `
-          // Cool shadow toe, warmer upper mids, preserve neutral whites.
-          float light = smoothstep(0.04, 0.75, dot(outgoingLight, vec3(0.21, 0.72, 0.07)));
-          outgoingLight *= mix(vec3(0.90, 0.96, 1.055), uGrade, light);
+          // Filmic Pixar-style split-tone grade: cool shadow toe, warm golden highlights, gentle S-curve & natural vibrance.
+          float lum = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
+          float light = smoothstep(0.04, 0.78, lum);
+          outgoingLight *= mix(uShadowTint, uGrade, light);
+          // Subtle midtone contrast lift (never crushes blacks or clips bright pastels).
+          vec3 sCurve = outgoingLight * outgoingLight * (3.0 - 2.0 * clamp(outgoingLight, 0.0, 1.0));
+          outgoingLight = mix(outgoingLight, sCurve, 0.09);
+          // Gentle natural vibrance (lifts muted colors without oversaturating already-vivid paint).
+          float gMax = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
+          float gMin = min(outgoingLight.r, min(outgoingLight.g, outgoingLight.b));
+          float sat = gMax - gMin;
+          float gLum = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
+          outgoingLight = mix(vec3(gLum), outgoingLight, 1.0 + uVibrance * (1.0 - clamp(sat * 1.4, 0.0, 1.0)));
           #include <opaque_fragment>`);
       }
     }
   };
-  m.customProgramCacheKey = () => `city-atlas-v6-${fx ? 'film' : 'base'}-${cheap ? 'lambert' : 'pbr'}-${shade && tide ? 'lagoon' : shade ? 'ground' : 'prop'}`;
+  m.customProgramCacheKey = () => `city-atlas-v7-${fx ? 'film' : 'base'}-${cheap ? 'lambert' : 'pbr'}-${shade && tide ? 'lagoon' : shade ? 'ground' : 'prop'}`;
   return m;
 }

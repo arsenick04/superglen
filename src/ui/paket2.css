@@ -59,15 +59,6 @@ html.tv-ui .fun-dock {
 .fun-btn.fun-album {
   color: #ffe26a;
 }
-.fun-btn.fun-tod[data-mood='day'] {
-  color: #fde047;
-}
-.fun-btn.fun-tod[data-mood='sunset'] {
-  color: #fb923c;
-}
-.fun-btn.fun-tod[data-mood='night'] {
-  color: #93c5fd;
-}
 html.touch-ui .fun-btn {
   width: 32px;
   height: 32px;

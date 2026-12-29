@@ -2,6 +2,15 @@
 
 ## Laporan Antigravity / Codex
 
+### Paket 1 · Film Look & Cahaya + Peniadaan Opsi Ganti Waktu Manual
+
+- **Peniadaan opsi ganti waktu manual (Pagi/Siang/Senja/Malam):** Menghapus seluruh kontrol ubah waktu manual dari UI pemain — tombol matahari/bulan `.fun-tod` di HUD quick-fun dock, pintasan tombol `KeyT`, bagian "Suasana Kota" di `SettingsMenu.ts`, tombol Pagi/Senja/Malam di `PhotoMode.ts`, serta tip layar loading di `Fade.ts` (opsi "Cuaca Kota" Cerah/Gerimis tetap tersedia, dan pergantian waktu otomatis mengikuti alur cerita tetap berjalan normal).
+- **HDRI Sky 4 suasana (`Sky.ts`, `KotaLevel.ts`):** Melengkapi probe PMREM prosedural linear untuk 4 suasana (`morning`, `day`, `sunset`, `night`) agar pantulan IBL di air, kaca, kendaraan, dan karakter selaras di semua momen cerita.
+- **Subsurface Scattering / Cahaya Tembus Hangat (`SkyClouds.ts`, `CityNature.ts`, `RiverVisuals.ts`, `CostumeLook.ts`):** Shader awan 3D dengan silver-lining matahari, kilau tembus dedaunan kuning-hijau hangat (`botanica-leaves-v2`), pendar dangkal toska sungai saat terkena matahari, serta warm subsurface wrap + Fresnel rim bergaya film animasi pada Glen/Superglen/karakter.
+- **Volumetric Light (`CityVolumetrics.ts`, `StorybookFurniture.ts`, `Lab.ts`):** Berkas sinar matahari miring (god-rays) di 26 titik taman/alun-alun/sungai/bukit dan kerucut cahaya lampu jalan hangat saat senja/malam/gerimis yang sejajar tepat di bawah bola lampion jalan (maksimal 2 instanced draw call, 0 alokasi per frame), plus 3 sorotan skylight volumetrik di dalam Lab Barongsai.
+- **Filmic Color Grading (`CityFinish.ts`, `CityMaterial.ts`, `Renderer.ts`, `styles.css`, `Game.ts`):** Split-tone bayangan sejuk ↔ sorotan hangat + kurva kontras S halus + vibrance alami per suasana pada material kota (`city-atlas-v7`), pass `FilmicGradeShader` ringan setelah `OutputPass` untuk level non-kota kualitas Tinggi, dan bingkai `.cinema-vignette` halus yang otomatis mati saat Mode Foto / sinematik.
+- **Pemeriksaan:** `npm run build`, `npm run check:reach` (0 error, 0 warning), `npm run check:quiz` (0 warning), `node scripts/check-city-finish.cjs` (`City effects OK`), serta verifikasi Playwright UI + visual (Siang, Senja, Malam, Lab; 0 console/page error).
+
 ### Botanica · Material, hujan dan pencahayaan kota
 
 [Detail kualitas tinggi](docs/c2/botanica-film-high.jpg) · [Kamera permainan 1280×720](docs/c2/botanica-film-1280.jpg) · [Kamera permainan 844×390](docs/c2/botanica-film-844.jpg). Kiri dari `68b942d`, kanan revisi ini. Untuk mencoba, pilih Gerimis di pengaturan dan ubah waktu ke senja atau malam. Amati mobil dari trotoar Sekolah dan lihat sungai dari dermaga Alun-Alun. Kembalikan hari cerah untuk melihat alur ban kering dan bayangan pohon.

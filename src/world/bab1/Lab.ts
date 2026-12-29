@@ -50,6 +50,7 @@ export class Lab {
   private readonly coinMesh: THREE.Mesh[] = [];
   private readonly coinOn: boolean[] = [];
   private readonly coinEmitters: ReturnType<Sparkles['addEmitter']>[] = [];
+  private readonly skylightMat: THREE.ShaderMaterial;
 
   private time = 0;
 
@@ -63,6 +64,76 @@ export class Lab {
     private readonly sparkles: Sparkles,
   ) {
     const root = ctx.root;
+    // --- Volumetric overhead skylight beams (1 instanced draw call; brightens dramatically with Lab boot!) ---
+    const beamGeo = new THREE.CylinderGeometry(0.45, 1.85, 6.4, 14, 1, true);
+    beamGeo.translate(0, 3.2, 0);
+    this.skylightMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uColorA: { value: new THREE.Color(0x6fe8ff) },
+        uColorB: { value: new THREE.Color(0xffe08a) },
+        uStrength: { value: 0.08 },
+        uTime: { value: 0 },
+      },
+      vertexShader: /* glsl */ `
+        varying vec2 vUv;
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+        void main() {
+          vUv = uv;
+          vec4 mv = modelViewMatrix * instanceMatrix * vec4(position, 1.0);
+          vViewPos = -mv.xyz;
+          vNormalView = normalize(normalMatrix * mat3(instanceMatrix) * normal);
+          gl_Position = projectionMatrix * mv;
+        }
+      `,
+      fragmentShader: /* glsl */ `
+        uniform vec3 uColorA;
+        uniform vec3 uColorB;
+        uniform float uStrength;
+        uniform float uTime;
+        varying vec2 vUv;
+        varying vec3 vNormalView;
+        varying vec3 vViewPos;
+        void main() {
+          float facing = abs(dot(normalize(vNormalView), normalize(vViewPos)));
+          float radial = pow(smoothstep(0.06, 0.94, facing), 1.75);
+          float vFade = smoothstep(0.0, 0.25, vUv.y) * (1.0 - smoothstep(0.76, 1.0, vUv.y));
+          float dust = 0.78 + 0.22 * sin(vUv.x * 12.566 + vUv.y * 8.0 - uTime * 0.9);
+          vec3 col = mix(uColorB, uColorA, smoothstep(0.15, 0.85, vUv.y));
+          gl_FragColor = vec4(col, uStrength * radial * vFade * dust);
+          #include <colorspace_fragment>
+        }
+      `,
+      transparent: true,
+      depthWrite: false,
+      blending: THREE.AdditiveBlending,
+      side: THREE.DoubleSide,
+    });
+    const skylightBeams = new THREE.InstancedMesh(beamGeo, this.skylightMat, 3);
+    skylightBeams.name = 'lab-volumetric-skylights';
+    skylightBeams.renderOrder = 4;
+    const beamPose = new THREE.Object3D();
+    const beamSpots: [number, number, number, number][] = [
+      [0, LAB.head.z + 0.8, 0.14, 1.1],
+      [LAB.nino.x, LAB.nino.z, -0.1, 0.82],
+      [LAB.costume.x, LAB.costume.z, 0.1, 0.92],
+    ];
+    for (let i = 0; i < beamSpots.length; i++) {
+      const [bx, bz, tiltZ, sc] = beamSpots[i];
+      beamPose.position.set(bx, F + 0.05, bz);
+      beamPose.rotation.set(0.08, 0, tiltZ);
+      beamPose.scale.set(sc, 1.0, sc);
+      beamPose.updateMatrix();
+      skylightBeams.setMatrixAt(i, beamPose.matrix);
+    }
+    skylightBeams.instanceMatrix.needsUpdate = true;
+    root.add(skylightBeams);
+    ctx.onDispose(() => {
+      skylightBeams.dispose();
+      beamGeo.dispose();
+      this.skylightMat.dispose();
+    });
+
     // --- Floor, walls, trim ---
     kit.lit.box([14.8, 0.1, 14.8], [0, F - 0.06, (Z.labFront + Z.labBack) / 2], 0x152037); // dark seams under the rubber tiles
     const midZ = (Z.labFront + Z.labBack) / 2;
@@ -505,6 +576,10 @@ export class Lab {
       this.coinMesh[i].rotation.y = t * 2.5;
       this.coinMesh[i].position.y = F + LAB.poles[i].h + 0.95 + 0.08 * Math.sin(t * 2 + i);
     }
+    // Volumetric skylight beams: subtle atmospheric dust-shaft shimmer, brighter once the lab boots up.
+    this.skylightMat.uniforms.uTime.value = t;
+    const chaosFlicker = this.chaos > 0.01 ? 0.06 * Math.sin(t * 24) : 0;
+    this.skylightMat.uniforms.uStrength.value = Math.max(0.03, 0.065 + this.boot * 0.145 + chaosFlicker);
     void this.compartmentOpen;
   }
 }

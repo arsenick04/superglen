@@ -37,7 +37,7 @@ function prepPart(
 }
 
 /** Determine Y-rotation so a streetlamp's +X arm points cleanly toward the nearest road centreline. */
-function lampYaw(layout: CityLayout, x: number, z: number): number {
+export function lampYaw(layout: CityLayout, x: number, z: number): number {
   let bestDist = Infinity;
   let yaw = 0;
   for (const r of layout.roads) {
