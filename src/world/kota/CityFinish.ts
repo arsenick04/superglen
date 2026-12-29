@@ -109,6 +109,7 @@ export class CityFinish {
   readonly vibrance = { value: 0.10 };
   readonly sky = { value: new THREE.Color(0x96c5e8) };
   readonly shutter = { value: new THREE.Vector2() };
+  readonly windTime = { value: 0 };
   readonly mirror = { value: null as THREE.Texture | null };
   readonly plane = { value: 0 };
   readonly strength = { value: 0 };
@@ -209,7 +210,8 @@ export class CityFinish {
     }
   }
 
-  update(player: LevelContext['player']): void {
+  update(player: LevelContext['player'], dt = 1 / 60): void {
+    this.windTime.value = (this.windTime.value + dt) % 1000;
     const velocity = player.velocity;
     // Only texture detail moves during fast travel. No history buffer or blur on Glen.
     const speed = Math.hypot(velocity.x, velocity.z);
@@ -219,11 +221,11 @@ export class CityFinish {
   }
 }
 
-// Insert after the city atlas. Keep the ink, road markings and distant silhouettes sharp.
+// Insert after the city atlas on ground surfaces: organic noise, tire ruts, sand ripples, grass relief, wet puddles & reflections.
 export function finishGround(shader: THREE.WebGLProgramParametersWithUniforms, fx: CityFinish): void {
   Object.assign(shader.uniforms, {
-    uGrain: fx.grain, uRain: fx.rain, uShutter: fx.shutter, uMirror: fx.mirror,
-    uPlane: fx.plane, uReflection: fx.strength, uWetSky: fx.sky,
+    uGrain: fx.grain, uRain: fx.rain, uShutter: fx.shutter, uWindTime: fx.windTime,
+    uMirror: fx.mirror, uPlane: fx.plane, uReflection: fx.strength, uWetSky: fx.sky,
   });
   shader.vertexShader = 'varying vec4 vClip;\n' + shader.vertexShader.replace(
     '#include <project_vertex>', '#include <project_vertex>\nvClip = gl_Position;',
@@ -231,7 +233,7 @@ export function finishGround(shader: THREE.WebGLProgramParametersWithUniforms, f
   shader.fragmentShader = `
     varying vec4 vClip;
     uniform sampler2D uGrain, uMirror;
-    uniform float uRain, uPlane, uReflection;
+    uniform float uRain, uPlane, uReflection, uWindTime;
     uniform vec2 uShutter;
     uniform vec3 uWetSky;
   ` + shader.fragmentShader
@@ -257,7 +259,8 @@ export function finishGround(shader: THREE.WebGLProgramParametersWithUniforms, f
       vec2 grainUv = ground * 0.32;
       vec2 uvX = dFdx(grainUv), uvY = dFdy(grainUv);
       vec4 grain = texture2D(uGrain, grainUv);
-      float closeUp = 1.0 - smoothstep(9.0, 31.0, vViewPosition.z);
+      vec4 macroGrain = texture2D(uGrain, ground * 0.055);
+      float closeUp = 1.0 - smoothstep(10.0, 36.0, vViewPosition.z);
       float blur = smoothstep(0.24, 0.96, abs(vClip.x / vClip.w)) * closeUp;
       if (dot(uShutter,uShutter) > 0.00001 && blur > 0.01) {
         vec2 trail = uShutter * 0.32 * blur;
@@ -265,6 +268,8 @@ export function finishGround(shader: THREE.WebGLProgramParametersWithUniforms, f
       }
       bool asphalt = abs(vTile - 5.0) < 0.1;
       bool stone = abs(vTile - 6.0) < 0.1;
+      bool grass = abs(vTile - 7.0) < 0.1;
+      bool coastalSand = abs(vTile) < 0.1 && (ground.y > 118.0 || max(abs(ground.x), abs(ground.y)) > 128.0);
       float wet = 0.0;
       vec2 tilt = grain.rg - 0.5;
       if (asphalt || stone) {
@@ -277,19 +282,37 @@ export function finishGround(shader: THREE.WebGLProgramParametersWithUniforms, f
         float lane = (abs(vTuv.x - 0.5) - 0.205) * abs(det) / scale;
         float groove = abs(lane) - 0.72 + 0.12 * (grain.a - 0.5);
         float rut = asphalt ? (1.0 - smoothstep(0.03, 0.23, abs(groove))) * closeUp : 0.0;
-        wet = uRain * (stone ? 0.32 : 1.0) * smoothstep(0.35, 0.74, grain.a + 0.13 * rut);
-        tilt *= 1.0 - wet * 0.91;
-        tilt -= axis / scale * sign(det * lane * (vTuv.x - 0.5)) * groove * rut * 3.6;
-        diffuseColor.rgb *= (1.0 - 0.17 * rut) * (1.0 - uRain * 0.05 - 0.19 * wet);
+        wet = uRain * (stone ? 0.36 : 1.0) * smoothstep(0.35, 0.74, grain.a + 0.13 * rut);
+        tilt *= 1.0 - wet * 0.92;
+        tilt -= axis / scale * sign(det * lane * (vTuv.x - 0.5)) * groove * rut * 3.8;
+        diffuseColor.rgb *= (1.0 - 0.18 * rut) * (1.0 - uRain * 0.06 - 0.21 * wet);
+      } else if (grass) {
+        // Organic two-scale meadow mottling + velvety grass tuft relief (never flat green paper!).
+        vec3 warmMeadow = vec3(1.05, 1.03, 0.92);
+        vec3 lushMeadow = vec3(0.91, 1.01, 0.94);
+        diffuseColor.rgb *= mix(lushMeadow, warmMeadow, smoothstep(0.24, 0.78, macroGrain.b));
+        diffuseColor.rgb *= 1.0 + (grain.b - 0.5) * closeUp * 0.22;
+        tilt *= 1.25;
+      } else if (coastalSand) {
+        // Wind-blown coastal sand ripples + subtle warm dune sparkle grain.
+        float wave = sin(ground.y * 4.2 + ground.x * 0.65 + macroGrain.a * 4.8);
+        tilt = mix(tilt, vec2(0.18 * wave, 0.55 * cos(ground.y * 4.2 + macroGrain.a * 4.8)), 0.62);
+        diffuseColor.rgb *= 1.0 + (grain.b - 0.5) * closeUp * 0.16 + wave * closeUp * 0.035;
+        // Wet shoreline band near sea level gets glossy specular sheen.
+        float shoreWet = smoothstep(0.32, -0.10, vAo.x) * (1.0 - smoothstep(-0.35, -0.65, vAo.x));
+        wet = max(wet, shoreWet * 0.85);
+        diffuseColor.rgb *= 1.0 - shoreWet * 0.18;
       }
-      diffuseColor.rgb *= 1.0 + (grain.b - 0.5) * closeUp * (asphalt ? 0.56 : 0.39);
+      if (!grass && !coastalSand) {
+        diffuseColor.rgb *= 1.0 + (grain.b - 0.5) * closeUp * (asphalt ? 0.56 : 0.39);
+      }
     `)
     .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-      roughnessFactor = clamp(roughnessFactor + (grain.b - 0.5) * 0.4 * closeUp, 0.35, 0.99);
-      roughnessFactor = mix(roughnessFactor, 0.29, wet);
+      roughnessFactor = clamp(roughnessFactor + (grain.b - 0.5) * (grass ? 0.12 : 0.36) * closeUp, grass ? 0.86 : 0.32, 0.99);
+      roughnessFactor = mix(roughnessFactor, 0.11, wet);
     `)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      normal = normalize(normal + mat3(viewMatrix) * vec3(tilt.x, 0.0, tilt.y) * closeUp * 0.29);
+      normal = normalize(normal + mat3(viewMatrix) * vec3(tilt.x, 0.0, tilt.y) * closeUp * (grass ? 0.32 : coastalSand ? 0.36 : 0.31));
     `)
     .replace('#include <opaque_fragment>', `
       if (wet > 0.01 && uReflection > 0.0) {
@@ -298,7 +321,35 @@ export function finishGround(shader: THREE.WebGLProgramParametersWithUniforms, f
         float rim = 1.0 - saturate(dot(normalize(vViewPosition), normal));
         float levelMask = 1.0 - smoothstep(0.34, 0.75, abs(vAo.x - uPlane));
         vec3 puddle = mix(uWetSky, reflected.rgb * 0.58 + uWetSky * 0.15, reflected.a);
-        outgoingLight = mix(outgoingLight, puddle * uGrade, uReflection * levelMask * wet * (0.07 + 0.33 * rim * rim));
+        outgoingLight = mix(outgoingLight, puddle * uGrade, uReflection * levelMask * wet * (0.08 + 0.36 * rim * rim));
       }
       #include <opaque_fragment>`);
 }
+
+// Organic plaster/stucco grain, tile relief & micro-normal depth on procedural buildings (reuses shared uGrain, 0 extra textures).
+export function finishBuilding(shader: THREE.WebGLProgramParametersWithUniforms, fx: CityFinish): void {
+  shader.uniforms.uGrain = fx.grain;
+  shader.vertexShader = 'varying vec3 vBldWorld;\n' + shader.vertexShader.replace(
+    '#include <begin_vertex>',
+    '#include <begin_vertex>\nvBldWorld = (modelMatrix * vec4(transformed, 1.0)).xyz;',
+  );
+  shader.fragmentShader = 'uniform sampler2D uGrain;\nvarying vec3 vBldWorld;\n' + shader.fragmentShader
+    .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
+      vec2 bldUv = vec2(vBldWorld.x + vBldWorld.z, vBldWorld.y * 1.15) * 0.28;
+      vec4 bldGrain = texture2D(uGrain, bldUv);
+      float bldNear = 1.0 - smoothstep(10.0, 34.0, vViewPosition.z);
+      int bTi = int(vTile + 0.5);
+      bool bGlass = bTi >= 15 && bTi <= 18;
+      if (!bGlass) {
+        diffuseColor.rgb *= 1.0 + (bldGrain.b - 0.5) * bldNear * (bTi == 2 || bTi == 3 ? 0.18 : 0.14);
+        roughnessFactor = clamp(roughnessFactor + (bldGrain.b - 0.5) * 0.18 * bldNear, 0.24, 0.98);
+      }
+    `)
+    .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+      if (!bGlass && bldNear > 0.01) {
+        vec2 bTilt = (bldGrain.rg - 0.5) * bldNear * (bTi == 2 ? 0.24 : 0.14);
+        normal = normalize(normal + mat3(viewMatrix) * vec3(bTilt.x, bTilt.y, bTilt.x * 0.5));
+      }
+    `);
+}
+

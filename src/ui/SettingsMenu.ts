@@ -11,7 +11,6 @@ import { tvMode, type TvPref } from '../core/TvMode';
 import { TIP_BULB, tipTile } from './TipsUi';
 import type { TipIconName } from '../config/tips';
 import { attachScroll, bindTap, type ScrollHandle } from './Scrollable';
-import type { WeatherMode } from '../world/Level';
 import './menu.css';
 
 export interface SettingsDeps {
@@ -49,10 +48,6 @@ export interface SettingsDeps {
   openTrophies?: () => void;
   /** Mode Foto & Pose Superglen. */
   openPhoto?: () => void;
-  /** Optional interactive weather selector (Kota Botanica: Cerah / Gerimis). */
-  hasWeather?: () => boolean;
-  getWeather?: () => WeatherMode;
-  setWeather?: (weather: WeatherMode) => void;
   tipsList: () => { id: string; title: string; icon: TipIconName }[];
   replayTip: (id: string) => void;
 }
@@ -93,8 +88,6 @@ export class SettingsMenu {
   private readonly slotsView: HTMLDivElement;
   private readonly confirmQ: HTMLElement;
   private readonly qualityBtns: { mode: QualityMode; el: HTMLButtonElement }[] = [];
-  private readonly weatherBox: HTMLDivElement;
-  private readonly weatherBtns: { weather: WeatherMode; el: HTMLButtonElement }[] = [];
   private view: 'main' | 'save' | 'load' | 'tips' = 'main';
   private confirmYes: () => void = () => undefined;
   private readonly confirm: HTMLDivElement;
@@ -218,27 +211,6 @@ export class SettingsMenu {
     fpsBox.append(frow);
     paintFps();
 
-    // "Cuaca Kota": Cerah / Gerimis (shown in Kota Botanica).
-    const weatherBox = make('div', 'settings-quality settings-weather');
-    weatherBox.append(make('div', 'settings-quality-q', 'Cuaca Kota'));
-    const weatherRow = make('div', 'settings-quality-row');
-    for (const [weather, label] of [['clear', 'Cerah'], ['rain', 'Gerimis']] as [WeatherMode, string][]) {
-      const b = make('button', 'menu-btn set-quality set-weather', '');
-      b.type = 'button';
-      b.append(make('span', 'menu-label', label));
-      b.setAttribute('aria-label', `Cuaca Kota: ${label}`);
-      b.dataset.act = `weather-${weather}`;
-      bindTap(b, () => {
-        deps.setWeather?.(weather);
-        this.refreshWeather();
-        this.toastText(`Cuaca: ${label}`);
-      });
-      weatherRow.append(b);
-      this.weatherBtns.push({ weather, el: b });
-    }
-    weatherBox.append(weatherRow);
-    this.weatherBox = weatherBox;
-
     const grid = make('div', 'settings-grid');
     this.btnMap = this.button('menu-btn set-map', MenuIcons.map, 'Lihat peta', () => {
       if (!deps.hasMap()) return;
@@ -322,7 +294,7 @@ export class SettingsMenu {
     this.confirm.append(q);
 
     const ver = make('div', 'settings-version', `Versi ${versionGuard.buildId}`);
-    card.append(head, sliders, weatherBox, grid, quality, tvBox, fpsBox, this.slotsView, ver);
+    card.append(head, sliders, grid, quality, tvBox, fpsBox, this.slotsView, ver);
     shell.append(card, this.confirm);
     this.cardScroll = attachScroll(card, 'y', shell);
     this.panel.append(shell);
@@ -414,7 +386,6 @@ export class SettingsMenu {
     this.music.set(save.data.settings.musicVol);
     this.sfx.set(save.data.settings.sfxVol);
     this.refreshQuality();
-    this.refreshWeather();
     const city = this.deps.inCity();
     this.btnHomeLabel.textContent = city ? 'Kembali ke tengah kota' : 'Kembali ke tempat aman';
     const ico = this.btnHome.querySelector('.menu-ico');
@@ -432,19 +403,6 @@ export class SettingsMenu {
   private refreshQuality(): void {
     for (const { mode, el } of this.qualityBtns) {
       const on = Quality.mode === mode;
-      el.classList.toggle('on', on);
-      el.setAttribute('aria-pressed', on ? 'true' : 'false');
-    }
-  }
-
-  /** Show/hide and mark active weather mode (Kota Botanica only). */
-  private refreshWeather(): void {
-    const has = !!this.deps.hasWeather?.();
-    this.weatherBox.hidden = !has;
-    if (!has) return;
-    const cur = this.deps.getWeather?.() ?? 'clear';
-    for (const { weather, el } of this.weatherBtns) {
-      const on = cur === weather;
       el.classList.toggle('on', on);
       el.setAttribute('aria-pressed', on ? 'true' : 'false');
     }

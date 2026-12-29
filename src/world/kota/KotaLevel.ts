@@ -188,11 +188,14 @@ export class KotaLevel implements Level {
   private lastDistrict = '';
   private mood: TimeOfDay = 'day';
   private weather: WeatherMode = 'clear';
+  private weatherPinned = false;
+  private completedMissions = 0;
   private morningTone = false;
   private dynamicBg: THREE.Texture | null = null;
 
   build(ctx: LevelContext): void {
     this.ctx = ctx;
+    this.completedMissions = ctx.save.data.city.missions.length;
     const { scene, root, physics, game } = ctx;
     this.cityMap = new CityMap(() => ctx.save.data.discovered.lab);
     this.cityMap.goal = () => this.goalOverride ?? (ctx.objectives.active ? ctx.objectives.position : null);
@@ -292,7 +295,8 @@ export class KotaLevel implements Level {
     const weatherParam = urlParams.get('weather');
     const morning = tod === 'morning' || (!tod && arrival === 'homeMorning');
     this.morningTone = morning;
-    this.weather = weatherParam === 'rain' ? 'rain' : 'clear';
+    this.weatherPinned = weatherParam === 'rain' || weatherParam === 'clear';
+    this.weather = this.pickNaturalWeather(weatherParam, sandbox, bab1, arrival);
     const daylight = morning ? MORNING : DAY;
     this.sunOffset.set(daylight.sunOffset[0], daylight.sunOffset[1], daylight.sunOffset[2]);
     setGlenEdge(morning ? 0xffdfa8 : 0xffefcc, 0.56);
@@ -648,6 +652,8 @@ export class KotaLevel implements Level {
     }
 
     const info = game.debugInfo;
+    info.weather = this.weather;
+    info.mood = this.mood;
     info.buildings = CITY_LAYOUT.buildings.length;
     info.footholds = KOTA_REACH.footholds.length;
     info.chunks = BUILT.chunks.length;
@@ -713,6 +719,33 @@ export class KotaLevel implements Level {
   setWeather(weather: WeatherMode): void {
     this.weather = weather;
     this.applyAtmosphere();
+    if (this.ctx) this.ctx.game.debugInfo.weather = weather;
+  }
+
+  /**
+   * Organic kid-friendly weather roll (~76% Cerah, ~24% Gerimis):
+   * - Respects explicit `?weather=clear|rain` for deterministic testing.
+   * - Keeps Chapter 1 first walk and bare `?level=kota&free=1` clear so onboarding & smoke tests stay predictable.
+   * - Randomizes whenever Glen starts a new morning (`homeMorning`), exits Lab (`hillDoor`), returns from another area/battle, or resumes a story save after Chapter 1.
+   */
+  private pickNaturalWeather(
+    weatherParam: string | null,
+    sandbox: boolean,
+    bab1: boolean,
+    arrival: ReturnType<typeof takeArrival>,
+  ): WeatherMode {
+    if (weatherParam === 'rain') return 'rain';
+    if (weatherParam === 'clear') return 'clear';
+    if (!bab1 && !sandbox) return 'clear';
+    if (sandbox && !arrival) return 'clear';
+    return Math.random() < 0.24 ? 'rain' : 'clear';
+  }
+
+  /** Gently roll weather after finishing a city mission or chapter (skipped if pinned by `?weather=` or in bare sandbox). */
+  private rollWeatherAfterMission(): void {
+    if (this.weatherPinned || !this.ctx || sandboxActive(this.ctx.save)) return;
+    const next: WeatherMode = Math.random() < 0.22 ? 'rain' : 'clear';
+    if (next !== this.weather) this.setWeather(next);
   }
 
   private replaceDynamicBg(tex: THREE.Texture | null): void {
@@ -1090,6 +1123,11 @@ export class KotaLevel implements Level {
   /** The residents' missions changed (started, dropped, done): release the waiting chapter hook or re-point the beam. */
   private onMissionChange(): void {
     if (!this.d3) return;
+    const doneCount = this.ctx.save.data.city.missions.length;
+    if (doneCount > this.completedMissions) {
+      this.completedMissions = doneCount;
+      this.rollWeatherAfterMission();
+    }
     const activeGoal = this.d3.people.activeGoal();
     const g = this.gate;
     if (g && this.d3.people.isDone(g.mission)) {
@@ -1128,6 +1166,7 @@ export class KotaLevel implements Level {
       placePlayer: (x, z, yaw) => this.placePlayer(x, z, yaw),
       onDone: () => {
         this.setGoal(null);
+        this.rollWeatherAfterMission();
         this.startCh5();
       },
     }, this.lit);
@@ -1147,6 +1186,7 @@ export class KotaLevel implements Level {
       placePlayer: (x, z, yaw) => this.placePlayer(x, z, yaw),
       onDone: () => {
         this.setGoal(null);
+        this.rollWeatherAfterMission();
         this.d3?.people.onChange?.();
         this.startCh6();
       },
@@ -1171,6 +1211,7 @@ export class KotaLevel implements Level {
       nightFalls: () => this.setNight(),
       onDone: () => {
         this.setGoal(null);
+        this.rollWeatherAfterMission();
         this.setupHomeInterlude(null);
         this.d3?.people.onChange?.();
       },
@@ -1250,7 +1291,7 @@ export class KotaLevel implements Level {
     this.skyClouds?.update(dt);
     this.skySun?.update(dt, this.sunOffset, this.ctx.cameraRig.camera);
     this.volumetrics?.update(dt, p.x, p.z);
-    this.finish?.update(this.ctx.player);
+    this.finish?.update(this.ctx.player, dt);
     this.river?.update(dt);
     this.riverSwim?.update(dt);
     // Spatial procedural ambient soundscape: Pantai waves, Sungai Botanica flow, Bukit/Alun-Alun breeze & birds, underwater rumble.

@@ -48,33 +48,33 @@ export function groundShade(city: CityLayout, light: THREE.Vector3, direct: numb
   // Separate root contact from the moving shadow. A low sun stretches the
   // silhouette along the trunk, leaving broken light at the edge of the crown.
   function tree(x: number, z: number, height: number, radius: number): void {
-    stamp(x, z, 0, 0, Math.max(0.85, radius * 0.72), 0.85);
-    // Diffuse occlusion extends beyond the root into the canopy footprint,
-    // even when rain softens the directional shadow.
-    stamp(x, z, 0, 0, radius * 1.48, 0.34);
-    const dx = sx * height * 0.72;
-    const dz = sz * height * 0.72;
+    stamp(x, z, 0, 0, Math.max(0.95, radius * 0.78), 0.88);
+    // Diffuse ambient occlusion extends softly across the full canopy footprint
+    // ("shade under the trees"), even when rain softens directional shadows.
+    stamp(x, z, 0, 0, radius * 1.64, 0.40);
+    const dx = sx * height * 0.76;
+    const dz = sz * height * 0.76;
     const steps = Math.ceil(Math.hypot(dx, dz) * 2.5);
     for (let i = 1; i < steps; i++) {
       const f = i / steps;
-      stamp(x + dx * f, z + dz * f, 0, 0, 0.43 + f * 0.22, direct * (0.62 - f * 0.26));
+      stamp(x + dx * f, z + dz * f, 0, 0, 0.46 + f * 0.24, direct * (0.64 - f * 0.24));
     }
     // The crown occupies a range of heights. Spread its soft shadow along
-    // the light vector on low-sun evenings, including the road past the kerb.
+    // the light vector so trees cast inviting dappled shade across sidewalks & roads.
     for (let i = -2; i <= 2; i++) {
-      const stretch = 1 + i * 0.115;
-      stamp(x + dx * stretch, z + dz * stretch, 0, 0, radius * 1.25, direct * (0.78 - 0.08 * Math.abs(i)));
+      const stretch = 1 + i * 0.125;
+      stamp(x + dx * stretch, z + dz * stretch, 0, 0, radius * 1.32, direct * (0.80 - 0.08 * Math.abs(i)));
     }
     for (let i = 0; i < 7; i++) {
       const a = x + z * 3 + i * 2.4;
       const f = 0.92 + 0.07 * (i % 3);
-      stamp(x + dx * f + Math.cos(a) * radius * 0.65, z + dz * f + Math.sin(a) * radius * 0.65,
-        0, 0, radius * 0.73, direct * 0.61);
+      stamp(x + dx * f + Math.cos(a) * radius * 0.68, z + dz * f + Math.sin(a) * radius * 0.68,
+        0, 0, radius * 0.76, direct * 0.63);
     }
   }
   for (const t of city.trees) {
     if (!showCityTree(t)) continue;
-    tree(t.x, t.z, 4.5 * t.s, t.s * (t.kind === 'pine' ? 1.2 : 1.74));
+    tree(t.x, t.z, 4.5 * t.s, t.s * (t.kind === 'pine' ? 1.24 : 1.8));
   }
   // GREEN_PLAN also includes decorative trees and the small plants that never
   // enter the dynamic shadow pass. Reuse the dimensions of their loaded models.
@@ -85,15 +85,15 @@ export function groundShade(city: CityLayout, light: THREE.Vector3, direct: numb
     const height = p.s * size.y;
     const width = p.s * (p.w ?? 1);
     if (p.id === 'tree_a' || p.id === 'pine_a') {
-      tree(p.x, p.z, height, height * (p.w ?? 1) * (p.id === 'pine_a' ? 0.23 : 0.31));
+      tree(p.x, p.z, height, height * (p.w ?? 1) * (p.id === 'pine_a' ? 0.24 : 0.33));
     } else {
-      const radius = Math.max(0.49, Math.max(size.x, size.z) * width * 0.64);
-      stamp(p.x, p.z, 0, 0, radius, 0.8);
-      stamp(p.x + sx * height * 0.46, p.z + sz * height * 0.46, 0, 0, radius, direct * 0.57);
+      const radius = Math.max(0.54, Math.max(size.x, size.z) * width * 0.68);
+      stamp(p.x, p.z, 0, 0, radius, 0.84);
+      stamp(p.x + sx * height * 0.48, p.z + sz * height * 0.48, 0, 0, radius, direct * 0.60);
     }
   }
-  for (const b of city.benches) stamp(b.x, b.z, b.alongX ? 0.8 : 0.2, b.alongX ? 0.2 : 0.8, 0.76, 0.64);
-  for (const l of city.lamps) stamp(l.x, l.z, 0, 0, 0.76, 0.75);
+  for (const b of city.benches) stamp(b.x, b.z, b.alongX ? 0.86 : 0.24, b.alongX ? 0.24 : 0.86, 0.84, 0.70);
+  for (const l of city.lamps) stamp(l.x, l.z, 0, 0, 0.82, 0.78);
   const tex = existing ?? new THREE.DataTexture(pixels, SIZE, SIZE, THREE.RedFormat);
   tex.magFilter = tex.minFilter = THREE.LinearFilter;
   tex.needsUpdate = true;

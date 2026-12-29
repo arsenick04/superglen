@@ -2,6 +2,14 @@
 
 ## Laporan Antigravity / Codex
 
+### Paket 2 · Permukaan Organik, Kilap Material, Bayangan Lembut & Cuaca Acak Alami
+
+- **Peniadaan opsi ganti cuaca manual & cuaca acak alami (`SettingsMenu.ts`, `Game.ts`, `KotaLevel.ts`):** Menghapus pilihan "Cuaca Kota (Cerah/Gerimis)" dari menu Pengaturan sehingga pemain tidak lagi mengubah cuaca secara manual. Cuaca Kota Botanica kini diacak secara alami (~76% Cerah, ~24% Gerimis ringan) setiap hari baru (`homeMorning`), saat Glen berpindah area (keluar Lab `hillDoor`, kembali dari pertarungan/mini-game/hub), atau selesai misi/chapter di kota (tetap menghormati `?weather=` untuk tes deterministik dan menjaga intro Chapter 1 tetap cerah).
+- **Permukaan organik & micro-normal relief di seluruh kota (`CityFinish.ts`, `CityMaterial.ts`, `CityDressing.ts`):** Memperluas detail prosedural dari aspal/batu ke seluruh permukaan: variasi padang rumput dua skala (*meadow mottling*) + relief rumput lembut di taman/bukit, riak pasir pantai (*wind-blown sand ripples*) + kilau bibir pantai basah, serta butiran plesteran/stucco & genteng pada bangunan prosedural (`finishBuilding`) dan rumah/ruko `BatchedMesh` (`sg-city-dress-v5`, tanpa tekstur tambahan).
+- **Kontras kilap material PBR (`CityMaterial.ts`, `CityFinish.ts`, `CityDressing.ts`):** Mempertajam perbedaan kilap — kaca jendela mengilap memantulkan HDRI (`roughness 0.09–0.10`, `metalness 0.32–0.34`), atap seng metalik (`0.28`), genangan aspal basah bak cermin (`0.11`), berbanding plesteran matte (`0.90`), aspal kering (`0.76`), dan rumput beludru (`0.94`).
+- **Ambient Occlusion mendalam & bayangan tajuk lembut berayun (`GroundShade.ts`, `CityMaterial.ts`, `CityNature.ts`):** Memperkuat bayangan kontak di dasar bangunan/pohon/bangku/lampu, menambahkan *canopy self-AO* pada tajuk daun (`botanica-leaves-v3`), serta memodulasi tepi bayangan pohon di aspal & taman dengan efek sinar menembus celah daun (*dappled shadows*) yang berayun halus tertiup angin.
+- **Pemeriksaan:** `npm run build`, `npm run check:reach` (0 error, 0 warning), `npm run check:quiz` (0 warning), `node scripts/check-city-finish.cjs` (`City effects OK`), serta verifikasi Playwright UI (Pengaturan tanpa Suasana Kota & Cuaca Kota) & visual (jalan berjajar pohon, hujan & genangan reflektif, pantai; 0 console/page error).
+
 ### Paket 1 · Film Look & Cahaya + Peniadaan Opsi Ganti Waktu Manual
 
 - **Peniadaan opsi ganti waktu manual (Pagi/Siang/Senja/Malam):** Menghapus seluruh kontrol ubah waktu manual dari UI pemain — tombol matahari/bulan `.fun-tod` di HUD quick-fun dock, pintasan tombol `KeyT`, bagian "Suasana Kota" di `SettingsMenu.ts`, tombol Pagi/Senja/Malam di `PhotoMode.ts`, serta tip layar loading di `Fade.ts` (opsi "Cuaca Kota" Cerah/Gerimis tetap tersedia, dan pergantian waktu otomatis mengikuti alur cerita tetap berjalan normal).

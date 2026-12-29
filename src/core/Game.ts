@@ -815,9 +815,6 @@ export class Game {
       openAlbum: () => this.album.open(),
       openTrophies: () => this.trophies.open(),
       openPhoto: () => this.photo.open(),
-      hasWeather: () => typeof this.levels.current?.setWeather === 'function',
-      getWeather: () => this.levels.current?.getWeather?.() ?? 'clear',
-      setWeather: (weather) => this.applyWeather(weather),
       tipsList: () => this.tips.seenList(),
       replayTip: (id) => this.tips.replay(id),
       onVolumes: () => {
