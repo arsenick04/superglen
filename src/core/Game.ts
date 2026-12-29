@@ -415,6 +415,9 @@ export class Game {
   private readonly clock = new FrameClock();
   private readonly perfPanel: PerfOverlay | null = null;
   private lastSteps = 0;
+  private speedLinesEl: HTMLDivElement | null = null;
+  private speedFx = 0;
+  private speedPulse = 0;
 
   private fpsFrames = 0;
   private fpsTime = 0;
@@ -648,6 +651,11 @@ export class Game {
     cinemaVignette.className = 'cinema-vignette';
     cinemaVignette.setAttribute('aria-hidden', 'true');
     uiRoot.appendChild(cinemaVignette);
+    const speedLines = document.createElement('div');
+    speedLines.className = 'speed-lines';
+    speedLines.setAttribute('aria-hidden', 'true');
+    uiRoot.appendChild(speedLines);
+    this.speedLinesEl = speedLines;
     this.cinematics = new CinematicPlayer(uiRoot, (locked) => {
       // A film can be nested in a scripted scene. Never overwrite its lock.
       this.cinematicLocked = locked;
@@ -1332,6 +1340,24 @@ export class Game {
     }
     this.interactions.update();
     this.objectives.update(dt);
+    if (this.speedLinesEl) {
+      const v = this.player.velocity;
+      const hSpeed = Math.hypot(v.x, v.z);
+      const fast = this.player.flight.isFlying || this.player.rideKind !== 'none';
+      const target = fast && !this.cameraRig.testPose ? THREE.MathUtils.smoothstep(hSpeed, 4.6, 8.6) * 0.72 : 0;
+      const next = this.speedFx + (target - this.speedFx) * (1 - Math.exp(-8 * dt));
+      const clamped = next < 0.01 && target === 0 ? 0 : next;
+      if (clamped > 0 || this.speedFx > 0) {
+        this.speedFx = clamped;
+        this.speedLinesEl.style.opacity = clamped.toFixed(3);
+        if (clamped > 0) {
+          this.speedPulse = (this.speedPulse + dt * (12 + hSpeed * 1.1)) % (Math.PI * 2);
+          const sc = 1.0 + 0.03 * Math.sin(this.speedPulse);
+          const rot = Math.sin(this.speedPulse * 0.5) * 1.8;
+          this.speedLinesEl.style.transform = `scale(${sc.toFixed(3)}) rotate(${rot.toFixed(2)}deg)`;
+        }
+      }
+    }
   }
 
   private fixedStep(dt: number): void {

@@ -409,15 +409,16 @@ void main() {
   }
 
   float grazing = 1.0 - clamp(dot(N, V), 0.0, 1.0);
-  water = mix(water, uSky, 0.36 * grazing * grazing * grazing);
+  water = mix(water, uSky, 0.48 * pow(grazing, 2.4));
   vec3 reflected = reflect(-V, N);
   float alignment = max(dot(reflected, uSunDir), 0.0);
-  float sparkle = pow(alignment, 170.0);
+  float sparkle = pow(alignment, 145.0);
+  float sunPath = pow(alignment, 14.0) * (0.20 + 0.14 * ripple);
   // Narrow broken highlights along the wavelets, fading before they alias.
   float flash = sin(vWorld.x * 11.0 + 5.0 * chop.y + 2.0 * chop.x - uTime * 2.4);
-  float flecks = smoothstep(0.72, 0.96, chop.x * chop.y) * smoothstep(0.78, 1.0, flash)
-               * smoothstep(0.1, 0.65, ripple) * (1.0 - smoothstep(14.0, 45.0, range));
-  water += uGlint * (sparkle * (0.62 + 0.51 * chop.x * detail) + 0.13 * pow(alignment, 18.0) + 0.45 * flecks * detail);
+  float flecks = smoothstep(0.70, 0.96, chop.x * chop.y) * smoothstep(0.76, 1.0, flash)
+               * smoothstep(0.08, 0.65, ripple) * (1.0 - smoothstep(14.0, 48.0, range));
+  water += uGlint * (sparkle * (0.72 + 0.55 * chop.x * detail) + sunPath + 0.52 * flecks * detail);
 
   // Coast distance increases offshore. Fronts travel toward the sand, where
   // the sloping beach actually crosses sea level, several metres past zero.

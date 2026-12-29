@@ -118,7 +118,9 @@ export class CityFinish {
   constructor(ctx: LevelContext) {
     const scene = ctx.scene;
     const reflected = new THREE.Scene();
-    const target = new THREE.WebGLRenderTarget(256, 144);
+    const rw = Quality.tier === 'high' ? 384 : 256;
+    const rh = Quality.tier === 'high' ? 216 : 144;
+    const target = new THREE.WebGLRenderTarget(rw, rh);
     this.mirror.value = target.texture;
     const material = new THREE.ShaderMaterial({
       side: THREE.BackSide, vertexColors: true,

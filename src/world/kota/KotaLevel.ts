@@ -13,6 +13,7 @@ import { nightBackground, rainDayBackground, sunsetBackground, StarField } from 
 import { setGlenEdge } from '../../player/CostumeLook';
 import { DAY, MORNING, NIGHT, RAIN, SUNSET } from '../../config/sky';
 import { WorldAtmosphere } from '../../fx/WorldAtmosphere';
+import { MotionParticles } from '../../fx/MotionParticles';
 import type { Level, LevelContext, TimeOfDay, WeatherMode } from '../Level';
 import { makeMaterials } from '../bab1/Batch';
 import { makeCityMaterial } from './CityMaterial';
@@ -164,6 +165,7 @@ export class KotaLevel implements Level {
   private dressing!: CityDressing;
   private trees!: CityNature;
   private atmo!: WorldAtmosphere;
+  private motionParticles: MotionParticles | null = null;
   private ocean: OceanHandle | null = null;
   private skySun: SkySunHandle | null = null;
   private skyClouds: SkyCloudsHandle | null = null;
@@ -361,20 +363,9 @@ export class KotaLevel implements Level {
     ctx.onDispose(() => { this.river = null; });
     this.riverSwim = new RiverSwim(ctx, () => ctx.dialog.active || !ctx.game.controlsEnabled);
     ctx.onDispose(() => { this.riverSwim = null; });
-    ctx.setSurfaceResolver((x, y, z): FootSurface => {
-      for (let i = 0; i < RIVER_DOCKS.length; i++) {
-        const d = RIVER_DOCKS[i];
-        if (Math.abs(x - d.x) <= d.length * 0.62 && Math.abs(z - d.z) <= d.width * 0.62) return 'wood';
-      }
-      if (z >= 140 || (Math.abs(x) >= 142 && z >= 60)) return 'sand';
-      if (onRiverBridge(x, z, 0.5) || y > groundY(x, z) + 0.55) return 'asphalt';
-      const roads = CITY_LAYOUT.roads;
-      for (let i = 0; i < roads.length; i++) {
-        const r = roads[i];
-        if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return 'asphalt';
-      }
-      return 'grass';
-    });
+    this.motionParticles = new MotionParticles(ctx);
+    ctx.onDispose(() => { this.motionParticles = null; });
+    ctx.setSurfaceResolver((x, y, z): FootSurface => this.surfaceAt(x, y, z));
     this.sun.castShadow = Quality.shadows;
     if (Quality.shadows) {
       const s = this.sun.shadow;
@@ -746,6 +737,21 @@ export class KotaLevel implements Level {
     if (this.weatherPinned || !this.ctx || sandboxActive(this.ctx.save)) return;
     const next: WeatherMode = Math.random() < 0.22 ? 'rain' : 'clear';
     if (next !== this.weather) this.setWeather(next);
+  }
+
+  private surfaceAt(x: number, y: number, z: number): FootSurface {
+    for (let i = 0; i < RIVER_DOCKS.length; i++) {
+      const d = RIVER_DOCKS[i];
+      if (Math.abs(x - d.x) <= d.length * 0.62 && Math.abs(z - d.z) <= d.width * 0.62) return 'wood';
+    }
+    if (z >= 140 || (Math.abs(x) >= 142 && z >= 60)) return 'sand';
+    if (onRiverBridge(x, z, 0.5) || y > groundY(x, z) + 0.55) return 'asphalt';
+    const roads = CITY_LAYOUT.roads;
+    for (let i = 0; i < roads.length; i++) {
+      const r = roads[i];
+      if (x >= r.x0 && x <= r.x1 && z >= r.z0 && z <= r.z1) return 'asphalt';
+    }
+    return 'grass';
   }
 
   private replaceDynamicBg(tex: THREE.Texture | null): void {
@@ -1287,6 +1293,13 @@ export class KotaLevel implements Level {
     this.dressing.update(p.x, p.z); T = PF('dressing', T);
     this.trees.update(p.x, p.z); T = PF('trees', T);
     this.atmo.update(dt, p.x, p.y, p.z);
+    this.motionParticles?.update(
+      dt,
+      this.ctx.player,
+      this.surfaceAt(p.x, p.y, p.z),
+      this.weather === 'rain',
+      Boolean(this.riverSwim?.swimming || this.riverSwim?.inSea),
+    );
     this.ocean?.update(dt);
     this.skyClouds?.update(dt);
     this.skySun?.update(dt, this.sunOffset, this.ctx.cameraRig.camera);
