@@ -7,7 +7,6 @@
  * and download it straight to their device.
  */
 
-import type { TimeOfDay } from '../world/Level';
 import type { Sfx } from '../audio/Sfx';
 import type { Haptics } from '../audio/Haptics';
 import { bindTap } from './Scrollable';
@@ -26,10 +25,6 @@ export interface PhotoModeDeps {
   /** True when player is allowed to switch Glen <-> Superglen right now. */
   canTransform: () => boolean;
   onToggleMode: () => void;
-  /** Optional time-of-day switcher when in Kota Botanica. */
-  hasTimeOfDay: () => boolean;
-  getTimeOfDay: () => TimeOfDay;
-  setTimeOfDay: (mood: TimeOfDay) => void;
 }
 
 const ICO_CAMERA =
@@ -47,8 +42,6 @@ function mk<K extends keyof HTMLElementTagNameMap>(tag: K, cls = '', text?: stri
 export class PhotoMode {
   private readonly root: HTMLDivElement;
   private readonly flashEl: HTMLDivElement;
-  private readonly todGroup: HTMLDivElement;
-  private readonly todBtns: { mood: TimeOfDay; el: HTMLButtonElement }[] = [];
   private readonly btnMode: HTMLButtonElement;
   private readonly btnFrame: HTMLButtonElement;
   private readonly preview: HTMLDivElement;
@@ -122,23 +115,6 @@ export class PhotoMode {
     }, 'accent');
     poses.append(this.btnMode);
 
-    // Time of day group (shown in Kota Botanica)
-    this.todGroup = mk('div', 'photo-group photo-tod-group');
-    for (const [mood, label] of [
-      ['day', 'Pagi'],
-      ['sunset', 'Senja'],
-      ['night', 'Malam'],
-    ] as [TimeOfDay, string][]) {
-      const b = mkPill(label, () => {
-        this.deps.setTimeOfDay(mood);
-        this.deps.sfx.blip();
-        this.deps.haptics.play('tap');
-        this.syncTod();
-      });
-      this.todGroup.append(b);
-      this.todBtns.push({ mood, el: b });
-    }
-
     // Frame toggle
     this.btnFrame = mkPill('Bingkai', () => {
       this.frameOn = !this.frameOn;
@@ -153,7 +129,7 @@ export class PhotoMode {
     shutter.innerHTML = ICO_CAMERA;
     bindTap(shutter, () => this.snap());
 
-    dock.append(poses, this.todGroup, this.btnFrame, shutter);
+    dock.append(poses, this.btnFrame, shutter);
 
     // Instant Polaroid Preview Modal
     this.preview = mk('div', 'photo-preview');
@@ -210,9 +186,6 @@ export class PhotoMode {
     this.isOpen = true;
     this.preview.hidden = true;
     this.btnMode.hidden = !this.deps.canTransform();
-    const hasTod = this.deps.hasTimeOfDay();
-    this.todGroup.hidden = !hasTod;
-    if (hasTod) this.syncTod();
     this.syncFrame();
     document.documentElement.classList.add('photo-mode');
     this.root.hidden = false;
@@ -228,11 +201,6 @@ export class PhotoMode {
     this.root.hidden = true;
     document.documentElement.classList.remove('photo-mode');
     this.deps.onOpenChange(false);
-  }
-
-  private syncTod(): void {
-    const cur = this.deps.getTimeOfDay();
-    for (const t of this.todBtns) t.el.classList.toggle('on', t.mood === cur);
   }
 
   private syncFrame(): void {

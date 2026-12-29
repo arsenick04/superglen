@@ -122,6 +122,10 @@ void main() {
   float spec = pow(max(dot(reflect(-V, N), uSunDir), 0.0), 130.0);
   float riffle = sin(vFlowUv.y * 5.1 - t * 3.8 + n2 * 19.0);
   float flecks = smoothstep(0.88, 0.99, riffle) * smoothstep(0.46, 0.72, n1);
+  // Sunlit turquoise subsurface translucency along shallow edges & backlit wave crests.
+  float sssAngle = pow(max(dot(-V, uSunDir), 0.0), 2.8);
+  float sssGlow = (0.35 + 0.65 * bankT) * (0.22 + 0.78 * sssAngle) * (0.65 + 0.35 * n1);
+  water += mix(vec3(0.05, 0.36, 0.34), uShallow * 0.42, 0.5) * uGlint * sssGlow * 0.38;
   water += uGlint * (spec * (0.24 + n1 * 0.6) + flecks * 0.34 * (1.0 - bankT));
 
   // Crisp organic creamy-white foam hugging both riverbanks (IMG_3901 storybook stream!).

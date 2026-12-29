@@ -208,24 +208,24 @@ export class CityNature {
         side: opts?.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
       });
       if (opts?.leaves) {
-        // Thin leaves scatter warm light through the back of the crown. Use
-        // the existing directional light so rain and moonlight dim it too.
+        // Thin leaves scatter warm sunlit chartreuse-gold light through the crown contours
+        // (Pixar/Ghibli foliage translucency) using the active directional light so dusk/rain/night stay cohesive.
         m.onBeforeCompile = (shader) => {
           shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
             #if NUM_DIR_LIGHTS > 0
               vec3 sunDir = directionalLights[0].direction;
               vec3 viewDir = normalize(vViewPosition);
-              float backlit = smoothstep(0.15, 0.98, dot(-sunDir, viewDir));
+              float backlit = smoothstep(0.08, 0.96, dot(-sunDir, viewDir));
               float edge = 1.0 - saturate(dot(normal, viewDir));
               // Approximate optical thickness from crown shading and incidence.
-              float thickness = 1.0 - smoothstep(0.06, 0.62, max(diffuseColor.g, diffuseColor.r));
-              float wrap = smoothstep(-0.86, 0.24, dot(normal, sunDir));
-              float scatter = exp2(-2.8 * thickness) * edge * (0.15 + 0.75 * backlit);
-              vec3 transmitted = diffuseColor.rgb * directionalLights[0].color * vec3(1.0, 0.91, 0.48);
-              totalEmissiveRadiance += transmitted * wrap * (0.035 + backlit * (0.11 + 0.19 * edge) + scatter);
+              float thickness = 1.0 - smoothstep(0.06, 0.64, max(diffuseColor.g, diffuseColor.r));
+              float wrap = smoothstep(-0.78, 0.32, dot(normal, sunDir));
+              float scatter = exp2(-2.3 * thickness) * (0.22 + 0.78 * edge) * (0.24 + 0.85 * backlit);
+              vec3 transmitted = diffuseColor.rgb * directionalLights[0].color * vec3(1.06, 0.98, 0.54);
+              totalEmissiveRadiance += transmitted * wrap * (0.055 + backlit * (0.14 + 0.24 * edge) + scatter * 0.62);
             #endif`);
         };
-        m.customProgramCacheKey = () => 'botanica-leaves';
+        m.customProgramCacheKey = () => 'botanica-leaves-v2';
       }
       if (opts?.sway) addWindSway(m, opts.sway);
       ctx.onDispose(() => m.dispose());

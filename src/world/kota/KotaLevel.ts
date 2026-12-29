@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { CityDressing } from './CityDressing';
 import { CityNature } from './CityNature';
 import { CityFinish } from './CityFinish';
+import { CityVolumetrics } from './CityVolumetrics';
 import { applySky, setCityEnvironment } from './Sky';
 import { buildSkyClouds, type SkyCloudsHandle } from './SkyClouds';
 import { mountStorybookFurniture, type StorybookFurnitureHandle } from './StorybookFurniture';
@@ -176,6 +177,7 @@ export class KotaLevel implements Level {
   private follower: ShadowFollower | null = null;
   private readonly sunOffset = new THREE.Vector3(...DAY.sunOffset);
   private finish?: CityFinish;
+  private volumetrics: CityVolumetrics | null = null;
   private groundShadeMap?: THREE.DataTexture;
   private glimmer!: THREE.Mesh;
   private glimmerMat!: THREE.MeshBasicMaterial;
@@ -389,12 +391,20 @@ export class KotaLevel implements Level {
     this.lampPool = new THREE.PointLight(NIGHT.lampColor, 0, NIGHT.lampDistance, 1.6);
     root.add(this.lampPool);
     root.add(this.sun, this.sun.target);
+    this.volumetrics = new CityVolumetrics(ctx);
+    ctx.onDispose(() => { this.volumetrics = null; });
 
     if (tod === 'night') this.setNight();
     else if (tod === 'sunset') this.setSunset();
     else if (!sandbox && ctx.save.data.interlude === 'forest_home') this.setSunset();
     else if (!sandbox && this.isWalkingHome()) this.setNight();
     else if (this.weather === 'rain') this.applyAtmosphere();
+    else {
+      setCityEnvironment(scene, this.mood, this.morningTone);
+      this.finish?.setMood(this.mood, false, this.morningTone);
+      this.skyClouds?.setMood(this.mood, this.weather, this.morningTone);
+      this.volumetrics.setMood(this.mood, this.weather, this.sunOffset, this.morningTone);
+    }
 
     BUILT ??= buildCity(CITY_LAYOUT, coast);
     const mats = makeMaterials();
@@ -838,13 +848,14 @@ export class KotaLevel implements Level {
     if (this.groundShadeMap) groundShade(CITY_LAYOUT, this.sunOffset, this.castStrength, this.groundShadeMap, this.reefLife?.garden.beds);
     if (this.follower) this.follower = new ShadowFollower(this.sun, this.sunOffset, Quality.shadowArea, Quality.shadowMapSize);
     this.fitShadowBias();
-    setCityEnvironment(scene, mood);
-    this.finish?.setMood(mood, rainy);
+    setCityEnvironment(scene, mood, this.morningTone);
+    this.finish?.setMood(mood, rainy, this.morningTone);
     this.atmo.setMood(mood, weather);
     this.ocean?.setMood(mood, weather);
     this.river?.setMood(mood, weather);
     this.skySun?.setMood(mood, weather);
-    this.skyClouds?.setMood(mood, weather);
+    this.skyClouds?.setMood(mood, weather, this.morningTone);
+    this.volumetrics?.setMood(mood, weather, this.sunOffset, this.morningTone);
     this.furniture?.setMood(mood, weather);
   }
 
@@ -1238,6 +1249,7 @@ export class KotaLevel implements Level {
     this.ocean?.update(dt);
     this.skyClouds?.update(dt);
     this.skySun?.update(dt, this.sunOffset, this.ctx.cameraRig.camera);
+    this.volumetrics?.update(dt, p.x, p.z);
     this.finish?.update(this.ctx.player);
     this.river?.update(dt);
     this.riverSwim?.update(dt);

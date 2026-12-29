@@ -2548,3 +2548,17 @@ html.touch-ui .coin-hud {
   22% { opacity: 0.75; }
   100% { opacity: 0; }
 }
+
+/* Subtle cinematic lens vignette (Poin 12 — Film Look) without darkening center gameplay; hidden during Photo Mode. */
+.cinema-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  background: radial-gradient(ellipse 84% 80% at 50% 48%, rgba(0, 0, 0, 0) 58%, rgba(14, 24, 48, 0.05) 82%, rgba(10, 18, 38, 0.14) 100%);
+}
+html.photo-mode .cinema-vignette,
+html.cinematic-active .cinema-vignette {
+  display: none;
+}
+

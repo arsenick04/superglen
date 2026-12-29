@@ -14,7 +14,7 @@ const NINO_TIPS: readonly string[] = [
   'Tips Nino: Buka Mode Foto untuk berpose keren bareng teman di Pantai Botanica!',
   'Tips Nino: Aktifkan Perisai untuk memantulkan lemparan musuh!',
   'Tips Nino: Cek Album Stiker untuk mendengar suara teman-teman hewan Botanica!',
-  'Tips Nino: Coba ganti suasana Pagi, Senja, atau Malam Lampion dari pojok kiri atas!',
+  'Tips Nino: Jelajahi taman, sungai, dan bukit Kota Botanica sambil bersepeda atau bermain skateboard!',
 ];
 
 export class Fade {

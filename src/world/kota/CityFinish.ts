@@ -104,7 +104,9 @@ function mirrorGeometry() {
 export class CityFinish {
   readonly grain = { value: surfaceMap() };
   readonly rain = { value: 0 };
-  readonly grade = { value: new THREE.Vector3(1.02, 1.01, 0.99) };
+  readonly grade = { value: new THREE.Vector3(1.05, 1.02, 0.96) };
+  readonly shadowTint = { value: new THREE.Vector3(0.89, 0.96, 1.07) };
+  readonly vibrance = { value: 0.10 };
   readonly sky = { value: new THREE.Color(0x96c5e8) };
   readonly shutter = { value: new THREE.Vector2() };
   readonly mirror = { value: null as THREE.Texture | null };
@@ -185,12 +187,26 @@ export class CityFinish {
     });
   }
 
-  setMood(mood: TimeOfDay, rain: boolean): void {
+  setMood(mood: TimeOfDay, rain: boolean, morning = false): void {
     this.rain.value = rain ? 1 : 0;
-    this.sky.value.setHex(mood === 'night' ? 0x657da5 : mood === 'sunset' ? 0xf6b899 : 0x96c5e8);
-    if (mood === 'sunset') this.grade.value.set(1.09, 0.985, 0.92);
-    else if (mood === 'night') this.grade.value.set(0.94, 1.01, 1.1);
-    else this.grade.value.set(1.02, 1.01, 0.99);
+    this.sky.value.setHex(mood === 'night' ? 0x657da5 : mood === 'sunset' ? 0xf6b899 : morning ? 0xffdfc0 : 0x96c5e8);
+    if (mood === 'sunset') {
+      this.shadowTint.value.set(0.84, 0.89, 1.09);
+      this.grade.value.set(1.13, 0.975, 0.88);
+      this.vibrance.value = rain ? 0.08 : 0.14;
+    } else if (mood === 'night') {
+      this.shadowTint.value.set(0.85, 0.93, 1.12);
+      this.grade.value.set(1.03, 1.02, 0.99);
+      this.vibrance.value = 0.08;
+    } else if (morning) {
+      this.shadowTint.value.set(0.90, 0.95, 1.07);
+      this.grade.value.set(1.09, 1.015, 0.915);
+      this.vibrance.value = rain ? 0.06 : 0.12;
+    } else {
+      this.shadowTint.value.set(0.89, 0.96, 1.07);
+      this.grade.value.set(1.05, 1.02, 0.965);
+      this.vibrance.value = rain ? 0.05 : 0.10;
+    }
   }
 
   update(player: LevelContext['player']): void {

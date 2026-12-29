@@ -11,7 +11,7 @@ import { tvMode, type TvPref } from '../core/TvMode';
 import { TIP_BULB, tipTile } from './TipsUi';
 import type { TipIconName } from '../config/tips';
 import { attachScroll, bindTap, type ScrollHandle } from './Scrollable';
-import type { TimeOfDay, WeatherMode } from '../world/Level';
+import type { WeatherMode } from '../world/Level';
 import './menu.css';
 
 export interface SettingsDeps {
@@ -49,10 +49,6 @@ export interface SettingsDeps {
   openTrophies?: () => void;
   /** Mode Foto & Pose Superglen. */
   openPhoto?: () => void;
-  /** Optional interactive time-of-day selector (Kota Botanica: Pagi / Senja / Malam). */
-  hasTimeOfDay?: () => boolean;
-  getTimeOfDay?: () => TimeOfDay;
-  setTimeOfDay?: (mood: TimeOfDay) => void;
   /** Optional interactive weather selector (Kota Botanica: Cerah / Gerimis). */
   hasWeather?: () => boolean;
   getWeather?: () => WeatherMode;
@@ -97,8 +93,6 @@ export class SettingsMenu {
   private readonly slotsView: HTMLDivElement;
   private readonly confirmQ: HTMLElement;
   private readonly qualityBtns: { mode: QualityMode; el: HTMLButtonElement }[] = [];
-  private readonly todBox: HTMLDivElement;
-  private readonly todBtns: { mood: TimeOfDay; el: HTMLButtonElement }[] = [];
   private readonly weatherBox: HTMLDivElement;
   private readonly weatherBtns: { weather: WeatherMode; el: HTMLButtonElement }[] = [];
   private view: 'main' | 'save' | 'load' | 'tips' = 'main';
@@ -224,27 +218,6 @@ export class SettingsMenu {
     fpsBox.append(frow);
     paintFps();
 
-    // "Suasana Kota": Pagi / Senja / Malam (shown in Kota Botanica).
-    const todBox = make('div', 'settings-quality settings-tod');
-    todBox.append(make('div', 'settings-quality-q', 'Suasana Kota'));
-    const todRow = make('div', 'settings-quality-row');
-    for (const [mood, label] of [['day', 'Pagi Cerah'], ['sunset', 'Sore Senja'], ['night', 'Malam Lampion']] as [TimeOfDay, string][]) {
-      const b = make('button', 'menu-btn set-quality set-tod', '');
-      b.type = 'button';
-      b.append(make('span', 'menu-label', label));
-      b.setAttribute('aria-label', `Suasana Kota: ${label}`);
-      b.dataset.act = `tod-${mood}`;
-      bindTap(b, () => {
-        deps.setTimeOfDay?.(mood);
-        this.refreshTod();
-        this.toastText(`Suasana: ${label}`);
-      });
-      todRow.append(b);
-      this.todBtns.push({ mood, el: b });
-    }
-    todBox.append(todRow);
-    this.todBox = todBox;
-
     // "Cuaca Kota": Cerah / Gerimis (shown in Kota Botanica).
     const weatherBox = make('div', 'settings-quality settings-weather');
     weatherBox.append(make('div', 'settings-quality-q', 'Cuaca Kota'));
@@ -349,7 +322,7 @@ export class SettingsMenu {
     this.confirm.append(q);
 
     const ver = make('div', 'settings-version', `Versi ${versionGuard.buildId}`);
-    card.append(head, sliders, todBox, weatherBox, grid, quality, tvBox, fpsBox, this.slotsView, ver);
+    card.append(head, sliders, weatherBox, grid, quality, tvBox, fpsBox, this.slotsView, ver);
     shell.append(card, this.confirm);
     this.cardScroll = attachScroll(card, 'y', shell);
     this.panel.append(shell);
@@ -441,7 +414,6 @@ export class SettingsMenu {
     this.music.set(save.data.settings.musicVol);
     this.sfx.set(save.data.settings.sfxVol);
     this.refreshQuality();
-    this.refreshTod();
     this.refreshWeather();
     const city = this.deps.inCity();
     this.btnHomeLabel.textContent = city ? 'Kembali ke tengah kota' : 'Kembali ke tempat aman';
@@ -460,19 +432,6 @@ export class SettingsMenu {
   private refreshQuality(): void {
     for (const { mode, el } of this.qualityBtns) {
       const on = Quality.mode === mode;
-      el.classList.toggle('on', on);
-      el.setAttribute('aria-pressed', on ? 'true' : 'false');
-    }
-  }
-
-  /** Show/hide and mark active time-of-day mood (Kota Botanica only). */
-  private refreshTod(): void {
-    const has = !!this.deps.hasTimeOfDay?.();
-    this.todBox.hidden = !has;
-    if (!has) return;
-    const cur = this.deps.getTimeOfDay?.() ?? 'day';
-    for (const { mood, el } of this.todBtns) {
-      const on = cur === mood;
       el.classList.toggle('on', on);
       el.setAttribute('aria-pressed', on ? 'true' : 'false');
     }

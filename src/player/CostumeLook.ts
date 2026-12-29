@@ -282,29 +282,32 @@ export function patchLookMaterial(mat: THREE.MeshStandardMaterial, kind: LookKin
         '#include <emissivemap_fragment>',
         `#include <emissivemap_fragment>
         {
-          float sgRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.8);
-          float sgUp = mix(0.45, 1.0, smoothstep(-0.2, 0.65, normal.y));
+          float sgRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.5);
+          float sgUp = mix(0.48, 1.0, smoothstep(-0.2, 0.65, normal.y));
+          float sgWrap = 0.0;
           #if NUM_DIR_LIGHTS > 0
             // Both vectors are in view space. Keep the key on the sunward
-            // contour as the player turns, with a faint fill on the far edge.
-            float sunSide = smoothstep(-0.35, 0.7, dot(normal, directionalLights[0].direction));
-            sgRim *= mix(1.0, 0.32 + 1.32 * sunSide, uSgDirectional);
+            // contour as the player turns, plus a soft animated-film subsurface wrap.
+            float ndl = dot(normal, directionalLights[0].direction);
+            float sunSide = smoothstep(-0.35, 0.7, ndl);
+            sgRim *= mix(1.0, 0.36 + 1.38 * sunSide, uSgDirectional);
+            sgWrap = smoothstep(-0.45, 0.35, ndl) * (1.0 - smoothstep(0.25, 0.95, ndl)) * 0.14;
           #endif
-          totalEmissiveRadiance += sgHoloGlow + uSgEdge * (sgRim * sgUp);
+          totalEmissiveRadiance += sgHoloGlow + uSgEdge * (sgRim * sgUp + sgWrap * sgUp);
         }`,
       )
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = clamp(roughnessFactor * sgRough, 0.05, 1.0);')
       .replace('#include <metalnessmap_fragment>', '#include <metalnessmap_fragment>\nmetalnessFactor = max(metalnessFactor, sgMetal);');
   };
-  mat.customProgramCacheKey = (): string => `sgLook-${kind}-v3`;
+  mat.customProgramCacheKey = (): string => `sgLook-${kind}-v4`;
   return handle;
 }
 
 /**
- * Adds a lightweight stylized Fresnel rim light to any cloned MeshStandardMaterial (Nino, Aara, enemies).
+ * Adds a lightweight stylized Fresnel rim + warm subsurface wrap to any cloned MeshStandardMaterial (Nino, Aara, enemies).
  * Chains any existing onBeforeCompile and adds zero draw calls or lights.
  */
-export function addCharacterRim(mat: THREE.MeshStandardMaterial, color = 0xfff2d6, strength = 0.32): void {
+export function addCharacterRim(mat: THREE.MeshStandardMaterial, color = 0xfff2d6, strength = 0.34): void {
   const c = new THREE.Color(color);
   const rimCol = `${c.r.toFixed(3)}, ${c.g.toFixed(3)}, ${c.b.toFixed(3)}`;
   const rimStr = strength.toFixed(3);
@@ -316,12 +319,17 @@ export function addCharacterRim(mat: THREE.MeshStandardMaterial, color = 0xfff2d
       '#include <emissivemap_fragment>',
       `#include <emissivemap_fragment>
       {
-        float sgRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.8);
-        float sgUp = mix(0.45, 1.0, smoothstep(-0.2, 0.65, normal.y));
-        totalEmissiveRadiance += vec3(${rimCol}) * (sgRim * sgUp * ${rimStr});
+        float sgRim = pow(1.0 - clamp(dot(normalize(vViewPosition), normal), 0.0, 1.0), 2.5);
+        float sgUp = mix(0.48, 1.0, smoothstep(-0.2, 0.65, normal.y));
+        float sgWrap = 0.0;
+        #if NUM_DIR_LIGHTS > 0
+          float ndl = dot(normal, directionalLights[0].direction);
+          sgWrap = smoothstep(-0.45, 0.35, ndl) * (1.0 - smoothstep(0.25, 0.95, ndl)) * 0.14;
+        #endif
+        totalEmissiveRadiance += vec3(${rimCol}) * ((sgRim * sgUp + sgWrap * sgUp) * ${rimStr});
       }`,
     );
   };
-  mat.customProgramCacheKey = () => `${prevKey()}|charRim-${color.toString(16)}-${rimStr}`;
+  mat.customProgramCacheKey = () => `${prevKey()}|charRimV2-${color.toString(16)}-${rimStr}`;
   mat.needsUpdate = true;
 }
