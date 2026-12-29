@@ -2562,3 +2562,33 @@ html.cinematic-active .cinema-vignette {
   display: none;
 }
 
+/* Lightweight peripheral speed-lines & motion streak sensation when biking, skateboarding, or flying fast (Poin 11). */
+.speed-lines {
+  position: fixed;
+  inset: -6%;
+  z-index: 2;
+  pointer-events: none;
+  opacity: 0;
+  background: repeating-conic-gradient(
+    from 0deg at 50% 52%,
+    rgba(255, 252, 238, 0) 0deg 6.8deg,
+    rgba(255, 252, 238, 0.24) 7.2deg 7.8deg,
+    rgba(255, 252, 238, 0) 8.2deg 13.5deg,
+    rgba(255, 234, 178, 0.16) 13.9deg 14.3deg,
+    rgba(255, 252, 238, 0) 14.7deg 20deg
+  );
+  -webkit-mask-image: radial-gradient(ellipse 68% 64% at 50% 50%, rgba(0, 0, 0, 0) 56%, rgba(0, 0, 0, 0.72) 86%, rgba(0, 0, 0, 1) 100%);
+  mask-image: radial-gradient(ellipse 68% 64% at 50% 50%, rgba(0, 0, 0, 0) 56%, rgba(0, 0, 0, 0.72) 86%, rgba(0, 0, 0, 1) 100%);
+  will-change: opacity, transform;
+}
+html.photo-mode .speed-lines,
+html.cinematic-active .speed-lines {
+  display: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  .speed-lines {
+    display: none;
+  }
+}
+
+

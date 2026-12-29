@@ -17,7 +17,8 @@ import {
   type RiverBridge,
   type RiverDock,
 } from './CityRiver';
-import { rawTerrainHeight, terrainHeight } from './CityTerrain';
+import { CITY_LAYOUT } from './CityData';
+import { groundY, rawTerrainHeight, terrainHeight } from './CityTerrain';
 import { box, cyl, sph, merge, type Part } from './ColorMesh';
 
 // ---- 1. Animated GLSL Flowing River Ribbon (1 draw call) --------------------------------------------------------------------
@@ -108,25 +109,25 @@ void main() {
 
   // Soft sunlit specular glints along the silky current crests.
   vec3 V = normalize(cameraPosition - vWorld);
-  vec3 N = normalize(vec3((n1 - 0.5) * 0.22, 1.0, (n2 - 0.5) * 0.16));
+  vec3 N = normalize(vec3((n1 - 0.5) * 0.20, 1.0, (n2 - 0.5) * 0.14));
   float grazing = 1.0 - clamp(dot(V, N), 0.0, 1.0);
-  water = mix(water, uSky, 0.44 * grazing * grazing);
+  water = mix(water, uSky, 0.48 * grazing * grazing);
   #ifdef PLANAR
   if (uReflection > 0.0 && V.y > 0.0) {
-    vec2 ripple = vec2(n1 - 0.5, n2 - 0.5) * vec2(0.029, 0.047);
+    vec2 ripple = vec2(n1 - 0.5, n2 - 0.5) * vec2(0.016, 0.028);
     vec4 echo = texture2D(uMirror, vClip.xy / vClip.w * 0.5 + 0.5 + ripple);
-    float fresnel = 0.21 + 0.53 * grazing * grazing;
-    water = mix(water, echo.rgb * (uSky * 0.64 + 0.49), uReflection * echo.a * fresnel * (1.0 - 0.58 * bankT));
+    float fresnel = 0.30 + 0.60 * grazing * grazing;
+    water = mix(water, echo.rgb * (uSky * 0.36 + 0.78), uReflection * echo.a * fresnel * (1.0 - 0.45 * bankT));
   }
   #endif
-  float spec = pow(max(dot(reflect(-V, N), uSunDir), 0.0), 130.0);
+  float spec = pow(max(dot(reflect(-V, N), uSunDir), 0.0), 110.0);
   float riffle = sin(vFlowUv.y * 5.1 - t * 3.8 + n2 * 19.0);
-  float flecks = smoothstep(0.88, 0.99, riffle) * smoothstep(0.46, 0.72, n1);
+  float flecks = smoothstep(0.86, 0.99, riffle) * smoothstep(0.45, 0.72, n1);
   // Sunlit turquoise subsurface translucency along shallow edges & backlit wave crests.
   float sssAngle = pow(max(dot(-V, uSunDir), 0.0), 2.8);
   float sssGlow = (0.35 + 0.65 * bankT) * (0.22 + 0.78 * sssAngle) * (0.65 + 0.35 * n1);
   water += mix(vec3(0.05, 0.36, 0.34), uShallow * 0.42, 0.5) * uGlint * sssGlow * 0.38;
-  water += uGlint * (spec * (0.24 + n1 * 0.6) + flecks * 0.34 * (1.0 - bankT));
+  water += uGlint * (spec * (0.30 + n1 * 0.65) + flecks * 0.38 * (1.0 - bankT));
 
   // Crisp organic creamy-white foam hugging both riverbanks (IMG_3901 storybook stream!).
   float foamNoise = vnoise(vec2(vFlowUv.x * 6.0, vFlowUv.y * 0.28 - t * 0.65));
@@ -771,7 +772,81 @@ export function mountRiverVisuals(ctx: LevelContext, physics: SceneryColliders, 
     glowMesh.frustumCulled = false;
     root.add(glowMesh);
   }
-  void mergeGeometries;
+  // 1-draw-call shimmering mirror-water surface over every Alun-Alun & park fountain pond (concentric ripples + Fresnel sky sheen).
+  let pondMesh: THREE.Mesh | null = null;
+  let pondGeo: THREE.BufferGeometry | null = null;
+  let pondMat: THREE.ShaderMaterial | null = null;
+  if (CITY_LAYOUT.ponds.length > 0) {
+    const pondGeos: THREE.BufferGeometry[] = [];
+    for (const p of CITY_LAYOUT.ponds) {
+      const span = Math.max(1.2, p.r * 2 - 0.56);
+      const g = new THREE.PlaneGeometry(span, span, 1, 1);
+      g.rotateX(-Math.PI / 2);
+      g.translate(p.x, groundY(p.x, p.z) + 0.255, p.z);
+      pondGeos.push(g);
+    }
+    pondGeo = mergeGeometries(pondGeos, false);
+    for (const g of pondGeos) g.dispose();
+    if (pondGeo) {
+      pondMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uTime: waterMat.uniforms.uTime,
+          uShallow: waterMat.uniforms.uShallow,
+          uCenter: waterMat.uniforms.uCenter,
+          uSky: waterMat.uniforms.uSky,
+          uSunDir: waterMat.uniforms.uSunDir,
+          uGlint: waterMat.uniforms.uGlint,
+        },
+        vertexShader: /* glsl */ `
+          varying vec2 vUv;
+          varying vec3 vWorld;
+          void main() {
+            vUv = uv;
+            vec4 wp = modelMatrix * vec4(position, 1.0);
+            vWorld = wp.xyz;
+            gl_Position = projectionMatrix * viewMatrix * wp;
+          }
+        `,
+        fragmentShader: /* glsl */ `
+          uniform float uTime;
+          uniform vec3 uShallow;
+          uniform vec3 uCenter;
+          uniform vec3 uSky;
+          uniform vec3 uSunDir;
+          uniform vec3 uGlint;
+          varying vec2 vUv;
+          varying vec3 vWorld;
+          void main() {
+            vec2 d = vUv * 2.0 - 1.0;
+            float r = length(d);
+            // Concentric fountain ripples radiating smoothly from the centre pedestal.
+            float ring = sin(r * 22.0 - uTime * 3.8);
+            float ring2 = sin(r * 38.0 - uTime * 5.2 + atan(d.y, d.x) * 3.0);
+            vec2 dir = r > 0.001 ? d / r : vec2(1.0, 0.0);
+            vec3 N = normalize(vec3(dir.x * (ring * 0.14 + ring2 * 0.05), 1.0, dir.y * (ring * 0.14 + ring2 * 0.05)));
+            vec3 V = normalize(cameraPosition - vWorld);
+            float grazing = 1.0 - clamp(dot(V, N), 0.0, 1.0);
+            vec3 col = mix(uCenter, uShallow, smoothstep(0.18, 0.92, r));
+            // Glossy mirror sky reflection + concentric white fountain foam around centre spout.
+            col = mix(col, uSky * 1.06, 0.34 + 0.52 * grazing * grazing);
+            float spec = pow(max(dot(reflect(-V, N), uSunDir), 0.0), 96.0);
+            col += uGlint * (spec * 0.85 + smoothstep(0.65, 0.98, ring) * 0.08);
+            float spoutFoam = (1.0 - smoothstep(0.14, 0.34, r)) * (0.45 + 0.55 * smoothstep(-0.2, 0.8, ring));
+            col = mix(col, vec3(0.96, 0.99, 1.0), spoutFoam * 0.62);
+            gl_FragColor = vec4(col, 0.90);
+            #include <colorspace_fragment>
+          }
+        `,
+        transparent: true,
+        depthWrite: false,
+      });
+      pondMesh = new THREE.Mesh(pondGeo, pondMat);
+      pondMesh.name = 'city-mirror-ponds';
+      pondMesh.renderOrder = 2;
+      pondMesh.frustumCulled = false;
+      root.add(pondMesh);
+    }
+  }
 
   return {
     update(dt: number) {
@@ -807,6 +882,9 @@ export function mountRiverVisuals(ctx: LevelContext, physics: SceneryColliders, 
       solidMat.dispose();
       glowGeo?.dispose();
       glowMat?.dispose();
+      pondGeo?.dispose();
+      pondMat?.dispose();
+      if (pondMesh) pondMesh.removeFromParent();
     },
   };
 }

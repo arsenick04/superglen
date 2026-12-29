@@ -2,6 +2,16 @@
 
 ## Laporan Antigravity / Codex
 
+### Paket 3 · Pantulan Air Cermin, Partikel Dinamis & Sensasi Kecepatan
+
+- **Pantulan air cermin lebih tajam (`CityFinish.ts`, `RiverVisuals.ts`, `IslandScenery.ts`):**
+  - Resolusi target pantulan planar ditingkatkan ke `384×216` pada kualitas Tinggi (`256×144` di Sedang/Rendah), dengan kurva Fresnel dan distorsi riak lebih jernih di Sungai Botanica sehingga jembatan, pepohonan, dan rumah terpantul tegas.
+  - Menambahkan lapisan air kolam reflektif 1 draw-call (`city-mirror-ponds`) di seluruh kolam air mancur Alun-Alun & taman dengan riak konsentris animasi, pantulan langit Fresnel, dan kilau matahari.
+  - Memperkaya pantulan Fresnel laut dan jalur kilau matahari/bulan (*sun-path shimmer*) di Pantai Botanica (`OCEAN_FRAG`).
+- **Partikel dinamis per permukaan & gerak (`src/fx/MotionParticles.ts`, `KotaLevel.ts`):** Sistem partikel 1 draw-call (`128` pool, `0` alokasi per frame, sprite radial lembut) yang memancarkan efek sesuai permukaan & mode gerak — cipratan air di aspal basah, debu jalan hangat, serpihan rumput/kelopak taman, butiran pasir pantai, letupan pendaratan *ollie* skateboard, hingga serbuk bintang emas & aliran angin saat Superglen terbang.
+- **Sensasi kecepatan & motion blur halus (`ThirdPersonCamera.ts`, `Game.ts`, `styles.css`):** Menambahkan *Dynamic Speed FOV* (melebar mulus hingga `+7,5°` saat bersepeda, bermain skateboard, atau terbang cepat), serta lapisan `.speed-lines` radial tipis di tepi layar (pusat layar 64% tetap bersih & tajam, otomatis mati pada `prefers-reduced-motion`, Mode Foto, dan sinematik).
+- **Pemeriksaan:** `npm run build`, `npm run check:reach` (0 error, 0 warning), `npm run check:quiz` (0 warning), `node scripts/check-city-finish.cjs` (`City effects OK`), serta verifikasi Playwright visual & fungsional (pantulan cermin Sungai Botanica, kolam air mancur reflektif Alun-Alun, dan terbang Superglen dengan stardust + speed-lines aktif `opacity: 0.446`; 0 console/page error).
+
 ### Paket 2 · Permukaan Organik, Kilap Material, Bayangan Lembut & Cuaca Acak Alami
 
 - **Peniadaan opsi ganti cuaca manual & cuaca acak alami (`SettingsMenu.ts`, `Game.ts`, `KotaLevel.ts`):** Menghapus pilihan "Cuaca Kota (Cerah/Gerimis)" dari menu Pengaturan sehingga pemain tidak lagi mengubah cuaca secara manual. Cuaca Kota Botanica kini diacak secara alami (~76% Cerah, ~24% Gerimis ringan) setiap hari baru (`homeMorning`), saat Glen berpindah area (keluar Lab `hillDoor`, kembali dari pertarungan/mini-game/hub), atau selesai misi/chapter di kota (tetap menghormati `?weather=` untuk tes deterministik dan menjaga intro Chapter 1 tetap cerah).

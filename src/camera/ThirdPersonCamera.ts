@@ -99,6 +99,8 @@ export interface CameraSubject {
   readonly airHeight: number;
   /** In flight mode (jets or glide). */
   readonly flying?: boolean;
+  /** Riding a bike or skateboard ('none' when on foot). */
+  readonly rideKind?: 'none' | 'bike' | 'skateboard';
   /** Rhythm level 0..4 (the camera backs off a little more in the air at higher levels). */
   readonly rhythmLevel?: number;
 }
@@ -154,6 +156,7 @@ export class ThirdPersonCamera {
   private airLift = 0;
   private flyLift = 0;
   private rhythmEase = 0;
+  private speedFov = 0;
   private bumpTime = 1e9;
   private readonly reducedMotion: boolean;
 
@@ -494,6 +497,17 @@ export class ThirdPersonCamera {
       this.camera.translateY(Math.sin(phase) * a);
     }
     let fov: number = c.fov as number;
+    if (!this.reducedMotion && !this.arenaPose && subject) {
+      const hSpeed = Math.hypot(subject.velocity.x, subject.velocity.z);
+      const fastMode = Boolean(subject.flying) || (subject.rideKind !== undefined && subject.rideKind !== 'none');
+      const targetBoost = fastMode ? THREE.MathUtils.smoothstep(hSpeed, 4.4, 8.8) * 7.5 : 0;
+      const k = dt > 0 ? 1 - Math.exp(-5.5 * dt) : 1;
+      this.speedFov += (targetBoost - this.speedFov) * k;
+      if (this.speedFov < 0.02 && targetBoost === 0) this.speedFov = 0;
+      fov += this.speedFov;
+    } else {
+      this.speedFov = 0;
+    }
     if (this.punchTime > 0) {
       this.punchTime = Math.max(0, this.punchTime - dt);
       const u = this.punchLen > 0 ? this.punchTime / this.punchLen : 0;
@@ -502,7 +516,7 @@ export class ThirdPersonCamera {
       const blend = progress < 1 / 3 ? progress * 3 : u * 1.5;
       fov -= this.punchAmt * blend * blend * (3 - 2 * blend);
     }
-    if (Math.abs(fov - this.camera.fov) > 0.01 || (this.punchTime === 0 && fov !== this.camera.fov)) {
+    if (Math.abs(fov - this.camera.fov) > 0.01 || (this.punchTime === 0 && this.speedFov === 0 && fov !== this.camera.fov)) {
       this.camera.fov = fov;
       this.camera.updateProjectionMatrix();
     }
