@@ -8,6 +8,7 @@ import { startGate } from '../../core/StartGate';
 import { ForestFireEffects } from './ForestFireEffects';
 import { ForestRescueSound } from './ForestRescueSound';
 import { RescueMonkey } from './RescueMonkey';
+import { mountWorldVisualPolish, type WorldPolishHandle } from '../../fx/WorldVisualPolish';
 
 /** First forest emergency: ten friendly monkeys wait on accessible tree platforms. */
 export class ForestRescueLevel implements Level {
@@ -17,6 +18,7 @@ export class ForestRescueLevel implements Level {
   private readonly monkeys: { group: THREE.Group; point: THREE.Vector3; saved: boolean; avatar: RescueMonkey }[] = [];
   private fire!: ForestFireEffects;
   private sound!: ForestRescueSound;
+  private polish: WorldPolishHandle | null = null;
   private readonly feet = new THREE.Vector3();
   private resetCooldown = 1;
   private hud!: HTMLDivElement;
@@ -80,6 +82,23 @@ export class ForestRescueLevel implements Level {
     }
     kit.build(ctx.root);buildForestScenery(ctx,true);
     this.fire = new ForestFireEffects(ctx);this.sound = new ForestRescueSound(ctx);
+    this.polish = mountWorldVisualPolish(ctx, {
+      mood: 'sunset',
+      surface: 'grass',
+      applyHdri: true,
+      preserveBackground: true,
+      sunOffset: [-12, 25, 10],
+      rayColor: 0xffc680,
+      rayStrength: 0.18,
+      rays: [
+        [-18, 0, 14, 1.15],
+        [18, 0, 14, 1.15],
+        [-12, 0, -4, 1.2],
+        [12, 0, -4, 1.2],
+        [0, 0, -16, 1.2],
+      ],
+    });
+    ctx.onDispose(() => { this.polish = null; });
     ctx.audio.music.setScene('pertarungan');
     ctx.game.setPlayerMode('superglen', false);ctx.game.setTransformAllowed(false);
     ctx.game.setSkills({ laser: false, shield: true, fly: false });
@@ -119,6 +138,7 @@ export class ForestRescueLevel implements Level {
   update(dt: number): void {
     this.time += dt;
     this.fire.update(dt);
+    this.polish?.update(dt);
     this.sound.update(dt,startGate.started&&!this.monkeys.every(m=>m.saved));
     for(let i=0;i<this.monkeys.length;i++) {
       const m=this.monkeys[i];if(m.saved)continue;

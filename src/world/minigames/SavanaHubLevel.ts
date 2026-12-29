@@ -4,6 +4,7 @@ import { ShadowFollower } from '../../core/ShadowSnap';
 import { startGate } from '../../core/StartGate';
 import type { Level, LevelContext } from '../Level';
 import { applySky } from '../kota/Sky';
+import { mountWorldVisualPolish, type WorldPolishHandle } from '../../fx/WorldVisualPolish';
 import { WorldAtmosphere } from '../../fx/WorldAtmosphere';
 import { AaraActor } from '../kota/Aara';
 import { makeMaterials } from '../bab1/Batch';
@@ -71,6 +72,7 @@ export class SavanaHubLevel implements Level {
   private cheetah!: CheetahModel;
   private aara!: AaraActor;
   private atmo!: WorldAtmosphere;
+  private polish: WorldPolishHandle | null = null;
   private raceRing!: THREE.Mesh;
   private guideBannerEl: HTMLDivElement | null = null;
   private readonly disposables: { dispose(): void }[] = [];
@@ -115,6 +117,18 @@ export class SavanaHubLevel implements Level {
       this.follower = new ShadowFollower(this.sun, this.sunOffset, 28, Quality.shadowMapSize);
     }
     ctx.root.add(hemi, this.sun, this.sun.target);
+    this.polish = mountWorldVisualPolish(ctx, {
+      mood: 'morning',
+      surface: 'sand',
+      sunOffset: [24, 34, 18],
+      rayColor: 0xffe49e,
+      rayStrength: 0.19,
+      rays: [
+        [-14, 0, -14, 1.2], [14, 0, -12, 1.15], [0, 0, -24, 1.25],
+        [-18, 0, 8, 1.1], [18, 0, 10, 1.1], [-8, 0, 22, 1.05], [10, 0, 20, 1.05],
+      ],
+    });
+    ctx.onDispose(() => { this.polish = null; });
 
     ctx.audio.music.setScene('jelajah');
 
@@ -414,6 +428,7 @@ export class SavanaHubLevel implements Level {
     this.cheetah.updateIdle(dt);
     this.aara.update(dt);
     this.atmo.update(dt, p.x, p.y, p.z);
+    this.polish?.update(dt);
     const pulse = 1 + 0.06 * Math.sin(this.time * 3.2);
     this.raceRing.scale.set(pulse, 1, pulse);
   }

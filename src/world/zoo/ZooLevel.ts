@@ -4,6 +4,7 @@ import { ShadowFollower } from '../../core/ShadowSnap';
 import { startGate } from '../../core/StartGate';
 import type { Level, LevelContext } from '../Level';
 import { applySky } from '../kota/Sky';
+import { mountWorldVisualPolish, type WorldPolishHandle } from '../../fx/WorldVisualPolish';
 import { WorldAtmosphere } from '../../fx/WorldAtmosphere';
 import { AaraActor } from '../kota/Aara';
 import { merge } from '../kota/ColorMesh';
@@ -71,6 +72,7 @@ export class ZooLevel implements Level {
 
   private ctx!: LevelContext;
   private sun!: THREE.DirectionalLight;
+  private polish: WorldPolishHandle | null = null;
   private follower: ShadowFollower | null = null;
   private readonly sunOffset = new THREE.Vector3(24, 34, 18);
   private readonly disposables: { dispose(): void }[] = [];
@@ -152,6 +154,18 @@ export class ZooLevel implements Level {
       this.follower = new ShadowFollower(this.sun, this.sunOffset, 28, Quality.shadowMapSize);
     }
     ctx.root.add(hemi, this.sun, this.sun.target);
+    this.polish = mountWorldVisualPolish(ctx, {
+      mood: 'day',
+      surface: 'grass',
+      inWater: () => Boolean(this.swim?.swimming),
+      rayColor: 0xfff4c8,
+      rayStrength: 0.16,
+      rays: [
+        [-18, 0, -14, 1.2], [18, 0, -16, 1.2], [0, 0, -24, 1.25],
+        [-22, 0, 12, 1.15], [20, 0, 14, 1.15], [0, 0, 4, 1.1],
+      ],
+    });
+    ctx.onDispose(() => { this.polish = null; });
     ctx.audio.music.setScene('jelajah');
 
     ctx.game.setPlayerMode('superglen', false);
@@ -1031,6 +1045,7 @@ export class ZooLevel implements Level {
       this.waterMap.offset.x = Math.sin(this.time * 0.4) * 0.04;
     }
     if (this.waterBump) this.waterBump.offset.y = (this.time * 0.08) % 1;
+    this.polish?.update(dt);
 
     const shark = this.shark;
     if (shark) {

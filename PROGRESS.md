@@ -2,6 +2,17 @@
 
 ## Laporan Antigravity / Codex
 
+### Paket 4 · Visual Sinematik di Seluruh Dunia Lain & Arena
+
+- **Modul polesan visual lintas-dunia (`src/fx/WorldVisualPolish.ts`):** Paket ringan 1–3 draw-call dengan 0 alokasi per frame (`mountWorldVisualPolish`) dan pembersihan GPU otomatis saat pindah level:
+  - Awan 3D gembul bercahaya (*subsurface backlit clouds* dari `SkyClouds.ts`) selaras suasana (`morning`, `day`, `sunset`, `night`).
+  - Berkas cahaya volumetrik diagonal (`world-god-rays`, 1 instanced draw-call) mengikuti arah matahari/bulan.
+  - Partikel gerak sadar-permukaan (`MotionParticles`: debu savana, rumput/kelopak kebun & hutan, pasir pantai, percikan terbang/serbuk bintang Superglen).
+  - Lingkungan HDRI PMREM (`applySky` + `setCityEnvironment`) dengan opsi `preserveBackground` agar langit senja/malam & interior hangar tetap utuh sambil mendapat pantulan IBL realistis.
+- **Penerapan di seluruh dunia Part 2 & Kebun Binatang (7 dunia + kolam lumba-lumba):** `SavanaHubLevel.ts`, `CheetahRaceLevel.ts`, `OrchardLevel.ts`, `BeachHubLevel.ts`, `SharkSwimLevel.ts`, `ZooLevel.ts`, `DolphinShowLevel.ts`, serta penajaman kilap permukaan air reflektif HDRI (`roughness 0.06–0.08`, `metalness 0.22–0.24`, `envMapIntensity 1.55–1.65`) di `ShowPool.ts`, `BeachHubLevel.ts`, `SharkSwimLevel.ts`, dan `DolphinShowLevel.ts`.
+- **Penerapan di seluruh arena pertarungan, hutan & latihan (8 arena):** `CurutArena.ts`, `EagleArena.ts` (langit senja-ungu terjaga + sorotan cahaya bulan + serbuk bintang terbang Superglen), `JumpTrainingLevel.ts`, `FlightTrainingLevel.ts` (sorotan skylight hangar + serbuk bintang terbang), `ForestTrainingLevel.ts` (HDRI langit biru + awan 3D + berkas sinar hutan), `ForestRescueLevel.ts`, `GorillaArena.ts`, dan `FirefightLevel.ts`.
+- **Pemeriksaan:** `npm run build`, `npm run check:reach` (0 error, 0 warning), `npm run check:quiz` (0 warning), `node scripts/check-city-finish.cjs` (`City effects OK`), serta verifikasi visual Playwright lintas 6 dunia/arena (`savana`, `kebun-buah`, `pantai`, `kebun-binatang`, `forest-training`, `battle-elang`) dengan 0 console/page error.
+
 ### Paket 3 · Pantulan Air Cermin, Partikel Dinamis & Sensasi Kecepatan
 
 - **Pantulan air cermin lebih tajam (`CityFinish.ts`, `RiverVisuals.ts`, `IslandScenery.ts`):**

@@ -6,6 +6,7 @@ import { Hangar } from '../bab2/Hangar';
 import { HALL } from '../bab2/Layout';
 import type { Level, LevelContext } from '../Level';
 import { travel } from '../progress';
+import { mountWorldVisualPolish, type WorldPolishHandle } from '../../fx/WorldVisualPolish';
 
 interface Course {
   name: string;
@@ -58,6 +59,7 @@ export class JumpTrainingLevel implements Level {
   readonly spawn = { x: -10, y: 0, z: -3, yaw: Math.PI };
   private ctx: LevelContext | null = null;
   private hangar: Hangar | null = null;
+  private polish: WorldPolishHandle | null = null;
   private lavaMat: THREE.MeshBasicMaterial | null = null;
   private readonly feet = new THREE.Vector3();
   private stage = 0;
@@ -77,6 +79,22 @@ export class JumpTrainingLevel implements Level {
 
     const kit = new Kit(ctx.physics, makeMaterials(), false);
     this.hangar = new Hangar(ctx, kit);
+    this.polish = mountWorldVisualPolish(ctx, {
+      mood: 'day',
+      surface: 'asphalt',
+      applyHdri: true,
+      preserveBackground: true,
+      clouds: false,
+      sunOffset: [12, 24, 6],
+      rayColor: 0xfff5d8,
+      rayStrength: 0.11,
+      rays: [
+        [-10, 0, -14, 0.72],
+        [0, 0, -16, 0.78],
+        [10, 0, -14, 0.72],
+      ],
+    });
+    ctx.onDispose(() => { this.polish = null; });
     // The ordinary hangar floor becomes a clearly readable lava hazard during this lesson.
     this.lavaMat = new THREE.MeshBasicMaterial({ color: 0xff3b16, transparent: true, opacity: 0.76, toneMapped: false });
     const lava = new THREE.Mesh(new THREE.PlaneGeometry(HALL.maxX - HALL.minX - 1, HALL.maxZ - HALL.minZ - 1), this.lavaMat);
@@ -157,6 +175,7 @@ export class JumpTrainingLevel implements Level {
       this.lavaMat.opacity = 0.7 + pulse * 0.12;
     }
     this.hangar?.update(dt);
+    this.polish?.update(dt);
   }
 
   dispose(): void {

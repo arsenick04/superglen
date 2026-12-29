@@ -4,6 +4,7 @@ import { ShadowFollower } from '../../core/ShadowSnap';
 import { startGate } from '../../core/StartGate';
 import type { Level, LevelContext } from '../Level';
 import { applySky } from '../kota/Sky';
+import { mountWorldVisualPolish, type WorldPolishHandle } from '../../fx/WorldVisualPolish';
 import { WorldAtmosphere } from '../../fx/WorldAtmosphere';
 import { natureAsset } from '../kota/CityNature';
 import { AaraActor } from '../kota/Aara';
@@ -176,6 +177,7 @@ export class OrchardLevel implements Level {
 
   private ctx!: LevelContext;
   private sun!: THREE.DirectionalLight;
+  private polish: WorldPolishHandle | null = null;
   private follower: ShadowFollower | null = null;
   private readonly sunOffset = new THREE.Vector3(22, 32, 18);
   private giraffe!: GiraffeModel;
@@ -273,6 +275,17 @@ export class OrchardLevel implements Level {
       this.follower = new ShadowFollower(this.sun, this.sunOffset, 26, Quality.shadowMapSize);
     }
     ctx.root.add(hemi, this.sun, this.sun.target);
+    this.polish = mountWorldVisualPolish(ctx, {
+      mood: 'day',
+      surface: 'grass',
+      rayColor: 0xf4ffbd,
+      rayStrength: 0.17,
+      rays: [
+        [-16, 0, -14, 1.2], [14, 0, -16, 1.15], [0, 0, -24, 1.25],
+        [-20, 0, 8, 1.1], [20, 0, 10, 1.1], [-10, 0, 22, 1.1], [12, 0, 20, 1.1],
+      ],
+    });
+    ctx.onDispose(() => { this.polish = null; });
 
     ctx.audio.music.setScene('jelajah');
 
@@ -1235,6 +1248,7 @@ export class OrchardLevel implements Level {
       this.sun.position.copy(p).add(this.sunOffset);
       this.sun.target.position.copy(p);
     }
+    this.polish?.update(dt);
 
     for (let i = 0; i < this.fruits.length; i++) {
       const f = this.fruits[i];

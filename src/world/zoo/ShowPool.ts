@@ -251,7 +251,7 @@ export class ShowPool {
     waterGeo.rotateX(-Math.PI / 2);
     const water = new THREE.Mesh(
       waterGeo,
-      track(new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.05, roughness: 0.15, metalness: 0.1, color: 0xbfeaff, transparent: true, opacity: 0.66, depthWrite: false })),
+      track(new THREE.MeshStandardMaterial({ map, bumpMap: bump, bumpScale: 0.045, roughness: 0.06, metalness: 0.24, envMapIntensity: 1.65, color: 0xc6efff, transparent: true, opacity: 0.72, depthWrite: false })),
     );
     water.scale.set(SHOW.waterA, 1, SHOW.waterB);
     water.position.set(cx, SHOW.waterY, cz);

@@ -12,6 +12,7 @@ import { Parkour } from '../../config/parkour';
 import { buildFirefightLayout } from './FirefightData';
 import { buildForestScenery } from './ForestScenery';
 import { ForestFireEffects } from './ForestFireEffects';
+import { mountWorldVisualPolish, type WorldPolishHandle } from '../../fx/WorldVisualPolish';
 
 const F = Combat.firefight, T = Parkour.firefightTrees;
 // Falling from a canopy step is fine here: the child lands on the ground and climbs again (no respawn).
@@ -80,6 +81,7 @@ export class FirefightLevel implements Level {
   private ctx!: LevelContext;
   private readonly fires: Fire[] = [];
   private fireFx!: ForestFireEffects;
+  private polish: WorldPolishHandle | null = null;
   private nino!: NinoActor;
   private aara!: AaraActor;
   private streams: WaterStream[] = [];
@@ -119,6 +121,23 @@ export class FirefightLevel implements Level {
     kit.build(ctx.root);
     buildForestScenery(ctx, true);
     this.fireFx = new ForestFireEffects(ctx, layout.fires.map((f) => ({ x: f.x, y: f.y + 0.1, z: f.z, scale: 0.55 })));
+    this.polish = mountWorldVisualPolish(ctx, {
+      mood: 'sunset',
+      surface: 'grass',
+      applyHdri: true,
+      preserveBackground: true,
+      sunOffset: [-12, 25, 10],
+      rayColor: 0xffc680,
+      rayStrength: 0.17,
+      rays: [
+        [-16, 0, -12, 1.15],
+        [16, 0, -12, 1.15],
+        [-14, 0, 12, 1.15],
+        [14, 0, 12, 1.15],
+        [0, 0, 0, 1.2],
+      ],
+    });
+    ctx.onDispose(() => { this.polish = null; });
     ctx.game.preloadCinematic('ending');
 
     // Fire spots: the flames themselves live in the shared FireSystem (ForestFireEffects); here only the charred ground disc.
@@ -347,6 +366,7 @@ export class FirefightLevel implements Level {
     const dlg = this.ctx.dialog.active;
     if (dlg !== this.dlgOpen) { this.dlgOpen = dlg; this.hud.style.visibility = dlg ? 'hidden' : ''; }
     this.fireFx.update(dt);
+    this.polish?.update(dt);
     const sys = this.fireFx.system;
     for (const f of this.fires) {
       f.steam = Math.max(0, f.steam - 1.4 * dt);
