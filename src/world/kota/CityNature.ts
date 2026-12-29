@@ -211,7 +211,16 @@ export class CityNature {
         // Thin leaves scatter warm sunlit chartreuse-gold light through the crown contours
         // (Pixar/Ghibli foliage translucency) using the active directional light so dusk/rain/night stay cohesive.
         m.onBeforeCompile = (shader) => {
-          shader.fragmentShader = shader.fragmentShader.replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+          shader.vertexShader = 'varying float vLeafUp;\n' + shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\nvLeafUp = normal.y;',
+          );
+          shader.fragmentShader = 'varying float vLeafUp;\n' + shader.fragmentShader
+            .replace('#include <color_fragment>', `#include <color_fragment>
+              // Soft canopy self-AO: cool leafy shade on undersides, bright warm sunlight on upper crowns.
+              float crownLift = smoothstep(-0.65, 0.75, vLeafUp);
+              diffuseColor.rgb *= mix(vec3(0.75, 0.84, 0.93), vec3(1.06, 1.04, 0.96), crownLift);`)
+            .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
             #if NUM_DIR_LIGHTS > 0
               vec3 sunDir = directionalLights[0].direction;
               vec3 viewDir = normalize(vViewPosition);
@@ -225,7 +234,7 @@ export class CityNature {
               totalEmissiveRadiance += transmitted * wrap * (0.055 + backlit * (0.14 + 0.24 * edge) + scatter * 0.62);
             #endif`);
         };
-        m.customProgramCacheKey = () => 'botanica-leaves-v2';
+        m.customProgramCacheKey = () => 'botanica-leaves-v3';
       }
       if (opts?.sway) addWindSway(m, opts.sway);
       ctx.onDispose(() => m.dispose());

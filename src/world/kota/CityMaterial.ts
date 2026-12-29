@@ -1,4 +1,4 @@
-import { finishGround, type CityFinish } from './CityFinish';
+import { finishBuilding, finishGround, type CityFinish } from './CityFinish';
 import * as THREE from 'three';
 import { ATLAS_PX, ATLAS_TILES } from './CityAtlas';
 import { Quality } from '../../core/Quality';
@@ -65,7 +65,7 @@ export function makeCityMaterial(offset?: readonly [number, number], shade?: THR
   const cheap = Quality.cheapMaterials;
   const m = (cheap
     ? new THREE.MeshLambertMaterial({ vertexColors: true })
-    : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.84, metalness: 0, envMapIntensity: 0.98 })) as THREE.MeshStandardMaterial;
+    : new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.86, metalness: 0, envMapIntensity: 1.0 })) as THREE.MeshStandardMaterial;
   if (offset) {
     m.polygonOffset = true;
     m.polygonOffsetFactor = offset[0];
@@ -106,10 +106,10 @@ varying vec2 vAo;`,
   vec3 tx = textureLod(uAtlas, cr.xy + uvt * cr.zw, clamp(lod, 0.0, ${LOD_MAX.toFixed(1)})).rgb;
   tx = mix(tx, uAvg[ti], wr * smoothstep(2.0, 4.2, lod));
   diffuseColor.rgb *= tx;
-  // Warm sunlit upward bounce vs crisp cool-tinted contact shadow near the street.
-  vec3 skyLift = mix(vec3(0.93, 0.94, 0.97), vec3(1.03, 1.02, 0.99), smoothstep(0.35, 0.8, vAo.y));
-  vec3 groundAo = mix(vec3(0.75, 0.78, 0.85), vec3(1.0), smoothstep(0.0, 1.55, vAo.x));
-  diffuseColor.rgb *= skyLift * mix(vec3(1.0), groundAo, 1.0 - smoothstep(0.4, 0.7, vAo.y));
+  // Warm sunlit upward bounce vs rich cool-tinted ambient occlusion near the ground & crevices.
+  vec3 skyLift = mix(vec3(0.92, 0.94, 0.98), vec3(1.04, 1.02, 0.99), smoothstep(0.35, 0.82, vAo.y));
+  vec3 groundAo = mix(vec3(0.66, 0.71, 0.82), vec3(1.0), smoothstep(0.0, 1.85, vAo.x));
+  diffuseColor.rgb *= skyLift * mix(vec3(1.0), groundAo, 1.0 - smoothstep(0.4, 0.72, vAo.y));
 }`,
       );
     if (shade) {
@@ -123,9 +123,17 @@ varying vec2 vAo;`,
         '#include <map_fragment>',
         `#include <map_fragment>
         float shade = texture2D(uGroundShade, vShadeUv).r;
+        ${fx ? `
+        // Soft dappled sunlight filtering through tree canopies onto roads & lawns (gentle breeze sway).
+        vec2 dappleW = (vShadeUv - 0.5) * ${SHADE_SPAN.toFixed(1)};
+        vec2 swayOff = vec2(sin(uWindTime * 0.85 + dappleW.y * 0.14), cos(uWindTime * 0.72 + dappleW.x * 0.14)) * 0.18;
+        float leafGap = texture2D(uGrain, (dappleW + swayOff) * 0.24).b;
+        float penumbra = smoothstep(0.12, 0.42, shade) * (1.0 - smoothstep(0.58, 0.84, shade));
+        shade = clamp(shade - penumbra * smoothstep(0.48, 0.84, leafGap) * 0.26 * (1.0 - uRain * 0.7), 0.0, 1.0);
+        ` : ''}
         // Soften distant imprints before their source plants leave the visible batches.
-        shade *= 1.0 - 0.78 * smoothstep(24.0, 62.0, vViewPosition.z);
-        diffuseColor.rgb *= 1.0 - vec3(0.88, 0.74, 0.48) * shade;`,
+        shade *= 1.0 - 0.76 * smoothstep(26.0, 66.0, vViewPosition.z);
+        diffuseColor.rgb *= 1.0 - vec3(0.86, 0.72, 0.46) * shade;`,
       );
     }
     if (shade && tide) {
@@ -151,19 +159,22 @@ varying vec2 vAo;`,
       );
     }
     if (!cheap) {
-      // Smart per-surface PBR: windows reflect the sky, zinc roofs catch metallic glints, roads & signs get subtle sheen.
+      // Sharp PBR material contrast ("ice shines, rubber doesn't"): glossy sky-reflecting windows, metallic zinc roofs,
+      // satin glazed tiles, vs velvety matte plaster, grass, and dry asphalt.
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
 {
   int pbrTi = int(vTile + 0.5);
-  if (pbrTi >= 15 && pbrTi <= 18) roughnessFactor = 0.16;      // windows: glossy sky-reflecting glass
-  else if (pbrTi == 3) roughnessFactor = 0.36;                 // roofZinc: crisp metallic roof
-  else if (pbrTi == 2 || pbrTi >= 21) roughnessFactor = 0.46;  // roofTerra & shop signs: satin glaze
-  else if (pbrTi == 19 || pbrTi == 20) roughnessFactor = 0.44; // doors: varnished wood / paint
-  else if (pbrTi == 5) roughnessFactor = 0.66;                 // asphalt: subtle sunlit road sheen
-  else if (pbrTi == 7) roughnessFactor = 0.90;                 // grass: soft velvety matte
+  if (pbrTi >= 15 && pbrTi <= 18) roughnessFactor = 0.09;      // windows: crisp glossy HDRI-reflecting glass
+  else if (pbrTi == 3) roughnessFactor = 0.28;                 // roofZinc: bright metallic roof sheen
+  else if (pbrTi == 2 || pbrTi >= 21) roughnessFactor = 0.42;  // roofTerra & shop signs: satin ceramic glaze
+  else if (pbrTi == 19 || pbrTi == 20) roughnessFactor = 0.40; // doors: varnished wood / paint
+  else if (pbrTi == 5) roughnessFactor = 0.76;                 // asphalt: matte aggregate (glossy only when wet!)
+  else if (pbrTi == 6) roughnessFactor = 0.84;                 // paving stone: natural matte
+  else if (pbrTi == 7) roughnessFactor = 0.94;                 // grass: soft velvety matte
+  else roughnessFactor = 0.90;                                 // plaster walls: warm matte clay/stucco
 }`,
         )
         .replace(
@@ -171,13 +182,14 @@ varying vec2 vAo;`,
           `#include <metalnessmap_fragment>
 {
   int metTi = int(vTile + 0.5);
-  if (metTi >= 15 && metTi <= 18) metalnessFactor = 0.28;      // window glass reflection boost
-  else if (metTi == 3) metalnessFactor = 0.38;                 // zinc roofs
-  else if (metTi >= 21) metalnessFactor = 0.08;                // painted metal shop signs
+  if (metTi >= 15 && metTi <= 18) metalnessFactor = 0.34;      // window glass HDRI reflection boost
+  else if (metTi == 3) metalnessFactor = 0.44;                 // zinc roofs
+  else if (metTi >= 21) metalnessFactor = 0.10;                // painted metal shop signs
 }`,
         );
       if (fx) {
         if (shade) finishGround(shader, fx);
+        else finishBuilding(shader, fx);
         shader.uniforms.uGrade = fx.grade;
         shader.uniforms.uShadowTint = fx.shadowTint;
         shader.uniforms.uVibrance = fx.vibrance;
@@ -200,6 +212,6 @@ varying vec2 vAo;`,
       }
     }
   };
-  m.customProgramCacheKey = () => `city-atlas-v7-${fx ? 'film' : 'base'}-${cheap ? 'lambert' : 'pbr'}-${shade && tide ? 'lagoon' : shade ? 'ground' : 'prop'}`;
+  m.customProgramCacheKey = () => `city-atlas-v8-${fx ? 'film' : 'base'}-${cheap ? 'lambert' : 'pbr'}-${shade && tide ? 'lagoon' : shade ? 'ground' : 'prop'}`;
   return m;
 }
