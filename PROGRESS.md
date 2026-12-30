@@ -2,6 +2,20 @@
 
 ## Laporan Antigravity / Codex
 
+### Mini-Story "Tur Bus Trans Botanica & Kuliner Pasar" (`CityBusTour.ts`)
+
+- **Bus Wisata Trans Botanica Interaktif (`src/world/kota/CityBusTour.ts`, `KotaLevel.ts`, `DialogBubble.ts`):**
+  - Bus Wisata membulat modern (*Astro Bot* style) berwarna biru-toska ceria lengkap dengan papan atap menyala `★ BUS WISATA ★`, balon ceria di atap belakang, roda berputar, pitch mulus saat mendaki flyover, dan **wrapping sisi brand aktif** (`CityBrands.busWrapMaterial`).
+  - **3 rute tur keliling kota** mengikuti lajur kiri legal melewati landmark & slot brand utama:
+    1. *Halte Alun-Alun Barat → Flyover Metropolitan (Sungai Botanica) → Halte Pasar Timur*
+    2. *Halte Pasar Timur → Bando LED Metropolitan → Depan Mall Botanica (Giant Rooftop LED)*
+    3. *Depan Mall Botanica → Billboard Pasar → Flyover Taman Timur (Bando LED Timur) → Little Avery School → NW Videotron → Halte Alun-Alun Barat*
+  - Dilengkapi kamera tur sinematik yang lembut, teks panduan landmark langsung dari **Pak Budi (Supir Bus)**, dan tombol besar **`Turun dari Bus (E)`** agar anak selalu bebas turun kapan saja tanpa pernah terjebak.
+- **Misi Kuliner Pasar → Festival Depan Mall Botanica:**
+  - **Stand Dapur Pasar (Bu Rina)** di `(69.5, 7.5)` dan **Stand Festival Kuliner Depan Mall Botanica (Kak Rani)** di `(85.5, 101.2)` (tepat di bawah Giant LED Mall Botanica).
+  - Anak membantu mengumpulkan **3 jajanan spesial menyala** di sepanjang kios Pasar (*Bakpao Hangat*, *Buah Segar Bukit*, *Kue Pelangi*), lalu mengantar *Keranjang Kuliner Botanica* (bisa naik Bus Wisata atau jalan/sepeda/terbang!) ke depan Mall Botanica untuk hadiah **+20 koin** dan pesta percikan bintang.
+- **Pemeriksaan:** `npm run build`, `npm run check:reach` (0 error, 0 warning), `npm run check:quiz` (0 warning), `node scripts/check-city-finish.cjs`, serta 4 tangkapan layar Playwright (Bus Wisata di Halte Alun-Alun, Bus melaju di Flyover Metropolitan, Stand Kuliner Pasar + jajanan menyala, Stand Festival Kuliner Depan Mall + Giant LED) dengan 0 console/page error.
+
 ### Sistem Slot Brand & Media Kota Botanica (`CityBrands.ts`, `public/brands/config.json`)
 
 - **Konfigurasi terpusat tanpa ubah kode (`public/brands/config.json`):**

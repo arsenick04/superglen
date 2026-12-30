@@ -10,6 +10,7 @@ import { applySky, setCityEnvironment } from './Sky';
 import { buildSkyClouds, type SkyCloudsHandle } from './SkyClouds';
 import { mountStorybookFurniture, type StorybookFurnitureHandle } from './StorybookFurniture';
 import { CityBrands } from './CityBrands';
+import { CityBusTour } from './CityBusTour';
 import { nightBackground, rainDayBackground, sunsetBackground, StarField } from './NightSky';
 import { setGlenEdge } from '../../player/CostumeLook';
 import { DAY, MORNING, NIGHT, RAIN, SUNSET } from '../../config/sky';
@@ -174,6 +175,7 @@ export class KotaLevel implements Level {
   private scenery!: VisibleScenery;
   private furniture: StorybookFurnitureHandle | null = null;
   private brands: CityBrands | null = null;
+  private busTour: CityBusTour | null = null;
   private river: RiverVisualsHandle | null = null;
   private reefLife: ReefLife | null = null;
   private riverLife: RiverLifeHandle | null = null;
@@ -504,6 +506,20 @@ export class KotaLevel implements Level {
         prevChange?.();
         this.onMissionChange();
       };
+      if (this.brands) {
+        this.busTour = new CityBusTour(
+          ctx,
+          mats.lit,
+          this.crowd,
+          this.brands.busWrapMaterial,
+          freeActivityOk,
+          () => {
+            if (this.d3?.skate.isRiding) this.d3.skate.toggle();
+          },
+          (goal) => this.setGoal(goal),
+        );
+        ctx.onDispose(() => { this.busTour = null; });
+      }
     }
     const ch9Preview = new URLSearchParams(window.location.search).get('ch9') === '1';
     const ch10Preview = new URLSearchParams(window.location.search).get('ch10') === '1';
@@ -1337,6 +1353,7 @@ export class KotaLevel implements Level {
     this.crowd.begin();
     this.riverLife?.update(dt);
     this.d3?.update(dt); T = PF('d3', T);
+    this.busTour?.update(dt);
     this.life?.update(this.mood, this.weather); T = PF('life', T);
     this.ch3?.update(dt);
     this.ch4?.update(dt);

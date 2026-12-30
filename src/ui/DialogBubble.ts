@@ -50,6 +50,8 @@ export const SPEAKERS: Readonly<Record<string, SpeakerInfo>> = {
   res_pos: { name: 'Pak Pos' },
   res_ani: { name: 'Dokter Ani' },
   res_bima: { name: 'Bima' },
+  supir: { name: 'Pak Budi' },
+  koki: { name: 'Bu Rina' },
 };
 
 const HAIR_TOP = 'M9 30 Q9 6 32 6 Q55 6 55 30 Q47 17 32 17 Q17 17 9 30 Z';
@@ -70,6 +72,8 @@ const FACES: Readonly<Record<string, FaceStyle>> = {
   res_pos: { bg: '#ff922b', ring: '#ffffff', skin: '#c98f66', extra: '<path d="M10 24 Q10 4 32 4 Q54 4 54 24 Z" fill="#ff922b"/><rect x="6" y="22" width="52" height="6" rx="3" fill="#e8590c"/>' },
   res_ani: { bg: '#2ec4b6', ring: '#ffffff', skin: '#f2c29b', extra: `<path d="${HAIR_TOP}" fill="#5a3a2a"/><rect x="26" y="7" width="12" height="9" rx="2" fill="#fff"/><path d="M32 8 V15 M28.5 11.5 H35.5" stroke="#e8453c" stroke-width="2.4"/>` },
   res_bima: { bg: '#69db7c', ring: '#ffffff', skin: '#d9a07a', extra: `<path d="${HAIR_TOP}" fill="#2b2b3a"/>` },
+  supir: { bg: '#1c9fd6', ring: '#ffd43b', skin: '#d9a07a', extra: '<path d="M10 22 Q12 5 32 5 Q52 5 54 22 Z" fill="#1864ab"/><rect x="7" y="20" width="50" height="5" rx="2.5" fill="#142d55"/><circle cx="32" cy="13" r="4.2" fill="#ffd43b"/>' },
+  koki: { bg: '#f06543', ring: '#ffe066', skin: '#f2c29b', extra: '<circle cx="22" cy="12" r="8" fill="#fff"/><circle cx="32" cy="9" r="9" fill="#fff"/><circle cx="42" cy="12" r="8" fill="#fff"/><rect x="14" y="16" width="36" height="7" rx="3" fill="#fff"/><rect x="16" y="20" width="32" height="3" fill="#f06543"/>' },
 };
 const DEFAULT_FACE: FaceStyle = { bg: '#7bc96f', ring: '#ffffff', skin: '#f2c29b' };
 
