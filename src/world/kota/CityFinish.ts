@@ -197,23 +197,23 @@ export class CityFinish {
 
   setMood(mood: TimeOfDay, rain: boolean, morning = false): void {
     this.rain.value = rain ? 1 : 0;
-    this.sky.value.setHex(mood === 'night' ? 0x48669a : mood === 'sunset' ? 0xeb9e7a : morning ? 0xf2cfa8 : 0x76b8f2);
+    this.sky.value.setHex(mood === 'night' ? 0x657da5 : mood === 'sunset' ? 0xf6b899 : morning ? 0xffdfc0 : 0x96c5e8);
     if (mood === 'sunset') {
-      this.shadowTint.value.set(0.78, 0.85, 1.12);
-      this.grade.value.set(1.14, 0.98, 0.85);
-      this.vibrance.value = rain ? 0.12 : 0.20;
+      this.shadowTint.value.set(0.84, 0.89, 1.09);
+      this.grade.value.set(1.13, 0.975, 0.88);
+      this.vibrance.value = rain ? 0.08 : 0.14;
     } else if (mood === 'night') {
-      this.shadowTint.value.set(0.80, 0.90, 1.14);
-      this.grade.value.set(1.04, 1.02, 0.98);
-      this.vibrance.value = 0.14;
+      this.shadowTint.value.set(0.85, 0.93, 1.12);
+      this.grade.value.set(1.03, 1.02, 0.99);
+      this.vibrance.value = 0.08;
     } else if (morning) {
-      this.shadowTint.value.set(0.84, 0.92, 1.10);
-      this.grade.value.set(1.10, 1.02, 0.90);
-      this.vibrance.value = rain ? 0.10 : 0.18;
+      this.shadowTint.value.set(0.90, 0.95, 1.07);
+      this.grade.value.set(1.09, 1.015, 0.915);
+      this.vibrance.value = rain ? 0.06 : 0.12;
     } else {
-      this.shadowTint.value.set(0.82, 0.92, 1.10);
-      this.grade.value.set(1.07, 1.025, 0.95);
-      this.vibrance.value = rain ? 0.10 : 0.18;
+      this.shadowTint.value.set(0.89, 0.96, 1.07);
+      this.grade.value.set(1.05, 1.02, 0.965);
+      this.vibrance.value = rain ? 0.05 : 0.10;
     }
   }
 
@@ -263,11 +263,11 @@ export function finishGround(shader: THREE.WebGLProgramParametersWithUniforms, f
       diffuseColor.rgb *= tx;`)
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
       vec2 ground = (vShadeUv - 0.5) * ${SHADE_SPAN.toFixed(1)};
-      vec2 grainUv = ground * 0.34;
+      vec2 grainUv = ground * 0.32;
       vec2 uvX = dFdx(grainUv), uvY = dFdy(grainUv);
       vec4 grain = texture2D(uGrain, grainUv);
       vec4 macroGrain = texture2D(uGrain, ground * 0.055);
-      float closeUp = 1.0 - smoothstep(12.0, 42.0, vViewPosition.z);
+      float closeUp = 1.0 - smoothstep(10.0, 36.0, vViewPosition.z);
       float blur = smoothstep(0.24, 0.96, abs(vClip.x / vClip.w)) * closeUp;
       if (dot(uShutter,uShutter) > 0.00001 && blur > 0.01) {
         vec2 trail = uShutter * 0.32 * blur;
@@ -289,42 +289,37 @@ export function finishGround(shader: THREE.WebGLProgramParametersWithUniforms, f
         float lane = (abs(vTuv.x - 0.5) - 0.205) * abs(det) / scale;
         float groove = abs(lane) - 0.72 + 0.12 * (grain.a - 0.5);
         float rut = asphalt ? (1.0 - smoothstep(0.03, 0.23, abs(groove))) * closeUp : 0.0;
-        wet = uRain * (stone ? 0.38 : 1.0) * smoothstep(0.32, 0.72, grain.a + 0.14 * rut);
+        wet = uRain * (stone ? 0.36 : 1.0) * smoothstep(0.35, 0.74, grain.a + 0.13 * rut);
         tilt *= 1.0 - wet * 0.92;
-        tilt -= axis / scale * sign(det * lane * (vTuv.x - 0.5)) * groove * rut * 4.2;
-        // Bold deep slate-charcoal asphalt & crisp warm travertine sidewalks for high road/marking contrast.
-        diffuseColor.rgb *= asphalt ? vec3(0.68, 0.71, 0.78) : vec3(0.95, 0.93, 0.88);
-        diffuseColor.rgb *= (1.0 - 0.22 * rut) * (1.0 - uRain * 0.07 - 0.24 * wet);
-        diffuseColor.rgb *= 0.94 + 0.12 * macroGrain.b;
+        tilt -= axis / scale * sign(det * lane * (vTuv.x - 0.5)) * groove * rut * 3.8;
+        diffuseColor.rgb *= (1.0 - 0.18 * rut) * (1.0 - uRain * 0.06 - 0.21 * wet);
       } else if (grass) {
-        // Bold lush Astro Bot / Mario Odyssey meadow: rich deep emerald troughs + bright sunlit grass crests!
-        float gLum0 = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-        diffuseColor.rgb = mix(vec3(gLum0), diffuseColor.rgb, 1.18);
-        vec3 warmMeadow = vec3(0.98, 1.06, 0.80);
-        vec3 lushMeadow = vec3(0.64, 0.94, 0.70);
-        diffuseColor.rgb *= mix(lushMeadow, warmMeadow, smoothstep(0.20, 0.78, macroGrain.b));
-        diffuseColor.rgb *= 1.0 + (grain.b - 0.5) * closeUp * 0.28;
-        tilt *= 1.45;
+        // Organic two-scale meadow mottling + velvety grass tuft relief (never flat green paper!).
+        vec3 warmMeadow = vec3(1.05, 1.03, 0.92);
+        vec3 lushMeadow = vec3(0.91, 1.01, 0.94);
+        diffuseColor.rgb *= mix(lushMeadow, warmMeadow, smoothstep(0.24, 0.78, macroGrain.b));
+        diffuseColor.rgb *= 1.0 + (grain.b - 0.5) * closeUp * 0.22;
+        tilt *= 1.25;
       } else if (coastalSand) {
-        // Warm golden sunlit beach sand ripples + wet specular shoreline band.
+        // Wind-blown coastal sand ripples + subtle warm dune sparkle grain.
         float wave = sin(ground.y * 4.2 + ground.x * 0.65 + macroGrain.a * 4.8);
-        tilt = mix(tilt, vec2(0.18 * wave, 0.55 * cos(ground.y * 4.2 + macroGrain.a * 4.8)), 0.66);
-        diffuseColor.rgb *= vec3(1.02, 0.96, 0.84);
-        diffuseColor.rgb *= 1.0 + (grain.b - 0.5) * closeUp * 0.20 + wave * closeUp * 0.045;
+        tilt = mix(tilt, vec2(0.18 * wave, 0.55 * cos(ground.y * 4.2 + macroGrain.a * 4.8)), 0.62);
+        diffuseColor.rgb *= 1.0 + (grain.b - 0.5) * closeUp * 0.16 + wave * closeUp * 0.035;
+        // Wet shoreline band near sea level gets glossy specular sheen.
         float shoreWet = smoothstep(0.32, -0.10, vAo.x) * (1.0 - smoothstep(-0.35, -0.65, vAo.x));
-        wet = max(wet, shoreWet * 0.88);
-        diffuseColor.rgb *= 1.0 - shoreWet * 0.22;
+        wet = max(wet, shoreWet * 0.85);
+        diffuseColor.rgb *= 1.0 - shoreWet * 0.18;
       }
       if (!grass && !coastalSand) {
-        diffuseColor.rgb *= 1.0 + (grain.b - 0.5) * closeUp * (asphalt ? 0.64 : 0.44);
+        diffuseColor.rgb *= 1.0 + (grain.b - 0.5) * closeUp * (asphalt ? 0.56 : 0.39);
       }
     `)
     .replace('#include <metalnessmap_fragment>', `#include <metalnessmap_fragment>
-      roughnessFactor = clamp(roughnessFactor + (grain.b - 0.5) * (grass ? 0.14 : 0.40) * closeUp, grass ? 0.84 : 0.26, 0.98);
-      roughnessFactor = mix(roughnessFactor, 0.08, wet);
+      roughnessFactor = clamp(roughnessFactor + (grain.b - 0.5) * (grass ? 0.12 : 0.36) * closeUp, grass ? 0.86 : 0.32, 0.99);
+      roughnessFactor = mix(roughnessFactor, 0.11, wet);
     `)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
-      normal = normalize(normal + mat3(viewMatrix) * vec3(tilt.x, 0.0, tilt.y) * closeUp * (grass ? 0.46 : coastalSand ? 0.42 : 0.42));
+      normal = normalize(normal + mat3(viewMatrix) * vec3(tilt.x, 0.0, tilt.y) * closeUp * (grass ? 0.32 : coastalSand ? 0.36 : 0.31));
     `)
     .replace('#include <opaque_fragment>', `
       if (wet > 0.01 && uReflection > 0.0) {
@@ -332,13 +327,13 @@ export function finishGround(shader: THREE.WebGLProgramParametersWithUniforms, f
         vec4 reflected = texture2D(uMirror, uvMirror);
         float rim = 1.0 - saturate(dot(normalize(vViewPosition), normal));
         float levelMask = 1.0 - smoothstep(0.34, 0.75, abs(vAo.x - uPlane));
-        vec3 puddle = mix(uWetSky, reflected.rgb * 0.66 + uWetSky * 0.14, reflected.a);
-        outgoingLight = mix(outgoingLight, puddle * uGrade, uReflection * levelMask * wet * (0.10 + 0.44 * rim * rim));
+        vec3 puddle = mix(uWetSky, reflected.rgb * 0.58 + uWetSky * 0.15, reflected.a);
+        outgoingLight = mix(outgoingLight, puddle * uGrade, uReflection * levelMask * wet * (0.08 + 0.36 * rim * rim));
       }
       #include <opaque_fragment>`);
 }
 
-// Organic plaster/stucco grain, tile relief & bold vibrant architectural tones on procedural buildings.
+// Organic plaster/stucco grain, tile relief & micro-normal depth on procedural buildings (reuses shared uGrain, 0 extra textures).
 export function finishBuilding(shader: THREE.WebGLProgramParametersWithUniforms, fx: CityFinish): void {
   shader.uniforms.uGrain = fx.grain;
   shader.vertexShader = 'varying vec3 vBldWorld;\n' + shader.vertexShader.replace(
@@ -347,22 +342,19 @@ export function finishBuilding(shader: THREE.WebGLProgramParametersWithUniforms,
   );
   shader.fragmentShader = 'uniform sampler2D uGrain;\nvarying vec3 vBldWorld;\n' + shader.fragmentShader
     .replace('#include <roughnessmap_fragment>', `#include <roughnessmap_fragment>
-      vec2 bldUv = vec2(vBldWorld.x + vBldWorld.z, vBldWorld.y * 1.15) * 0.30;
+      vec2 bldUv = vec2(vBldWorld.x + vBldWorld.z, vBldWorld.y * 1.15) * 0.28;
       vec4 bldGrain = texture2D(uGrain, bldUv);
-      float bldNear = 1.0 - smoothstep(12.0, 38.0, vViewPosition.z);
+      float bldNear = 1.0 - smoothstep(10.0, 34.0, vViewPosition.z);
       int bTi = int(vTile + 0.5);
       bool bGlass = bTi >= 15 && bTi <= 18;
       if (!bGlass) {
-        // Bold rich architectural colors (boosts terracotta, cobalt, red, and cream warmth — never washed out!).
-        float bLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-        diffuseColor.rgb = mix(vec3(bLum), diffuseColor.rgb, 1.14);
-        diffuseColor.rgb *= 1.0 + (bldGrain.b - 0.5) * bldNear * (bTi == 2 || bTi == 3 ? 0.24 : 0.18);
-        roughnessFactor = clamp(roughnessFactor + (bldGrain.b - 0.5) * 0.22 * bldNear, 0.22, 0.96);
+        diffuseColor.rgb *= 1.0 + (bldGrain.b - 0.5) * bldNear * (bTi == 2 || bTi == 3 ? 0.18 : 0.14);
+        roughnessFactor = clamp(roughnessFactor + (bldGrain.b - 0.5) * 0.18 * bldNear, 0.24, 0.98);
       }
     `)
     .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
       if (!bGlass && bldNear > 0.01) {
-        vec2 bTilt = (bldGrain.rg - 0.5) * bldNear * (bTi == 2 ? 0.32 : 0.20);
+        vec2 bTilt = (bldGrain.rg - 0.5) * bldNear * (bTi == 2 ? 0.24 : 0.14);
         normal = normalize(normal + mat3(viewMatrix) * vec3(bTilt.x, bTilt.y, bTilt.x * 0.5));
       }
     `);

@@ -9,7 +9,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 
-/** Bold semi-realistic filmic grade (Astro Bot / Mario Odyssey punch: deep cool shadows, bright golden highlights, crisp S-curve & vibrant color lift compensating ACES highlight desaturation). */
+/** Lightweight Pixar-style final color grade (warm highlights, cool shadow toe, gentle S-curve, natural vibrance & soft vignette). */
 const FilmicGradeShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
@@ -28,21 +28,21 @@ const FilmicGradeShader = {
       vec4 texel = texture2D(tDiffuse, vUv);
       vec3 c = texel.rgb;
       float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      // Deep cool-cobalt shadow toe + crisp sunlit golden highlights
-      vec3 split = mix(vec3(0.91, 0.955, 1.06), vec3(1.055, 1.02, 0.96), smoothstep(0.08, 0.80, lum));
+      // Warm sunlit highlights + softly cool shadows
+      vec3 split = mix(vec3(0.955, 0.98, 1.035), vec3(1.035, 1.01, 0.975), smoothstep(0.12, 0.85, lum));
       c *= split;
-      // Bold filmic S-curve contrast for punchy, sculpted 3D clarity (never flat or washed out)
+      // Gentle filmic S-curve contrast
       vec3 curved = c * c * (3.0 - 2.0 * clamp(c, 0.0, 1.0));
-      c = mix(c, curved, 0.20);
-      // Vibrant color punch (counteracts ACES desaturation for bold Astro Bot / Mario Odyssey reds, blues, and emeralds)
+      c = mix(c, curved, 0.08);
+      // Natural vibrance lift (preserves already saturated reds/golds)
       float mx = max(c.r, max(c.g, c.b));
       float mn = min(c.r, min(c.g, c.b));
       float sat = mx - mn;
       float l2 = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(vec3(l2), c, 1.12 + 0.16 * (1.0 - clamp(sat * 1.25, 0.0, 1.0)));
-      // Delicate optical lens vignette (keeps center bright and bold)
+      c = mix(vec3(l2), c, 1.0 + 0.09 * (1.0 - clamp(sat * 1.4, 0.0, 1.0)));
+      // Delicate cinema rim vignette (keeps center 100% pure)
       vec2 d = vUv - 0.5;
-      float vig = 1.0 - smoothstep(0.42, 0.94, length(d)) * 0.11;
+      float vig = 1.0 - smoothstep(0.42, 0.92, length(d)) * 0.11;
       c *= vig;
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), texel.a);
     }
@@ -50,26 +50,27 @@ const FilmicGradeShader = {
 };
 
 /**
- * L18 post-processing (desktop / high preset; `?post=0` turns it off): ground-truth ambient occlusion (GTAO, half
- * resolution, denoised) for realistic contact shadows under cars, curbs, trees, and buildings, subtle bloom on bright
- * sunlit highlights & lanterns, then ACES Filmic tone mapping + sRGB + bold filmic grade.
+ * L18 post-processing (desktop / high preset only; `?post=0` turns it off): ground-truth ambient occlusion (GTAO, half
+ * resolution, denoised) for contact shadows between the flat-coloured models, a gentle bloom on the brightest highlights (sun
+ * glints, lamps, the sky), then tone mapping (ACES) + sRGB in the output pass. 4x MSAA on the scene target. The draw-call counters
+ * add up every pass of a frame (renderer.info is reset per frame, not per pass).
  */
-/** Colour grade of the city (see render()): exposure of the ACES Filmic tone mapping. */
-export const CityLook = { exposure: 1.04 };
+/** Colour grade of the city (see render()): exposure of the neutral tone mapping. */
+export const CityLook = { exposure: 1.02 };
 
 const POST_URL_ON = new URLSearchParams(window.location.search).get('post') !== '0';
 
 export const PostConfig = {
-  /** Live: follows the quality tier (high tier on non-touch desktop runs the full GTAO + Bloom + Filmic chain). */
+  /** Live: follows the quality tier (only the high tier on a non-touch device runs the post chain). */
   get enabled(): boolean {
     return Quality.post && Quality.level === 'high' && POST_URL_ON;
   },
   aoScale: 0.5,
-  aoRadius: 0.72,
-  aoBlend: 0.34,
-  bloomStrength: 0.10,
-  bloomRadius: 0.38,
-  bloomThreshold: 1.85,
+  aoRadius: 0.8,
+  aoBlend: 0.28,
+  bloomStrength: 0.13,
+  bloomRadius: 0.48,
+  bloomThreshold: 1.2,
 };
 
 /**
@@ -217,18 +218,22 @@ export class Renderer {
   private post: { composer: EffectComposer; render: RenderPass; ao: GTAOPass; bloom: UnrealBloomPass } | null = null;
 
   /**
-   * Tone mapping of the frame: ACES Filmic everywhere for realistic shadow roll-off, non-clipping sunlight highlights,
-   * and sculpted semi-realistic color depth across desktop and mobile.
+   * Tone mapping of the frame. Most levels: ACES (keeps bright skies and warm light from clipping). The city (storybook look,
+   * saturated colours) uses the neutral PBR grade: ACES desaturates greens and warm pastels. `prewarm` and `renderFrame` both call
+   * this: a program compiled under another tone mapping would be compiled again on the first frame.
    */
   private grade(scene: THREE.Scene): void {
-    const city = scene.userData.cityDaylight === true;
-    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
-    this.renderer.toneMappingExposure = city ? CityLook.exposure : 1.0;
+    const storybook = scene.userData.cityDaylight === true;
+    this.renderer.toneMapping = storybook ? THREE.NeutralToneMapping : THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = storybook ? CityLook.exposure : 1;
   }
 
-  /** One frame: with the post chain (GTAO + Bloom + FilmicGrade) on high preset, else direct ACES Filmic render. */
+  /** One frame: with the post chain on the high preset, else a plain render. */
   renderFrame(scene: THREE.Scene, camera: THREE.Camera): void {
     const r = this.renderer;
+    // ACES (other levels) keeps bright skies and warm sunlight from clipping while retaining
+    // richer mid-tone contrast on characters and buildings. It is available
+    // in the direct path too, so phones and desktop keep the same grade.
     this.grade(scene);
     if (Quality.cheapMaterials && --this.cheapScanDue <= 0) {
       this.cheapScanDue = 20; // chunks stream in all the time: look for new standard materials a few times a second
@@ -236,7 +241,9 @@ export class Renderer {
     }
     r.info.autoReset = false;
     r.info.reset();
-    if (!PostConfig.enabled || !(camera instanceof THREE.PerspectiveCamera)) {
+    // City daylight uses the same direct colour pipeline on desktop and touch.
+    // GTAO's extra city geometry pass both darkened facades and doubled their cost.
+    if (scene.userData.cityDaylight || !PostConfig.enabled || !(camera instanceof THREE.PerspectiveCamera)) {
       r.render(scene, camera);
       return;
     }

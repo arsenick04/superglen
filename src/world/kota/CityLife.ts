@@ -13,6 +13,7 @@ import { inRiverChannel } from './CityRiver';
 import { charGroundY, groundY, roadGroundY } from './CityTerrain';
 import { box, merge, sph } from './ColorMesh';
 import { bicycleGeo, scooterGeo, vehicleMaterial } from './Scooter';
+import { buildModernVehicle } from './ModernVehicles';
 import { Clip, Crowd, CrowdConfig, VARIANT_COUNT, crowdColor, drawPose, newPose, packLook, randomLook, stepPose, type PoseState } from './Crowd';
 
 /**
@@ -307,9 +308,9 @@ export class CityLife {
     const pick = <T>(a: readonly T[]): T => a[Math.floor(rnd() * a.length)];
     const range = (r: readonly [number, number]): number => r[0] + rnd() * (r[1] - r[0]);
     const lines = roadLines();
-    // Car models from cars.glb (all or nothing: a half set would change the traffic mix).
-    const carGeos = CAR_MODELS.map((m) => cityModels.get(m.name)?.geo ?? null);
-    const useModels = carGeos.every((g) => g !== null);
+    // Sculpted rounded modern cars and buses (Astro Bot / Mario Odyssey beveled silhouettes, never boxy low-poly toys).
+    const carGeos = CAR_MODELS.map((m) => buildModernVehicle(m.name));
+    const useModels = true;
     const modelRnd = rngFor(CITY.seed ^ 0xca75);
     const totalWeight = CAR_MODELS.reduce((t, m) => t + m.weight, 0);
 
@@ -597,30 +598,6 @@ export class CityLife {
     const kCar = envCar ? null : cityModels.carGeometry();
     const rolls: Map<THREE.BufferGeometry, THREE.InstancedBufferAttribute> = new Map();
     const withRoll = (g: THREE.BufferGeometry, max: number): THREE.BufferGeometry => {
-      // Round the shoulders and taper roof corners on cloned traffic bodies only.
-      if (g.hasAttribute('aWheel')) {
-        g.computeBoundingBox();
-        const bounds = g.boundingBox!;
-        if (bounds.max.z > 1.3) {
-          const pos = g.getAttribute('position');
-          const wheel = g.getAttribute('aWheel');
-          const normal = g.getAttribute('normal');
-          const n = new THREE.Vector3();
-          for (let i = 0; i < pos.count; i++) {
-            if (wheel.getW(i) > 0) continue;
-            const x = pos.getX(i), y = pos.getY(i), z = pos.getZ(i);
-            const roof = THREE.MathUtils.smoothstep(y / bounds.max.y, 0.47, 1);
-            const end = z / bounds.max.z;
-            pos.setX(i, x * (1 - 0.105 * roof - 0.13 * end ** 4));
-            n.fromBufferAttribute(normal, i);
-            n.x += 0.34 * (x / bounds.max.x) ** 3;
-            n.y += 0.32 * roof;
-            n.z += 0.32 * end ** 3;
-            n.normalize();
-            normal.setXYZ(i, n.x, n.y, n.z);
-          }
-        }
-      }
       const r = new THREE.InstancedBufferAttribute(new Float32Array(max), 1);
       r.setUsage(THREE.DynamicDrawUsage);
       g.setAttribute('aRoll', r);
@@ -629,7 +606,7 @@ export class CityLife {
     };
     const paint = useModels ? paintMaterial(true) : null;
     this.cars = paint
-      ? mk(withRoll((carGeos[0] as THREE.BufferGeometry).clone(), CAR_MODELS[0].max), paint, CAR_MODELS[0].max)
+      ? mk(withRoll(carGeos[0], CAR_MODELS[0].max), paint, CAR_MODELS[0].max)
       : envCar ? mk(envCar.clone(), carMat, 70) : kCar ? mk(kCar, paintMaterial(), 70) : mk(carGeo(), carMat, 70);
     // Scooters and bicycles: one shared material (painted body, tinted helmet, spinning wheels); the riders are Crowd people.
     const vehicleMat = vehicleMaterial();
@@ -639,7 +616,7 @@ export class CityLife {
     for (let i = 0; i < this.balls.length; i++) this.ballMesh.setColorAt(i, this.tc.setHex(0xff7a59));
     this.meshes = [this.cars, this.motos, this.bikes, this.peds, this.ballMesh];
     // Other car models: meshes 5.. (index 4 + Agent.model); all share one paint material (one program).
-    if (paint) for (let i = 1; i < CAR_MODELS.length; i++) this.meshes.push(mk(withRoll((carGeos[i] as THREE.BufferGeometry).clone(), CAR_MODELS[i].max), paint, CAR_MODELS[i].max));
+    if (paint) for (let i = 1; i < CAR_MODELS.length; i++) this.meshes.push(mk(withRoll(carGeos[i], CAR_MODELS[i].max), paint, CAR_MODELS[i].max));
     for (const m of this.meshes) {
       m.geometry.computeBoundingBox();
       const wheel = m.geometry.getAttribute('aWheel');

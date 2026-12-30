@@ -101,36 +101,38 @@ export function buildStorybookNatureGeometries(sizes: {
   treeTrunk.scale(th, th, th);
   treeTrunk.computeBoundingBox();
 
-  // 1b. Volumetric clustered rounded tree canopy (6 plush overlapping domes, neutral sunlit-white -> cool shadow vertex colours).
+  // 1b. Volumetric clustered rounded tree canopy (8 plush smooth overlapping domes, Astro Bot / IMG_3902 silhouette).
   const canopyLobes: [number, number, number, number, number, number, number, number][] = [
     // [ox, oy, oz, rx, ry, topHex, midHex, botHex]
-    [0, 0.68, 0, 0.29, 0.20, 0xe8f0e8, 0xc8d8d0, 0x8ea9a8],
-    [-0.18, 0.71, 0.08, 0.22, 0.17, 0xf6fbf2, 0xdbe6dc, 0x9cb4b2],
-    [0.19, 0.70, -0.07, 0.22, 0.17, 0xf6fbf2, 0xdbe6dc, 0x9cb4b2],
-    [0.05, 0.73, 0.18, 0.20, 0.16, 0xf8fcf4, 0xe0eadf, 0xa2b8b5],
-    [-0.06, 0.73, -0.18, 0.20, 0.16, 0xf2f7f0, 0xd4e0d8, 0x95adb0],
-    [0.01, 0.85, 0.01, 0.24, 0.17, 0xffffff, 0xedf4ea, 0xb8ccc6],
+    [0, 0.67, 0, 0.29, 0.20, 0xe8f0e8, 0xc8d8d0, 0x8ea9a8],
+    [-0.19, 0.70, 0.08, 0.22, 0.17, 0xf6fbf2, 0xdbe6dc, 0x9cb4b2],
+    [0.19, 0.69, -0.07, 0.22, 0.17, 0xf6fbf2, 0xdbe6dc, 0x9cb4b2],
+    [0.06, 0.72, 0.19, 0.20, 0.16, 0xf8fcf4, 0xe0eadf, 0xa2b8b5],
+    [-0.07, 0.72, -0.18, 0.20, 0.16, 0xf2f7f0, 0xd4e0d8, 0x95adb0],
+    [0.13, 0.80, 0.11, 0.17, 0.14, 0xfbfef8, 0xe6efe5, 0xaabeb9],
+    [-0.13, 0.81, -0.09, 0.17, 0.14, 0xf9fdf5, 0xe2ece1, 0xa5bab6],
+    [0.01, 0.86, 0.01, 0.23, 0.165, 0xffffff, 0xedf4ea, 0xb8ccc6],
   ];
   const canopyParts = canopyLobes.map(([ox, oy, oz, rx, ry, cTop, cMid, cBot]) =>
-    shadePart(new THREE.SphereGeometry(1, 6, 5), cTop, cMid, cBot, oy - ry, oy + ry, [ox, oy, oz], [0, 0, 0], [rx, ry, rx]),
+    shadePart(new THREE.IcosahedronGeometry(1, 2), cTop, cMid, cBot, oy - ry, oy + ry, [ox, oy, oz], [0, 0, 0], [rx, ry, rx]),
   );
   const treeCanopy = mergeSafe(canopyParts);
   treeCanopy.scale(th, th, th);
   treeCanopy.computeBoundingBox();
 
-  // 2. Soft rounded storybook toy-pine (IMG_3900): warm oak trunk + 3 plush rounded-bottom pine tiers + soft tip cap.
+  // 2. Smooth plush storybook pine (IMG_3900): warm oak trunk + 3 smooth rounded-bottom pine tiers + soft tip cap.
   const ph = sizes.pine_a.y;
   const pineParts: THREE.BufferGeometry[] = [
-    shadePart(new THREE.CylinderGeometry(0.030, 0.048, 0.32, 6), 0x90603e, 0x7f5133, 0x653f27, 0, 0.32, [0, 0.16, 0]),
+    shadePart(new THREE.CylinderGeometry(0.030, 0.048, 0.32, 10), 0x90603e, 0x7f5133, 0x653f27, 0, 0.32, [0, 0.16, 0]),
     // Lower tier + plush rounded underside cushion (solid from below!)
-    shadePart(new THREE.ConeGeometry(0.265, 0.36, 7, 1, false), 0x94c966, 0x6ca855, 0x457c58, 0.23, 0.59, [0, 0.41, 0]),
-    shadePart(new THREE.SphereGeometry(1, 6, 4), 0x6ba754, 0x518b52, 0x3b6b50, 0.19, 0.31, [0, 0.25, 0], [0, 0, 0], [0.255, 0.065, 0.255]),
+    shadePart(new THREE.ConeGeometry(0.265, 0.36, 12, 1, false), 0x94c966, 0x6ca855, 0x457c58, 0.23, 0.59, [0, 0.41, 0]),
+    shadePart(new THREE.IcosahedronGeometry(1, 1), 0x6ba754, 0x518b52, 0x3b6b50, 0.19, 0.31, [0, 0.25, 0], [0, 0, 0], [0.255, 0.068, 0.255]),
     // Middle tier + cushion
-    shadePart(new THREE.ConeGeometry(0.21, 0.34, 7, 1, false), 0xa4d472, 0x76b35a, 0x4b8459, 0.44, 0.78, [0, 0.61, 0], [0, 0.39, 0]),
-    shadePart(new THREE.SphereGeometry(1, 6, 4), 0x75b259, 0x589355, 0x417452, 0.40, 0.51, [0, 0.455, 0], [0, 0, 0], [0.20, 0.055, 0.20]),
+    shadePart(new THREE.ConeGeometry(0.21, 0.34, 12, 1, false), 0xa4d472, 0x76b35a, 0x4b8459, 0.44, 0.78, [0, 0.61, 0], [0, 0.26, 0]),
+    shadePart(new THREE.IcosahedronGeometry(1, 1), 0x75b259, 0x589355, 0x417452, 0.40, 0.51, [0, 0.455, 0], [0, 0, 0], [0.20, 0.058, 0.20]),
     // Top tier + soft rounded apex puff
-    shadePart(new THREE.ConeGeometry(0.145, 0.30, 7, 1, false), 0xb7df7e, 0x86c060, 0x558e5b, 0.66, 0.96, [0, 0.81, 0]),
-    shadePart(new THREE.SphereGeometry(1, 6, 4), 0xc5e88b, 0xa8d674, 0x7eb85c, 0.90, 1.0, [0, 0.955, 0], [0, 0, 0], [0.052, 0.048, 0.052]),
+    shadePart(new THREE.ConeGeometry(0.145, 0.30, 12, 1, false), 0xb7df7e, 0x86c060, 0x558e5b, 0.66, 0.96, [0, 0.81, 0]),
+    shadePart(new THREE.IcosahedronGeometry(1, 1), 0xc5e88b, 0xa8d674, 0x7eb85c, 0.90, 1.0, [0, 0.955, 0], [0, 0, 0], [0.055, 0.050, 0.055]),
   ];
   const pine = mergeSafe(pineParts);
   pine.scale(ph, ph, ph);
@@ -139,9 +141,9 @@ export function buildStorybookNatureGeometries(sizes: {
   // The ground mask already shades the roots. Omit the buried base discs.
   const bh = sizes.bush.y;
   const bushParts: THREE.BufferGeometry[] = [
-    shadePart(new THREE.SphereGeometry(1, 6, 4), 0xb7dc76, 0x80b956, 0x477e5d, 0.02, 0.96, [0, 0.44, 0], [0, 0, 0], [0.58, 0.46, 0.56]),
-    shadePart(new THREE.SphereGeometry(1, 6, 4), 0xc2e380, 0x8cc35e, 0x4f875d, 0.02, 0.82, [0.34, 0.35, 0.18], [0, 0, 0], [0.42, 0.36, 0.40]),
-    shadePart(new THREE.SphereGeometry(1, 6, 4), 0xa9d26c, 0x73ae50, 0x427758, 0.02, 0.78, [-0.34, 0.33, -0.14], [0, 0, 0], [0.40, 0.34, 0.38]),
+    shadePart(new THREE.IcosahedronGeometry(1, 2), 0xb7dc76, 0x80b956, 0x477e5d, 0.02, 0.96, [0, 0.44, 0], [0, 0, 0], [0.58, 0.46, 0.56]),
+    shadePart(new THREE.IcosahedronGeometry(1, 1), 0xc2e380, 0x8cc35e, 0x4f875d, 0.02, 0.82, [0.34, 0.35, 0.18], [0, 0, 0], [0.42, 0.36, 0.40]),
+    shadePart(new THREE.IcosahedronGeometry(1, 1), 0xa9d26c, 0x73ae50, 0x427758, 0.02, 0.78, [-0.34, 0.33, -0.14], [0, 0, 0], [0.40, 0.34, 0.38]),
   ];
   const bush = mergeSafe(bushParts);
   bush.scale(bh, bh, bh);
@@ -150,8 +152,8 @@ export function buildStorybookNatureGeometries(sizes: {
   // 4a. Flowerbed foliage cushion (fresh lush spring green, untinted).
   const fh = sizes.flowerbed.y;
   const flowerLeafParts: THREE.BufferGeometry[] = [
-    shadePart(new THREE.SphereGeometry(1, 6, 4), 0xa9d46d, 0x78b552, 0x477e5a, 0.0, 0.56, [0, 0.25, 0], [0, 0, 0], [0.54, 0.28, 0.52]),
-    shadePart(new THREE.SphereGeometry(1, 5, 4), 0xb3da74, 0x82bd58, 0x4d845c, 0.0, 0.48, [0.28, 0.21, 0.16], [0, 0, 0], [0.35, 0.23, 0.33]),
+    shadePart(new THREE.IcosahedronGeometry(1, 1), 0xa9d46d, 0x78b552, 0x477e5a, 0.0, 0.56, [0, 0.25, 0], [0, 0, 0], [0.54, 0.28, 0.52]),
+    shadePart(new THREE.IcosahedronGeometry(1, 1), 0xb3da74, 0x82bd58, 0x4d845c, 0.0, 0.48, [0.28, 0.21, 0.16], [0, 0, 0], [0.35, 0.23, 0.33]),
   ];
   const flowerLeaf = mergeSafe(flowerLeafParts);
   flowerLeaf.scale(fh, fh, fh);
@@ -166,7 +168,7 @@ export function buildStorybookNatureGeometries(sizes: {
     [-0.24, 0.45, -0.20, 0.14],
   ];
   const flowerBloomParts = bloomSpots.map(([bx, by, bz, r]) =>
-    shadePart(new THREE.SphereGeometry(1, 5, 4), 0xffffff, 0xfaf6ee, 0xd8d6d2, by - r * 0.8, by + r * 0.8, [bx, by, bz], [0, 0, 0], [r, r * 0.82, r]),
+    shadePart(new THREE.IcosahedronGeometry(1, 1), 0xffffff, 0xfaf6ee, 0xd8d6d2, by - r * 0.8, by + r * 0.8, [bx, by, bz], [0, 0, 0], [r, r * 0.82, r]),
   );
   const flowerBloom = mergeSafe(flowerBloomParts);
   flowerBloom.scale(fh, fh, fh);

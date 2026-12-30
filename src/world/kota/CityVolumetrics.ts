@@ -55,17 +55,17 @@ const SUN_SHAFT_FRAG = /* glsl */ `
     vec3 V = normalize(vViewPos);
     vec3 N = normalize(vNormalView);
     float facing = abs(dot(N, V));
-    // Soft realistic atmospheric sun-shaft core with ultra-feathered edges (never harsh cartoon cones).
-    float radial = pow(smoothstep(0.12, 0.96, facing), 2.45);
-    // Gentle fade at ground & far higher/softer into the photographic sky.
-    float vFade = smoothstep(0.0, 0.28, vUv.y) * (1.0 - smoothstep(0.46, 1.0, vUv.y));
+    // Soft luminous core with feathered edges (zero harsh cylinder silhouette).
+    float radial = pow(smoothstep(0.08, 0.92, facing), 1.85);
+    // Gentle fade at bottom (ground) & top (canopy/sky).
+    float vFade = smoothstep(0.0, 0.24, vUv.y) * (1.0 - smoothstep(0.68, 1.0, vUv.y));
     // Distance fade: vanishes right in front of lens so it never obscures Glen, fades gracefully far away.
     float dist = length(vViewPos);
-    float dFade = smoothstep(5.0, 14.0, dist) * (1.0 - smoothstep(48.0, 88.0, dist));
+    float dFade = smoothstep(3.5, 11.5, dist) * (1.0 - smoothstep(52.0, 96.0, dist));
     // Subtle drifting light striations like sunlit dust motes / leaf gaps.
-    float rays = 0.72 + 0.28 * sin(vUv.x * 18.8495 + vInstPhase + uTime * 0.45);
-    float pulse = 0.90 + 0.10 * sin(uTime * 0.9 + vInstPhase);
-    float alpha = uStrength * 0.52 * radial * vFade * dFade * rays * pulse;
+    float rays = 0.68 + 0.32 * sin(vUv.x * 18.8495 + vInstPhase + uTime * 0.45);
+    float pulse = 0.88 + 0.12 * sin(uTime * 0.9 + vInstPhase);
+    float alpha = uStrength * radial * vFade * dFade * rays * pulse;
     if (alpha < 0.002) discard;
     gl_FragColor = vec4(uColor, alpha);
     #include <colorspace_fragment>

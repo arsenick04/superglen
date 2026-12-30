@@ -277,7 +277,7 @@ export const cityModels = new CityModels();
  * distance (instanced attribute aRoll, metres): one draw call per car model, no separate wheel meshes.
  */
 export function paintMaterial(wheels = false): THREE.MeshStandardMaterial {
-  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.42, metalness: 0.05 });
+  const m = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.28, metalness: 0.14, envMapIntensity: 0.92 });
   m.onBeforeCompile = (s) => {
     s.vertexShader = s.vertexShader.replace('#include <common>', `#include <common>
 attribute float aMask;
@@ -296,24 +296,25 @@ vec3 sgSpin(vec3 v, vec3 c, float r, bool pos) {
 vColor.rgb *= color;
 #endif
 #ifdef USE_INSTANCING_COLOR
-// Baked cyan glass from build-cars.mjs. Keep blue body paint and wheel trim separate.
+// Baked cyan glass sentinel. Keep body paint, trim, and glossy glazing separate.
 if (aMask > 0.75) {
-  float heightTint = smoothstep(0.18, 1.15, position.y);
+  float heightTint = smoothstep(0.18, 1.35, position.y);
   vColor.rgb = instanceColor.rgb * clamp(dot(color, vec3(0.2126, 0.7152, 0.0722)) / 0.3, 0.6, 1.3)
-    * mix(vec3(0.58, 0.61, 0.72), vec3(1.06), heightTint);
+    * mix(vec3(0.68, 0.72, 0.80), vec3(1.04), heightTint);
 } else if (color.b > 0.74 && color.r < 0.35 && color.g > 0.45) {
-  float sky = smoothstep(0.64, 1.52, position.y + normal.y * 0.24);
-  vColor.rgb = mix(vec3(0.026, 0.079, 0.16), vec3(0.32, 0.72, 0.94), sky);
+  float sky = smoothstep(0.68, 1.75, position.y + normal.y * 0.26);
+  vColor.rgb = mix(vec3(0.032, 0.078, 0.145), vec3(0.22, 0.56, 0.78), sky);
 }
 #endif`,
     );
     if (wheels) {
-      // The tyre, paint and glazing share one instanced batch. The existing
-      // wheel pivot attribute identifies rubber independently of body colour.
+      // Tactile material roughness per part: matte rubber tires (0.92), glossy tinted glass (0.12),
+      // lacquered Astro Bot car paint (0.24), satin charcoal trim (0.48).
       s.vertexShader = 'varying float vFinish;\n' + s.vertexShader
         .replace('#include <begin_vertex>', `#include <begin_vertex>
-          vFinish = aWheel.w > 0.0 ? 0.94 :
-            (aMask < 0.75 && color.b > 0.74 && color.r < 0.35 && color.g > 0.45 ? 0.18 : 0.39);`);
+          vFinish = aWheel.w > 0.0 ? 0.92 :
+            (aMask < 0.75 && color.b > 0.74 && color.r < 0.35 && color.g > 0.45 ? 0.12 :
+              (aMask > 0.75 ? 0.24 : 0.46));`);
       s.fragmentShader = 'varying float vFinish;\n' + s.fragmentShader.replace(
         '#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\nroughnessFactor = vFinish;');
       s.vertexShader = s.vertexShader
@@ -321,6 +322,6 @@ if (aMask > 0.75) {
         .replace('#include <begin_vertex>', '#include <begin_vertex>\nif (aWheel.w > 0.0) transformed = sgSpin(transformed, aWheel.xyz, max(aWheel.w - 10.0 * step(10.0, aWheel.w), 0.05), true);');
     }
   };
-  m.customProgramCacheKey = () => (wheels ? 'sg-car-paint-wheels' : 'sg-car-paint');
+  m.customProgramCacheKey = () => (wheels ? 'sg-car-paint-wheels-v2' : 'sg-car-paint-v2');
   return m;
 }
