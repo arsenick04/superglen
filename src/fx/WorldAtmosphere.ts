@@ -1,7 +1,6 @@
 import * as THREE from 'three';
 import { Quality } from '../core/Quality';
 import type { LevelContext } from '../world/Level';
-import { hasPhotoSky } from '../world/kota/Sky';
 
 export type AtmospherePreset = 'kota' | 'savana' | 'orchard' | 'beach' | 'zoo';
 
@@ -384,7 +383,6 @@ export class WorldAtmosphere {
       }
     }
     if (!this.cloudMat || !this.cloudMesh) return;
-    this.cloudMesh.visible = !(mood === 'day' && !rainy && hasPhotoSky());
     if (mood === 'night') {
       this.cloudMat.color.setHex(rainy ? 0x3b4d78 : 0x52689c);
       this.cloudMat.opacity = rainy ? 0.54 : 0.44;

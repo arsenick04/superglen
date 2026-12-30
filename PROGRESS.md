@@ -2,6 +2,15 @@
 
 ## Laporan Antigravity / Codex
 
+### Pemulihan Visual *Astro Bot / Mario* Bebas Silau + Kendaraan Modern Membulat (`ModernVehicles.ts`)
+
+- **Kembalikan fondasi pencahayaan & warna seimbang (`Renderer.ts`, `config/sky.ts`, `Sky.ts`, `CityFinish.ts`, `CityMaterial.ts`, `CityDressing.ts`, `IslandScenery.ts`):**
+  - Mengembalikan tone mapping siang Kota Botanica ke `NeutralToneMapping` yang bersih, hangat, bebas silau putih berlebih, dan bebas aspal biru neon dari revisi Tahap 1–2, sekaligus menjaga perbaikan guard `overrideMaterial` & `autoClear` pada pass pantulan cermin `CityFinish.ts` serta guard MSAA headless di `Renderer.ts`.
+- **Pepohonan & Semak Membulat Halus Bertekstur Daun Mini (`StorybookNature.ts`, `CityNature.ts`):**
+  - Mengganti daun kartu datar `megakit.glb` kembali ke kanopi pahatan bulat berlapis ala *Astro Bot / IMG_3900–3902*, ditingkatkan ke `IcosahedronGeometry(1, 2)` 8-lobe halus (bebas sisi poligon patah) + shader tekstur butiran daun mini lembut (`botanica-leaves-v4`) tanpa silau.
+- **Kendaraan Lalu Lintas Modern Membulat (`src/world/kota/ModernVehicles.ts`, `CityLife.ts`, `CityModels.ts`):**
+  - Mengganti seluruh 7 model mobil & bus kotak low-poly (`cars.glb`) dengan model 3D berbevel melengkung modern ala *Astro Bot / Mario* & Wuling Air EV (`car_n1` hatchback, `car_n2` city EV two-tone, `car_suv_q` SUV ber-roof-rail, `car_sports` coupe ber-spoiler, `car_taxi_q` taksi berlampu atap, `bus_city` bus kota aerodinamis berkaca panorama & pod AC atap, `bus_school` bus sekolah membulat) lengkap dengan roda 3D berputar (`aWheel`) serta cat pernis mengilap (`paintMaterial` `sg-car-paint-wheels-v2`).
+
 ### Realistis Modern · Tahap 2 (Warna Bold Kontras *Astro Bot / Mario Odyssey*, Pepohonan Daun Nyata & Gunung Organik)
 
 - **Kalibrasi Warna Bold & Kontras Tinggi (`Renderer.ts`, `config/sky.ts`, `Sky.ts`, `CityFinish.ts`, `CityMaterial.ts`, `CityDressing.ts`):**

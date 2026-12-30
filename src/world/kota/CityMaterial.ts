@@ -106,9 +106,9 @@ varying vec2 vAo;`,
   vec3 tx = textureLod(uAtlas, cr.xy + uvt * cr.zw, clamp(lod, 0.0, ${LOD_MAX.toFixed(1)})).rgb;
   tx = mix(tx, uAvg[ti], wr * smoothstep(2.0, 4.2, lod));
   diffuseColor.rgb *= tx;
-  // Realistic cool ground-crevice AO & subtle directional sky-bounce lift.
-  vec3 skyLift = mix(vec3(0.89, 0.92, 0.97), vec3(1.03, 1.015, 0.985), smoothstep(0.35, 0.82, vAo.y));
-  vec3 groundAo = mix(vec3(0.54, 0.61, 0.74), vec3(1.0), smoothstep(0.0, 2.25, vAo.x));
+  // Warm sunlit upward bounce vs rich cool-tinted ambient occlusion near the ground & crevices.
+  vec3 skyLift = mix(vec3(0.92, 0.94, 0.98), vec3(1.04, 1.02, 0.99), smoothstep(0.35, 0.82, vAo.y));
+  vec3 groundAo = mix(vec3(0.66, 0.71, 0.82), vec3(1.0), smoothstep(0.0, 1.85, vAo.x));
   diffuseColor.rgb *= skyLift * mix(vec3(1.0), groundAo, 1.0 - smoothstep(0.4, 0.72, vAo.y));
 }`,
       );
@@ -159,22 +159,22 @@ varying vec2 vAo;`,
       );
     }
     if (!cheap) {
-      // Sharp modern PBR material contrast: crisp architectural glass reflecting the 4K HDRI sky, metallic zinc roofs,
-      // satin glazed tiles, weathered matte asphalt & stone, and velvety grass.
+      // Sharp PBR material contrast ("ice shines, rubber doesn't"): glossy sky-reflecting windows, metallic zinc roofs,
+      // satin glazed tiles, vs velvety matte plaster, grass, and dry asphalt.
       shader.fragmentShader = shader.fragmentShader
         .replace(
           '#include <roughnessmap_fragment>',
           `#include <roughnessmap_fragment>
 {
   int pbrTi = int(vTile + 0.5);
-  if (pbrTi >= 15 && pbrTi <= 18) roughnessFactor = 0.05;      // windows: mirror-crisp architectural glass
-  else if (pbrTi == 3) roughnessFactor = 0.22;                 // roofZinc: crisp brushed metallic roof sheen
-  else if (pbrTi == 2 || pbrTi >= 21) roughnessFactor = 0.36;  // roofTerra & shop signs: satin ceramic glaze
-  else if (pbrTi == 19 || pbrTi == 20) roughnessFactor = 0.34; // doors: varnished wood / paint
-  else if (pbrTi == 5) roughnessFactor = 0.66;                 // asphalt: subtle aggregate sheen (mirror when wet!)
-  else if (pbrTi == 6) roughnessFactor = 0.76;                 // paving stone: natural concrete/travertine
-  else if (pbrTi == 7) roughnessFactor = 0.90;                 // grass: soft matte botanical blades
-  else roughnessFactor = 0.86;                                 // plaster walls: weathered architectural stucco
+  if (pbrTi >= 15 && pbrTi <= 18) roughnessFactor = 0.09;      // windows: crisp glossy HDRI-reflecting glass
+  else if (pbrTi == 3) roughnessFactor = 0.28;                 // roofZinc: bright metallic roof sheen
+  else if (pbrTi == 2 || pbrTi >= 21) roughnessFactor = 0.42;  // roofTerra & shop signs: satin ceramic glaze
+  else if (pbrTi == 19 || pbrTi == 20) roughnessFactor = 0.40; // doors: varnished wood / paint
+  else if (pbrTi == 5) roughnessFactor = 0.76;                 // asphalt: matte aggregate (glossy only when wet!)
+  else if (pbrTi == 6) roughnessFactor = 0.84;                 // paving stone: natural matte
+  else if (pbrTi == 7) roughnessFactor = 0.94;                 // grass: soft velvety matte
+  else roughnessFactor = 0.90;                                 // plaster walls: warm matte clay/stucco
 }`,
         )
         .replace(
@@ -182,9 +182,9 @@ varying vec2 vAo;`,
           `#include <metalnessmap_fragment>
 {
   int metTi = int(vTile + 0.5);
-  if (metTi >= 15 && metTi <= 18) metalnessFactor = 0.52;      // window glass HDRI reflection boost
-  else if (metTi == 3) metalnessFactor = 0.58;                 // zinc roofs
-  else if (metTi >= 21) metalnessFactor = 0.20;                // painted metal shop signs
+  if (metTi >= 15 && metTi <= 18) metalnessFactor = 0.34;      // window glass HDRI reflection boost
+  else if (metTi == 3) metalnessFactor = 0.44;                 // zinc roofs
+  else if (metTi >= 21) metalnessFactor = 0.10;                // painted metal shop signs
 }`,
         );
       if (fx) {
@@ -195,21 +195,23 @@ varying vec2 vAo;`,
         shader.uniforms.uVibrance = fx.vibrance;
         shader.fragmentShader = 'uniform vec3 uGrade;\nuniform vec3 uShadowTint;\nuniform float uVibrance;\n' + shader.fragmentShader.replace(
           '#include <opaque_fragment>', `
-          // Bold semi-realistic filmic split-tone: deep cool shadow toe, bright golden highlights & punchy midtone contrast.
+          // Filmic Pixar-style split-tone grade: cool shadow toe, warm golden highlights, gentle S-curve & natural vibrance.
           float lum = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
           float light = smoothstep(0.04, 0.78, lum);
           outgoingLight *= mix(uShadowTint, uGrade, light);
+          // Subtle midtone contrast lift (never crushes blacks or clips bright pastels).
           vec3 sCurve = outgoingLight * outgoingLight * (3.0 - 2.0 * clamp(outgoingLight, 0.0, 1.0));
-          outgoingLight = mix(outgoingLight, sCurve, 0.16);
+          outgoingLight = mix(outgoingLight, sCurve, 0.09);
+          // Gentle natural vibrance (lifts muted colors without oversaturating already-vivid paint).
           float gMax = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
           float gMin = min(outgoingLight.r, min(outgoingLight.g, outgoingLight.b));
           float sat = gMax - gMin;
           float gLum = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
-          outgoingLight = mix(vec3(gLum), outgoingLight, 1.0 + uVibrance * (1.0 - clamp(sat * 1.25, 0.0, 1.0)));
+          outgoingLight = mix(vec3(gLum), outgoingLight, 1.0 + uVibrance * (1.0 - clamp(sat * 1.4, 0.0, 1.0)));
           #include <opaque_fragment>`);
       }
     }
   };
-  m.customProgramCacheKey = () => `city-atlas-v10-${fx ? 'film' : 'base'}-${cheap ? 'lambert' : 'pbr'}-${shade && tide ? 'lagoon' : shade ? 'ground' : 'prop'}`;
+  m.customProgramCacheKey = () => `city-atlas-v8-${fx ? 'film' : 'base'}-${cheap ? 'lambert' : 'pbr'}-${shade && tide ? 'lagoon' : shade ? 'ground' : 'prop'}`;
   return m;
 }

@@ -1,64 +1,65 @@
-/** City lighting (bold semi-realistic PBR — Astro Bot / Mario Odyssey punch). Offsets point towards the visible sun or moon. */
+/** City lighting. Offsets point towards the visible sun or moon. */
 export const DAY = {
   sunOffset: [38, 34, 23] as const,
-  fog: 0x8cc8f2, near: 62, far: 320,
-  hemiSky: 0x6cb4ff, hemiGround: 0x6e604e, hemiIntensity: 0.44,
-  envIntensity: 0.78,
-  lightColor: 0xfff2d6, lightIntensity: 2.85,
-  shadowIntensity: 0.97,
+  fog: 0xb3e0f6, near: 11, far: 133,
+  hemiSky: 0x92c8ff, hemiGround: 0xffc592, hemiIntensity: 0.89,
+  envIntensity: 0.37,
+  lightColor: 0xffe6bd, lightIntensity: 3.05,
+  shadowIntensity: 0.86,
 };
 
-// Crisp golden-hour morning light with bold contrast and warm directional bounce.
+// Warm golden-peach sunlight over a fresh morning street after sleeping at home.
 export const MORNING = {
   sunOffset: [46, 24, 18] as const,
-  fog: 0xdcc0a4, near: 55, far: 290,
-  hemiSky: 0x84bcf5, hemiGround: 0x7c6650, hemiIntensity: 0.48,
-  envIntensity: 0.75,
-  lightColor: 0xffd28e, lightIntensity: 2.75,
-  shadowIntensity: 0.95,
+  fog: 0xffe4cf, near: 10, far: 124,
+  hemiSky: 0xbbe0ff, hemiGround: 0xebbfb0, hemiIntensity: 1.02,
+  lightColor: 0xffd59e, lightIntensity: 2.82,
+  envIntensity: 0.40,
+  shadowIntensity: 0.81,
 };
 
 export const NIGHT = {
-  // Deep cobalt moonlit night with punchy moonlight highlights & warm glowing lantern pools.
-  skyTop: [0.05, 0.10, 0.28], skyHorizon: [0.20, 0.34, 0.60],
-  fog: 0x203560, near: 42, far: 240,
-  hemiSky: 0x5c80c4, hemiGround: 0x33405c, hemiIntensity: 0.54,
-  envIntensity: 0.62,
-  moonColor: 0xd8ecff, moonIntensity: 1.55,
+  // Readable moonlit blue (not navy-black): cozy lantern-lit ambient so a child can see the street clearly.
+  skyTop: [0.08, 0.14, 0.34], skyHorizon: [0.30, 0.43, 0.70],
+  fog: 0x3b5486, near: 16, far: 152,
+  hemiSky: 0xadc6f4, hemiGround: 0x6c82aa, hemiIntensity: 1.08,
+  envIntensity: 0.31,
+  moonColor: 0xedf4ff, moonIntensity: 1.12,
   sunOffset: [-26, 38, -34] as const, // light direction and moon position (same vector)
   moonRadius: 0.045, // radians-ish in texture u/v units
   stars: 320, brightStars: 22, starSize: 1.6, starBrightSize: 9, starRadius: 160, // size in screen px (constant)
-  lampColor: 0xffcb6e, lampIntensity: 3.1, lampDistance: 20, // warm pool that follows the player
-  shadowIntensity: 0.76,
+  lampColor: 0xffcd7a, lampIntensity: 2.65, lampDistance: 18, // warm pool that follows the player
+  shadowIntensity: 0.48,
 };
 
 export const SUNSET = {
-  // Rich golden-orange western sun vs deep royal twilight-indigo shadows.
+  // Sun and warm band sit in the WEST (-x). East (+x) is lavender-blue.
+  // Keep the shadow light above grazing incidence while the visible disc sets.
   sunOffset: [-58, 14, 6] as const,
   discOffset: [-58, 2.4, 6] as const,
   setSeconds: 90,
-  skyTop: [0.14, 0.22, 0.58], skyEast: [0.88, 0.54, 0.62],
-  bandInner: [1.0, 0.76, 0.38], bandOuter: [0.98, 0.42, 0.36],
-  bandWidth: 0.38,
-  fog: 0xd99582, near: 46, far: 270,
-  hemiSky: 0x6f84cf, hemiGround: 0x6e4a38, hemiIntensity: 0.44,
-  envIntensity: 0.72,
-  lightColor: 0xff9238, lightIntensity: 3.35,
-  shadowIntensity: 0.96,
+  skyTop: [0.19, 0.27, 0.62], skyEast: [0.95, 0.66, 0.71],
+  bandInner: [1.0, 0.82, 0.49], bandOuter: [1.0, 0.52, 0.49],
+  bandWidth: 0.40,
+  fog: 0xf9baa7, near: 9, far: 120,
+  hemiSky: 0xa9beff, hemiGround: 0xffa978, hemiIntensity: 0.98,
+  envIntensity: 0.34,
+  lightColor: 0xffac56, lightIntensity: 3.72,
+  shadowIntensity: 0.81,
 };
 
-/** Crisp sunlit tropical shower ("Gerimis"): rich moody sky, vivid mirror puddles, strong contrast. */
+/** Gentle kid-friendly tropical shower ("Gerimis Cerah"): bright pastel mist, never dark or scary. */
 export const RAIN = {
-  skyTop: [0.32, 0.48, 0.68], skyHorizon: [0.58, 0.71, 0.82],
-  dayFog: 0x7fa0ba,
-  sunsetFog: 0xb08078,
-  nightFog: 0x1e3054,
-  dayHemiSky: 0x82a4c4, dayHemiGround: 0x545d66,
-  dayLightColor: 0xd4e8f8,
-  sunScale: 0.48,
+  skyTop: [0.46, 0.67, 0.84], skyHorizon: [0.73, 0.85, 0.92],
+  dayFog: 0xa4c9df,
+  sunsetFog: 0xd9a89c,
+  nightFog: 0x354b75,
+  dayHemiSky: 0xa6cceb, dayHemiGround: 0xc2b9ae,
+  dayLightColor: 0xdcebf7,
+  sunScale: 0.56,
   hemiScale: 1.12,
-  envScale: 0.98,
-  fogNearScale: 0.64,
-  fogFarScale: 0.70,
-  shadowIntensity: 0.46,
+  envScale: 0.86,
+  fogNearScale: 0.72,
+  fogFarScale: 0.78,
+  shadowIntensity: 0.34,
 };

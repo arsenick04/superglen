@@ -1,3 +1,4 @@
+import { groveTree, gardenShade, inGrove } from './Grove';
 import * as THREE from 'three';
 import { Quality } from '../../core/Quality';
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js';
@@ -6,7 +7,11 @@ import { CITY_LAYOUT, districtAt, showCityTree, treePlatforms, type CityTree } f
 import { isInGlenShowcaseBlock } from './BotanicaHomes';
 import {
   buildCityParkSteppingStones,
+  buildStorybookNatureGeometries,
   districtFlowerTint,
+  districtTreeCanopyTint,
+  storybookBushTint,
+  storybookPineTint,
 } from './StorybookNature';
 import { addWindSway } from './TreeMaterial';
 
@@ -149,53 +154,15 @@ export class CityNature {
     const rockA = assets.get('rock');
     if (!treeA || !pineA || !bushA || !flowerA || !grassA || !rockA) return;
 
-    if (!material) return;
-
-    // Upgrade the shared MegaKit textured foliage material with bold vibrant colors, lush emerald self-AO, and sunlit leaf translucency.
-    // Keep roughness matte (0.94) and moderate envMapIntensity (0.42) so double-sided leaf cards never catch milky sky-HDRI glare.
-    const leafMat = material.clone();
-    leafMat.roughness = 0.94;
-    leafMat.metalness = 0;
-    leafMat.envMapIntensity = 0.42;
-    leafMat.alphaTest = 0.48;
-    leafMat.onBeforeCompile = (shader) => {
-      shader.vertexShader = 'varying float vLeafUp;\n' + shader.vertexShader.replace(
-        '#include <begin_vertex>',
-        '#include <begin_vertex>\nvLeafUp = normal.y;',
-      );
-      shader.fragmentShader = 'varying float vLeafUp;\n' + shader.fragmentShader
-        .replace('#include <color_fragment>', `#include <color_fragment>
-          // Bold vibrant Astro Bot / Mario foliage punch + rich emerald canopy self-AO (deep green undersides, bright sunlit crowns).
-          float fLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-          diffuseColor.rgb = mix(vec3(fLum), diffuseColor.rgb, 1.22);
-          float crownLift = smoothstep(-0.55, 0.75, vLeafUp);
-          diffuseColor.rgb *= mix(vec3(0.58, 0.76, 0.68), vec3(1.12, 1.08, 0.95), crownLift);`)
-        .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
-        #if NUM_DIR_LIGHTS > 0
-          vec3 sunDir = directionalLights[0].direction;
-          vec3 viewDir = normalize(vViewPosition);
-          float backlit = smoothstep(0.10, 0.96, dot(-sunDir, viewDir));
-          float edge = 1.0 - saturate(dot(normal, viewDir));
-          float wrap = smoothstep(-0.72, 0.35, dot(normal, sunDir));
-          vec3 transmitted = diffuseColor.rgb * directionalLights[0].color * vec3(1.06, 1.02, 0.56);
-          totalEmissiveRadiance += transmitted * wrap * (0.045 + backlit * (0.14 + 0.22 * edge));
-        #endif`);
-    };
-    leafMat.customProgramCacheKey = () => 'megakit-bold-leaves-v2';
-    addWindSway(leafMat, { amp: 0.085, speed: 1.55, minH: 0.14, maxH: 1.45 });
-    ctx.onDispose(() => leafMat.dispose());
-
-    const rockMat = (rockMaterial ?? material).clone();
-    rockMat.roughness = 0.86;
-    rockMat.metalness = 0.04;
-    rockMat.envMapIntensity = 0.78;
-    ctx.onDispose(() => rockMat.dispose());
-
-    // Gentle luminous botanical tints that keep MegaKit's brown oak bark natural while giving rich foliage variety.
-    const oakTints = [0xffffff, 0xf2ffdc, 0xe4ffe6, 0xfff4d6, 0xffe4ec] as const;
-    const pineTints = [0xffffff, 0xeaffea, 0xe0f8e8, 0xf2ffe6] as const;
-    const bushTints = [0xffffff, 0xeeffda, 0xe2ffe8, 0xfff7dc] as const;
-    const pickTint = (palette: readonly number[], hv: number): number => palette[Math.floor(hv * palette.length) % palette.length];
+    const story = buildStorybookNatureGeometries({
+      tree_a: treeA.size,
+      pine_a: pineA.size,
+      bush: bushA.size,
+      flowerbed: flowerA.size,
+      grass: grassA.size,
+      rock: rockA.size,
+    });
+    ctx.onDispose(() => story.dispose());
 
     const items = new Map<NatureId, NaturePut[]>();
     const add = (p: NaturePut): void => { (items.get(p.id) ?? items.set(p.id, []).get(p.id))?.push(p); };
@@ -211,7 +178,8 @@ export class CityNature {
       const a = assets.get(id);
       if (!a) continue;
       const s = height / a.size.y;
-      const tint = tree.kind === 'pine' ? pickTint(pineTints, hv) : pickTint(oakTints, hv);
+      const dist = districtAt(tree.x, tree.z).id;
+      const tint = tree.kind === 'pine' ? storybookPineTint(hv) : districtTreeCanopyTint(dist, hv);
       const wScale = crown
         ? (tree.kind === 'pine' ? 0.85 + hash(tree.z, tree.x, 3) * 0.24 : 0.92 + hash(tree.z, tree.x, 3) * 0.24)
         : (tree.kind === 'pine' ? 0.82 + hash(tree.z, tree.x, 3) * 0.18 : 0.78 + hash(tree.z, tree.x, 3) * 0.20);
@@ -219,15 +187,98 @@ export class CityNature {
     }
 
     for (const p of GREEN_PLAN) {
+      const dist = districtAt(p.x, p.z).id;
       const hv = hash(p.x, p.z, 19);
-      let tint = 0xffffff;
-      if (p.id === 'tree_a') tint = pickTint(oakTints, hv);
-      else if (p.id === 'pine_a') tint = pickTint(pineTints, hv);
-      else if (p.id === 'bush') tint = pickTint(bushTints, hv);
-      else if (p.id === 'flowerbed') tint = districtFlowerTint(districtAt(p.x, p.z).id, hv);
-      else if (p.id === 'grass') tint = pickTint(bushTints, hv);
+      let tint = p.tint;
+      if (p.id === 'tree_a') tint = districtTreeCanopyTint(dist, hv);
+      else if (p.id === 'pine_a') tint = storybookPineTint(hv);
+      else if (p.id === 'bush') tint = storybookBushTint(hv);
+      else if (p.id === 'flowerbed') tint = districtFlowerTint(dist, hv);
+      else if (p.id === 'rock') tint = 0xffffff;
       add({ ...p, tint });
     }
+
+    // Matte clay-storybook materials (calm GPU wind sway on canopies, bushes, flowers, and grass; rooted trunks & boulders).
+    const makeClayMat = (opts?: { leaves?: boolean; sway?: { amp: number; speed: number; minH: number; maxH: number }; roughness?: number; doubleSide?: boolean }): THREE.MeshStandardMaterial => {
+      const m = new THREE.MeshStandardMaterial({
+        vertexColors: true,
+        roughness: opts?.roughness ?? 0.9,
+        metalness: 0,
+        envMapIntensity: 0.72,
+        side: opts?.doubleSide ? THREE.DoubleSide : THREE.FrontSide,
+      });
+      if (opts?.leaves) {
+        // Tactile miniature-leaf cluster detail (IMG_3901/3902 & Astro Bot velvety canopy tufts) + warm sunlit translucency.
+        m.onBeforeCompile = (shader) => {
+          shader.vertexShader = 'varying float vLeafUp;\nvarying vec3 vLeafPos;\n' + shader.vertexShader.replace(
+            '#include <begin_vertex>',
+            '#include <begin_vertex>\nvLeafUp = normal.y;\nvLeafPos = position;',
+          );
+          shader.fragmentShader = 'varying float vLeafUp;\nvarying vec3 vLeafPos;\n' + shader.fragmentShader
+            .replace('#include <color_fragment>', `#include <color_fragment>
+              // Fine organic tufted miniature-leaf dimples (velvety Astro Bot / IMG_3902 canopy texture, zero glare).
+              vec3 lp = vLeafPos * 10.5;
+              float tuftA = sin(lp.x + sin(lp.z * 0.85)) * cos(lp.y * 1.12 + cos(lp.x * 0.7)) * sin(lp.z - lp.y * 0.6);
+              float tuftB = cos(lp.x * 2.1 - lp.z * 1.7) * sin(lp.y * 2.3 + lp.x * 1.3);
+              float leafTuft = tuftA * 0.65 + tuftB * 0.35;
+              // Soft canopy self-AO: cool lush shade on undersides, bright warm sunlight on upper crowns.
+              float crownLift = smoothstep(-0.65, 0.75, vLeafUp);
+              diffuseColor.rgb *= mix(vec3(0.74, 0.84, 0.92), vec3(1.05, 1.04, 0.96), crownLift);
+              diffuseColor.rgb *= 1.0 + leafTuft * 0.085;`)
+            .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+              {
+                vec3 lp2 = vLeafPos * 12.0;
+                float bx = cos(lp2.x + lp2.z * 0.7) * sin(lp2.y * 1.1);
+                float by = sin(lp2.y * 1.2 - lp2.x * 0.8) * cos(lp2.z * 1.1);
+                normal = normalize(normal + vec3(bx * 0.14, by * 0.14, 0.0) + vec3(0.0, 0.0, 1e-4));
+              }`)
+            .replace('#include <emissivemap_fragment>', `#include <emissivemap_fragment>
+            #if NUM_DIR_LIGHTS > 0
+              vec3 sunDir = directionalLights[0].direction;
+              vec3 viewDir = normalize(vViewPosition);
+              float backlit = smoothstep(0.08, 0.96, dot(-sunDir, viewDir));
+              float edge = 1.0 - saturate(dot(normal, viewDir));
+              float thickness = 1.0 - smoothstep(0.06, 0.64, max(diffuseColor.g, diffuseColor.r));
+              float wrap = smoothstep(-0.78, 0.32, dot(normal, sunDir));
+              float scatter = exp2(-2.3 * thickness) * (0.22 + 0.78 * edge) * (0.24 + 0.85 * backlit);
+              vec3 transmitted = diffuseColor.rgb * directionalLights[0].color * vec3(1.04, 0.98, 0.56);
+              totalEmissiveRadiance += transmitted * wrap * (0.045 + backlit * (0.12 + 0.20 * edge) + scatter * 0.48);
+            #endif`);
+        };
+        m.customProgramCacheKey = () => 'botanica-leaves-v4';
+      }
+      if (opts?.sway) addWindSway(m, opts.sway);
+      ctx.onDispose(() => m.dispose());
+      return m;
+    };
+
+    const trunkMat = makeClayMat({ roughness: 0.92 });
+    const canopyMat = makeClayMat({ leaves: true,
+      roughness: 0.88,
+      sway: { amp: 0.13, speed: 1.2, minH: treeA.size.y * 0.5, maxH: treeA.size.y },
+    });
+    const pineMat = makeClayMat({ leaves: true,
+      roughness: 0.89,
+      sway: { amp: 0.10, speed: 1.15, minH: pineA.size.y * 0.28, maxH: pineA.size.y },
+    });
+    const bushMat = makeClayMat({ leaves: true,
+      roughness: 0.89,
+      sway: { amp: 0.055, speed: 1.85, minH: bushA.size.y * 0.12, maxH: bushA.size.y },
+    });
+    const flowerLeafMat = makeClayMat({ leaves: true,
+      roughness: 0.9,
+      sway: { amp: 0.045, speed: 2.0, minH: flowerA.size.y * 0.1, maxH: flowerA.size.y },
+    });
+    const flowerBloomMat = makeClayMat({
+      roughness: 0.85,
+      sway: { amp: 0.055, speed: 2.0, minH: flowerA.size.y * 0.1, maxH: flowerA.size.y },
+    });
+    const grassMat = makeClayMat({
+      roughness: 0.9,
+      doubleSide: true,
+      sway: { amp: 0.085, speed: 2.25, minH: grassA.size.y * 0.08, maxH: grassA.size.y },
+    });
+    const rockMat = makeClayMat({ roughness: 0.94 });
 
     const setupInstanced = (
       geo: THREE.BufferGeometry,
@@ -254,12 +305,40 @@ export class CityNature {
       const capacity = Math.min(list.length, CAP[id]);
       if (capacity <= 0) continue;
       const casts = CASTS.has(id);
-      const a = assets.get(id);
-      if (!a) continue;
-      const mat = id === 'rock' ? rockMat : leafMat;
-      const tintPrimary = id !== 'rock';
-      const mesh = setupInstanced(a.geometry, mat, capacity, casts, tintPrimary, `nature-${id}`);
-      this.groups.push({ id, items: list, mesh, tintPrimary, nearby: new Uint32Array(capacity), visible: new Uint32Array(capacity), count: 0 });
+
+      if (id === 'tree_a') {
+        // Assign each oak to one batch. The protected showcase was excluded at collection.
+        const grove: NaturePut[] = [], streets: NaturePut[] = [], other: NaturePut[] = [];
+        for (const p of list) {
+          if (inGrove(p.x, p.z)) grove.push(p);
+          else if (districtAt(p.x, p.z).id === 'perumahan') streets.push(p);
+          else other.push(p);
+        }
+        const local = groveTree(ctx, treeA.size.y);
+        const leafMat = makeClayMat({ leaves: true, sway: { amp: 0.09, speed: 1.2, minH: treeA.size.y * 0.5, maxH: treeA.size.y } });
+        leafMat.map = local.map;
+        gardenShade(ctx, grove, treeA.size.y);
+        for (const [i, p] of grove.entries()) p.tint = [0x9fc94b, 0x7cb856, 0xeda35a, 0xf583a1, 0xa8d259][i % 5];
+        for (const subset of [grove, streets, other]) {
+          const localTree = subset !== other;
+          const crown = subset === grove ? local.crown : subset === streets ? local.streetCrown : story.treeCanopy;
+          const n = Math.min(capacity, subset.length);
+          if (!n) continue;
+          const mesh = setupInstanced(localTree ? local.trunk : story.treeTrunk, trunkMat, n, casts, false, 'nature-tree-trunk');
+          const accentMesh = setupInstanced(crown, localTree ? leafMat : canopyMat, n, casts, true, 'nature-tree-canopy');
+          this.groups.push({ id, items: subset, bakedGrove: subset === grove, mesh, accentMesh, tintPrimary: false, nearby: new Uint32Array(n), visible: new Uint32Array(n), count: 0 });
+        }
+      } else if (id === 'flowerbed') {
+        const mesh = setupInstanced(story.flowerLeaf, flowerLeafMat, capacity, false, false, 'nature-flower-leaf');
+        const accentMesh = setupInstanced(story.flowerBloom, flowerBloomMat, capacity, false, true, 'nature-flower-bloom');
+        this.groups.push({ id, items: list, mesh, accentMesh, tintPrimary: false, nearby: new Uint32Array(capacity), visible: new Uint32Array(capacity), count: 0 });
+      } else {
+        const geo = id === 'pine_a' ? story.pine : id === 'bush' ? story.bush : id === 'grass' ? story.grass : story.rock;
+        const mat = id === 'pine_a' ? pineMat : id === 'bush' ? bushMat : id === 'grass' ? grassMat : rockMat;
+        const tintPrimary = id === 'pine_a' || id === 'bush' || id === 'grass';
+        const mesh = setupInstanced(geo, mat, capacity, casts, tintPrimary, `nature-${id}`);
+        this.groups.push({ id, items: list, mesh, tintPrimary, nearby: new Uint32Array(capacity), visible: new Uint32Array(capacity), count: 0 });
+      }
     }
 
     // Single-draw-call rounded stepping stones across neighborhood parks, around city ponds, and Alun-Alun corner lawns.
