@@ -1,0 +1,252 @@
+{
+  "version": 1,
+  "cycleSeconds": 7,
+  "panduan": "Ubah teks, warna, atau tambahkan properti \"image\": \"brands/nama-gambar.jpg\" pada slide mana pun untuk mengganti materi brand tanpa mengubah kode. Jika \"image\" tidak diisi atau gagal dimuat, poster placeholder bawaan akan tampil otomatis.",
+  "slots": {
+    "mall_led": {
+      "label": "Giant LED Atap Mall Botanica",
+      "slides": [
+        {
+          "badge": "MALL BOTANICA • GIANT LED",
+          "title": "SUSU BINTANG",
+          "subtitle": "Kuat, Sehat & Pintar Setiap Hari!",
+          "cta": "SLOT BRAND UTAMA",
+          "bgTop": "#1b74e4",
+          "bgBottom": "#0e3f8f",
+          "accent": "#ffd43b",
+          "icon": "milk"
+        },
+        {
+          "badge": "ACARA KOTA BOTANICA",
+          "title": "FESTIVAL BARONGSAI",
+          "subtitle": "Pentas Ceria Akhir Pekan di Alun-Alun!",
+          "cta": "GRATIS UNTUK KELUARGA",
+          "bgTop": "#e03131",
+          "bgBottom": "#8f1522",
+          "accent": "#ffd43b",
+          "icon": "lantern"
+        },
+        {
+          "badge": "PUSAT BELANJA KELUARGA",
+          "title": "MALL BOTANICA",
+          "subtitle": "Dunia Mainan, Buku Cerita & Jajanan Lezat",
+          "cta": "BUKA SETIAP HARI",
+          "bgTop": "#7048e8",
+          "bgBottom": "#3b1d8f",
+          "accent": "#63e6be",
+          "icon": "star"
+        }
+      ]
+    },
+    "alun_videotron_nw": {
+      "label": "Giant Videotron Alun-Alun Barat Laut",
+      "slides": [
+        {
+          "badge": "GIANT VIDEOTRON • ALUN-ALUN",
+          "title": "SEPATU KILAT",
+          "subtitle": "Lari & Lompat Makin Lincah!",
+          "cta": "SLOT SPONSOR UTAMA",
+          "bgTop": "#ff7a18",
+          "bgBottom": "#c93b1a",
+          "accent": "#ffe066",
+          "icon": "bolt"
+        },
+        {
+          "badge": "KAMPANYE RAMAH ANAK",
+          "title": "KOTA BOTANICA",
+          "subtitle": "Kota Bersih, Hijau & Ceria Bersama!",
+          "cta": "JAGA KEBERSIHAN",
+          "bgTop": "#12b886",
+          "bgBottom": "#086655",
+          "accent": "#ffe066",
+          "icon": "leaf"
+        },
+        {
+          "badge": "MEDIA KOTA BOTANICA",
+          "title": "RUANG SPONSOR",
+          "subtitle": "Tampilkan Brand Ramah Keluarga di Sini!",
+          "cta": "SLOT VIDEOTRON BARAT",
+          "bgTop": "#4263eb",
+          "bgBottom": "#1f2e8f",
+          "accent": "#66d9e8",
+          "icon": "star"
+        }
+      ]
+    },
+    "alun_videotron_sw": {
+      "label": "Giant Videotron Simpang Bank & RS",
+      "slides": [
+        {
+          "badge": "GIANT VIDEOTRON • SIMPANG BANK",
+          "title": "TABUNGAN CILIK",
+          "subtitle": "Ayo Rajin Menabung di Bank Botanica!",
+          "cta": "SLOT BRAND PERBANKAN",
+          "bgTop": "#0ca678",
+          "bgBottom": "#0b5269",
+          "accent": "#ffd43b",
+          "icon": "coin"
+        },
+        {
+          "badge": "SEGAR SETIAP PAGI",
+          "title": "VITAMIN BUAH",
+          "subtitle": "Energi Alami dari Kebun Bukit Botanica!",
+          "cta": "100% BUAH SEGAR",
+          "bgTop": "#f59f00",
+          "bgBottom": "#d9480f",
+          "accent": "#fff3bf",
+          "icon": "fruit"
+        },
+        {
+          "badge": "MEDIA KOTA BOTANICA",
+          "title": "RUANG SPONSOR",
+          "subtitle": "Lokasi Strategis Simpang Metropolitan",
+          "cta": "SLOT VIDEOTRON SELATAN",
+          "bgTop": "#ae3ec9",
+          "bgBottom": "#5f1d7a",
+          "accent": "#ffd43b",
+          "icon": "star"
+        }
+      ]
+    },
+    "flyover_bando_east": {
+      "label": "Bando LED Flyover Taman Timur",
+      "slides": [
+        {
+          "badge": "BANDO FLYOVER TIMUR",
+          "title": "JUS BUAH BUKIT",
+          "subtitle": "100% Segar Alami • Slot Bando Jembatan Layang",
+          "cta": "SEGAR & SEHAT",
+          "bgTop": "#2f9e44",
+          "bgBottom": "#1b5e2e",
+          "accent": "#ffe066",
+          "icon": "fruit"
+        },
+        {
+          "badge": "INFO KOTA BOTANICA",
+          "title": "SELAMAT DATANG DI ALUN-ALUN",
+          "subtitle": "Patuhi Lampu Lalu Lintas & Sayangi Hewan!",
+          "cta": "KOTA RAMAH ANAK",
+          "bgTop": "#1c7ed6",
+          "bgBottom": "#10457d",
+          "accent": "#ffd43b",
+          "icon": "star"
+        }
+      ]
+    },
+    "flyover_bando_south": {
+      "label": "Bando LED Flyover Metropolitan",
+      "slides": [
+        {
+          "badge": "BANDO FLYOVER METROPOLITAN",
+          "title": "SEPEDA CERIA",
+          "subtitle": "Ayo Gowes Sehat Keliling Kota Botanica!",
+          "cta": "SLOT BANDO SELATAN",
+          "bgTop": "#1098ad",
+          "bgBottom": "#0b4f6c",
+          "accent": "#ffe066",
+          "icon": "bolt"
+        },
+        {
+          "badge": "WISATA PULAU BOTANICA",
+          "title": "PANTAI & KEBUN BINATANG",
+          "subtitle": "Jelajahi Keindahan Pulau Bersama Superglen!",
+          "cta": "AYO BERPETUALANG",
+          "bgTop": "#f76707",
+          "bgBottom": "#b03212",
+          "accent": "#fff3bf",
+          "icon": "lantern"
+        }
+      ]
+    },
+    "billboard_pasar": {
+      "label": "Billboard Dekat Pasar Kios Botanica",
+      "slides": [
+        {
+          "badge": "BILLBOARD PASAR BOTANICA",
+          "title": "BAKPAO & BUAH SEGAR",
+          "subtitle": "Hangat, Manis & Lezat Setiap Pagi!",
+          "cta": "SLOT BILLBOARD PASAR",
+          "bgTop": "#f06543",
+          "bgBottom": "#b03018",
+          "accent": "#ffe066",
+          "icon": "fruit"
+        },
+        {
+          "badge": "SARAPAN KELUARGA",
+          "title": "ROTI MENTEGA CERIA",
+          "subtitle": "Lembut & Bergizi Sebelum Berangkat Sekolah!",
+          "cta": "ENAK & BERGIZI",
+          "bgTop": "#e67700",
+          "bgBottom": "#9c4200",
+          "accent": "#fff3bf",
+          "icon": "milk"
+        }
+      ]
+    },
+    "billboard_bank": {
+      "label": "Billboard Simpang Bank & Rumah Sakit",
+      "slides": [
+        {
+          "badge": "BILLBOARD SIMPANG BANK",
+          "title": "BUKU PINTAR SD",
+          "subtitle": "Belajar Membaca & Berhitung Makin Seru!",
+          "cta": "SLOT BRAND EDUKASI",
+          "bgTop": "#5c7cfa",
+          "bgBottom": "#3142a8",
+          "accent": "#ffd43b",
+          "icon": "book"
+        },
+        {
+          "badge": "KESEHATAN KELUARGA",
+          "title": "KLINIK GIGI CERIA",
+          "subtitle": "Sikat Gigi Pagi & Malam Biar Senyum Sehat!",
+          "cta": "SENYUM BERSINAR",
+          "bgTop": "#15aabf",
+          "bgBottom": "#0c5c75",
+          "accent": "#ffe066",
+          "icon": "star"
+        }
+      ]
+    },
+    "halte_lightbox": {
+      "label": "Light-Box Halte Bus Kota Botanica",
+      "slides": [
+        {
+          "badge": "LIGHT-BOX HALTE",
+          "title": "ES KRIM PELANGI",
+          "subtitle": "Manis & Segar di Kota Botanica!",
+          "cta": "SLOT HALTE BUS",
+          "bgTop": "#e64980",
+          "bgBottom": "#8f1f52",
+          "accent": "#ffe066",
+          "icon": "icecream"
+        },
+        {
+          "badge": "TRANS BOTANICA",
+          "title": "NAIK BUS KOTA",
+          "subtitle": "Nyaman, Aman & Ramah Lingkungan!",
+          "cta": "HALTE RESMI",
+          "bgTop": "#228be6",
+          "bgBottom": "#134e8a",
+          "accent": "#63e6be",
+          "icon": "bus"
+        }
+      ]
+    },
+    "bus_wrap": {
+      "label": "Wrapping Sisi Bus Kota Trans Botanica",
+      "slides": [
+        {
+          "badge": "TRANS BOTANICA • SLOT BUS",
+          "title": "SUSU BINTANG",
+          "subtitle": "Jelajahi Kota Bersama Superglen!",
+          "cta": "SEHAT & KUAT",
+          "bgTop": "#1b74e4",
+          "bgBottom": "#0e3f8f",
+          "accent": "#ffd43b",
+          "icon": "bus"
+        }
+      ]
+    }
+  }
+}

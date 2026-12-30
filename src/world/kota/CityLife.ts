@@ -14,6 +14,7 @@ import { charGroundY, groundY, roadGroundY } from './CityTerrain';
 import { box, merge, sph } from './ColorMesh';
 import { bicycleGeo, scooterGeo, vehicleMaterial } from './Scooter';
 import { buildModernVehicle } from './ModernVehicles';
+import { buildBusWrapGeometry } from './CityBrands';
 import { Clip, Crowd, CrowdConfig, VARIANT_COUNT, crowdColor, drawPose, newPose, packLook, randomLook, stepPose, type PoseState } from './Crowd';
 
 /**
@@ -257,6 +258,7 @@ export class CityLife {
   private readonly bikes: THREE.InstancedMesh;
   private readonly peds: THREE.InstancedMesh;
   private readonly ballMesh: THREE.InstancedMesh;
+  private readonly busWrap: THREE.InstancedMesh | null = null;
   private readonly meshes: THREE.InstancedMesh[];
   /** Bounding box of every car model (index = Agent.model); the first one is the old single car. */
   private readonly shadows: StreetShadows;
@@ -303,7 +305,7 @@ export class CityLife {
   stopped = 0;
   readonly counts: number[] = [0, 0, 0, 0, 0];
 
-  constructor(private readonly ctx: LevelContext, private readonly crowd: Crowd) {
+  constructor(private readonly ctx: LevelContext, private readonly crowd: Crowd, busWrapMaterial?: THREE.Material) {
     const rnd = rngFor(CITY.seed ^ 0x11fe);
     const pick = <T>(a: readonly T[]): T => a[Math.floor(rnd() * a.length)];
     const range = (r: readonly [number, number]): number => r[0] + rnd() * (r[1] - r[0]);
@@ -617,6 +619,16 @@ export class CityLife {
     this.meshes = [this.cars, this.motos, this.bikes, this.peds, this.ballMesh];
     // Other car models: meshes 5.. (index 4 + Agent.model); all share one paint material (one program).
     if (paint) for (let i = 1; i < CAR_MODELS.length; i++) this.meshes.push(mk(withRoll(carGeos[i], CAR_MODELS[i].max), paint, CAR_MODELS[i].max));
+    if (paint && busWrapMaterial) {
+      const wrap = new THREE.InstancedMesh(buildBusWrapGeometry(), busWrapMaterial, CAR_MODELS[5].max);
+      wrap.castShadow = false;
+      wrap.receiveShadow = true;
+      wrap.frustumCulled = false;
+      wrap.count = 0;
+      wrap.visible = false;
+      ctx.root.add(wrap);
+      this.busWrap = wrap;
+    }
     for (const m of this.meshes) {
       m.geometry.computeBoundingBox();
       const wheel = m.geometry.getAttribute('aWheel');
@@ -690,6 +702,11 @@ export class CityLife {
         m.geometry.dispose();
         (m.material as THREE.Material).dispose();
         m.dispose();
+      }
+      if (this.busWrap) {
+        ctx.root.remove(this.busWrap);
+        this.busWrap.geometry.dispose();
+        this.busWrap.dispose();
       }
     });
 
@@ -1126,6 +1143,17 @@ export class CityLife {
         const rl = this.rollOf[k];
         if (rl) rl.needsUpdate = true;
         if (mesh.instanceColor && k !== 4) mesh.instanceColor.needsUpdate = true;
+      }
+    }
+    if (this.busWrap && this.meshes[9]) {
+      const bc = n[9] ?? 0;
+      this.busWrap.count = bc;
+      this.busWrap.visible = bc > 0;
+      if (bc > 0) {
+        const src = this.meshes[9].instanceMatrix.array as Float32Array;
+        const dst = this.busWrap.instanceMatrix.array as Float32Array;
+        for (let i = 0; i < bc * 16; i++) dst[i] = src[i];
+        this.busWrap.instanceMatrix.needsUpdate = true;
       }
     }
     this.shadows.end();

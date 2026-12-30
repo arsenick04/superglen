@@ -2,6 +2,20 @@
 
 ## Laporan Antigravity / Codex
 
+### Sistem Slot Brand & Media Kota Botanica (`CityBrands.ts`, `public/brands/config.json`)
+
+- **Konfigurasi terpusat tanpa ubah kode (`public/brands/config.json`):**
+  - Menyediakan 9 slot media ramah anak yang bisa langsung diganti teks, warna, ikon, maupun gambar eksternal (`"image": "brands/..."`) tanpa menyentuh TypeScript.
+  - Setiap slot langsung merender poster placeholder penuh warna beresolusi tinggi sejak frame 1 (bebas layar hitam/kosong), dengan rotasi slide LED otomatis per ~7 detik (0 alokasi per frame) dan pendar cahaya adaptif pada suasana siang, senja, dan malam.
+- **6 jenis penempatan media ikonik di seluruh Kota Botanica (`src/world/kota/CityBrands.ts`, `StorybookFurniture.ts`, `CityLife.ts`, `KotaLevel.ts`):**
+  - **Giant LED Atap Mall Botanica (`mall_led`)** — layar 13.4 × 4.6 m berangka baja rapi di atas parapet depan Mall Botanica.
+  - **Giant T-Pole Videotron Alun-Alun (`alun_videotron_nw`, `alun_videotron_sw`)** — 2 videotron dua sisi 7.4 × 3.7 m di sudut Barat Laut dan Barat Daya Alun-Alun, bebas halangan tiang rambu.
+  - **Bando LED Jembatan Layang & Jalan Utama (`flyover_bando_east`, `flyover_bando_south`)** — 2 gerbang bando LED dua sisi 12.6 × 2.45 m melintang tinggi di atas *Flyover Taman Timur* & *Jalan Utama Metropolitan* menuju Mall Botanica.
+  - **Billboard Kota Berlampu Sorot (`billboard_pasar`, `billboard_bank`)** — 2 billboard dua sisi 5.8 × 2.9 m lengkap dengan tudung lampu sorot di jalur Pasar Kios dan Simpang Bank & Rumah Sakit.
+  - **Light-Box Halte Bus Kota (`halte_lightbox`)** — panel poster backlit menyala di seluruh shelter *Halte Kota Botanica*.
+  - **Wrapping Sisi Bus Kota (`bus_wrap`)** — banner promosi dua sisi terpasang rapi di antara roda seluruh bus `bus_city` *Trans Botanica* (1 draw-call `InstancedMesh` tersinkron penuh dengan pitch/yaw bus).
+- **Pemeriksaan:** `npm run build`, `npm run check:reach` (0 error, 0 warning), `npm run check:quiz` (0 warning), `node scripts/check-city-finish.cjs` (`City effects OK`), serta 7 tangkapan layar Playwright (siang & malam) dengan 0 console/page error.
+
 ### Pemulihan Visual *Astro Bot / Mario* Bebas Silau + Kendaraan Modern Membulat (`ModernVehicles.ts`)
 
 - **Kembalikan fondasi pencahayaan & warna seimbang (`Renderer.ts`, `config/sky.ts`, `Sky.ts`, `CityFinish.ts`, `CityMaterial.ts`, `CityDressing.ts`, `IslandScenery.ts`):**

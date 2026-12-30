@@ -9,6 +9,7 @@ import { CityVolumetrics } from './CityVolumetrics';
 import { applySky, setCityEnvironment } from './Sky';
 import { buildSkyClouds, type SkyCloudsHandle } from './SkyClouds';
 import { mountStorybookFurniture, type StorybookFurnitureHandle } from './StorybookFurniture';
+import { CityBrands } from './CityBrands';
 import { nightBackground, rainDayBackground, sunsetBackground, StarField } from './NightSky';
 import { setGlenEdge } from '../../player/CostumeLook';
 import { DAY, MORNING, NIGHT, RAIN, SUNSET } from '../../config/sky';
@@ -172,6 +173,7 @@ export class KotaLevel implements Level {
   private gateDetails: THREE.Object3D[] = [];
   private scenery!: VisibleScenery;
   private furniture: StorybookFurnitureHandle | null = null;
+  private brands: CityBrands | null = null;
   private river: RiverVisualsHandle | null = null;
   private reefLife: ReefLife | null = null;
   private riverLife: RiverLifeHandle | null = null;
@@ -430,6 +432,9 @@ export class KotaLevel implements Level {
     this.scenery = new VisibleScenery(root);
     this.furniture.setMood(this.mood, this.weather);
     ctx.onDispose(() => { this.furniture?.dispose(); this.furniture = null; });
+    this.brands = new CityBrands(ctx);
+    this.brands.setMood(this.mood);
+    ctx.onDispose(() => { this.brands = null; });
     this.parkedCar = mountGlenHomeCar(ctx);
     // The spawn's neighbourhood is complete before the player is placed (LevelManager refreshes the queries after build).
     const sp = this.spawn;
@@ -551,7 +556,7 @@ export class KotaLevel implements Level {
     for (const group of root.children.slice(firstGate)) {
       if (group instanceof THREE.Group) this.gateDetails.push(...batchGate(ctx, group));
     }
-    this.life = new CityLife(ctx, this.crowd);
+    this.life = new CityLife(ctx, this.crowd, this.brands?.busWrapMaterial);
     ctx.battle.setCity(this.life);
     ctx.onDispose(() => ctx.battle.setCity(null));
     this.hud = new CityHud(ctx.ui, CITY_LAYOUT.pois);
@@ -896,6 +901,7 @@ export class KotaLevel implements Level {
     this.skyClouds?.setMood(mood, weather, this.morningTone);
     this.volumetrics?.setMood(mood, weather, this.sunOffset, this.morningTone);
     this.furniture?.setMood(mood, weather);
+    this.brands?.setMood(mood);
   }
 
   /** Shadow map size and distance of the current quality tier (also runs when the tier changes: the old map is released). */
@@ -1290,6 +1296,7 @@ export class KotaLevel implements Level {
       gate.visible = camera.position.distanceToSquared(gate.parent!.position) < range * range;
     }
     this.furniture?.update(this.ctx.cameraRig.camera, p.x, p.z);
+    this.brands?.update(dt);
     this.dressing.update(p.x, p.z); T = PF('dressing', T);
     this.trees.update(p.x, p.z); T = PF('trees', T);
     this.atmo.update(dt, p.x, p.y, p.z);
