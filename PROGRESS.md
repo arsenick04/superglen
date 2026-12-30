@@ -2,6 +2,19 @@
 
 ## Laporan Antigravity / Codex
 
+### Realistis Modern · Tahap 1 (Langit 4K Nyata, ACES Filmic + GTAO + Bloom & Kalibrasi PBR Kota Botanica)
+
+- **Langit Fotorealistis 4K Poly Haven (`Sky.ts`, `KotaLevel.ts`, `WorldAtmosphere.ts`, `WorldVisualPolish.ts`, `IslandScenery.ts`):**
+  - `preloadSky()` kini memuat `public/env/sky/sky_4k.webp` secara paralel bersama `sky_1k.hdr` dan memasangnya langsung sebagai `scene.background` (dengan `blueBackground` hanya sebagai cadangan instan bila belum termuat).
+  - Seluruh awan bola kartun (`SkyClouds` & `WorldAtmosphere`) disembunyikan otomatis saat langit fotorealistis 4K aktif pada siang/pagi cerah sehingga awan fotografis 4K tampil bersih tanpa tumpukan awan poligonal.
+  - Matahari siang (`SkySun`) dan berkas cahaya (`CityVolumetrics.ts`, `WorldVisualPolish.ts`) diperhalus agar menyatu organik dengan atmosfer nyata, bukan silinder kartun.
+- **Pencahayaan PBR AAA, ACES Filmic, GTAO & Bloom (`config/sky.ts`, `core/Renderer.ts`):**
+  - Mengganti tone mapping Kota Botanica dari `NeutralToneMapping` ke `ACESFilmicToneMapping` (`exposure: 0.92`) dan mengaktifkan rantai post-processing penuh (`GTAOPass` bayangan kontak sudut/kolong + `UnrealBloomPass` threshold `1.85` tanpa silau putih berlebih + `OutputPass` + `FilmicGradeShader`) pada kualitas Tinggi desktop.
+  - Kalibrasi ulang pencahayaan `DAY`/`MORNING`/`SUNSET`/`NIGHT`/`RAIN` (`hemiIntensity: 0.46–0.56`, `envIntensity: 0.56–0.68`, `shadowIntensity: 0.94–0.96`, kabut atmosfer mulai `28–36 m`) untuk kedalaman bayangan dan pantulan HDRI modern.
+- **Kalibrasi Material & Warna Natural PBR (`CityFinish.ts`, `CityMaterial.ts`, `CityDressing.ts`):**
+  - Aspal diperdalam menjadi abu-arang lapuk berbutir dengan kontras kilap ban & cermin genangan basah (`roughness 0.68` → `0.08` saat basah), trotoar batu beton hangat, rumput hijau botanikal alami (meredam pastel neon), kaca jendela memantulkan langit 4K (`roughness 0.06`, `metalness 0.46–0.48`), serta penguatan AO dasar bangunan (`city-atlas-v9`, `sg-city-dress-v6`).
+- **Pemeriksaan:** `npm run build`, `npm run check:reach` (0 error, 0 warning), `npm run check:quiz` (0 warning), `node scripts/check-city-finish.cjs` (`City effects OK`), serta verifikasi visual Playwright Kualitas Tinggi (`day` jalan raya, `day` Sungai Botanica, `sunset`, `rain` genangan cermin) dengan 0 console/page error.
+
 ### Paket 4 · Visual Sinematik di Seluruh Dunia Lain & Arena
 
 - **Modul polesan visual lintas-dunia (`src/fx/WorldVisualPolish.ts`):** Paket ringan 1–3 draw-call dengan 0 alokasi per frame (`mountWorldVisualPolish`) dan pembersihan GPU otomatis saat pindah level:

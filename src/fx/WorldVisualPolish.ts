@@ -3,7 +3,7 @@ import { Quality } from '../core/Quality';
 import { DAY, MORNING, NIGHT, SUNSET } from '../config/sky';
 import type { FootSurface } from '../audio/Sfx';
 import type { LevelContext, TimeOfDay } from '../world/Level';
-import { applySky, setCityEnvironment } from '../world/kota/Sky';
+import { applySky, hasPhotoSky, setCityEnvironment } from '../world/kota/Sky';
 import { buildSkyClouds, type SkyCloudsHandle } from '../world/kota/SkyClouds';
 import { MotionParticles } from './MotionParticles';
 
@@ -64,13 +64,13 @@ const RAY_FRAG = /* glsl */ `
     vec3 V = normalize(vViewPos);
     vec3 N = normalize(vNormalView);
     float facing = abs(dot(N, V));
-    float radial = pow(smoothstep(0.08, 0.92, facing), 1.85);
-    float vFade = smoothstep(0.0, 0.24, vUv.y) * (1.0 - smoothstep(0.68, 1.0, vUv.y));
+    float radial = pow(smoothstep(0.12, 0.96, facing), 2.45);
+    float vFade = smoothstep(0.0, 0.28, vUv.y) * (1.0 - smoothstep(0.46, 1.0, vUv.y));
     float dist = length(vViewPos);
-    float dFade = smoothstep(3.2, 10.5, dist) * (1.0 - smoothstep(68.0, 125.0, dist));
-    float rays = 0.68 + 0.32 * sin(vUv.x * 18.8495 + vPhase + uTime * 0.45);
-    float pulse = 0.88 + 0.12 * sin(uTime * 0.9 + vPhase);
-    float alpha = uStrength * radial * vFade * dFade * rays * pulse;
+    float dFade = smoothstep(5.0, 14.0, dist) * (1.0 - smoothstep(64.0, 118.0, dist));
+    float rays = 0.72 + 0.28 * sin(vUv.x * 18.8495 + vPhase + uTime * 0.45);
+    float pulse = 0.90 + 0.10 * sin(uTime * 0.9 + vPhase);
+    float alpha = uStrength * 0.52 * radial * vFade * dFade * rays * pulse;
     if (alpha < 0.002) discard;
     gl_FragColor = vec4(uColor, alpha);
     #include <colorspace_fragment>
@@ -79,8 +79,8 @@ const RAY_FRAG = /* glsl */ `
 
 /**
  * Reusable film-grade visual polish kit for non-city worlds & arenas (1-3 draw calls, 0 per-frame allocations):
- * - 3D backlit subsurface clouds (`SkyClouds.ts`)
- * - Diagonal volumetric sun/moon god-rays (`world-god-rays`, 1 instanced draw call)
+ * - 3D backlit subsurface clouds (`SkyClouds.ts`, skipped when 4K photographic sky dome is shown)
+ * - Soft atmospheric diagonal sun/moon shafts (`world-god-rays`, 1 instanced draw call)
  * - Dynamic surface-aware `MotionParticles` (savana dust, orchard grass/petals, beach sand, Superglen flight stardust)
  * - Optional HDRI PMREM sky environment (`applySky` + `setCityEnvironment`)
  * Automatically disposes all GPU resources when the level unloads.
@@ -90,12 +90,12 @@ export function mountWorldVisualPolish(ctx: LevelContext, opts: WorldPolishOptio
   const tod: TimeOfDay = mood === 'morning' ? 'day' : mood;
   const isMorning = mood === 'morning';
 
+  const keepBg = opts.preserveBackground ?? (mood === 'night' || mood === 'sunset');
   if (opts.applyHdri && !Quality.cheapMaterials) {
-    const keepBg = opts.preserveBackground ?? (mood === 'night' || mood === 'sunset');
     const prevBg = keepBg ? ctx.scene.background : null;
     applySky(ctx.scene, () => {
       setCityEnvironment(ctx.scene, tod, isMorning);
-      ctx.scene.environmentIntensity = mood === 'night' ? 0.42 : mood === 'sunset' ? 0.50 : 0.48;
+      ctx.scene.environmentIntensity = mood === 'night' ? 0.52 : mood === 'sunset' ? 0.68 : 0.76;
       if (keepBg && prevBg) ctx.scene.background = prevBg;
     });
     if (keepBg && prevBg) ctx.scene.background = prevBg;
@@ -104,7 +104,8 @@ export function mountWorldVisualPolish(ctx: LevelContext, opts: WorldPolishOptio
   }
 
   let clouds: SkyCloudsHandle | null = null;
-  if (opts.clouds !== false && !Quality.cheapMaterials) {
+  const usingPhotoSky = !keepBg && (mood === 'day' || isMorning) && hasPhotoSky();
+  if (opts.clouds !== false && !usingPhotoSky && !Quality.cheapMaterials) {
     clouds = buildSkyClouds();
     clouds.setMood(tod, 'clear', isMorning);
     ctx.root.add(clouds.mesh);

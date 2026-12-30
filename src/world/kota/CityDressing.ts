@@ -340,36 +340,40 @@ vColor.rgb *= color;
 diffuseColor.rgb = mix(vec3(0.13, 0.17, 0.23), diffuseColor.rgb, smoothstep(0.02, 0.38, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));
 bool dGlass = vDressMask <= 0.75 && max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) < 0.30 && diffuseColor.b > diffuseColor.r;
 {
-  // Tactile handcrafted clay/stucco micro-grain & subtle roof shingle rhythm (0 extra texture fetches).
-  float dNear = 1.0 - smoothstep(12.0, 38.0, vViewPosition.z);
-  if (!dGlass && dNear > 0.01) {
-    vec3 p = vDressPos * 5.2;
-    float g1 = sin(p.x * 1.7 + sin(p.z * 2.1 + p.y * 1.4)) * cos(p.y * 2.3 + sin(p.x * 1.5 - p.z * 1.9));
-    float g2 = sin(p.x * 4.8 - p.z * 4.3 + p.y * 3.7);
-    float stucco = (g1 * 0.65 + g2 * 0.35) * dNear;
-    diffuseColor.rgb *= 1.0 + stucco * (vDressMask > 0.75 ? 0.055 : 0.042);
+  // Natural semi-realistic architectural stucco/tile micro-grain & grounded base AO (0 extra textures).
+  float dNear = 1.0 - smoothstep(14.0, 42.0, vViewPosition.z);
+  if (!dGlass) {
+    float dLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
+    diffuseColor.rgb = mix(vec3(dLum), diffuseColor.rgb, 0.86);
+    if (dNear > 0.01) {
+      vec3 p = vDressPos * 5.6;
+      float g1 = sin(p.x * 1.7 + sin(p.z * 2.1 + p.y * 1.4)) * cos(p.y * 2.3 + sin(p.x * 1.5 - p.z * 1.9));
+      float g2 = sin(p.x * 4.8 - p.z * 4.3 + p.y * 3.7);
+      float stucco = (g1 * 0.65 + g2 * 0.35) * dNear;
+      diffuseColor.rgb *= 1.0 + stucco * (vDressMask > 0.75 ? 0.08 : 0.06);
+    }
   }
-  vec3 dSky = mix(vec3(0.93, 0.95, 0.99), vec3(1.04, 1.02, 0.98), smoothstep(0.35, 0.85, vDressAo.y));
-  vec3 dGround = mix(vec3(0.58, 0.67, 0.81), vec3(1.04, 1.01, 0.97), smoothstep(0.0, 2.65, vDressAo.x));
+  vec3 dSky = mix(vec3(0.90, 0.93, 0.98), vec3(1.03, 1.015, 0.98), smoothstep(0.35, 0.85, vDressAo.y));
+  vec3 dGround = mix(vec3(0.48, 0.56, 0.72), vec3(1.02, 1.005, 0.98), smoothstep(0.0, 2.85, vDressAo.x));
   diffuseColor.rgb *= dSky * mix(vec3(1.0), dGround, 1.0 - smoothstep(0.4, 0.75, vDressAo.y));
 }`,
       )
       .replace(
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
-// Sharp material contrast: glossy HDRI-reflecting glass windows, satin sunlit roofs, matte velvety stucco walls.
-if (vDressMask > 0.75) roughnessFactor = 0.38;
-else if (dGlass) roughnessFactor = 0.10;
-else roughnessFactor = 0.90;`,
+// Sharp modern material contrast: mirror-crisp HDRI glass windows, satin ceramic roofs, weathered matte stucco walls.
+if (vDressMask > 0.75) roughnessFactor = 0.34;
+else if (dGlass) roughnessFactor = 0.06;
+else roughnessFactor = 0.88;`,
       )
       .replace(
         '#include <metalnessmap_fragment>',
         `#include <metalnessmap_fragment>
-if (dGlass) metalnessFactor = 0.32;
-else if (vDressMask > 0.75) metalnessFactor = 0.08;`,
+if (dGlass) metalnessFactor = 0.46;
+else if (vDressMask > 0.75) metalnessFactor = 0.14;`,
       );
   };
-  m.customProgramCacheKey = () => 'sg-city-dress-v5';
+  m.customProgramCacheKey = () => 'sg-city-dress-v6';
   return m;
 }
 

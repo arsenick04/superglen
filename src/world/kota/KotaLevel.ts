@@ -6,7 +6,7 @@ import { CityDressing } from './CityDressing';
 import { CityNature } from './CityNature';
 import { CityFinish } from './CityFinish';
 import { CityVolumetrics } from './CityVolumetrics';
-import { applySky, setCityEnvironment } from './Sky';
+import { applySky, hasPhotoSky, setCityEnvironment } from './Sky';
 import { buildSkyClouds, type SkyCloudsHandle } from './SkyClouds';
 import { mountStorybookFurniture, type StorybookFurnitureHandle } from './StorybookFurniture';
 import { nightBackground, rainDayBackground, sunsetBackground, StarField } from './NightSky';
@@ -398,6 +398,7 @@ export class KotaLevel implements Level {
       setCityEnvironment(scene, this.mood, this.morningTone);
       this.finish?.setMood(this.mood, false, this.morningTone);
       this.skyClouds?.setMood(this.mood, this.weather, this.morningTone);
+      if (this.skyClouds) this.skyClouds.mesh.visible = !hasPhotoSky();
       this.volumetrics.setMood(this.mood, this.weather, this.sunOffset, this.morningTone);
     }
 
@@ -894,6 +895,7 @@ export class KotaLevel implements Level {
     this.river?.setMood(mood, weather);
     this.skySun?.setMood(mood, weather);
     this.skyClouds?.setMood(mood, weather, this.morningTone);
+    if (this.skyClouds) this.skyClouds.mesh.visible = !(mood === 'day' && !rainy && hasPhotoSky());
     this.volumetrics?.setMood(mood, weather, this.sunOffset, this.morningTone);
     this.furniture?.setMood(mood, weather);
   }
