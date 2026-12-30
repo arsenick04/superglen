@@ -9,7 +9,7 @@ import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPa
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
 
-/** Modern semi-realistic filmic grade (cool slate shadow toe, warm sunlit highlights, crisp S-curve, restrained natural saturation & soft lens vignette). */
+/** Bold semi-realistic filmic grade (Astro Bot / Mario Odyssey punch: deep cool shadows, bright golden highlights, crisp S-curve & vibrant color lift compensating ACES highlight desaturation). */
 const FilmicGradeShader = {
   uniforms: {
     tDiffuse: { value: null as THREE.Texture | null },
@@ -28,21 +28,21 @@ const FilmicGradeShader = {
       vec4 texel = texture2D(tDiffuse, vUv);
       vec3 c = texel.rgb;
       float lum = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      // Cool realistic shadow toe + warm directional sunlit highlights
-      vec3 split = mix(vec3(0.935, 0.97, 1.045), vec3(1.04, 1.01, 0.965), smoothstep(0.10, 0.82, lum));
+      // Deep cool-cobalt shadow toe + crisp sunlit golden highlights
+      vec3 split = mix(vec3(0.91, 0.955, 1.06), vec3(1.055, 1.02, 0.96), smoothstep(0.08, 0.80, lum));
       c *= split;
-      // Crisp filmic S-curve contrast for sculpted 3D depth
+      // Bold filmic S-curve contrast for punchy, sculpted 3D clarity (never flat or washed out)
       vec3 curved = c * c * (3.0 - 2.0 * clamp(c, 0.0, 1.0));
-      c = mix(c, curved, 0.14);
-      // Restrained natural color balance (tames overly neon toy pigments while keeping sunlit richness)
+      c = mix(c, curved, 0.20);
+      // Vibrant color punch (counteracts ACES desaturation for bold Astro Bot / Mario Odyssey reds, blues, and emeralds)
       float mx = max(c.r, max(c.g, c.b));
       float mn = min(c.r, min(c.g, c.b));
       float sat = mx - mn;
       float l2 = dot(c, vec3(0.2126, 0.7152, 0.0722));
-      c = mix(vec3(l2), c, 1.0 - 0.06 * smoothstep(0.45, 0.95, sat));
-      // Subtle optical lens vignette (keeps center pure)
+      c = mix(vec3(l2), c, 1.12 + 0.16 * (1.0 - clamp(sat * 1.25, 0.0, 1.0)));
+      // Delicate optical lens vignette (keeps center bright and bold)
       vec2 d = vUv - 0.5;
-      float vig = 1.0 - smoothstep(0.40, 0.92, length(d)) * 0.13;
+      float vig = 1.0 - smoothstep(0.42, 0.94, length(d)) * 0.11;
       c *= vig;
       gl_FragColor = vec4(clamp(c, 0.0, 1.0), texel.a);
     }
@@ -52,10 +52,10 @@ const FilmicGradeShader = {
 /**
  * L18 post-processing (desktop / high preset; `?post=0` turns it off): ground-truth ambient occlusion (GTAO, half
  * resolution, denoised) for realistic contact shadows under cars, curbs, trees, and buildings, subtle bloom on bright
- * sunlit highlights & lanterns, then ACES Filmic tone mapping + sRGB + filmic grade.
+ * sunlit highlights & lanterns, then ACES Filmic tone mapping + sRGB + bold filmic grade.
  */
 /** Colour grade of the city (see render()): exposure of the ACES Filmic tone mapping. */
-export const CityLook = { exposure: 0.92 };
+export const CityLook = { exposure: 1.04 };
 
 const POST_URL_ON = new URLSearchParams(window.location.search).get('post') !== '0';
 

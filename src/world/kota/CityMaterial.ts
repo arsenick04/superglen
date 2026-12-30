@@ -167,14 +167,14 @@ varying vec2 vAo;`,
           `#include <roughnessmap_fragment>
 {
   int pbrTi = int(vTile + 0.5);
-  if (pbrTi >= 15 && pbrTi <= 18) roughnessFactor = 0.06;      // windows: mirror-crisp architectural glass
-  else if (pbrTi == 3) roughnessFactor = 0.24;                 // roofZinc: crisp brushed metallic roof sheen
-  else if (pbrTi == 2 || pbrTi >= 21) roughnessFactor = 0.38;  // roofTerra & shop signs: satin ceramic glaze
-  else if (pbrTi == 19 || pbrTi == 20) roughnessFactor = 0.36; // doors: varnished wood / paint
-  else if (pbrTi == 5) roughnessFactor = 0.68;                 // asphalt: subtle aggregate sheen (mirror when wet!)
-  else if (pbrTi == 6) roughnessFactor = 0.78;                 // paving stone: natural concrete/travertine
-  else if (pbrTi == 7) roughnessFactor = 0.92;                 // grass: soft matte botanical blades
-  else roughnessFactor = 0.88;                                 // plaster walls: weathered architectural stucco
+  if (pbrTi >= 15 && pbrTi <= 18) roughnessFactor = 0.05;      // windows: mirror-crisp architectural glass
+  else if (pbrTi == 3) roughnessFactor = 0.22;                 // roofZinc: crisp brushed metallic roof sheen
+  else if (pbrTi == 2 || pbrTi >= 21) roughnessFactor = 0.36;  // roofTerra & shop signs: satin ceramic glaze
+  else if (pbrTi == 19 || pbrTi == 20) roughnessFactor = 0.34; // doors: varnished wood / paint
+  else if (pbrTi == 5) roughnessFactor = 0.66;                 // asphalt: subtle aggregate sheen (mirror when wet!)
+  else if (pbrTi == 6) roughnessFactor = 0.76;                 // paving stone: natural concrete/travertine
+  else if (pbrTi == 7) roughnessFactor = 0.90;                 // grass: soft matte botanical blades
+  else roughnessFactor = 0.86;                                 // plaster walls: weathered architectural stucco
 }`,
         )
         .replace(
@@ -182,9 +182,9 @@ varying vec2 vAo;`,
           `#include <metalnessmap_fragment>
 {
   int metTi = int(vTile + 0.5);
-  if (metTi >= 15 && metTi <= 18) metalnessFactor = 0.48;      // window glass HDRI reflection boost
-  else if (metTi == 3) metalnessFactor = 0.54;                 // zinc roofs
-  else if (metTi >= 21) metalnessFactor = 0.16;                // painted metal shop signs
+  if (metTi >= 15 && metTi <= 18) metalnessFactor = 0.52;      // window glass HDRI reflection boost
+  else if (metTi == 3) metalnessFactor = 0.58;                 // zinc roofs
+  else if (metTi >= 21) metalnessFactor = 0.20;                // painted metal shop signs
 }`,
         );
       if (fx) {
@@ -195,21 +195,21 @@ varying vec2 vAo;`,
         shader.uniforms.uVibrance = fx.vibrance;
         shader.fragmentShader = 'uniform vec3 uGrade;\nuniform vec3 uShadowTint;\nuniform float uVibrance;\n' + shader.fragmentShader.replace(
           '#include <opaque_fragment>', `
-          // Modern semi-realistic filmic split-tone: deep cool shadow toe, warm directional highlights & crisp midtone contrast.
+          // Bold semi-realistic filmic split-tone: deep cool shadow toe, bright golden highlights & punchy midtone contrast.
           float lum = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
           float light = smoothstep(0.04, 0.78, lum);
           outgoingLight *= mix(uShadowTint, uGrade, light);
           vec3 sCurve = outgoingLight * outgoingLight * (3.0 - 2.0 * clamp(outgoingLight, 0.0, 1.0));
-          outgoingLight = mix(outgoingLight, sCurve, 0.13);
+          outgoingLight = mix(outgoingLight, sCurve, 0.16);
           float gMax = max(outgoingLight.r, max(outgoingLight.g, outgoingLight.b));
           float gMin = min(outgoingLight.r, min(outgoingLight.g, outgoingLight.b));
           float sat = gMax - gMin;
           float gLum = dot(outgoingLight, vec3(0.2126, 0.7152, 0.0722));
-          outgoingLight = mix(vec3(gLum), outgoingLight, 1.0 + uVibrance * (1.0 - clamp(sat * 1.4, 0.0, 1.0)));
+          outgoingLight = mix(vec3(gLum), outgoingLight, 1.0 + uVibrance * (1.0 - clamp(sat * 1.25, 0.0, 1.0)));
           #include <opaque_fragment>`);
       }
     }
   };
-  m.customProgramCacheKey = () => `city-atlas-v9-${fx ? 'film' : 'base'}-${cheap ? 'lambert' : 'pbr'}-${shade && tide ? 'lagoon' : shade ? 'ground' : 'prop'}`;
+  m.customProgramCacheKey = () => `city-atlas-v10-${fx ? 'film' : 'base'}-${cheap ? 'lambert' : 'pbr'}-${shade && tide ? 'lagoon' : shade ? 'ground' : 'prop'}`;
   return m;
 }

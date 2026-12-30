@@ -171,7 +171,7 @@ export function applySky(scene: THREE.Scene, onApplied: () => void): void {
   }
   if (photoSky) {
     scene.background = photoSky;
-    scene.backgroundIntensity = 1.04;
+    scene.backgroundIntensity = 1.12;
   } else {
     scene.background = blueBackground(scene.userData.cityDaylight === true);
     scene.backgroundIntensity = 1;
