@@ -149,6 +149,7 @@ export class CityFinish {
     const clear = new THREE.Color();
     scene.onBeforeRender = (renderer, world, camera, geometry, mat, group) => {
       before.call(scene, renderer, world, camera, geometry, mat, group);
+      if (world.overrideMaterial) return;
       const p = camera.position;
       const dist = Math.abs(p.x - riverCenterX(p.z));
       const river = dist < 16 && p.z > -155 && p.z < 160;
@@ -167,16 +168,20 @@ export class CityFinish {
       }
       batch.select(p.x, p.z);
       const previous = renderer.getRenderTarget();
+      const prevAutoClear = renderer.autoClear;
       renderer.getClearColor(clear);
       const alpha = renderer.getClearAlpha();
       try {
         renderer.setRenderTarget(target);
+        renderer.autoClear = true;
         renderer.setClearColor(0, 0);
+        if (typeof renderer.clear === 'function') renderer.clear();
         renderer.render(reflected, camera);
         cached.copy(projected);
         lastY = y;
         this.strength.value = strength;
       } finally {
+        renderer.autoClear = prevAutoClear;
         renderer.setRenderTarget(previous);
         renderer.setClearColor(clear, alpha);
       }
@@ -192,23 +197,23 @@ export class CityFinish {
 
   setMood(mood: TimeOfDay, rain: boolean, morning = false): void {
     this.rain.value = rain ? 1 : 0;
-    this.sky.value.setHex(mood === 'night' ? 0x526b94 : mood === 'sunset' ? 0xe5a485 : morning ? 0xe8cfb5 : 0x8db8dc);
+    this.sky.value.setHex(mood === 'night' ? 0x48669a : mood === 'sunset' ? 0xeb9e7a : morning ? 0xf2cfa8 : 0x76b8f2);
     if (mood === 'sunset') {
-      this.shadowTint.value.set(0.80, 0.87, 1.10);
-      this.grade.value.set(1.12, 0.97, 0.86);
-      this.vibrance.value = rain ? 0.02 : 0.05;
+      this.shadowTint.value.set(0.78, 0.85, 1.12);
+      this.grade.value.set(1.14, 0.98, 0.85);
+      this.vibrance.value = rain ? 0.12 : 0.20;
     } else if (mood === 'night') {
-      this.shadowTint.value.set(0.82, 0.91, 1.12);
-      this.grade.value.set(1.02, 1.01, 0.98);
-      this.vibrance.value = 0.02;
+      this.shadowTint.value.set(0.80, 0.90, 1.14);
+      this.grade.value.set(1.04, 1.02, 0.98);
+      this.vibrance.value = 0.14;
     } else if (morning) {
-      this.shadowTint.value.set(0.86, 0.93, 1.08);
-      this.grade.value.set(1.08, 1.01, 0.91);
-      this.vibrance.value = rain ? 0.0 : 0.04;
+      this.shadowTint.value.set(0.84, 0.92, 1.10);
+      this.grade.value.set(1.10, 1.02, 0.90);
+      this.vibrance.value = rain ? 0.10 : 0.18;
     } else {
-      this.shadowTint.value.set(0.85, 0.93, 1.08);
-      this.grade.value.set(1.05, 1.015, 0.955);
-      this.vibrance.value = rain ? -0.02 : 0.02;
+      this.shadowTint.value.set(0.82, 0.92, 1.10);
+      this.grade.value.set(1.07, 1.025, 0.95);
+      this.vibrance.value = rain ? 0.10 : 0.18;
     }
   }
 
@@ -287,26 +292,25 @@ export function finishGround(shader: THREE.WebGLProgramParametersWithUniforms, f
         wet = uRain * (stone ? 0.38 : 1.0) * smoothstep(0.32, 0.72, grain.a + 0.14 * rut);
         tilt *= 1.0 - wet * 0.92;
         tilt -= axis / scale * sign(det * lane * (vTuv.x - 0.5)) * groove * rut * 4.2;
-        // Richer weathered charcoal asphalt & natural warm concrete sidewalks (never flat light-grey plastic).
-        diffuseColor.rgb *= asphalt ? vec3(0.74, 0.75, 0.78) : vec3(0.89, 0.88, 0.85);
-        diffuseColor.rgb *= (1.0 - 0.20 * rut) * (1.0 - uRain * 0.07 - 0.24 * wet);
+        // Bold deep slate-charcoal asphalt & crisp warm travertine sidewalks for high road/marking contrast.
+        diffuseColor.rgb *= asphalt ? vec3(0.68, 0.71, 0.78) : vec3(0.95, 0.93, 0.88);
+        diffuseColor.rgb *= (1.0 - 0.22 * rut) * (1.0 - uRain * 0.07 - 0.24 * wet);
         diffuseColor.rgb *= 0.94 + 0.12 * macroGrain.b;
       } else if (grass) {
-        // Natural rich semi-realistic botanical meadow (tames neon lime into deep sunlit olive & emerald variation).
+        // Bold lush Astro Bot / Mario Odyssey meadow: rich deep emerald troughs + bright sunlit grass crests!
         float gLum0 = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-        diffuseColor.rgb = mix(vec3(gLum0), diffuseColor.rgb, 0.84);
-        vec3 warmMeadow = vec3(0.95, 0.96, 0.82);
-        vec3 lushMeadow = vec3(0.74, 0.89, 0.78);
-        diffuseColor.rgb *= mix(lushMeadow, warmMeadow, smoothstep(0.22, 0.78, macroGrain.b));
+        diffuseColor.rgb = mix(vec3(gLum0), diffuseColor.rgb, 1.18);
+        vec3 warmMeadow = vec3(0.98, 1.06, 0.80);
+        vec3 lushMeadow = vec3(0.64, 0.94, 0.70);
+        diffuseColor.rgb *= mix(lushMeadow, warmMeadow, smoothstep(0.20, 0.78, macroGrain.b));
         diffuseColor.rgb *= 1.0 + (grain.b - 0.5) * closeUp * 0.28;
         tilt *= 1.45;
       } else if (coastalSand) {
-        // Wind-blown coastal sand ripples + subtle warm dune grain.
+        // Warm golden sunlit beach sand ripples + wet specular shoreline band.
         float wave = sin(ground.y * 4.2 + ground.x * 0.65 + macroGrain.a * 4.8);
         tilt = mix(tilt, vec2(0.18 * wave, 0.55 * cos(ground.y * 4.2 + macroGrain.a * 4.8)), 0.66);
-        diffuseColor.rgb *= vec3(0.94, 0.91, 0.85);
+        diffuseColor.rgb *= vec3(1.02, 0.96, 0.84);
         diffuseColor.rgb *= 1.0 + (grain.b - 0.5) * closeUp * 0.20 + wave * closeUp * 0.045;
-        // Wet shoreline band near sea level gets glossy specular sheen.
         float shoreWet = smoothstep(0.32, -0.10, vAo.x) * (1.0 - smoothstep(-0.35, -0.65, vAo.x));
         wet = max(wet, shoreWet * 0.88);
         diffuseColor.rgb *= 1.0 - shoreWet * 0.22;
@@ -328,13 +332,13 @@ export function finishGround(shader: THREE.WebGLProgramParametersWithUniforms, f
         vec4 reflected = texture2D(uMirror, uvMirror);
         float rim = 1.0 - saturate(dot(normalize(vViewPosition), normal));
         float levelMask = 1.0 - smoothstep(0.34, 0.75, abs(vAo.x - uPlane));
-        vec3 puddle = mix(uWetSky, reflected.rgb * 0.64 + uWetSky * 0.14, reflected.a);
-        outgoingLight = mix(outgoingLight, puddle * uGrade, uReflection * levelMask * wet * (0.10 + 0.42 * rim * rim));
+        vec3 puddle = mix(uWetSky, reflected.rgb * 0.66 + uWetSky * 0.14, reflected.a);
+        outgoingLight = mix(outgoingLight, puddle * uGrade, uReflection * levelMask * wet * (0.10 + 0.44 * rim * rim));
       }
       #include <opaque_fragment>`);
 }
 
-// Organic plaster/stucco grain, tile relief & micro-normal depth on procedural buildings (reuses shared uGrain, 0 extra textures).
+// Organic plaster/stucco grain, tile relief & bold vibrant architectural tones on procedural buildings.
 export function finishBuilding(shader: THREE.WebGLProgramParametersWithUniforms, fx: CityFinish): void {
   shader.uniforms.uGrain = fx.grain;
   shader.vertexShader = 'varying vec3 vBldWorld;\n' + shader.vertexShader.replace(
@@ -349,9 +353,9 @@ export function finishBuilding(shader: THREE.WebGLProgramParametersWithUniforms,
       int bTi = int(vTile + 0.5);
       bool bGlass = bTi >= 15 && bTi <= 18;
       if (!bGlass) {
-        // Slightly temper pastel saturation on architectural walls & roofs for grounded semi-realistic materials.
+        // Bold rich architectural colors (boosts terracotta, cobalt, red, and cream warmth — never washed out!).
         float bLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-        diffuseColor.rgb = mix(vec3(bLum), diffuseColor.rgb, 0.88);
+        diffuseColor.rgb = mix(vec3(bLum), diffuseColor.rgb, 1.14);
         diffuseColor.rgb *= 1.0 + (bldGrain.b - 0.5) * bldNear * (bTi == 2 || bTi == 3 ? 0.24 : 0.18);
         roughnessFactor = clamp(roughnessFactor + (bldGrain.b - 0.5) * 0.22 * bldNear, 0.22, 0.96);
       }

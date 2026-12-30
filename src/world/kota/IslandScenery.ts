@@ -548,14 +548,14 @@ function appendSculptedPeak(
   const cosY = Math.cos(yaw);
   const sinY = Math.sin(yaw);
 
-  const cForest = new THREE.Color(0x5fa654);
-  const cMidGrass = new THREE.Color(0x82be5d);
-  const cHighRidge = new THREE.Color(0xa6d26c);
-  const cRock = new THREE.Color(0xd99b7c);
-  const cSand = new THREE.Color(0xf2d9a4);
-  const cMist = new THREE.Color(0x84caf0);
+  const cForest = new THREE.Color(0x1f7a34);
+  const cMidGrass = new THREE.Color(0x369a40);
+  const cHighRidge = new THREE.Color(0x5eb84c);
+  const cRock = new THREE.Color(0x6d5f54);
+  const cSand = new THREE.Color(0xf4d58d);
+  const cMist = new THREE.Color(0x4288cc);
 
-  // Build ring vertices from outer skirt (r = 1) up to a smooth rounded summit ring (never r = 0 so normals stay valid!).
+  // Build ring vertices from outer skirt (r = 1) up to a sculpted natural mountain ridge summit.
   const gridX: number[][] = [];
   const gridY: number[][] = [];
   const gridZ: number[][] = [];
@@ -569,24 +569,23 @@ function appendSculptedPeak(
       const a = (si / segs) * Math.PI * 2;
       const ca = Math.cos(a);
       const sa = Math.sin(a);
-      // Gentle rolling storybook hill contour (no sharp spikes!).
+      // Natural angular mountain contour with varied shoulders & ravines.
       const radNoise =
         1 +
-        0.16 * Math.sin(a * 3 + seed * 1.7) +
-        0.10 * Math.cos(a * 5 - seed * 2.3) +
-        0.05 * Math.sin(a * 7 + seed * 0.9);
-      // Keep top ring rounded & plump so hills read as soft storybook mounds rather than pointed cones.
-      const rFrac = (0.09 + 0.91 * (1 - t)) * radNoise;
+        0.18 * Math.sin(a * 3 + seed * 1.7) +
+        0.12 * Math.cos(a * 5 - seed * 2.3) +
+        0.07 * Math.sin(a * 7 + seed * 0.9);
+      const rFrac = (0.06 + 0.94 * (1 - t)) * radNoise;
       const lx = ca * rx * rFrac;
       const lz = sa * rz * rFrac;
       const wx = cx + lx * cosY - lz * sinY;
       const wz = cz + lx * sinY + lz * cosY;
 
-      // Pillowy rounded hill dome with gentle grounded foothills & sandy islet beach slope (IMG_3901!).
-      const ridge = ridgedFbm(wx * 0.018 + seed * 3.1, wz * 0.018 - seed * 2.7);
-      const profile = Math.pow(Math.sin(t * Math.PI * 0.5), 1.38);
-      const detail = t * (1 - t * 0.65) * (ridge - 0.38) * height * 0.28;
-      const skew = Math.sin(a + seed) * t * (1 - t) * height * 0.10;
+      // Sculpted volcanic ridge profile with crisp ravines and craggy shoulders (never smooth plastic domes!).
+      const ridge = ridgedFbm(wx * 0.022 + seed * 3.1, wz * 0.022 - seed * 2.7);
+      const profile = Math.pow(Math.sin(t * Math.PI * 0.5), 1.24);
+      const detail = t * (1 - t * 0.45) * (ridge - 0.36) * height * 0.44;
+      const skew = Math.sin(a + seed) * t * (1 - t) * height * 0.14;
       const wy = baseY + Math.max(0, profile * height + detail + skew);
 
       rowX.push(wx);
@@ -758,22 +757,67 @@ export function buildMountainsAndIslets(): THREE.Mesh {
 
   const mat = new THREE.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.92,
-    metalness: 0,
-    envMapIntensity: 0.72,
+    roughness: 0.88,
+    metalness: 0.02,
+    envMapIntensity: 0.76,
   });
 
-  // Let high ridges rise above the haze. Retain the scene's fog colour and
-  // normal depth response at the coast, including the transition to night.
+  // Procedural rainforest canopy texture + volcanic cliff strata & ridge relief (0 extra textures),
+  // while letting high ridges stay crisp and bold above distant valley haze.
   mat.onBeforeCompile = (shader) => {
-    shader.vertexShader = shader.vertexShader
+    shader.vertexShader = 'varying vec3 vMtnWorld;\nvarying vec3 vMtnNorm;\n' + shader.vertexShader
+      .replace('#include <begin_vertex>', '#include <begin_vertex>\nvMtnWorld = position;\nvMtnNorm = normalize(normal);')
       .replace('#include <fog_pars_vertex>', '#include <fog_pars_vertex>\n#if defined(USE_FOG) && !defined(FOG_EXP2)\nuniform float fogFar;\n#endif')
       .replace('#include <fog_vertex>', `#include <fog_vertex>
         #if defined(USE_FOG) && !defined(FOG_EXP2)
-          float ridge = smoothstep(3.0, 50.0, position.y);
-          vFogDepth = min(vFogDepth, fogFar * mix(0.92, 0.61, ridge));
+          float ridge = smoothstep(4.0, 52.0, position.y);
+          vFogDepth = min(vFogDepth, fogFar * mix(0.84, 0.44, ridge));
         #endif`);
+    shader.fragmentShader = `
+      varying vec3 vMtnWorld;
+      varying vec3 vMtnNorm;
+      float mtnHash(vec2 p) {
+        vec3 p3 = fract(vec3(p.xyx) * 0.1031);
+        p3 += dot(p3, p3.yzx + 33.33);
+        return fract((p3.x + p3.y) * p3.z);
+      }
+      float mtnNoise(vec2 p) {
+        vec2 i = floor(p);
+        vec2 f = fract(p);
+        f = f * f * (3.0 - 2.0 * f);
+        return mix(
+          mix(mtnHash(i), mtnHash(i + vec2(1.0, 0.0)), f.x),
+          mix(mtnHash(i + vec2(0.0, 1.0)), mtnHash(i + vec2(1.0, 1.0)), f.x),
+          f.y
+        );
+      }
+    ` + shader.fragmentShader
+      .replace('#include <color_fragment>', `#include <color_fragment>
+        float mtnN1 = 0.5;
+        float mtnN2 = 0.5;
+        {
+          vec3 mp = vMtnWorld;
+          float slope = 1.0 - clamp(vMtnNorm.y, 0.0, 1.0);
+          // Fast organic 2-layer rotated value noise (zero grid pattern, mobile-friendly, NaN-proof).
+          float nMacro = mtnNoise(mp.xz * 0.042);
+          vec2 pRot = mat2(0.80, -0.60, 0.60, 0.80) * mp.xz;
+          float nFine = mtnNoise(pRot * 0.135 + vec2(13.7, 7.3));
+          mtnN1 = nMacro;
+          mtnN2 = nFine;
+          // Warped volcanic cliff strata on steeper slopes.
+          float strata = mtnNoise(vec2(mp.y * 0.22 + nMacro * 2.4, (mp.x + mp.z) * 0.025));
+          float cliffMask = smoothstep(0.22, 0.52, slope);
+          vec3 cliffCol = mix(vec3(0.26, 0.24, 0.23), vec3(0.46, 0.41, 0.36), strata);
+          vec3 forestCol = diffuseColor.rgb * (0.80 + 0.30 * nMacro + 0.16 * (nFine - 0.5));
+          diffuseColor.rgb = mix(forestCol, cliffCol, cliffMask * 0.68);
+        }`)
+      .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+        {
+          vec3 bumpN = normal + vec3((mtnN2 - 0.5) * 0.26, (mtnN1 - 0.5) * 0.18, 0.0);
+          normal = normalize(bumpN + vec3(0.0, 0.0, 1e-4));
+        }`);
   };
+  mat.customProgramCacheKey = () => 'island-mountains-realistic-v4';
   const mesh = new THREE.Mesh(geo, mat);
   mesh.name = 'island-mountains';
   mesh.castShadow = false;

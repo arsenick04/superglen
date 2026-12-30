@@ -340,11 +340,11 @@ vColor.rgb *= color;
 diffuseColor.rgb = mix(vec3(0.13, 0.17, 0.23), diffuseColor.rgb, smoothstep(0.02, 0.38, max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b))));
 bool dGlass = vDressMask <= 0.75 && max(diffuseColor.r, max(diffuseColor.g, diffuseColor.b)) < 0.30 && diffuseColor.b > diffuseColor.r;
 {
-  // Natural semi-realistic architectural stucco/tile micro-grain & grounded base AO (0 extra textures).
+  // Bold vibrant semi-realistic architectural stucco/tile micro-grain & grounded base AO (0 extra textures).
   float dNear = 1.0 - smoothstep(14.0, 42.0, vViewPosition.z);
   if (!dGlass) {
     float dLum = dot(diffuseColor.rgb, vec3(0.2126, 0.7152, 0.0722));
-    diffuseColor.rgb = mix(vec3(dLum), diffuseColor.rgb, 0.86);
+    diffuseColor.rgb = mix(vec3(dLum), diffuseColor.rgb, 1.15);
     if (dNear > 0.01) {
       vec3 p = vDressPos * 5.6;
       float g1 = sin(p.x * 1.7 + sin(p.z * 2.1 + p.y * 1.4)) * cos(p.y * 2.3 + sin(p.x * 1.5 - p.z * 1.9));
@@ -353,8 +353,8 @@ bool dGlass = vDressMask <= 0.75 && max(diffuseColor.r, max(diffuseColor.g, diff
       diffuseColor.rgb *= 1.0 + stucco * (vDressMask > 0.75 ? 0.08 : 0.06);
     }
   }
-  vec3 dSky = mix(vec3(0.90, 0.93, 0.98), vec3(1.03, 1.015, 0.98), smoothstep(0.35, 0.85, vDressAo.y));
-  vec3 dGround = mix(vec3(0.48, 0.56, 0.72), vec3(1.02, 1.005, 0.98), smoothstep(0.0, 2.85, vDressAo.x));
+  vec3 dSky = mix(vec3(0.90, 0.93, 0.98), vec3(1.04, 1.02, 0.98), smoothstep(0.35, 0.85, vDressAo.y));
+  vec3 dGround = mix(vec3(0.48, 0.56, 0.72), vec3(1.03, 1.01, 0.98), smoothstep(0.0, 2.85, vDressAo.x));
   diffuseColor.rgb *= dSky * mix(vec3(1.0), dGround, 1.0 - smoothstep(0.4, 0.75, vDressAo.y));
 }`,
       )
@@ -362,18 +362,18 @@ bool dGlass = vDressMask <= 0.75 && max(diffuseColor.r, max(diffuseColor.g, diff
         '#include <roughnessmap_fragment>',
         `#include <roughnessmap_fragment>
 // Sharp modern material contrast: mirror-crisp HDRI glass windows, satin ceramic roofs, weathered matte stucco walls.
-if (vDressMask > 0.75) roughnessFactor = 0.34;
-else if (dGlass) roughnessFactor = 0.06;
-else roughnessFactor = 0.88;`,
+if (vDressMask > 0.75) roughnessFactor = 0.32;
+else if (dGlass) roughnessFactor = 0.05;
+else roughnessFactor = 0.86;`,
       )
       .replace(
         '#include <metalnessmap_fragment>',
         `#include <metalnessmap_fragment>
-if (dGlass) metalnessFactor = 0.46;
-else if (vDressMask > 0.75) metalnessFactor = 0.14;`,
+if (dGlass) metalnessFactor = 0.50;
+else if (vDressMask > 0.75) metalnessFactor = 0.16;`,
       );
   };
-  m.customProgramCacheKey = () => 'sg-city-dress-v6';
+  m.customProgramCacheKey = () => 'sg-city-dress-v7';
   return m;
 }
 

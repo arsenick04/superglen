@@ -2,6 +2,16 @@
 
 ## Laporan Antigravity / Codex
 
+### Realistis Modern · Tahap 2 (Warna Bold Kontras *Astro Bot / Mario Odyssey*, Pepohonan Daun Nyata & Gunung Organik)
+
+- **Kalibrasi Warna Bold & Kontras Tinggi (`Renderer.ts`, `config/sky.ts`, `Sky.ts`, `CityFinish.ts`, `CityMaterial.ts`, `CityDressing.ts`):**
+  - Menghilangkan seluruh desaturasi yang sebelumnya membuat warna terlihat pucat di bawah ACES Filmic, lalu menambahkan *bold vibrance & saturation lift* (`+12%..+16%` di `FilmicGradeShader` + `+14%..+18%` di `CityFinish`/`CityDressing`), `CityLook.exposure: 1.04`, `backgroundIntensity: 1.12`, kurva S-contrast lebih tajam (`0.20`), serta menjauhkan kabut siang (`near: 62, far: 320`, biru cerah `0x8cc8f2`) agar warna merah genteng, biru kobalt, hijau zamrud rumput, dan langit 4K tampil berani dan hidup khas *Astro Bot / Super Mario Odyssey*.
+- **Pepohonan & Vegetasi Berdaun Nyata (`CityNature.ts`):**
+  - Mengganti seluruh pohon bola tanah liat & cemara kerucut polos (`StorybookNature.ts`) di Kota Botanica dengan model 3D berdaun nyata bertekstur (`public/env/megakit/megakit.glb`: `tree_a`, `pine_a`, `bush`, `flowerbed`, `grass`, `rock`) yang ditingkatkan dengan material PBR daun (`megakit-bold-leaves-v1`: warna hijau cerah bersemangat, *canopy self-AO* bawah tajuk teduh ↔ puncak cerah, kilau tembus daun *backlit translucency*, dan ayunan angin halus) sambil mempertahankan tinggi collider pohon tepat sama (`check:reach` 0 error/warning).
+- **Gunung Tropis Bertekstur Organik (`IslandScenery.ts`):**
+  - Mengganti kubah gunung pastel mulus menjadi punggungan gunung tropis terpahat dengan palet hutan zamrud kaya, tebing batu vulkanik, dan shader FBM 3-oktaf terotasi (*non-repeating* tanpa pola grid) untuk tekstur kanopi & relief tebing dalam 1 draw-call (`island-mountains-realistic-v2`).
+- **Pemeriksaan:** `npm run build`, `npm run check:reach` (0 error, 0 warning), `npm run check:quiz` (0 warning), `node scripts/check-city-finish.cjs` (`City effects OK`), serta 4 tangkapan layar Playwright kualitas Tinggi (`day` jalan raya, `day` Sungai Botanica, `sunset`, `rain`) dengan 0 console/page error.
+
 ### Realistis Modern · Tahap 1 (Langit 4K Nyata, ACES Filmic + GTAO + Bloom & Kalibrasi PBR Kota Botanica)
 
 - **Langit Fotorealistis 4K Poly Haven (`Sky.ts`, `KotaLevel.ts`, `WorldAtmosphere.ts`, `WorldVisualPolish.ts`, `IslandScenery.ts`):**
