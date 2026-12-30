@@ -1128,10 +1128,10 @@ export function buildSkySun(): SkySunHandle {
         mat.uniforms.uRayStrength.value = 0;
         mesh.scale.setScalar(weather === 'rain' ? 1.05 : 1.22);
       } else {
-        mat.uniforms.uCoreColor.value.setHex(0xfffbe0);
-        mat.uniforms.uGlowColor.value.setHex(0xffd466);
-        mat.uniforms.uRayStrength.value = 0.48;
-        mesh.scale.setScalar(1.0);
+        mat.uniforms.uCoreColor.value.setHex(0xfffbe6);
+        mat.uniforms.uGlowColor.value.setHex(0xffe1a0);
+        mat.uniforms.uRayStrength.value = 0.12;
+        mesh.scale.setScalar(0.72);
       }
     },
     dispose() {

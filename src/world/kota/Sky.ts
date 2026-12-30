@@ -12,27 +12,38 @@ import { HDRLoader } from 'three/examples/jsm/loaders/HDRLoader.js';
  */
 let hdr: THREE.DataTexture | null = null;
 let env: THREE.Texture | null = null;
+let photoSky: THREE.Texture | null = null;
 let back: THREE.Texture | null = null;
 let cityBack: THREE.Texture | null = null;
 let loading: Promise<void> | null = null;
 let R: THREE.WebGLRenderer | null = null;
 
-/** Boot: download both pictures (no renderer needed yet). Resolves (never rejects) when done, failed or after `timeoutMs`. */
+/** Boot: download HDRI environment + 4K photorealistic sky dome in parallel. Resolves (never rejects) when done, failed or after `timeoutMs`. */
 export function preloadSky(timeoutMs = 12000): Promise<void> {
   if (Quality.cheapMaterials) return Promise.resolve(); // TV ringan: no environment picture
   loading ??= new Promise<void>((resolve) => {
     const base = import.meta.env.BASE_URL;
     const timer = setTimeout(resolve, timeoutMs);
-    new HDRLoader().loadAsync(`${base}env/sky/sky_1k.hdr`)
+    const loadHdr = new HDRLoader().loadAsync(`${base}env/sky/sky_1k.hdr`)
       .then((h) => {
         h.mapping = THREE.EquirectangularReflectionMapping;
         hdr = h;
       })
-      .catch(() => undefined)
-      .finally(() => {
-        clearTimeout(timer);
-        resolve();
-      });
+      .catch(() => undefined);
+    const loadPhoto = new THREE.TextureLoader().loadAsync(`${base}env/sky/sky_4k.webp`)
+      .then((t) => {
+        t.mapping = THREE.EquirectangularReflectionMapping;
+        t.colorSpace = THREE.SRGBColorSpace;
+        t.magFilter = THREE.LinearFilter;
+        t.minFilter = THREE.LinearMipmapLinearFilter;
+        t.generateMipmaps = true;
+        photoSky = t;
+      })
+      .catch(() => undefined);
+    Promise.allSettled([loadHdr, loadPhoto]).finally(() => {
+      clearTimeout(timer);
+      resolve();
+    });
   });
   return loading;
 }
@@ -147,14 +158,24 @@ export function setSkyRenderer(r: THREE.WebGLRenderer): void {
   R = r;
 }
 
+/** True once the real 4K photorealistic sky dome (sky_4k.webp) is ready. */
+export function hasPhotoSky(): boolean {
+  return photoSky !== null;
+}
+
 /** Apply to a scene (synchronous: the pictures were preloaded at boot). `onApplied` lets the level tone its other lights down. */
 export function applySky(scene: THREE.Scene, onApplied: () => void): void {
   if (Quality.cheapMaterials) {
     scene.background = new THREE.Color(0x5ab8ff); // simple sky: a vivid blue colour, no environment map (PMREM); the lights keep their full strength
     return;
   }
-  scene.background = blueBackground(scene.userData.cityDaylight === true);
-  scene.backgroundIntensity = 1;
+  if (photoSky) {
+    scene.background = photoSky;
+    scene.backgroundIntensity = 1.04;
+  } else {
+    scene.background = blueBackground(scene.userData.cityDaylight === true);
+    scene.backgroundIntensity = 1;
+  }
   if (!env && hdr && R) {
     const pm = new THREE.PMREMGenerator(R);
     env = pm.fromEquirectangular(hdr).texture;
