@@ -157,7 +157,7 @@ function buildHalteGeometry(): THREE.BufferGeometry {
 }
 
 /** Find up to 6 clean, unobstructed main-avenue sidewalk verge locations for Halte Kota Botanica shelters. */
-function pickHalteSpots(layout: CityLayout): { x: number; z: number; yaw: number }[] {
+export function pickHalteSpots(layout: CityLayout): { x: number; z: number; yaw: number }[] {
   const candidates: { x: number; z: number; yaw: number }[] = [
     // Perumahan West avenue facing +X (south of Glen's block, clear of driveway & crossings)
     { x: -57.4, z: 18, yaw: Math.PI / 2 },
