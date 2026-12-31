@@ -33,6 +33,7 @@ interface Waypoint {
   x: number;
   z: number;
   comment?: string;
+  voiceId?: string;
 }
 
 interface TourLeg {
@@ -107,15 +108,15 @@ const LEGS: Record<TourLeg['id'], TourLeg> = {
     to: 'pasar',
     label: 'Menuju Pasar Botanica',
     points: [
-      { x: -46.2, z: -26.0, comment: 'Berangkat dari Halte Alun-Alun! Duduk manis ya!' },
+      { x: -46.2, z: -26.0, comment: 'Berangkat dari Halte Alun-Alun! Duduk manis ya!', voiceId: 'bustour_nar_alun_start' },
       { x: -47.5, z: -12.0 },
-      { x: -47.5, z: 16.0, comment: 'Di kiri ada Masjid & Gereja Alun-Alun Botanica!' },
-      { x: -47.5, z: 42.0, comment: 'Lihat Giant Videotron Simpang Bank di kiri kita!' },
+      { x: -47.5, z: 16.0, comment: 'Di kiri ada Masjid & Gereja Alun-Alun Botanica!', voiceId: 'bustour_nar_masjid' },
+      { x: -47.5, z: 42.0, comment: 'Lihat Giant Videotron Simpang Bank di kiri kita!', voiceId: 'bustour_nar_vid_sw' },
       { x: -44.0, z: 47.5 },
-      { x: -16.0, z: 47.5, comment: 'Di kanan ada Bank Botanica & Rumah Sakit!' },
-      { x: 18.0, z: 47.5, comment: 'Serunya melintasi Flyover Metropolitan di atas Sungai Botanica!' },
+      { x: -16.0, z: 47.5, comment: 'Di kanan ada Bank Botanica & Rumah Sakit!', voiceId: 'bustour_nar_bank_rs' },
+      { x: 18.0, z: 47.5, comment: 'Serunya melintasi Flyover Metropolitan di atas Sungai Botanica!', voiceId: 'bustour_nar_flyover_metro' },
       { x: 48.0, z: 47.5 },
-      { x: 52.5, z: 42.5, comment: 'Belok kiri menuju Pasar Kios Botanica!' },
+      { x: 52.5, z: 42.5, comment: 'Belok kiri menuju Pasar Kios Botanica!', voiceId: 'bustour_nar_turn_pasar' },
       { x: 52.5, z: 24.0 },
       { x: 53.6, z: 18.0, comment: 'Sampai di Halte Pasar Timur! Ayo temui Bu Rina!' },
     ],
@@ -126,15 +127,15 @@ const LEGS: Record<TourLeg['id'], TourLeg> = {
     to: 'mall',
     label: 'Menuju Festival Kuliner Mall Botanica',
     points: [
-      { x: 53.6, z: 18.0, comment: 'Keranjang Kuliner siap! Ayo meluncur ke Mall Botanica!' },
+      { x: 53.6, z: 18.0, comment: 'Keranjang Kuliner siap! Ayo meluncur ke Mall Botanica!', voiceId: 'bustour_nar_pasar_start' },
       { x: 52.5, z: 26.0 },
       { x: 52.5, z: 44.0 },
-      { x: 56.5, z: 47.5, comment: 'Kita melintas tepat di bawah Bando LED Metropolitan!' },
+      { x: 56.5, z: 47.5, comment: 'Kita melintas tepat di bawah Bando LED Metropolitan!', voiceId: 'bustour_nar_bando_south' },
       { x: 74.0, z: 47.5 },
       { x: 88.5, z: 47.5 },
-      { x: 91.5, z: 52.5, comment: 'Sebentar lagi sampai di kawasan Mall Botanica!' },
+      { x: 91.5, z: 52.5, comment: 'Sebentar lagi sampai di kawasan Mall Botanica!', voiceId: 'bustour_nar_near_mall' },
       { x: 91.5, z: 87.5 },
-      { x: 87.5, z: 91.5, comment: 'Lihat Giant LED besar di atap Mall Botanica!' },
+      { x: 87.5, z: 91.5, comment: 'Lihat Giant LED besar di atap Mall Botanica!', voiceId: 'bustour_nar_mall_led' },
       { x: 74.5, z: 91.5, comment: 'Sampai di Depan Mall Botanica! Stand Festival ada di samping pintu Mall!' },
     ],
   },
@@ -144,16 +145,16 @@ const LEGS: Record<TourLeg['id'], TourLeg> = {
     to: 'alun',
     label: 'Tur Keliling Kembali ke Alun-Alun',
     points: [
-      { x: 74.5, z: 91.5, comment: 'Ayo nikmati tur keliling melewati Flyover Taman Timur!' },
+      { x: 74.5, z: 91.5, comment: 'Ayo nikmati tur keliling melewati Flyover Taman Timur!', voiceId: 'bustour_nar_mall_start' },
       { x: 56.5, z: 91.5 },
       { x: 52.5, z: 87.0 },
-      { x: 52.5, z: 42.0, comment: 'Melaju ke utara menyusuri Jalan Utama Timur!' },
-      { x: 52.5, z: -2.0, comment: 'Di kanan ada Pasar Kios & Billboard Pasar Botanica!' },
-      { x: 52.5, z: -24.0, comment: 'Keren! Kita melintas di bawah Bando LED Flyover Taman Timur!' },
+      { x: 52.5, z: 42.0, comment: 'Melaju ke utara menyusuri Jalan Utama Timur!', voiceId: 'bustour_nar_east_ave' },
+      { x: 52.5, z: -2.0, comment: 'Di kanan ada Pasar Kios & Billboard Pasar Botanica!', voiceId: 'bustour_nar_pasar_bb' },
+      { x: 52.5, z: -24.0, comment: 'Keren! Kita melintas di bawah Bando LED Flyover Taman Timur!', voiceId: 'bustour_nar_flyover_east' },
       { x: 52.5, z: -48.0 },
-      { x: 47.5, z: -52.5, comment: 'Belok kiri menuju Jalan Utama Utara!' },
-      { x: 8.0, z: -52.5, comment: 'Di kanan ada jalur menuju Bukit & Kebun Binatang!' },
-      { x: -24.0, z: -52.5, comment: 'Di kanan ada Little Avery School & Giant Videotron Barat!' },
+      { x: 47.5, z: -52.5, comment: 'Belok kiri menuju Jalan Utama Utara!', voiceId: 'bustour_nar_north_ave' },
+      { x: 8.0, z: -52.5, comment: 'Di kanan ada jalur menuju Bukit & Kebun Binatang!', voiceId: 'bustour_nar_bukit_zoo' },
+      { x: -24.0, z: -52.5, comment: 'Di kanan ada Little Avery School & Giant Videotron Barat!', voiceId: 'bustour_nar_school_vid' },
       { x: -44.0, z: -52.5 },
       { x: -47.5, z: -47.5 },
       { x: -46.2, z: -26.0, comment: 'Kembali di Halte Alun-Alun Barat! Terima kasih sudah naik bus!' },
@@ -337,6 +338,7 @@ interface SampledSegment {
   len: number;
   cumStart: number;
   comment?: string;
+  voiceId?: string;
 }
 
 export class CityBusTour {
@@ -390,11 +392,14 @@ export class CityBusTour {
   // Dynamic interaction anchor (follows Pak Budi & Bus Wisata across Alun-Alun, Pasar, and Mall!)
   private readonly busInteractPos = new THREE.Vector3();
 
-  // Compact kid-friendly HUD overlays
+  // Compact kid-friendly HUD overlays (auto-fading so they never block gameplay or minimap!)
   private readonly hudEl: HTMLDivElement;
   private readonly hudTextEl: HTMLSpanElement;
+  private hudTimer = 0;
+  private hudSticky = false;
   private readonly rideBarEl: HTMLDivElement;
   private readonly rideCaptionEl: HTMLDivElement;
+  private captionTimer = 0;
   private readonly dismountBtn: HTMLButtonElement;
   private readonly onKeyDown: (e: KeyboardEvent) => void;
 
@@ -534,25 +539,26 @@ export class CityBusTour {
       onInteract: () => this.onTalkMallHost(),
     });
 
-    // 5. Compact kid-friendly HUD pill (mission tracker) + Ride Bar (caption + big "Turun dari Bus" button)
+    // 5. Sleek, unobtrusive bottom toast (never overlaps minimap on iPhone!) + compact Ride Bar with auto-fading subtitle
     this.hudEl = document.createElement('div');
     this.hudEl.style.cssText =
-      'position:fixed;top:max(54px,calc(env(safe-area-inset-top) + 46px));left:50%;transform:translateX(-50%);z-index:12;pointer-events:none;background:rgba(255,252,242,0.95);color:#17325c;border:2px solid #ffd43b;padding:6px 16px;border-radius:999px;font:800 clamp(12px,1.9vw,15px) "Arial Rounded MT Bold",system-ui,sans-serif;box-shadow:0 6px 18px rgba(15,30,60,0.18);display:none;align-items:center;gap:8px;white-space:nowrap;';
+      'position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:12;pointer-events:none;background:rgba(16,30,56,0.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#ffffff;border:1.5px solid rgba(255,212,59,0.75);padding:5px 13px;border-radius:999px;font:700 clamp(11px,1.6vw,13px) "Arial Rounded MT Bold",system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,0.22);display:none;align-items:center;gap:6px;white-space:nowrap;max-width:min(70vw,360px);overflow:hidden;text-overflow:ellipsis;transition:opacity 0.35s ease;opacity:0;';
     this.hudTextEl = document.createElement('span');
     this.hudEl.appendChild(this.hudTextEl);
     ctx.ui.appendChild(this.hudEl);
 
+    const isTouch = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window);
     this.rideBarEl = document.createElement('div');
     this.rideBarEl.style.cssText =
-      'position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:20;display:none;flex-direction:column;align-items:center;gap:10px;max-width:min(92vw,540px);pointer-events:none;';
+      'position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:20;display:none;flex-direction:column;align-items:center;gap:6px;max-width:min(64vw,420px);pointer-events:none;';
     this.rideCaptionEl = document.createElement('div');
     this.rideCaptionEl.style.cssText =
-      'background:rgba(16,32,62,0.90);color:#ffffff;border:2px solid #ffd43b;padding:10px 18px;border-radius:18px;font:800 clamp(13px,2vw,16px) "Arial Rounded MT Bold",system-ui,sans-serif;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,0.28);line-height:1.35;';
+      'background:rgba(14,24,44,0.68);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#ffffff;border:1px solid rgba(255,255,255,0.22);padding:4px 12px;border-radius:999px;font:700 clamp(11px,1.5vw,13px) "Arial Rounded MT Bold",system-ui,sans-serif;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,0.20);line-height:1.3;transition:opacity 0.35s ease;opacity:0;';
     this.dismountBtn = document.createElement('button');
     this.dismountBtn.type = 'button';
-    this.dismountBtn.textContent = 'Turun dari Bus (E)';
+    this.dismountBtn.textContent = isTouch ? 'Turun Bus' : 'Turun Bus (E)';
     this.dismountBtn.style.cssText =
-      'pointer-events:auto;cursor:pointer;background:linear-gradient(180deg,#ff922b,#e8590c);color:#ffffff;border:3px solid #fff3bf;padding:10px 22px;border-radius:999px;font:900 clamp(14px,2.2vw,16px) "Arial Rounded MT Bold",system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,0.26);';
+      'pointer-events:auto;cursor:pointer;background:linear-gradient(180deg,#ff922b,#e8590c);color:#ffffff;border:2px solid rgba(255,243,191,0.88);padding:6px 15px;border-radius:999px;font:800 clamp(11px,1.6vw,13px) "Arial Rounded MT Bold",system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,0.24);';
     for (const ev of ['pointerdown', 'touchstart', 'mousedown']) {
       this.dismountBtn.addEventListener(ev, (e) => e.stopPropagation());
     }
@@ -626,7 +632,7 @@ export class CityBusTour {
   /** Point the golden objective beam, arrow, and minimap star directly to Pak Budi & Bus Wisata (used by `?tour=1`). */
   guideToStart(): void {
     const sp = STOPS[this.stop];
-    this.showHud('🚌 Temui Pak Budi di Halte Alun-Alun untuk naik Bus Wisata!');
+    this.showHud('🚌 Temui Pak Budi di Halte untuk naik Bus');
     this.setObjective(sp.driverX, sp.driverZ);
   }
 
@@ -649,18 +655,18 @@ export class CityBusTour {
       this.treatMeshes[i].visible = next === 'collect' && !this.treatTaken[i];
     }
     if (next === 'pasar_talk') {
-      this.showHud('🥟 Temui Bu Rina di Stand Kuliner Pasar!');
+      if (!this.riding) this.showHud('🥟 Temui Bu Rina di Stand Kuliner Pasar', false);
       this.setObjective(PASAR_BOOTH.x, PASAR_BOOTH.z);
     } else if (next === 'collect') {
       const got = this.treatTaken.filter(Boolean).length;
-      this.showHud(`🥟 Kumpulkan Jajanan Pasar (${got}/3)`);
+      this.showHud(`🥟 Jajanan Pasar ${got}/3`, true);
       const nextIdx = this.treatTaken.findIndex((v) => !v);
       if (nextIdx >= 0) this.setObjective(TREATS[nextIdx].x, TREATS[nextIdx].z);
     } else if (next === 'pasar_return') {
-      this.showHud('🧺 Bawa 3 Jajanan ke Bu Rina di Stand Pasar!');
+      this.showHud('🧺 Bawa 3 Jajanan ke Bu Rina', false);
       this.setObjective(PASAR_BOOTH.x, PASAR_BOOTH.z);
     } else if (next === 'deliver') {
-      this.showHud('🚌 Antar Keranjang Kuliner ke Depan Mall Botanica!');
+      if (!this.riding) this.showHud('🚌 Antar Kuliner ke Depan Mall Botanica', false);
       this.setObjective(MALL_BOOTH.x, MALL_BOOTH.z);
     } else {
       this.hideHud();
@@ -678,13 +684,26 @@ export class CityBusTour {
     this.onObjectiveChange?.(null);
   }
 
-  private showHud(text: string): void {
+  private showHud(text: string, sticky = false): void {
+    if (this.riding) return;
     this.hudTextEl.textContent = text;
+    this.hudSticky = sticky;
+    this.hudTimer = sticky ? 0 : 3.6;
     this.hudEl.style.display = 'flex';
+    this.hudEl.style.opacity = '1';
   }
 
   private hideHud(): void {
+    this.hudTimer = 0;
+    this.hudSticky = false;
+    this.hudEl.style.opacity = '0';
     this.hudEl.style.display = 'none';
+  }
+
+  private showRideCaption(text: string): void {
+    this.rideCaptionEl.textContent = text;
+    this.rideCaptionEl.style.opacity = '1';
+    this.captionTimer = 3.4;
   }
 
   // ---- Interactions ---------------------------------------------------------------------------------------------------------
@@ -698,14 +717,14 @@ export class CityBusTour {
         if (this.stop === 'alun') {
           if (this.step === 'idle') {
             await dialog.say(
-              { speaker: 'supir', text: 'Halo, {nama}! Hari ini ada Festival Kuliner di depan Mall Botanica. Ayo naik Bus Wisata Trans Botanica ke Pasar untuk bantu Bu Rina!' },
+              { id: 'bustour_driver_intro', speaker: 'supir', text: 'Halo, {nama}! Hari ini ada Festival Kuliner di depan Mall Botanica. Ayo naik Bus Wisata Trans Botanica ke Pasar untuk bantu Bu Rina!' },
               { lockControls: true },
             );
             this.applyStep('pasar_talk');
             this.boardBus('alun_to_pasar');
           } else {
             await dialog.say(
-              { speaker: 'supir', text: 'Halo lagi, {nama}! Mau keliling Kota Botanica naik Bus Wisata menuju Pasar? Ayo naik!' },
+              { id: 'bustour_driver_alun_again', speaker: 'supir', text: 'Halo lagi, {nama}! Mau keliling Kota Botanica naik Bus Wisata menuju Pasar? Ayo naik!' },
               { lockControls: true },
             );
             this.boardBus('alun_to_pasar');
@@ -713,20 +732,20 @@ export class CityBusTour {
         } else if (this.stop === 'pasar') {
           if (this.step === 'deliver') {
             await dialog.say(
-              { speaker: 'supir', text: 'Wah, Keranjang Kulinernya harum sekali! Ayo naik, Pak Budi antar langsung ke depan Mall Botanica lewat Bando LED!' },
+              { id: 'bustour_driver_pasar_deliver', speaker: 'supir', text: 'Wah, Keranjang Kulinernya harum sekali! Ayo naik, Pak Budi antar langsung ke depan Mall Botanica lewat Bando LED!' },
               { lockControls: true },
             );
             this.boardBus('pasar_to_mall');
           } else {
             await dialog.say(
-              { speaker: 'supir', text: 'Mau lanjut naik Bus Wisata ke depan Mall Botanica, {nama}? Ayo berangkat!' },
+              { id: 'bustour_driver_pasar_free', speaker: 'supir', text: 'Mau lanjut naik Bus Wisata ke depan Mall Botanica, {nama}? Ayo berangkat!' },
               { lockControls: true },
             );
             this.boardBus('pasar_to_mall');
           }
         } else {
           await dialog.say(
-            { speaker: 'supir', text: 'Siap menikmati tur keliling pulang lewat Flyover Taman Timur & Little Avery School menuju Alun-Alun? Ayo naik, {nama}!' },
+            { id: 'bustour_driver_mall_home', speaker: 'supir', text: 'Siap menikmati tur keliling pulang lewat Flyover Taman Timur & Little Avery School menuju Alun-Alun? Ayo naik, {nama}!' },
             { lockControls: true },
           );
           this.boardBus('mall_to_alun');
@@ -745,22 +764,21 @@ export class CityBusTour {
       try {
         if (this.step === 'idle' || this.step === 'pasar_talk') {
           await dialog.say(
-            { speaker: 'koki', text: 'Halo, {nama}! Sebentar lagi Festival Kuliner di depan Mall Botanica dimulai, tapi 3 jajanan spesialku masih di kios Pasar. Bisa tolong ambilkan Bakpao, Buah Segar, dan Kue Pelangi?' },
+            { id: 'bustour_rina_intro', speaker: 'koki', text: 'Halo, {nama}! Sebentar lagi Festival Kuliner di depan Mall Botanica dimulai, tapi 3 jajanan spesialku masih di kios Pasar. Bisa tolong ambilkan Bakpao, Buah Segar, dan Kue Pelangi?' },
             { lockControls: true },
           );
           this.treatTaken.fill(false);
           sfx.bling();
           this.applyStep('collect');
         } else if (this.step === 'collect') {
-          const left = this.treatTaken.filter((v) => !v).length;
           await dialog.say(
-            { speaker: 'koki', text: `Masih ada ${left} jajanan spesial yang berkilau di sepanjang jalan kios Pasar, {nama}. Semangat mencarinya ya!` },
+            { id: 'bustour_rina_remind', speaker: 'koki', text: 'Masih ada jajanan spesial yang berkilau di sepanjang jalan kios Pasar, {nama}. Semangat mencarinya ya!' },
             { lockControls: true },
           );
         } else if (this.step === 'pasar_return') {
           sfx.coinDone();
           await dialog.say(
-            { speaker: 'koki', text: 'Hore, lengkap semua! Ini Keranjang Kuliner Botanica yang harum. Tolong antar ke Stand Festival di depan Mall Botanica ya — Pak Budi menunggu di Halte Pasar!' },
+            { id: 'bustour_rina_complete', speaker: 'koki', text: 'Hore, lengkap semua! Ini Keranjang Kuliner Botanica yang harum. Tolong antar ke Stand Festival di depan Mall Botanica ya — Pak Budi menunggu di Halte Pasar!' },
             { lockControls: true },
           );
           this.applyStep('deliver');
@@ -768,12 +786,12 @@ export class CityBusTour {
           if (this.stop !== 'pasar') this.snapBusToStop('pasar');
         } else if (this.step === 'deliver') {
           await dialog.say(
-            { speaker: 'koki', text: 'Stand Festival Kuliner ada di sebelah kanan depan Mall Botanica. Kamu bisa naik Bus Wisata Pak Budi di Halte Pasar!' },
+            { id: 'bustour_rina_deliver_hint', speaker: 'koki', text: 'Stand Festival Kuliner ada di samping pintu depan Mall Botanica. Kamu bisa naik Bus Wisata Pak Budi di Halte Pasar!' },
             { lockControls: true },
           );
         } else {
           await dialog.say(
-            { speaker: 'koki', text: 'Terima kasih banyak sudah membantu Festival Kuliner, {nama}! Mau main kumpulkan 3 jajanan Pasar lagi?' },
+            { id: 'bustour_rina_replay', speaker: 'koki', text: 'Terima kasih banyak sudah membantu Festival Kuliner, {nama}! Mau main kumpulkan 3 jajanan Pasar lagi?' },
             { lockControls: true },
           );
           this.treatTaken.fill(false);
@@ -810,6 +828,7 @@ export class CityBusTour {
           if (this.stop !== 'mall') this.snapBusToStop('mall');
           await dialog.say(
             {
+              id: firstTime ? 'bustour_mall_done_first' : 'bustour_mall_done_replay',
               speaker: 'koki',
               text: firstTime
                 ? 'Hore!! Keranjang Kuliner Botanica sampai tepat waktu! Festival Kuliner Mall resmi dibuka! Ini hadiah 20 koin untukmu, {nama}! Pak Budi siap mengantar tur keliling pulang ke Alun-Alun!'
@@ -819,7 +838,7 @@ export class CityBusTour {
           );
         } else {
           await dialog.say(
-            { speaker: 'koki', text: 'Selamat datang di Stand Festival Kuliner depan Mall Botanica, {nama}! Kunjungi Bu Rina di Pasar atau naik Bus Wisata Pak Budi di Halte Alun-Alun ya!' },
+            { id: 'bustour_mall_welcome', speaker: 'koki', text: 'Selamat datang di Stand Festival Kuliner depan Mall Botanica, {nama}! Kunjungi Bu Rina di Pasar atau naik Bus Wisata Pak Budi di Halte Alun-Alun ya!' },
             { lockControls: true },
           );
         }
@@ -842,7 +861,7 @@ export class CityBusTour {
       const b = leg.points[i + 1];
       const len = Math.hypot(b.x - a.x, b.z - a.z);
       if (len < 0.01) continue;
-      this.segs.push({ x0: a.x, z0: a.z, x1: b.x, z1: b.z, len, cumStart: cum, comment: a.comment });
+      this.segs.push({ x0: a.x, z0: a.z, x1: b.x, z1: b.z, len, cumStart: cum, comment: a.comment, voiceId: a.voiceId });
       cum += len;
     }
     this.legTotalLen = cum;
@@ -851,6 +870,7 @@ export class CityBusTour {
     this.riding = true;
     this.camInit = false;
 
+    this.hideHud();
     this.ctx.game.setControlsEnabled(false);
     this.ctx.player.object.visible = false;
     this.ctx.sfx.bell();
@@ -858,8 +878,8 @@ export class CityBusTour {
     if (leg.to === 'pasar') this.setObjective(PASAR_BOOTH.x, PASAR_BOOTH.z);
     else if (leg.to === 'mall') this.setObjective(MALL_BOOTH.x, MALL_BOOTH.z);
     else this.setObjective(STOPS.alun.busX, STOPS.alun.busZ);
-    this.rideCaptionEl.textContent = leg.points[0]?.comment ?? leg.label;
     this.rideBarEl.style.display = 'flex';
+    this.showRideCaption(leg.points[0]?.comment ?? leg.label);
     this.sampleBusPose(0);
   }
 
@@ -877,7 +897,10 @@ export class CityBusTour {
     const leg = this.activeLeg;
     this.riding = false;
     this.activeLeg = null;
+    this.captionTimer = 0;
+    this.rideCaptionEl.style.opacity = '0';
     this.rideBarEl.style.display = 'none';
+    this.ctx.audio.stopVoice();
     this.ctx.cameraRig.testPose = null;
     this.ctx.player.object.visible = true;
 
@@ -888,17 +911,17 @@ export class CityBusTour {
       this.ctx.cameraRig.snapBehind(sp.exitYaw);
       this.ctx.sfx.bling();
       this.ctx.game.setControlsEnabled(true);
-      // Friendly arrival nudge!
+      // Friendly arrival nudge with VO!
       if (leg.to === 'pasar' && this.step === 'pasar_talk') {
-        void this.ctx.dialog.say({ speaker: 'supir', text: 'Sudah sampai di Halte Pasar Timur! Stand Kuliner Bu Rina ada tepat di depan jalan kios Pasar!' });
+        void this.ctx.dialog.say({ id: 'bustour_driver_arrive_pasar', speaker: 'supir', text: 'Sudah sampai di Halte Pasar Timur! Stand Kuliner Bu Rina ada tepat di depan jalan kios Pasar!' });
       } else if (leg.to === 'mall' && this.step === 'deliver') {
-        void this.ctx.dialog.say({ speaker: 'supir', text: 'Sampai di depan Mall Botanica! Ayo serahkan Keranjang Kuliner ke Stand Festival di samping pintu Mall!' });
+        void this.ctx.dialog.say({ id: 'bustour_driver_arrive_mall', speaker: 'supir', text: 'Sampai di depan Mall Botanica! Ayo serahkan Keranjang Kuliner ke Stand Festival di samping pintu Mall!' });
       } else if (leg.to === 'alun') {
         if (this.step === 'done' || this.step === 'idle') {
           this.hideHud();
           this.clearObjective();
         }
-        void this.ctx.dialog.say({ speaker: 'supir', text: 'Selamat datang kembali di Alun-Alun Botanica! Seru sekali tur kotanya, {nama}!' });
+        void this.ctx.dialog.say({ id: 'bustour_driver_arrive_alun', speaker: 'supir', text: 'Selamat datang kembali di Alun-Alun Botanica! Seru sekali tur kotanya, {nama}!' });
       }
     } else {
       // Safe immediate curbside drop-off right beside the bus!
@@ -957,7 +980,8 @@ export class CityBusTour {
 
     if (seg.comment && segIdx !== this.legLastCommentIdx) {
       this.legLastCommentIdx = segIdx;
-      this.rideCaptionEl.textContent = seg.comment;
+      this.showRideCaption(seg.comment);
+      if (seg.voiceId) void this.ctx.audio.playVoice(seg.voiceId);
     }
   }
 
@@ -994,6 +1018,23 @@ export class CityBusTour {
   update(dt: number): void {
     const step = Math.min(dt, 0.08);
     this.t += step;
+
+    // Auto-fade non-sticky HUD toast & ride narration subtitle so screen stays clean!
+    if (this.hudTimer > 0 && !this.hudSticky) {
+      this.hudTimer -= step;
+      if (this.hudTimer <= 0) {
+        this.hudEl.style.opacity = '0';
+        this.hudEl.style.display = 'none';
+      } else if (this.hudTimer <= 0.35) {
+        this.hudEl.style.opacity = '0';
+      }
+    }
+    if (this.captionTimer > 0) {
+      this.captionTimer -= step;
+      if (this.captionTimer <= 0) {
+        this.rideCaptionEl.style.opacity = '0';
+      }
+    }
 
     // Gentle rooftop balloon bobbing
     this.balloonGroup.position.y = 2.66 + Math.sin(this.t * 2.6) * 0.08;
@@ -1093,6 +1134,7 @@ export class CityBusTour {
     window.removeEventListener('keydown', this.onKeyDown);
     if (this.riding) {
       this.riding = false;
+      this.ctx.audio.stopVoice();
       this.ctx.cameraRig.testPose = null;
       this.ctx.player.object.visible = true;
       this.ctx.game.setControlsEnabled(true);

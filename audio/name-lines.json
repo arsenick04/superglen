@@ -1144,6 +1144,127 @@
     "bab13_epilog_2_g",
     "bab13_epilog_2_sg"
    ]
+  },
+  {
+   "id": "bustour_driver_intro",
+   "speaker": "supir",
+   "template": "Halo, {nama}! Hari ini ada Festival Kuliner di depan Mall Botanica. Ayo naik Bus Wisata Trans Botanica ke Pasar untuk bantu Bu Rina!",
+   "delivery": "[cheerful] Halo, {nama}! Hari ini ada Festival Kuliner di depan Mall Botanica. [excited] Ayo naik Bus Wisata Trans Botanica ke Pasar untuk bantu Bu Rina!",
+   "file": "src/world/kota/CityBusTour.ts",
+   "clips": [
+    "bustour_driver_intro_g",
+    "bustour_driver_intro_sg"
+   ]
+  },
+  {
+   "id": "bustour_driver_alun_again",
+   "speaker": "supir",
+   "template": "Halo lagi, {nama}! Mau keliling Kota Botanica naik Bus Wisata menuju Pasar? Ayo naik!",
+   "delivery": "[cheerful] Halo lagi, {nama}! Mau keliling Kota Botanica naik Bus Wisata menuju Pasar? Ayo naik!",
+   "file": "src/world/kota/CityBusTour.ts",
+   "clips": [
+    "bustour_driver_alun_again_g",
+    "bustour_driver_alun_again_sg"
+   ]
+  },
+  {
+   "id": "bustour_driver_pasar_free",
+   "speaker": "supir",
+   "template": "Mau lanjut naik Bus Wisata ke depan Mall Botanica, {nama}? Ayo berangkat!",
+   "delivery": "[cheerful] Mau lanjut naik Bus Wisata ke depan Mall Botanica, {nama}? [excited] Ayo berangkat!",
+   "file": "src/world/kota/CityBusTour.ts",
+   "clips": [
+    "bustour_driver_pasar_free_g",
+    "bustour_driver_pasar_free_sg"
+   ]
+  },
+  {
+   "id": "bustour_driver_mall_home",
+   "speaker": "supir",
+   "template": "Siap menikmati tur keliling pulang lewat Flyover Taman Timur dan Little Avery School menuju Alun-Alun? Ayo naik, {nama}!",
+   "delivery": "[cheerful] Siap menikmati tur keliling pulang lewat Flyover Taman Timur dan Little Avery School menuju Alun-Alun? [excited] Ayo naik, {nama}!",
+   "file": "src/world/kota/CityBusTour.ts",
+   "clips": [
+    "bustour_driver_mall_home_g",
+    "bustour_driver_mall_home_sg"
+   ]
+  },
+  {
+   "id": "bustour_driver_arrive_alun",
+   "speaker": "supir",
+   "template": "Selamat datang kembali di Alun-Alun Botanica! Seru sekali tur kotanya, {nama}!",
+   "delivery": "[happy] Selamat datang kembali di Alun-Alun Botanica! [warm] Seru sekali tur kotanya, {nama}!",
+   "file": "src/world/kota/CityBusTour.ts",
+   "clips": [
+    "bustour_driver_arrive_alun_g",
+    "bustour_driver_arrive_alun_sg"
+   ]
+  },
+  {
+   "id": "bustour_rina_intro",
+   "speaker": "koki",
+   "template": "Halo, {nama}! Sebentar lagi Festival Kuliner di depan Mall Botanica dimulai, tapi tiga jajanan spesialku masih di kios Pasar. Bisa tolong ambilkan Bakpao, Buah Segar, dan Kue Pelangi?",
+   "delivery": "[warm] Halo, {nama}! Sebentar lagi Festival Kuliner di depan Mall Botanica dimulai, tapi tiga jajanan spesialku masih di kios Pasar. [cheerful] Bisa tolong ambilkan Bakpao, Buah Segar, dan Kue Pelangi?",
+   "file": "src/world/kota/CityBusTour.ts",
+   "clips": [
+    "bustour_rina_intro_g",
+    "bustour_rina_intro_sg"
+   ]
+  },
+  {
+   "id": "bustour_rina_remind",
+   "speaker": "koki",
+   "template": "Masih ada jajanan spesial yang berkilau di sepanjang jalan kios Pasar, {nama}. Semangat mencarinya ya!",
+   "delivery": "[encouraging] Masih ada jajanan spesial yang berkilau di sepanjang jalan kios Pasar, {nama}. Semangat mencarinya ya!",
+   "file": "src/world/kota/CityBusTour.ts",
+   "clips": [
+    "bustour_rina_remind_g",
+    "bustour_rina_remind_sg"
+   ]
+  },
+  {
+   "id": "bustour_rina_replay",
+   "speaker": "koki",
+   "template": "Terima kasih banyak sudah membantu Festival Kuliner, {nama}! Mau main kumpulkan tiga jajanan Pasar lagi?",
+   "delivery": "[warm] Terima kasih banyak sudah membantu Festival Kuliner, {nama}! [cheerful] Mau main kumpulkan tiga jajanan Pasar lagi?",
+   "file": "src/world/kota/CityBusTour.ts",
+   "clips": [
+    "bustour_rina_replay_g",
+    "bustour_rina_replay_sg"
+   ]
+  },
+  {
+   "id": "bustour_mall_done_first",
+   "speaker": "koki",
+   "template": "Hore! Keranjang Kuliner Botanica sampai tepat waktu! Festival Kuliner Mall resmi dibuka! Ini hadiah dua puluh koin untukmu, {nama}! Pak Budi siap mengantar tur keliling pulang ke Alun-Alun!",
+   "delivery": "[excited] Hore! Keranjang Kuliner Botanica sampai tepat waktu! Festival Kuliner Mall resmi dibuka! [happy] Ini hadiah dua puluh koin untukmu, {nama}! Pak Budi siap mengantar tur keliling pulang ke Alun-Alun!",
+   "file": "src/world/kota/CityBusTour.ts",
+   "clips": [
+    "bustour_mall_done_first_g",
+    "bustour_mall_done_first_sg"
+   ]
+  },
+  {
+   "id": "bustour_mall_done_replay",
+   "speaker": "koki",
+   "template": "Wah, terima kasih banyak, {nama}! Jajanannya lezat sekali! Ini tambahan sepuluh koin untukmu!",
+   "delivery": "[happy] Wah, terima kasih banyak, {nama}! Jajanannya lezat sekali! Ini tambahan sepuluh koin untukmu!",
+   "file": "src/world/kota/CityBusTour.ts",
+   "clips": [
+    "bustour_mall_done_replay_g",
+    "bustour_mall_done_replay_sg"
+   ]
+  },
+  {
+   "id": "bustour_mall_welcome",
+   "speaker": "koki",
+   "template": "Selamat datang di Stand Festival Kuliner depan Mall Botanica, {nama}! Kunjungi Bu Rina di Pasar atau naik Bus Wisata Pak Budi di Halte Alun-Alun ya!",
+   "delivery": "[cheerful] Selamat datang di Stand Festival Kuliner depan Mall Botanica, {nama}! Kunjungi Bu Rina di Pasar atau naik Bus Wisata Pak Budi di Halte Alun-Alun ya!",
+   "file": "src/world/kota/CityBusTour.ts",
+   "clips": [
+    "bustour_mall_welcome_g",
+    "bustour_mall_welcome_sg"
+   ]
   }
  ],
  "skipped": [

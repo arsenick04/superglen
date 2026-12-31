@@ -256,5 +256,25 @@
     "pitchSemitones": 4,
     "labels": "id, standard accent, young female, excited",
     "note": "Bab 13 2026-12-02: sementara memakai suara warga dengan nada +4 semiton untuk Lumba-Lumba Lala yang ceria dan mencicit; ganti kalau pemilik memilih suara lain"
+  },
+  "supir": {
+    "voice_id": "vLsH4ENK3zGpAuW1lSh4",
+    "name": "Ghaisan - Warm, Engaging and Clear",
+    "model": "eleven_v4",
+    "stability": 0.3,
+    "similarity_boost": 0.8,
+    "pitchSemitones": 0,
+    "labels": "id, standard accent, middle-aged male, warm, friendly",
+    "note": "2026-12-30: Pak Budi, supir & pemandu Bus Wisata Trans Botanica yang ramah, hangat dan bersemangat"
+  },
+  "koki": {
+    "voice_id": "fpsPI3vlnQ0anCTPiHk5",
+    "name": "Serena - Heartfelt Indonesian Voice",
+    "model": "eleven_v4",
+    "stability": 0.3,
+    "similarity_boost": 0.8,
+    "pitchSemitones": 0,
+    "labels": "id, standard accent, middle-aged female, warm, gentle",
+    "note": "2026-12-30: Bu Rina & Kak Rani, koki & pemandu Stand Kuliner Pasar dan Festival Mall Botanica"
   }
 }

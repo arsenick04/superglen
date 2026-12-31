@@ -2,6 +2,16 @@
 
 ## Laporan Antigravity / Codex
 
+### Pembersihan UI Layar HP & 44 Klip VO Neural Bahasa Indonesia Tur Bus (`CityBusTour.ts`, `public/audio/bustour_*.mp3`)
+
+- **UI Tur Bus Ramping & Anti-Tumpuk di Layar HP (`src/world/kota/CityBusTour.ts`):**
+  - Menyembunyikan total toast misi saat sedang naik Bus Wisata dan memasang auto-fade halus 3,6 detik pada petunjuk non-sticky (seperti *"Temui Bu Rina di Stand Kuliner Pasar"*) agar tidak pernah menempel permanen di layar.
+  - Memindahkan toast misi ke bawah-tengah (`bottom: max(12px, env(safe-area-inset-bottom))`) berbentuk kapsul gelap transparan ramping sehingga 100% bebas tabrakan dengan minimap iPhone landscape; hanya penghitung `🥟 Jajanan Pasar 0/3` yang tetap tampil selama tahap pengumpulan.
+  - Merampingkan subtitle narasi bus menjadi kapsul transparan 1 baris dengan auto-fade 3,4 detik plus tombol `Turun Bus` ringkas di bawah-tengah.
+- **44 Klip VO Bahasa Indonesia Gratis Alternatif ElevenLabs (`public/audio/bustour_*.mp3`, `audio/voices.json`, `audio/dialog.json`, `audio/name-lines.json`, `audio/manifest.json`):**
+  - Membuat seluruh 44 klip suara Tur Bus Wisata (22 varian nama `_g`/`_sg` + 5 dialog tetap + 17 narasi landmark langsung) menggunakan **Microsoft Edge Neural TTS** (`id-ID-ArdiNeural` untuk Pak Budi & `id-ID-GadisNeural` untuk Bu Rina/Kak Rani) yang dinormalisasi lewat `ffmpeg` (`silenceremove` + `loudnorm -16 LUFS`, mono 44.1 kHz 96 kbps).
+  - Menambatkan seluruh ID `bustour_*` ke dialog dan narasi perjalanan live (`audio.playVoice(...)` + `audio.stopVoice()` saat turun bus).
+
 ### Mini-Story "Tur Bus Trans Botanica & Kuliner Pasar" (`CityBusTour.ts`)
 
 - **Bus Wisata Trans Botanica Interaktif (`src/world/kota/CityBusTour.ts`, `KotaLevel.ts`, `DialogBubble.ts`):**
