@@ -623,6 +623,13 @@ export class CityBusTour {
     return { x: this.busX, z: this.busZ };
   }
 
+  /** Point the golden objective beam, arrow, and minimap star directly to Pak Budi & Bus Wisata (used by `?tour=1`). */
+  guideToStart(): void {
+    const sp = STOPS[this.stop];
+    this.showHud('🚌 Temui Pak Budi di Halte Alun-Alun untuk naik Bus Wisata!');
+    this.setObjective(sp.driverX, sp.driverZ);
+  }
+
   private snapBusToStop(stopId: BusStopId): void {
     this.stop = stopId;
     const sp = STOPS[stopId];
@@ -847,6 +854,10 @@ export class CityBusTour {
     this.ctx.game.setControlsEnabled(false);
     this.ctx.player.object.visible = false;
     this.ctx.sfx.bell();
+    // Point the minimap star & arrow to where the Bus Wisata is heading (never a stale Lab marker!).
+    if (leg.to === 'pasar') this.setObjective(PASAR_BOOTH.x, PASAR_BOOTH.z);
+    else if (leg.to === 'mall') this.setObjective(MALL_BOOTH.x, MALL_BOOTH.z);
+    else this.setObjective(STOPS.alun.busX, STOPS.alun.busZ);
     this.rideCaptionEl.textContent = leg.points[0]?.comment ?? leg.label;
     this.rideBarEl.style.display = 'flex';
     this.sampleBusPose(0);
@@ -883,6 +894,10 @@ export class CityBusTour {
       } else if (leg.to === 'mall' && this.step === 'deliver') {
         void this.ctx.dialog.say({ speaker: 'supir', text: 'Sampai di depan Mall Botanica! Ayo serahkan Keranjang Kuliner ke Stand Festival di samping pintu Mall!' });
       } else if (leg.to === 'alun') {
+        if (this.step === 'done' || this.step === 'idle') {
+          this.hideHud();
+          this.clearObjective();
+        }
         void this.ctx.dialog.say({ speaker: 'supir', text: 'Selamat datang kembali di Alun-Alun Botanica! Seru sekali tur kotanya, {nama}!' });
       }
     } else {
@@ -894,6 +909,10 @@ export class CityBusTour {
       this.ctx.game.setControlsEnabled(true);
       // Park the bus cleanly at the leg's destination stop so Pak Budi is easy to find again
       if (leg) this.snapBusToStop(leg.to);
+      if (this.step === 'done' || this.step === 'idle') {
+        this.hideHud();
+        this.clearObjective();
+      }
     }
   }
 

@@ -48,7 +48,7 @@ import { CityHud } from './CityHud';
 import { CityMap } from './CityMap';
 import type { MapSource } from '../MapSource';
 import { Chapter1Walk } from './Chapter1Walk';
-import { sandboxActive, HILL_DOOR_SPOT, marketBattleSpawn, setArrival, takeArrival, travel } from '../progress';
+import { flow, sandboxActive, HILL_DOOR_SPOT, marketBattleSpawn, setArrival, takeArrival, travel } from '../progress';
 import { CityD3 } from './CityD3';
 import { CITY_GATE_LINES, cityGateMission, cityMissionUnlocked, type GatedChapter } from '../../config/cityMissions';
 import { startGate } from '../../core/StartGate';
@@ -286,6 +286,10 @@ export class KotaLevel implements Level {
     else if (sandbox && new URLSearchParams(window.location.search).get('spot') === 'taman-utara') {
       this.spawn = { x: -72, y: groundY(-72, 35), z: 35, yaw: Math.PI };
     }
+    else if (sandbox && new URLSearchParams(window.location.search).get('tour') === '1') {
+      // Direct preview spawn right beside Halte Alun-Alun Barat facing Pak Budi & Bus Wisata Trans Botanica!
+      this.spawn = { x: -40.8, y: groundY(-40.8, -18.5), z: -18.5, yaw: Math.PI * 1.12 };
+    }
     else if (sandbox && new URLSearchParams(window.location.search).get('spot') === 'west-beach') {
       // Free-roam preview looking west. Story arrivals always take priority.
       this.spawn = { x: -144, y: groundY(-144, 0), z: 0, yaw: -Math.PI / 2 + 0.10 };
@@ -496,8 +500,9 @@ export class KotaLevel implements Level {
     this.riverLife = mountRiverLife(ctx, this.crowd);
     ctx.onDispose(() => { this.riverLife?.dispose(); this.riverLife = null; });
     const freeActivityOk = (): boolean =>
-      (ctx.save.data.interlude === '' || this.gate !== null) && !this.doorBeam && !(this.ch3?.active ?? false) && !(this.ch4?.active ?? false) && !(this.ch5?.active ?? false) && !(this.ch6?.active ?? false);
+      flow.free || ((ctx.save.data.interlude === '' || this.gate !== null) && !this.doorBeam && !(this.ch3?.active ?? false) && !(this.ch4?.active ?? false) && !(this.ch5?.active ?? false) && !(this.ch6?.active ?? false));
     const qs = new URLSearchParams(window.location.search);
+    const tourPreview = qs.get('tour') === '1';
     this.gateOpen = sandbox || ['ch9', 'ch10', 'ch11', 'ch12', 'ch13'].some((k) => qs.get(k) === '1');
     if (sandbox || bab1) {
       this.d3 = new CityD3(ctx, mats.lit, this.cityMap, freeActivityOk, this.crowd, (id) => cityMissionUnlocked(ctx.save, id, this.gateOpen));
@@ -579,7 +584,8 @@ export class KotaLevel implements Level {
     ctx.onDispose(() => this.hud.dispose());
     this.hud.prime(sp.x, sp.z);
     this.hud.show('Kota Botanica', 0xf2b632, true);
-    this.setupHomeInterlude(arrival);
+    if (!flow.free) this.setupHomeInterlude(arrival);
+    if (tourPreview) this.busTour?.guideToStart();
     if (!sandbox && (ctx.save.data.interlude === 'elang_bank' || ctx.save.data.interlude === 'elang_met')) {
       ctx.game.preloadCinematic('elang');
       this.elangIntro = new Chapter7Intro(ctx, () => {
