@@ -392,11 +392,14 @@ export class CityBusTour {
   // Dynamic interaction anchor (follows Pak Budi & Bus Wisata across Alun-Alun, Pasar, and Mall!)
   private readonly busInteractPos = new THREE.Vector3();
 
-  // Compact kid-friendly HUD overlays
+  // Compact kid-friendly HUD overlays (auto-fading so they never block gameplay or minimap!)
   private readonly hudEl: HTMLDivElement;
   private readonly hudTextEl: HTMLSpanElement;
+  private hudTimer = 0;
+  private hudSticky = false;
   private readonly rideBarEl: HTMLDivElement;
   private readonly rideCaptionEl: HTMLDivElement;
+  private captionTimer = 0;
   private readonly dismountBtn: HTMLButtonElement;
   private readonly onKeyDown: (e: KeyboardEvent) => void;
 
@@ -536,25 +539,26 @@ export class CityBusTour {
       onInteract: () => this.onTalkMallHost(),
     });
 
-    // 5. Compact kid-friendly HUD pill (mission tracker) + Ride Bar (caption + big "Turun dari Bus" button)
+    // 5. Sleek, unobtrusive bottom toast (never overlaps minimap on iPhone!) + compact Ride Bar with auto-fading subtitle
     this.hudEl = document.createElement('div');
     this.hudEl.style.cssText =
-      'position:fixed;top:max(54px,calc(env(safe-area-inset-top) + 46px));left:50%;transform:translateX(-50%);z-index:12;pointer-events:none;background:rgba(255,252,242,0.95);color:#17325c;border:2px solid #ffd43b;padding:6px 16px;border-radius:999px;font:800 clamp(12px,1.9vw,15px) "Arial Rounded MT Bold",system-ui,sans-serif;box-shadow:0 6px 18px rgba(15,30,60,0.18);display:none;align-items:center;gap:8px;white-space:nowrap;';
+      'position:fixed;bottom:max(12px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:12;pointer-events:none;background:rgba(16,30,56,0.78);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#ffffff;border:1.5px solid rgba(255,212,59,0.75);padding:5px 13px;border-radius:999px;font:700 clamp(11px,1.6vw,13px) "Arial Rounded MT Bold",system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,0.22);display:none;align-items:center;gap:6px;white-space:nowrap;max-width:min(70vw,360px);overflow:hidden;text-overflow:ellipsis;transition:opacity 0.35s ease;opacity:0;';
     this.hudTextEl = document.createElement('span');
     this.hudEl.appendChild(this.hudTextEl);
     ctx.ui.appendChild(this.hudEl);
 
+    const isTouch = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window);
     this.rideBarEl = document.createElement('div');
     this.rideBarEl.style.cssText =
-      'position:fixed;bottom:max(18px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:20;display:none;flex-direction:column;align-items:center;gap:10px;max-width:min(92vw,540px);pointer-events:none;';
+      'position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:20;display:none;flex-direction:column;align-items:center;gap:6px;max-width:min(64vw,420px);pointer-events:none;';
     this.rideCaptionEl = document.createElement('div');
     this.rideCaptionEl.style.cssText =
-      'background:rgba(16,32,62,0.90);color:#ffffff;border:2px solid #ffd43b;padding:10px 18px;border-radius:18px;font:800 clamp(13px,2vw,16px) "Arial Rounded MT Bold",system-ui,sans-serif;text-align:center;box-shadow:0 8px 24px rgba(0,0,0,0.28);line-height:1.35;';
+      'background:rgba(14,24,44,0.68);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#ffffff;border:1px solid rgba(255,255,255,0.22);padding:4px 12px;border-radius:999px;font:700 clamp(11px,1.5vw,13px) "Arial Rounded MT Bold",system-ui,sans-serif;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,0.20);line-height:1.3;transition:opacity 0.35s ease;opacity:0;';
     this.dismountBtn = document.createElement('button');
     this.dismountBtn.type = 'button';
-    this.dismountBtn.textContent = 'Turun dari Bus (E)';
+    this.dismountBtn.textContent = isTouch ? 'Turun Bus' : 'Turun Bus (E)';
     this.dismountBtn.style.cssText =
-      'pointer-events:auto;cursor:pointer;background:linear-gradient(180deg,#ff922b,#e8590c);color:#ffffff;border:3px solid #fff3bf;padding:10px 22px;border-radius:999px;font:900 clamp(14px,2.2vw,16px) "Arial Rounded MT Bold",system-ui,sans-serif;box-shadow:0 6px 18px rgba(0,0,0,0.26);';
+      'pointer-events:auto;cursor:pointer;background:linear-gradient(180deg,#ff922b,#e8590c);color:#ffffff;border:2px solid rgba(255,243,191,0.88);padding:6px 15px;border-radius:999px;font:800 clamp(11px,1.6vw,13px) "Arial Rounded MT Bold",system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,0.24);';
     for (const ev of ['pointerdown', 'touchstart', 'mousedown']) {
       this.dismountBtn.addEventListener(ev, (e) => e.stopPropagation());
     }
@@ -628,7 +632,7 @@ export class CityBusTour {
   /** Point the golden objective beam, arrow, and minimap star directly to Pak Budi & Bus Wisata (used by `?tour=1`). */
   guideToStart(): void {
     const sp = STOPS[this.stop];
-    this.showHud('🚌 Temui Pak Budi di Halte Alun-Alun untuk naik Bus Wisata!');
+    this.showHud('🚌 Temui Pak Budi di Halte untuk naik Bus');
     this.setObjective(sp.driverX, sp.driverZ);
   }
 
@@ -651,18 +655,18 @@ export class CityBusTour {
       this.treatMeshes[i].visible = next === 'collect' && !this.treatTaken[i];
     }
     if (next === 'pasar_talk') {
-      this.showHud('🥟 Temui Bu Rina di Stand Kuliner Pasar!');
+      if (!this.riding) this.showHud('🥟 Temui Bu Rina di Stand Kuliner Pasar', false);
       this.setObjective(PASAR_BOOTH.x, PASAR_BOOTH.z);
     } else if (next === 'collect') {
       const got = this.treatTaken.filter(Boolean).length;
-      this.showHud(`🥟 Kumpulkan Jajanan Pasar (${got}/3)`);
+      this.showHud(`🥟 Jajanan Pasar ${got}/3`, true);
       const nextIdx = this.treatTaken.findIndex((v) => !v);
       if (nextIdx >= 0) this.setObjective(TREATS[nextIdx].x, TREATS[nextIdx].z);
     } else if (next === 'pasar_return') {
-      this.showHud('🧺 Bawa 3 Jajanan ke Bu Rina di Stand Pasar!');
+      this.showHud('🧺 Bawa 3 Jajanan ke Bu Rina', false);
       this.setObjective(PASAR_BOOTH.x, PASAR_BOOTH.z);
     } else if (next === 'deliver') {
-      this.showHud('🚌 Antar Keranjang Kuliner ke Depan Mall Botanica!');
+      if (!this.riding) this.showHud('🚌 Antar Kuliner ke Depan Mall Botanica', false);
       this.setObjective(MALL_BOOTH.x, MALL_BOOTH.z);
     } else {
       this.hideHud();
@@ -680,13 +684,26 @@ export class CityBusTour {
     this.onObjectiveChange?.(null);
   }
 
-  private showHud(text: string): void {
+  private showHud(text: string, sticky = false): void {
+    if (this.riding) return;
     this.hudTextEl.textContent = text;
+    this.hudSticky = sticky;
+    this.hudTimer = sticky ? 0 : 3.6;
     this.hudEl.style.display = 'flex';
+    this.hudEl.style.opacity = '1';
   }
 
   private hideHud(): void {
+    this.hudTimer = 0;
+    this.hudSticky = false;
+    this.hudEl.style.opacity = '0';
     this.hudEl.style.display = 'none';
+  }
+
+  private showRideCaption(text: string): void {
+    this.rideCaptionEl.textContent = text;
+    this.rideCaptionEl.style.opacity = '1';
+    this.captionTimer = 3.4;
   }
 
   // ---- Interactions ---------------------------------------------------------------------------------------------------------
@@ -853,6 +870,7 @@ export class CityBusTour {
     this.riding = true;
     this.camInit = false;
 
+    this.hideHud();
     this.ctx.game.setControlsEnabled(false);
     this.ctx.player.object.visible = false;
     this.ctx.sfx.bell();
@@ -860,8 +878,8 @@ export class CityBusTour {
     if (leg.to === 'pasar') this.setObjective(PASAR_BOOTH.x, PASAR_BOOTH.z);
     else if (leg.to === 'mall') this.setObjective(MALL_BOOTH.x, MALL_BOOTH.z);
     else this.setObjective(STOPS.alun.busX, STOPS.alun.busZ);
-    this.rideCaptionEl.textContent = leg.points[0]?.comment ?? leg.label;
     this.rideBarEl.style.display = 'flex';
+    this.showRideCaption(leg.points[0]?.comment ?? leg.label);
     this.sampleBusPose(0);
   }
 
@@ -879,6 +897,8 @@ export class CityBusTour {
     const leg = this.activeLeg;
     this.riding = false;
     this.activeLeg = null;
+    this.captionTimer = 0;
+    this.rideCaptionEl.style.opacity = '0';
     this.rideBarEl.style.display = 'none';
     this.ctx.audio.stopVoice();
     this.ctx.cameraRig.testPose = null;
@@ -960,7 +980,7 @@ export class CityBusTour {
 
     if (seg.comment && segIdx !== this.legLastCommentIdx) {
       this.legLastCommentIdx = segIdx;
-      this.rideCaptionEl.textContent = seg.comment;
+      this.showRideCaption(seg.comment);
       if (seg.voiceId) void this.ctx.audio.playVoice(seg.voiceId);
     }
   }
@@ -998,6 +1018,23 @@ export class CityBusTour {
   update(dt: number): void {
     const step = Math.min(dt, 0.08);
     this.t += step;
+
+    // Auto-fade non-sticky HUD toast & ride narration subtitle so screen stays clean!
+    if (this.hudTimer > 0 && !this.hudSticky) {
+      this.hudTimer -= step;
+      if (this.hudTimer <= 0) {
+        this.hudEl.style.opacity = '0';
+        this.hudEl.style.display = 'none';
+      } else if (this.hudTimer <= 0.35) {
+        this.hudEl.style.opacity = '0';
+      }
+    }
+    if (this.captionTimer > 0) {
+      this.captionTimer -= step;
+      if (this.captionTimer <= 0) {
+        this.rideCaptionEl.style.opacity = '0';
+      }
+    }
 
     // Gentle rooftop balloon bobbing
     this.balloonGroup.position.y = 2.66 + Math.sin(this.t * 2.6) * 0.08;
