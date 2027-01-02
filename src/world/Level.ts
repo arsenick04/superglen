@@ -90,6 +90,8 @@ export interface LevelGame {
   setLaserSuppressed(on: boolean): void;
   /** Fire hose level: the touch laser button shows a water drop instead of the bolt (reset on every level load). */
   setHoseIcon(on: boolean): void;
+  /** Remap the attack button to a punch and suppress laser fire until the level changes. */
+  setSilatControls(): void;
   /** The city's bike: touch layout shows a bell on the big button while riding (reset on every level load). */
   setRiding(on: boolean): void;
   /** Older name: touch buttons for laser and shield (same as `setSkills({ laser, shield })`). */

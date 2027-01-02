@@ -12223,6 +12223,74 @@ async function endingScenario(page, check, touch) {
 }
 
 // ---- Training room: five holograms, buttons launch practice fights, returning works: groups `training`, `training-touch` ------------------
+async function silatScenario(page, check, touch) {
+  await page.waitForFunction(() => window.__superglen.level === 'silat-training' && !window.__superglen.loading);
+  if (touch) await page.touchscreen.tap(422, 195);
+  else await page.mouse.click(640, 360);
+  await page.waitForFunction(() => window.__superglen.started && window.__superglen.controlsEnabled);
+  const advance = n => page.evaluate(n => {
+    const g = window.__superglen;
+    g.advance(n, false);
+    return { ...g.levelInfo, shots: g.skills.laserShots };
+  }, n);
+  await page.evaluate(() => window.__superglen.pause(true));
+  await advance(60);
+  const fingers = touch && await makeFingers(page);
+  const press = async (action, key) => {
+    if (!touch) return page.keyboard.down(key);
+    const b = await page.locator('[data-action="' + action + '"]').first().boundingBox();
+    await fingers.down(1, b.x + b.width / 2, b.y + b.height / 2);
+  };
+  const release = key => touch ? fingers.upAll() : page.keyboard.up(key);
+  const tap = async (action = 'laser', key = 'j') => { await press(action, key); await release(key); };
+  await page.evaluate(() => window.__superglen.teleportFeet(-1.52, 0, 0));
+  await tap();
+  let state = await advance(30);
+  check('silat: a miss cannot build energy', !state.hits && state.bara === 0, JSON.stringify(state));
+  await page.evaluate(() => window.__superglen.teleportFeet(-0.33, 0, 0));
+  await advance(5);
+  for (let i = 0; i < 4; i++) { await tap(); await advance(6); }
+  state = await advance(84);
+  check('silat: buffered taps land once each and finish in Auman', state.hits === 4 && state.lastStrike === 'auman' && state.silat === 1, JSON.stringify(state));
+  await tap('shield', 'k');
+  state = await advance(150);
+  check('silat: guard opens a counter', state.counter > 0, JSON.stringify(state));
+  await tap();
+  state = await advance(35);
+  check('silat: counter opens charge lesson', state.lastStrike === 'balas' && state.silat === 2, JSON.stringify(state));
+  await press('laser', 'j');
+  state = await advance(55);
+  check('silat: hold does not auto-repeat', state.charge === 1 && state.hits === 5, JSON.stringify(state));
+  await release('j');
+  state = await advance(44);
+  check('silat: charged hit completes the drill without firing laser', state.lastStrike === 'bara' && state.hits === 6 && state.silat === 3 && state.shots === 0, JSON.stringify(state));
+  await tap('jump', 'Space');
+  await advance(4);
+  await tap();
+  state = await advance(10);
+  check('silat: jump attack', state.lastStrike === 'udara' && state.hits === 7, JSON.stringify(state));
+  await page.evaluate(() => { window.__superglen.pause(false); document.querySelector('.silat-back').click(); });
+  await page.waitForFunction(() => window.__superglen.level === 'training-room' && !window.__superglen.loading);
+  await page.evaluate(() => window.__superglen.pause(true));
+  await advance(40);
+  await tap();
+  const after = await advance(5);
+  const restored = after.shots > 0 && await page.evaluate(() => {
+    window.__superglen.pause(false);
+    return !document.querySelector('.silat-panel') && !document.documentElement.classList.contains('silat') && window.__superglen.skills.unlocked.fly;
+  });
+  check('silat: room restores laser, flight and HUD', restored);
+  await page.evaluate(() => {
+    const g = window.__superglen;
+    g.teleportFeet(2.65, 0, 1.6);
+    g.advance(15, false);
+  });
+  await tap('interact', 'e');
+  await page.waitForFunction(() => window.__superglen.level === 'silat-training' && !window.__superglen.loading);
+  const fresh = await advance(5);
+  check('silat: floor pad opens a fresh drill', fresh.silat === 0 && fresh.bara === 0 && !fresh.hits, JSON.stringify(fresh));
+}
+
 async function trainingScenario(page, check, touch, only = null) {
   const tag = touch ? 'touch 844x390' : 'desktop';
   const [cx, cy] = touch ? [422, 195] : [640, 360];
@@ -14920,6 +14988,11 @@ async function main() {
     results.push(await runScenario(browser, 'firefight', { viewport: { width: 1280, height: 720 } }, (p, c) => firefightScenario(p, c, false), '?level=test'));
     results.push(await runScenario(browser, 'ending', { viewport: { width: 1280, height: 720 } }, (p, c) => endingScenario(p, c, false), '?level=test'));
     results.push(await runScenario(browser, 'ending-touch', { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true, deviceScaleFactor: 3 }, (p, c) => endingScenario(p, c, true), '?level=test'));
+    for (const touch of [false, true]) {
+      const viewport = touch ? { width: 844, height: 390 } : { width: 1280, height: 720 };
+      const initScript = () => localStorage.setItem('superglen.opening-seen.v1', '1');
+      results.push(await runScenario(browser, touch ? 'silat-touch' : 'silat', { viewport, hasTouch: touch, isMobile: touch, initScript }, (p, c) => silatScenario(p, c, touch), '?level=silat-training&quality=low&adaptive=0&fps=0'));
+    }
     results.push(await runScenario(browser, 'training', { viewport: { width: 1280, height: 720 } }, (p, c) => trainingScenario(p, c, false, ['curut']), '?level=test'));
     results.push(await runScenario(browser, 'training-ular', { viewport: { width: 1280, height: 720 } }, (p, c) => trainingScenario(p, c, false, ['ular']), '?level=test'));
     results.push(await runScenario(browser, 'training-rakus', { viewport: { width: 1280, height: 720 } }, (p, c) => trainingScenario(p, c, false, ['rakus']), '?level=test'));

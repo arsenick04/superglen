@@ -2,6 +2,14 @@
 
 ## Laporan Antigravity / Codex
 
+### Api dan Es • Tahap 1 — Jurus Silat
+
+- Coba langsung di `?level=silat-training&free=1` atau dekati tombol lantai **Jurus Silat** di sebelah kanan pintu masuk Ruang Hologram setelah `bab13`. Papan latihan juga tersedia di `?training=1` untuk pengujian. Tombol **Kembali** memulihkan kontrol Ruang Hologram. Latihan bisa diulang tanpa mengubah progres cerita.
+- Tekan **Pukul** empat kali (J / R2) untuk kiri, kanan, putar, Auman Barongsai. Tangkis gelombang tambur dengan **Perisai** (K / L2), lalu segera pukul balik. Terakhir, tahan Pukul sampai muncul “Lepaskan!” dan lepas untuk Tinju Bara. Coba juga pukulan saat melompat. Meleset tidak mengurangi hati.
+- `Silat.ts` menyimpan urutan ketukan dan menghitung kontak, energi dan jendela serangan balik. Angka ada di `Combat.silat`. `SilatPose.ts` menggerakkan rig Superglen, dengan sarung tinju yang mengikuti kedua tangan. `SilatTraining` dan `SilatHall` dimuat sesuai kebutuhan. Tangkapan [desktop](docs/c2/silat-desktop.jpg) dan [sentuh](docs/c2/silat-mobile.jpg).
+- Lulus `npm ci`, `npm run build`, `npm run check:reach` (0 error, 0 warning), `npm run check:quiz` (0 warning), smoke `silat` dan `silat-touch` (masing-masing 9/9, tanpa error konsol atau halaman). Pengujian lokal dengan Chromium SwiftShader, kualitas rendah, 1280×720 dan 844×390. Saat pukulan udara tercatat 21 draw call, 104.420 segitiga dan 17 tekstur. Sampel render manual sekitar 3,8 dan 2,6 FPS di mesin virtual yang juga menjalankan pengujian. Performa HP fisik belum diukur.
+- Tahap ini hanya latihan. Chapter 13 tetap Peresmian Kebun Binatang. Berikutnya alur Nino dan Aara di Lab, pembukaan mode Bara, pembekuan Botanica, duel Polar Putih dan pemulihan kota. Empat video disiapkan pemilik secara terpisah.
+
 ### Upgrade Tur Bus Wisata: VO Ekspresif ("Botanika"), Kecepatan Santai & 4 Sudut Kamera Termasuk Jendela Kabin (`CityBusTour.ts`, `public/audio/bustour_*.mp3`)
 
 - **44 Klip VO Ekspresif Multi-Prosodi & Pelafalan "Botanika" (`public/audio/bustour_*.mp3`, `audio/voices.json`, `audio/manifest.json`):**

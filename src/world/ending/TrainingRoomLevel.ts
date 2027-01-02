@@ -277,6 +277,29 @@ export class TrainingRoomLevel implements Level {
 
     this.nino = new NinoActor(ctx, -3.2, 3.2);
 
+    // Optional sparring, independent of the story save and the five boss pedestals.
+    if (ctx.save.isChapterDone('bab13') || flow.sandbox) {
+      const pad = new THREE.Mesh(padGeo, padMat);
+      const rim = new THREE.Mesh(ringGeo, ringMat);
+      const sign = nameSign('Jurus Silat', '#ffb25c');
+      const sx = 2.65, sz = 1.6;
+      pad.position.set(sx, 0.07, sz);
+      rim.position.set(sx, 0.02, sz);
+      sign.position.set(sx, 0.69, sz);
+      sign.scale.set(1.34, 0.75, 1);
+      ctx.root.add(pad, rim, sign);
+      this.pads.push(pad);
+      ctx.interactions.add({
+        position: new THREE.Vector3(sx, 0.4, sz), radius: 1.5, icon: 'press', promptHeight: 1.2,
+        enabled: () => !this.launching,
+        onInteract: () => {
+          this.launching = true;
+          practice.kind = null;
+          void ctx.game.loadLevel('silat-training');
+        },
+      });
+    }
+
     // Side mini-game station: Balapan Cheetah Lincah — unlocked ONLY after Chapter 9 story is finished!
     if (ctx.save.isChapterDone('bab9')) {
       const cx = 9.4, cz = 4.6;
