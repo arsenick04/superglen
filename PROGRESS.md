@@ -2,6 +2,17 @@
 
 ## Laporan Antigravity / Codex
 
+### Upgrade Tur Bus Wisata: VO Ekspresif ("Botanika"), Kecepatan Santai & 4 Sudut Kamera Termasuk Jendela Kabin (`CityBusTour.ts`, `public/audio/bustour_*.mp3`)
+
+- **44 Klip VO Ekspresif Multi-Prosodi & Pelafalan "Botanika" (`public/audio/bustour_*.mp3`, `audio/voices.json`, `audio/manifest.json`):**
+  - Merekam ulang seluruh 44 klip Tur Bus Wisata menggunakan suara **Microsoft Edge Multilingual Neural** yang jauh lebih hangat, ceria, dan penuh emosi — **Pak Budi** (`en-US-AndrewMultilingualNeural`), **Bu Rina** (`en-US-AvaMultilingualNeural`), dan **Kak Rani** (`en-US-EmmaMultilingualNeural`) — dengan pemecahan prosodi dinamis per kalimat (seruan ceria naik intonasi) + EQ kejernihan & normalisasi `-16 LUFS`.
+  - Memperbaiki pelafalan teks TTS agar selalu menyebut **`Botanika`** (bukan bunyi huruf `c`), **`Mal`**, **`stan`**, dan **`el-e-de`** secara alami sementara teks layar tetap rapi.
+- **Kecepatan Bus Wisata Santai Seperti Tur Sungguhan (`src/world/kota/CityBusTour.ts`):**
+  - Menurunkan kecepatan jelajah dari `11,8 m/s` ke **`6,4 m/s`** dilengkapi kurva akselerasi lembut saat berangkat (`3,2 → 6,4 m/s`) dan pengereman halus saat mendekati halte tujuan (`6,4 → 2,8 m/s`), serta auto-fade subtitle narasi 4,2 detik.
+- **4 Sudut Kamera Bus Interaktif Termasuk Pandangan Dari Dalam Jendela (`src/world/kota/CityBusTour.ts`):**
+  - Menambahkan tombol **`📷 Belakang` / `🪟 Jendela Kiri` / `🪟 Jendela Kanan` / `✨ Panorama`** (plus pintasan keyboard `C`) di samping tombol `Turun Bus`.
+  - Membangun interior kabin bus wisata 3D khusus (`buildBusCabinInterior`) lengkap dengan bingkai jendela panorama lebar, kusen jendela krem, pegangan gantung kuning, dan kursi merah-emas agar mode `Jendela Kiri` & `Jendela Kanan` terasa persis seperti Glen sedang melihat pemandangan Kota Botanica dari balik jendela bus!
+
 ### Pembersihan UI Layar HP & 44 Klip VO Neural Bahasa Indonesia Tur Bus (`CityBusTour.ts`, `public/audio/bustour_*.mp3`)
 
 - **UI Tur Bus Ramping & Anti-Tumpuk di Layar HP (`src/world/kota/CityBusTour.ts`):**

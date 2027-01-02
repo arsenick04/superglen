@@ -39904,353 +39904,397 @@
   "bustour_driver_intro_g": {
     "speaker": "supir",
     "text": "Halo, Glen! Hari ini ada Festival Kuliner di depan Mall Botanica. Ayo naik Bus Wisata Trans Botanica ke Pasar untuk bantu Bu Rina!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 8.96,
-    "bytes": 107878
+    "spoken": "Wah, halo Glen! Hari ini ada Festival Kuliner di depan Mal Botanika. Ayo naik Bus Wisata Trans Botanika ke Pasar untuk bantu Bu Rina!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 9.59,
+    "bytes": 115401
   },
   "bustour_driver_intro_sg": {
     "speaker": "supir",
     "text": "Halo, Superglen! Hari ini ada Festival Kuliner di depan Mall Botanica. Ayo naik Bus Wisata Trans Botanica ke Pasar untuk bantu Bu Rina!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 9.06,
-    "bytes": 109132
+    "spoken": "Wah, halo Superglen! Hari ini ada Festival Kuliner di depan Mal Botanika. Ayo naik Bus Wisata Trans Botanika ke Pasar untuk bantu Bu Rina!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 9.72,
+    "bytes": 116969
   },
   "bustour_driver_alun_again_g": {
     "speaker": "supir",
     "text": "Halo lagi, Glen! Mau keliling Kota Botanica naik Bus Wisata menuju Pasar? Ayo naik!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 6.64,
-    "bytes": 79979
+    "spoken": "Wah, halo lagi Glen! Mau keliling Kota Botanika naik Bus Wisata menuju Pasar? Ayo naik!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 6.22,
+    "bytes": 74964
   },
   "bustour_driver_alun_again_sg": {
     "speaker": "supir",
     "text": "Halo lagi, Superglen! Mau keliling Kota Botanica naik Bus Wisata menuju Pasar? Ayo naik!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 6.79,
-    "bytes": 81860
+    "spoken": "Wah, halo lagi Superglen! Mau keliling Kota Botanika naik Bus Wisata menuju Pasar? Ayo naik!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 6.53,
+    "bytes": 78725
   },
   "bustour_driver_pasar_free_g": {
     "speaker": "supir",
     "text": "Mau lanjut naik Bus Wisata ke depan Mall Botanica, Glen? Ayo berangkat!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 4.88,
-    "bytes": 58977
+    "spoken": "Mau lanjut naik Bus Wisata ke depan Mal Botanika, Glen? Ayo berangkat!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 4.81,
+    "bytes": 58036
   },
   "bustour_driver_pasar_free_sg": {
     "speaker": "supir",
     "text": "Mau lanjut naik Bus Wisata ke depan Mall Botanica, Superglen? Ayo berangkat!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 5.09,
-    "bytes": 61485
+    "spoken": "Mau lanjut naik Bus Wisata ke depan Mal Botanika, Superglen? Ayo berangkat!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 5.28,
+    "bytes": 63679
   },
   "bustour_driver_mall_home_g": {
     "speaker": "supir",
     "text": "Siap menikmati tur keliling pulang lewat Flyover Taman Timur dan Little Avery School menuju Alun-Alun? Ayo naik, Glen!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 6.87,
-    "bytes": 82800
+    "spoken": "Siap menikmati tur keliling pulang lewat Flyover Taman Timur dan Little Avery School menuju Alun-Alun? Ayo naik, Glen!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 7.05,
+    "bytes": 84995
   },
   "bustour_driver_mall_home_sg": {
     "speaker": "supir",
     "text": "Siap menikmati tur keliling pulang lewat Flyover Taman Timur dan Little Avery School menuju Alun-Alun? Ayo naik, Superglen!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 6.95,
-    "bytes": 83741
+    "spoken": "Siap menikmati tur keliling pulang lewat Flyover Taman Timur dan Little Avery School menuju Alun-Alun? Ayo naik, Superglen!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 7.58,
+    "bytes": 91264
   },
   "bustour_driver_arrive_alun_g": {
     "speaker": "supir",
     "text": "Selamat datang kembali di Alun-Alun Botanica! Seru sekali tur kotanya, Glen!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 5.09,
-    "bytes": 61485
+    "spoken": "Selamat datang kembali di Alun-Alun Botanika! Seru sekali tur kotanya, Glen!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 5.59,
+    "bytes": 67440
   },
   "bustour_driver_arrive_alun_sg": {
     "speaker": "supir",
     "text": "Selamat datang kembali di Alun-Alun Botanica! Seru sekali tur kotanya, Superglen!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 5.25,
-    "bytes": 63365
+    "spoken": "Selamat datang kembali di Alun-Alun Botanika! Seru sekali tur kotanya, Superglen!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 5.83,
+    "bytes": 70262
   },
   "bustour_rina_intro_g": {
     "speaker": "koki",
     "text": "Halo, Glen! Sebentar lagi Festival Kuliner di depan Mall Botanica dimulai, tapi tiga jajanan spesialku masih di kios Pasar. Bisa tolong ambilkan Bakpao, Buah Segar, dan Kue Pelangi?",
-    "source": "edge-tts",
-    "voice": "id-ID-GadisNeural",
-    "duration": 15.7,
-    "bytes": 188753
+    "spoken": "Wah, halo Glen! Sebentar lagi Festival Kuliner di depan Mal Botanika dimulai, tapi tiga jajanan spesialku masih di kios Pasar. Bisa tolong ambilkan Bakpao, Buah Segar, dan Kue Pelangi?",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AvaMultilingualNeural",
+    "duration": 10.92,
+    "bytes": 131388
   },
   "bustour_rina_intro_sg": {
     "speaker": "koki",
     "text": "Halo, Superglen! Sebentar lagi Festival Kuliner di depan Mall Botanica dimulai, tapi tiga jajanan spesialku masih di kios Pasar. Bisa tolong ambilkan Bakpao, Buah Segar, dan Kue Pelangi?",
-    "source": "edge-tts",
-    "voice": "id-ID-GadisNeural",
-    "duration": 16.04,
-    "bytes": 192828
+    "spoken": "Wah, halo Superglen! Sebentar lagi Festival Kuliner di depan Mal Botanika dimulai, tapi tiga jajanan spesialku masih di kios Pasar. Bisa tolong ambilkan Bakpao, Buah Segar, dan Kue Pelangi?",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AvaMultilingualNeural",
+    "duration": 11.49,
+    "bytes": 138285
   },
   "bustour_rina_remind_g": {
     "speaker": "koki",
     "text": "Masih ada jajanan spesial yang berkilau di sepanjang jalan kios Pasar, Glen. Semangat mencarinya ya!",
-    "source": "edge-tts",
-    "voice": "id-ID-GadisNeural",
-    "duration": 7.55,
-    "bytes": 90951
+    "spoken": "Masih ada jajanan spesial yang berkilau di sepanjang jalan kios Pasar, Glen. Semangat mencarinya ya!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AvaMultilingualNeural",
+    "duration": 6.01,
+    "bytes": 72456
   },
   "bustour_rina_remind_sg": {
     "speaker": "koki",
     "text": "Masih ada jajanan spesial yang berkilau di sepanjang jalan kios Pasar, Superglen. Semangat mencarinya ya!",
-    "source": "edge-tts",
-    "voice": "id-ID-GadisNeural",
-    "duration": 7.84,
-    "bytes": 94399
+    "spoken": "Masih ada jajanan spesial yang berkilau di sepanjang jalan kios Pasar, Superglen. Semangat mencarinya ya!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AvaMultilingualNeural",
+    "duration": 6.3,
+    "bytes": 75904
   },
   "bustour_rina_replay_g": {
     "speaker": "koki",
     "text": "Terima kasih banyak sudah membantu Festival Kuliner, Glen! Mau main kumpulkan tiga jajanan Pasar lagi?",
-    "source": "edge-tts",
-    "voice": "id-ID-GadisNeural",
-    "duration": 7.94,
-    "bytes": 95653
+    "spoken": "Terima kasih banyak sudah membantu Festival Kuliner, Glen! Mau main kumpulkan tiga jajanan Pasar lagi?",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AvaMultilingualNeural",
+    "duration": 6.24,
+    "bytes": 75277
   },
   "bustour_rina_replay_sg": {
     "speaker": "koki",
     "text": "Terima kasih banyak sudah membantu Festival Kuliner, Superglen! Mau main kumpulkan tiga jajanan Pasar lagi?",
-    "source": "edge-tts",
-    "voice": "id-ID-GadisNeural",
-    "duration": 8.23,
-    "bytes": 99101
+    "spoken": "Terima kasih banyak sudah membantu Festival Kuliner, Superglen! Mau main kumpulkan tiga jajanan Pasar lagi?",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AvaMultilingualNeural",
+    "duration": 6.4,
+    "bytes": 77158
   },
   "bustour_mall_done_first_g": {
     "speaker": "koki",
     "text": "Hore! Keranjang Kuliner Botanica sampai tepat waktu! Festival Kuliner Mall resmi dibuka! Ini hadiah dua puluh koin untukmu, Glen! Pak Budi siap mengantar tur keliling pulang ke Alun-Alun!",
-    "source": "edge-tts",
-    "voice": "id-ID-GadisNeural",
-    "duration": 16.38,
-    "bytes": 196903
+    "spoken": "Asyik! Yey! Keranjang Kuliner Botanika sampai tepat waktu! Festival Kuliner Mal resmi dibuka! Ini hadiah dua puluh koin untukmu, Glen! Pak Budi siap mengantar tur keliling pulang ke Alun-Alun!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-EmmaMultilingualNeural",
+    "duration": 12.51,
+    "bytes": 150510
   },
   "bustour_mall_done_first_sg": {
     "speaker": "koki",
     "text": "Hore! Keranjang Kuliner Botanica sampai tepat waktu! Festival Kuliner Mall resmi dibuka! Ini hadiah dua puluh koin untukmu, Superglen! Pak Budi siap mengantar tur keliling pulang ke Alun-Alun!",
-    "source": "edge-tts",
-    "voice": "id-ID-GadisNeural",
-    "duration": 16.82,
-    "bytes": 202232
+    "spoken": "Asyik! Yey! Keranjang Kuliner Botanika sampai tepat waktu! Festival Kuliner Mal resmi dibuka! Ini hadiah dua puluh koin untukmu, Superglen! Pak Budi siap mengantar tur keliling pulang ke Alun-Alun!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-EmmaMultilingualNeural",
+    "duration": 12.85,
+    "bytes": 154585
   },
   "bustour_mall_done_replay_g": {
     "speaker": "koki",
     "text": "Wah, terima kasih banyak, Glen! Jajanannya lezat sekali! Ini tambahan sepuluh koin untukmu!",
-    "source": "edge-tts",
-    "voice": "id-ID-GadisNeural",
-    "duration": 8.72,
-    "bytes": 105057
+    "spoken": "Wah, terima kasih banyak, Glen! Jajanannya lezat sekali! Ini tambahan sepuluh koin untukmu!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-EmmaMultilingualNeural",
+    "duration": 6.19,
+    "bytes": 74650
   },
   "bustour_mall_done_replay_sg": {
     "speaker": "koki",
     "text": "Wah, terima kasih banyak, Superglen! Jajanannya lezat sekali! Ini tambahan sepuluh koin untukmu!",
-    "source": "edge-tts",
-    "voice": "id-ID-GadisNeural",
-    "duration": 9.17,
-    "bytes": 110386
+    "spoken": "Wah, terima kasih banyak, Superglen! Jajanannya lezat sekali! Ini tambahan sepuluh koin untukmu!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-EmmaMultilingualNeural",
+    "duration": 6.56,
+    "bytes": 79039
   },
   "bustour_mall_welcome_g": {
     "speaker": "koki",
     "text": "Selamat datang di Stand Festival Kuliner depan Mall Botanica, Glen! Kunjungi Bu Rina di Pasar atau naik Bus Wisata Pak Budi di Halte Alun-Alun ya!",
-    "source": "edge-tts",
-    "voice": "id-ID-GadisNeural",
-    "duration": 10.53,
-    "bytes": 126686
+    "spoken": "Selamat datang di stan Festival Kuliner depan Mal Botanika, Glen! Kunjungi Bu Rina di Pasar atau naik Bus Wisata Pak Budi di Halte Alun-Alun ya!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-EmmaMultilingualNeural",
+    "duration": 8.7,
+    "bytes": 104743
   },
   "bustour_mall_welcome_sg": {
     "speaker": "koki",
     "text": "Selamat datang di Stand Festival Kuliner depan Mall Botanica, Superglen! Kunjungi Bu Rina di Pasar atau naik Bus Wisata Pak Budi di Halte Alun-Alun ya!",
-    "source": "edge-tts",
-    "voice": "id-ID-GadisNeural",
-    "duration": 10.87,
-    "bytes": 130761
+    "spoken": "Selamat datang di stan Festival Kuliner depan Mal Botanika, Superglen! Kunjungi Bu Rina di Pasar atau naik Bus Wisata Pak Budi di Halte Alun-Alun ya!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-EmmaMultilingualNeural",
+    "duration": 9.01,
+    "bytes": 108505
   },
   "bustour_driver_pasar_deliver": {
     "speaker": "supir",
     "text": "Wah, Keranjang Kulinernya harum sekali! Ayo naik, Pak Budi antar langsung ke depan Mall Botanica lewat Bando LED!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 6.74,
-    "bytes": 81233
+    "spoken": "Wah, Keranjang Kulinernya harum sekali! Ayo naik, Pak Budi antar langsung ke depan Mal Botanika lewat Bando el-e-de!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 7.58,
+    "bytes": 91264
   },
   "bustour_driver_arrive_pasar": {
     "speaker": "supir",
     "text": "Sudah sampai di Halte Pasar Timur! Stand Kuliner Bu Rina ada tepat di depan jalan kios Pasar!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 5.3,
-    "bytes": 63992
+    "spoken": "Asyik! Sudah sampai di Halte Pasar Timur! stan Kuliner Bu Rina ada tepat di depan jalan kios Pasar!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 6.56,
+    "bytes": 79039
   },
   "bustour_driver_arrive_mall": {
     "speaker": "supir",
     "text": "Sampai di depan Mall Botanica! Ayo serahkan Keranjang Kuliner ke Stand Festival di samping pintu Mall!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 5.75,
-    "bytes": 69321
+    "spoken": "Asyik! Sudah sampai di depan Mal Botanika! Ayo serahkan Keranjang Kuliner ke stan Festival di samping pintu Mal!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 7.29,
+    "bytes": 87816
   },
   "bustour_rina_complete": {
     "speaker": "koki",
     "text": "Hore, lengkap semua! Ini Keranjang Kuliner Botanica yang harum. Tolong antar ke Stand Festival di depan Mall Botanica ya, Pak Budi menunggu di Halte Pasar!",
-    "source": "edge-tts",
-    "voice": "id-ID-GadisNeural",
-    "duration": 12.59,
-    "bytes": 151450
+    "spoken": "Asyik, lengkap semua! Ini Keranjang Kuliner Botanika yang harum. Tolong antar ke stan Festival di depan Mal Botanika ya, Pak Budi menunggu di Halte Pasar!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AvaMultilingualNeural",
+    "duration": 8.67,
+    "bytes": 104430
   },
   "bustour_rina_deliver_hint": {
     "speaker": "koki",
     "text": "Stand Festival Kuliner ada di samping pintu depan Mall Botanica. Kamu bisa naik Bus Wisata Pak Budi di Halte Pasar!",
-    "source": "edge-tts",
-    "voice": "id-ID-GadisNeural",
-    "duration": 8.93,
-    "bytes": 107565
+    "spoken": "stan Festival Kuliner ada di samping pintu depan Mal Botanika. Kamu bisa naik Bus Wisata Pak Budi di Halte Pasar!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AvaMultilingualNeural",
+    "duration": 6.71,
+    "bytes": 80920
   },
   "bustour_nar_alun_start": {
     "speaker": "supir",
     "text": "Berangkat dari Halte Alun-Alun! Duduk manis ya!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 3.34,
-    "bytes": 40482
+    "spoken": "Ayo berangkat dari Halte Alun-Alun! Duduk manis ya!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 4.02,
+    "bytes": 48632
   },
   "bustour_nar_masjid": {
     "speaker": "supir",
     "text": "Di kiri ada Masjid dan Gereja Alun-Alun Botanica!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 2.61,
-    "bytes": 31705
+    "spoken": "Di kiri ada Masjid dan Gereja Alun-Alun Botanika!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 3.71,
+    "bytes": 44871
   },
   "bustour_nar_vid_sw": {
     "speaker": "supir",
     "text": "Lihat Giant Videotron Simpang Bank di kiri kita!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 2.32,
-    "bytes": 28257
+    "spoken": "Wah, lihat Giant Videotron Simpang Bank di kiri kita!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 3.6,
+    "bytes": 43617
   },
   "bustour_nar_bank_rs": {
     "speaker": "supir",
     "text": "Di kanan ada Bank Botanica dan Rumah Sakit!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 2.12,
-    "bytes": 25749
+    "spoken": "Di kanan ada Bank Botanika dan Rumah Sakit!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 2.72,
+    "bytes": 32959
   },
   "bustour_nar_flyover_metro": {
     "speaker": "supir",
     "text": "Serunya melintasi Flyover Metropolitan di atas Sungai Botanica!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 3.16,
-    "bytes": 38288
+    "spoken": "Wah, serunya melintasi Flyover Metropolitan di atas Sungai Botanika!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 4.83,
+    "bytes": 58350
   },
   "bustour_nar_turn_pasar": {
     "speaker": "supir",
     "text": "Belok kiri menuju Pasar Kios Botanica!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 2.12,
-    "bytes": 25749
+    "spoken": "Belok kiri menuju Pasar Kios Botanika!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 3.24,
+    "bytes": 39228
   },
   "bustour_nar_pasar_start": {
     "speaker": "supir",
     "text": "Keranjang Kuliner siap! Ayo meluncur ke Mall Botanica!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 3.76,
-    "bytes": 45498
+    "spoken": "Keranjang Kuliner siap! Ayo meluncur ke Mal Botanika!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 5.2,
+    "bytes": 62738
   },
   "bustour_nar_bando_south": {
     "speaker": "supir",
     "text": "Kita melintas tepat di bawah Bando LED Metropolitan!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 2.61,
-    "bytes": 31705
+    "spoken": "Kita melintas tepat di bawah Bando el-e-de Metropolitan!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 3.58,
+    "bytes": 43303
   },
   "bustour_nar_near_mall": {
     "speaker": "supir",
     "text": "Sebentar lagi sampai di kawasan Mall Botanica!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 2.4,
-    "bytes": 29197
+    "spoken": "Sebentar lagi sampai di kawasan Mal Botanika!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 3.16,
+    "bytes": 38288
   },
   "bustour_nar_mall_led": {
     "speaker": "supir",
     "text": "Lihat Giant LED besar di atap Mall Botanica!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 2.43,
-    "bytes": 29511
+    "spoken": "Wah, lihat Giant el-e-de besar di atap Mal Botanika!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 3.89,
+    "bytes": 47065
   },
   "bustour_nar_mall_start": {
     "speaker": "supir",
     "text": "Ayo nikmati tur keliling melewati Flyover Taman Timur!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 2.69,
-    "bytes": 32645
+    "spoken": "Ayo nikmati tur keliling melewati Flyover Taman Timur!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 4.15,
+    "bytes": 50200
   },
   "bustour_nar_east_ave": {
     "speaker": "supir",
     "text": "Melaju ke utara menyusuri Jalan Utama Timur!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 2.27,
-    "bytes": 27630
+    "spoken": "Melaju ke utara menyusuri Jalan Utama Timur!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 2.98,
+    "bytes": 36094
   },
   "bustour_nar_pasar_bb": {
     "speaker": "supir",
     "text": "Di kanan ada Pasar Kios dan Billboard Pasar Botanica!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 2.72,
-    "bytes": 32959
+    "spoken": "Di kanan ada Pasar Kios dan Billboard Pasar Botanika!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 3.6,
+    "bytes": 43617
   },
   "bustour_nar_flyover_east": {
     "speaker": "supir",
     "text": "Keren! Kita melintas di bawah Bando LED Flyover Taman Timur!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 4.23,
-    "bytes": 51140
+    "spoken": "Keren! Kita melintas di bawah Bando el-e-de Flyover Taman Timur!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 4.28,
+    "bytes": 51767
   },
   "bustour_nar_north_ave": {
     "speaker": "supir",
     "text": "Belok kiri menuju Jalan Utama Utara!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
+    "spoken": "Belok kiri menuju Jalan Utama Utara!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
     "duration": 2.74,
     "bytes": 33272
   },
   "bustour_nar_bukit_zoo": {
     "speaker": "supir",
     "text": "Di kanan ada jalur menuju Bukit dan Kebun Binatang!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 3.37,
-    "bytes": 40796
+    "spoken": "Di kanan ada jalur menuju Bukit dan Kebun Binatang!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 3.16,
+    "bytes": 38288
   },
   "bustour_nar_school_vid": {
     "speaker": "supir",
     "text": "Di kanan ada Little Avery School dan Giant Videotron Barat!",
-    "source": "edge-tts",
-    "voice": "id-ID-ArdiNeural",
-    "duration": 2.8,
-    "bytes": 33899
+    "spoken": "Di kanan ada Little Avery School dan Giant Videotron Barat!",
+    "source": "edge-tts-multilingual",
+    "voice": "en-US-AndrewMultilingualNeural",
+    "duration": 3.32,
+    "bytes": 40169
   }
 }
