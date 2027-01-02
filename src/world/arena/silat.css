@@ -1,0 +1,19 @@
+html.silat :is(.zoom-col,.drums,.hearts,.coin-hud) { display: none !important; }
+.silat-panel, .silat-back {
+  position: absolute;
+  top: calc(env(safe-area-inset-top) + 12px);
+  color: #fff5d7;
+  background: #10263df2;
+  border: 2px solid #e7b265;
+  border-radius: 18px;
+  font: 800 clamp(14px, 2.6vh, 21px)/1.2 system-ui,sans-serif;
+  box-shadow: 0 4px 12px #06111f50;
+  text-align: center;
+}
+.silat-back { right: calc(env(safe-area-inset-right) + 14px); min-height: 44px; padding: 5px 12px; pointer-events: auto; cursor: pointer; }
+.silat-panel { left: 50%; transform: translateX(-50%); width: min(39vw,340px); padding: 6px 8px 9px; pointer-events: none; }
+.silat-panel span { color: #ffcd6f; font-size: 0.82em; }
+.silat-panel strong { display: block; margin: 2px 0 6px; }
+.silat-panel progress { display: block; width: 90%; margin: auto; height: 8px; appearance: none; border: none; border-radius: 8px; overflow: hidden; background: #34516b; }
+.silat-panel progress::-webkit-progress-bar { background: #34516b; }
+.silat-panel progress::-webkit-progress-value { background: linear-gradient(90deg,#ff6b35,#ffd962); }

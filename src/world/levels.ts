@@ -28,6 +28,7 @@ export const LEVEL_LABELS: Readonly<Record<string, string>> = {
   'shark-swim': 'Menuju Balap Renang Hiu...',
   'kebun-binatang': 'Menuju Kebun Binatang Botanica...',
   'dolphin-show': 'Menuju Atraksi Lumba-Lumba...',
+  'silat-training': 'Menuju Arena Silat...',
   'training-room': 'Menuju Ruang Hologram...',
   'practice-ular': 'Menuju Arena Latihan...',
   'practice-rakus': 'Menuju Arena Latihan...',
@@ -63,6 +64,7 @@ export const LEVELS: Readonly<Record<string, LevelFactory>> = {
   /** The ending: the sky cinematic and the credit roll, then the training room. Debug: `?ending=1`. */
   ending: () => import('./ending/EndingLevel').then((m) => new m.EndingLevel()),
   /** The Lab training room: the defeated opponents as holograms, each with a practice button. Debug: `?training=1`. */
+  'silat-training': () => import('./arena/SilatTraining').then(m => new m.SilatTraining()),
   'training-room': () => import('./ending/TrainingRoomLevel').then((m) => new m.TrainingRoomLevel()),
   'practice-ular': () => import('./ending/PracticeArena').then((m) => new m.PracticeArena('ular')),
   'practice-rakus': () => import('./ending/PracticeArena').then((m) => new m.PracticeArena('rakus')),

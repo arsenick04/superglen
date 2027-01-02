@@ -48,7 +48,7 @@ export class Hud {
   private lastFpsShown = -1;
   private story = false;
   private transformHelp = false;
-  private skillsState = { laser: false, shield: false, fly: false, flightToggle: true };
+  private skillsState = { silat: false, laser: false, shield: false, fly: false, flightToggle: true };
   private skillLines: string[] = [];
   private dismissed = false;
   /** The parents' page (set by the game). Opened by the logo long-press and the small gear on the PC help card. */
@@ -159,11 +159,11 @@ export class Hud {
   }
 
   /** Extra key lines for the skills the story has unlocked so far. */
-  setSkillHelp(sk: { laser: boolean; shield: boolean; fly: boolean }, flightToggle = true): void {
+  setSkillHelp(sk: { laser: boolean; shield: boolean; fly: boolean }, flightToggle = true, silat = false): void {
     const lines: string[] = [];
     if (sk.fly) lines.push('Tahan Spasi: terbang');
     if (sk.fly && flightToggle) lines.push('F: mode terbang (tekan lagi untuk turun)');
-    if (sk.laser) lines.push('J atau klik kiri: laser');
+    if (sk.laser) lines.push(silat ? 'J atau klik kiri: pukul' : 'J atau klik kiri: laser');
     if (sk.shield) lines.push('K atau klik kanan: perisai');
     if (
       lines.join() === this.skillLines.join() &&
@@ -174,40 +174,42 @@ export class Hud {
     ) {
       return;
     }
-    this.skillsState = { laser: sk.laser, shield: sk.shield, fly: sk.fly, flightToggle };
+    this.skillsState = { silat, laser: sk.laser, shield: sk.shield, fly: sk.fly, flightToggle };
     this.skillLines = lines;
     this.renderHelp();
   }
 
   private renderHelp(): void {
-    const lines = this.story
+    const lines = this.skillsState.silat ? ['A / D atau panah: maju dan mundur', 'Spasi: lompat'] : this.story
       ? ['W A S D atau panah: jalan', 'Mouse: putar kamera', 'Spasi: lompat', 'E: tekan / bicara / ambil']
       : ['W A S D atau panah: jalan', 'Spasi: lompat', 'E: berubah jadi Superglen', 'Mouse: putar kamera'];
     if (this.story && this.transformHelp) lines.push('Q: berubah');
-    lines.push(...this.skillLines, 'M: peta', 'Esc: lepas kursor');
+    lines.push(...this.skillLines);
+    if (!this.skillsState.silat) lines.push('M: peta');
+    lines.push('Esc: lepas kursor');
     this.list.replaceChildren(...lines.map((t) => el('li', '', t)));
 
     // Live compact control strip for PC & Controller while playing.
     const pcItems: [string, string][] = [
       ['WASD', 'Jalan'],
       ['Spasi', 'Lompat'],
-      ['E', 'Aksi'],
     ];
+    if (!this.skillsState.silat) pcItems.push(['E', 'Aksi']);
     if (this.story && this.transformHelp) pcItems.push(['Q', 'Berubah']);
     if (this.skillsState.fly && this.skillsState.flightToggle) pcItems.push(['F', 'Terbang']);
-    if (this.skillsState.laser) pcItems.push(['J', 'Laser']);
+    if (this.skillsState.laser) pcItems.push(['J', this.skillsState.silat ? 'Pukul' : 'Laser']);
     if (this.skillsState.shield) pcItems.push(['K', 'Perisai']);
-    if (this.story) pcItems.push(['M', 'Peta']);
+    if (this.story && !this.skillsState.silat) pcItems.push(['M', 'Peta']);
     this.barPc.innerHTML = pcItems.map(([k, lbl]) => `<span class="hb-item"><kbd>${k}</kbd>${lbl}</span>`).join('');
 
     const padItems: [string, string][] = [
       ['<kbd>L</kbd>', 'Jalan'],
       [`<span class="hb-g">${padGlyph('cross')}</span>`, 'Lompat'],
-      [`<span class="hb-g">${padGlyph('square')}</span>`, 'Aksi'],
     ];
+    if (!this.skillsState.silat) padItems.push([`<span class="hb-g">${padGlyph('square')}</span>`, 'Aksi']);
     if (this.story && this.transformHelp) padItems.push([`<span class="hb-g">${padGlyph('triangle')}</span>`, 'Berubah']);
     if (this.skillsState.fly && this.skillsState.flightToggle) padItems.push(['<kbd>R1</kbd>', 'Terbang']);
-    if (this.skillsState.laser) padItems.push(['<kbd>R2</kbd>', 'Laser']);
+    if (this.skillsState.laser) padItems.push(['<kbd>R2</kbd>', this.skillsState.silat ? 'Pukul' : 'Laser']);
     if (this.skillsState.shield) padItems.push(['<kbd>L2</kbd>', 'Perisai']);
     this.barPad.innerHTML = padItems.map(([k, lbl]) => `<span class="hb-item">${k}${lbl}</span>`).join('');
   }

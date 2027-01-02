@@ -4,6 +4,17 @@
  * (a soft fade and a rest at the Rumah Sakit with full hearts, nothing lost).
  */
 export const Combat = {
+  silat: {
+    chainWindow: 1.05, chargeTime: 0.62, counterWindow: 2.2,
+    reach: 1.17, airReach: 1.37, chargedReach: 1.65, airHeight: 1.8,
+    maxEnergy: 100, gain: 15, blockGain: 25,
+    // Times to contact and to return to guard, in seconds.
+    moves: {
+      kiri: [0.10, 0.28], kanan: [0.11, 0.31], putar: [0.30, 0.47],
+      auman: [0.19, 0.54], udara: [0.09, 0.35], balas: [0.11, 0.38], bara: [0.15, 0.57],
+    },
+    drill: { warning: 1.6, repeat: 2.7, speed: 0.45, targetX: 0.5, targetY: 0.72 },
+  },
   // Visual only. The capsule, damage, invulnerability and weapon timings stay independent.
   feedback: {
     shotTilt: 0.13, shotTime: 0.22,

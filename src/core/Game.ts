@@ -810,7 +810,7 @@ export class Game {
           this.player.emote(pose, 1.8);
         }
       },
-      canTransform: () => this.transformAllowed || flow.free || flow.sandbox,
+      canTransform: () => !this.profile.silat && (this.transformAllowed || flow.free || flow.sandbox),
       onToggleMode: () => this.setPlayerMode(this.player.mode === 'superglen' ? 'glen' : 'superglen', true, true),
     });
     this.debug.photo = this.photo.debugHandle();
@@ -1025,6 +1025,11 @@ export class Game {
       },
       setSkills: (sk, persist) => this.setSkills(sk, persist),
       setLaserSuppressed: (on) => { this.laser.suppressed = on; },
+      setSilatControls: () => {
+        this.profile.silat = true;
+        this.laser.suppressed = true;
+        this.setSkills({ laser: true, shield: true, fly: false });
+      },
       setHoseIcon: (on) => {
         this.profile.hose = on;
         this.applyLayout();
@@ -1089,6 +1094,7 @@ export class Game {
         this.profile.transform = false;
         this.profile.bike = false;
         this.profile.hose = false;
+        this.profile.silat = false;
         this.player.ride = null;
         this.player.rideLift = 0;
         this.player.flight.resetLevelSettings();
@@ -1511,7 +1517,7 @@ export class Game {
     this.profile.laser = u.laser;
     this.profile.shield = u.shield;
     this.profile.flight = u.fly && this.player.flight.toggleEnabled;
-    this.hud?.setSkillHelp(u, this.player.flight.toggleEnabled);
+    this.hud?.setSkillHelp(u, this.player.flight.toggleEnabled, this.profile.silat);
     this.applyLayout();
   }
 

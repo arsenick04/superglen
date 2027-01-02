@@ -558,6 +558,8 @@ export interface Shot {
 }
 
 export class CharacterRig {
+  /** Optional combat pose restores the sampled joints before the mixer advances. */
+  beforeMix: (() => void) | null = null;
   readonly root = new THREE.Group();
   readonly material: THREE.MeshStandardMaterial;
   readonly mesh: THREE.SkinnedMesh;
@@ -747,6 +749,7 @@ export class CharacterRig {
       this.holdAct.time = this.holdEnd;
       this.holdAct.paused = true;
     }
+    this.beforeMix?.();
     this.jumpLayer.restoreStride();
     this.mixer.update(dt);
     this.jumpLayer.update(dt);
@@ -991,7 +994,7 @@ export class Avatar {
       rig.loop(rig.hasClip('fly') ? 'fly' : 'idle', 0.3, 1);
       return;
     }
-    if (s.shield && rig.hasClip('shield')) {
+    if (s.shield && !rig.beforeMix && rig.hasClip('shield')) {
       rig.loop('shield', 0.15, 1);
       return;
     }

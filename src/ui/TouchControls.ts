@@ -162,6 +162,10 @@ function storyLaserPlacement(m: ViewMetrics): Placement {
 
 const STORY_INTERACT: TouchButtonDef = { action: 'interact', icon: INTERACT_ICON, color: '#e8453c', size: 80, right: 108, bottom: 16, place: storyInteractPlacement };
 const STORY_LASER: TouchButtonDef = { action: 'laser', icon: LASER_ICON, color: '#e8453c', size: 80, right: 106, bottom: 102, place: storyLaserPlacement };
+const STORY_PUNCH: TouchButtonDef = {
+  ...STORY_INTERACT, action: 'laser', color: '#e14826',
+  icon: '<svg viewBox="0 0 64 64" fill="white" aria-hidden="true"><rect x="10" y="13" width="9" height="19" rx="4"/><rect x="22" y="8" width="9" height="22" rx="4"/><rect x="34" y="10" width="9" height="20" rx="4"/><rect x="46" y="15" width="9" height="17" rx="4"/><path d="M10 33 Q11 41 19 46 V55 H47 V48 Q55 43 55 35 H34 Q29 39 35 42 H43 V45 H34 Q25 43 30 33 Z"/></svg>',
+};
 const STORY_HOSE: TouchButtonDef = { ...STORY_LASER, icon: HOSE_ICON, color: '#2f8fe0' };
 const STORY_SHIELD: TouchButtonDef = { action: 'shield', icon: SHIELD_ICON, color: '#1fa8b8', size: 80, right: 16, bottom: 106, place: shieldPlacement };
 const STORY_FLIGHT: TouchButtonDef = { action: 'flight', icon: FLIGHT_ICON, color: '#438bfa', size: 80, right: 16, bottom: 192, place: (m) => isShort(m) ? { size: MIN_BUTTON, right: 12, bottom: 0, top: 90 } : { size: MIN_BUTTON, right: 16, bottom: 192 } };
@@ -183,6 +187,7 @@ export interface ControlProfile {
   bike: boolean;
   /** Fire hose level: the laser button shows a water drop. */
   hose?: boolean;
+  silat?: boolean;
 }
 
 const BIKE_JUMP: TouchButtonDef = { action: 'jump', icon: BELL_ICON, color: '#2ec4b6', size: 104, right: 24, bottom: 24, place: jumpPlacement };
@@ -193,13 +198,14 @@ const layoutCache = new Map<string, readonly TouchButtonDef[]>();
 export function getLayout(mode: PlayerMode, p: ControlProfile): readonly TouchButtonDef[] {
   if (p.legacyTest) return mode === 'superglen' ? SUPERGLEN_BUTTONS : GLEN_BUTTONS;
   const bike = p.bike && mode === 'glen';
-  const key = `${mode}|${p.transform ? 1 : 0}${bike ? 'b' : ''}${mode === 'superglen' ? `${p.laser ? 1 : 0}${p.shield ? 1 : 0}${p.flight ? 1 : 0}${p.hose ? 'h' : ''}` : ''}`;
+  const key = `${mode}|${p.transform ? 1 : 0}${bike ? 'b' : ''}${mode === 'superglen' ? `${p.laser ? 1 : 0}${p.shield ? 1 : 0}${p.flight ? 1 : 0}${p.silat ? 'p' : p.hose ? 'h' : ''}` : ''}`;
   let defs = layoutCache.get(key);
   if (!defs) {
     const list: TouchButtonDef[] = [];
     if (mode === 'superglen') {
-      list.push(SUPERGLEN_JUMP, STORY_INTERACT);
-      if (p.laser) list.push(p.hose ? STORY_HOSE : STORY_LASER);
+      list.push(SUPERGLEN_JUMP);
+      if (!p.silat) list.push(STORY_INTERACT);
+      if (p.laser) list.push(p.silat ? STORY_PUNCH : p.hose ? STORY_HOSE : STORY_LASER);
       if (p.shield) list.push(STORY_SHIELD);
       if (p.flight) list.push(STORY_FLIGHT);
     } else {
