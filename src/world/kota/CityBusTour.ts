@@ -28,6 +28,15 @@ import { Clip, type Crowd, type PoseState, crowdColor, drawPose, newPose, packLo
 
 export type TourStep = 'idle' | 'pasar_talk' | 'collect' | 'pasar_return' | 'deliver' | 'done';
 export type BusStopId = 'alun' | 'pasar' | 'mall';
+export type BusCamMode = 'chase' | 'window_left' | 'window_right' | 'panorama';
+
+const CAM_ORDER: readonly BusCamMode[] = ['chase', 'window_left', 'window_right', 'panorama'];
+const CAM_LABEL: Record<BusCamMode, string> = {
+  chase: '📷 Belakang',
+  window_left: '🪟 Jendela Kiri',
+  window_right: '🪟 Jendela Kanan',
+  panorama: '✨ Panorama',
+};
 
 interface Waypoint {
   x: number;
@@ -326,6 +335,74 @@ function buildTreatMesh(treat: TreatDef, lit: THREE.Material): THREE.Group {
   return g;
 }
 
+/**
+ * Build a cheerful Astro-Bot-style 3D sightseeing bus interior cabin (shown ONLY in `window_left` / `window_right` modes).
+ * Matches `bus_city` dimensions (`w=2.26`, sill `y=1.24`, window top `y=2.26`, pillars at `z=-2.05,-0.65,0.75,2.10`) so
+ * Glen's view feels authentically framed inside a real tourist bus looking out the wide panoramic window!
+ */
+function buildBusCabinInterior(lit: THREE.Material): THREE.Group {
+  const cabin = new THREE.Group();
+  cabin.visible = false;
+  const parts: Part[] = [
+    // Warm wooden-plank cabin floor & curved cream ceiling
+    { g: box(2.20, 0.08, 6.40), c: 0x8b6b4a, p: [0, 0.48, 0] },
+    { g: box(2.24, 0.12, 6.50), c: 0xf6f1e6, p: [0, 2.52, 0] },
+    // Lower side wall panels & inviting warm-cream windowsills on both sides (x = ±1.08)
+    { g: box(0.08, 0.74, 6.40), c: 0x26749e, p: [1.10, 0.87, 0] },
+    { g: box(0.08, 0.74, 6.40), c: 0x26749e, p: [-1.10, 0.87, 0] },
+    { g: box(0.16, 0.10, 6.40), c: 0xf8e7c2, p: [1.05, 1.30, 0] },
+    { g: box(0.16, 0.10, 6.40), c: 0xf8e7c2, p: [-1.05, 1.30, 0] },
+    // Upper side valance above panoramic windows
+    { g: box(0.14, 0.24, 6.40), c: 0x1e5c82, p: [1.07, 2.38, 0] },
+    { g: box(0.14, 0.24, 6.40), c: 0x1e5c82, p: [-1.07, 2.38, 0] },
+    // Dark sleek window frame trim top & bottom
+    { g: box(0.05, 0.04, 6.40), c: 0x243042, p: [1.11, 2.25, 0] },
+    { g: box(0.05, 0.04, 6.40), c: 0x243042, p: [-1.11, 2.25, 0] },
+    // Front & rear cabin bulkheads (leaving front windshield open above y=1.24)
+    { g: box(2.22, 0.80, 0.14), c: 0x26354d, p: [0, 0.88, 3.16] },
+    { g: box(2.22, 2.04, 0.14), c: 0x24678f, p: [0, 1.50, -3.16] },
+    // Overhead yellow grab rails along both sides
+    { g: cyl(0.022, 0.022, 5.8, 6), c: 0xffd43b, p: [0.68, 2.28, 0], r: [Math.PI / 2, 0, 0] },
+    { g: cyl(0.022, 0.022, 5.8, 6), c: 0xffd43b, p: [-0.68, 2.28, 0], r: [Math.PI / 2, 0, 0] },
+  ];
+
+  // Sleek dark vertical window pillars placed cleanly at Glen's panoramic window frame edges (z = -1.02..+1.26)
+  for (const pz of [-2.35, -1.02, 1.26, 2.55]) {
+    parts.push(
+      { g: box(0.08, 1.06, 0.11), c: 0x263246, p: [1.09, 1.76, pz] },
+      { g: box(0.08, 1.06, 0.11), c: 0x263246, p: [-1.09, 1.76, pz] },
+    );
+  }
+
+  // Cheerful hanging yellow bus hand-straps near top-left & top-right window corners (authentic bus detail, center wide open!)
+  for (const sz of [-0.78, 0.98, 2.05]) {
+    for (const sx of [-0.76, 0.76]) {
+      parts.push(
+        { g: box(0.015, 0.12, 0.020), c: 0x2a3342, p: [sx, 2.22, sz] },
+        { g: box(0.020, 0.075, 0.068), c: 0xffd43b, p: [sx, 2.13, sz] },
+      );
+    }
+  }
+
+  // Cozy bright red-and-gold tourist bus seats along left & right rows (framing lower foreground corner naturally)
+  for (const seatZ of [-1.45, 1.25, 2.25]) {
+    for (const sx of [-0.66, 0.66]) {
+      parts.push(
+        { g: box(0.68, 0.12, 0.50), c: 0xe03131, p: [sx, 0.88, seatZ] },
+        { g: box(0.66, 0.58, 0.11), c: 0xe03131, p: [sx, 1.16, seatZ - 0.22] },
+        { g: box(0.56, 0.13, 0.13), c: 0xffd43b, p: [sx, 1.44, seatZ - 0.22] },
+      );
+    }
+  }
+
+  const mesh = new THREE.Mesh(merge(parts), lit);
+  mesh.castShadow = false;
+  mesh.receiveShadow = false;
+  mesh.frustumCulled = false;
+  cabin.add(mesh);
+  return cabin;
+}
+
 // =============================================================================================================================
 // CityBusTour Runtime System
 // =============================================================================================================================
@@ -344,6 +421,8 @@ interface SampledSegment {
 export class CityBusTour {
   private readonly root = new THREE.Group();
   private readonly busGroup = new THREE.Group();
+  private readonly busExteriorGroup = new THREE.Group();
+  private readonly busCabinGroup: THREE.Group;
   private readonly busBodyMesh: THREE.InstancedMesh;
   private readonly busRollAttr: THREE.InstancedBufferAttribute;
   private readonly busWrapMesh: THREE.Mesh;
@@ -380,10 +459,14 @@ export class CityBusTour {
   private busRoll = 0;
   private t = 0;
 
-  // Smooth chase camera state (zero per-frame allocations!)
+  // Smooth multi-angle bus tour camera state (zero per-frame allocations!)
+  private camMode: BusCamMode = 'chase';
   private camX = 0;
   private camY = 0;
   private camZ = 0;
+  private camLookX = 0;
+  private camLookY = 0;
+  private camLookZ = 0;
   private camInit = false;
   private readonly camPose: [number, number, number, number, number, number] = [0, 0, 0, 0, 0, 0];
   private readonly dummyMat = new THREE.Matrix4();
@@ -400,6 +483,7 @@ export class CityBusTour {
   private readonly rideBarEl: HTMLDivElement;
   private readonly rideCaptionEl: HTMLDivElement;
   private captionTimer = 0;
+  private readonly camBtn: HTMLButtonElement;
   private readonly dismountBtn: HTMLButtonElement;
   private readonly onKeyDown: (e: KeyboardEvent) => void;
 
@@ -432,13 +516,13 @@ export class CityBusTour {
     this.busBodyMesh.castShadow = true;
     this.busBodyMesh.receiveShadow = true;
     this.busBodyMesh.frustumCulled = false;
-    this.busGroup.add(this.busBodyMesh);
+    this.busExteriorGroup.add(this.busBodyMesh);
 
     // Side brand wrapping banner sharing live `CityBrands.busWrapMaterial`!
     const wrapGeo = buildBusWrapGeometry();
     this.busWrapMesh = new THREE.Mesh(wrapGeo, busWrapMaterial);
     this.busWrapMesh.receiveShadow = true;
-    this.busGroup.add(this.busWrapMesh);
+    this.busExteriorGroup.add(this.busWrapMesh);
 
     // Rooftop "★ BUS WISATA ★" illuminated marquee crest
     const roofTex = makeBannerTexture('★ BUS WISATA ★', 'TRANS BOTANICA', '#1864ab', '#0f3c70', '#ffd43b');
@@ -453,14 +537,14 @@ export class CityBusTour {
     const roofBoxMat = new THREE.MeshStandardMaterial({ color: 0x1e2c44, roughness: 0.4, metalness: 0.2 });
     const roofFrame = new THREE.Mesh(roofBoxGeo, roofBoxMat);
     roofFrame.position.set(0, 2.96, 1.55);
-    this.busGroup.add(roofFrame);
+    this.busExteriorGroup.add(roofFrame);
     const signGeo = new THREE.PlaneGeometry(1.52, 0.36);
     const frontSign = new THREE.Mesh(signGeo, roofMat);
     frontSign.position.set(0, 2.96, 1.67);
     const backSign = new THREE.Mesh(signGeo, roofMat);
     backSign.position.set(0, 2.96, 1.43);
     backSign.rotation.y = Math.PI;
-    this.busGroup.add(frontSign, backSign);
+    this.busExteriorGroup.add(frontSign, backSign);
 
     // Cheerful bobbing rooftop tour balloons at rear
     const bGeo = merge([
@@ -472,9 +556,17 @@ export class CityBusTour {
     const bMesh = new THREE.Mesh(bGeo, lit);
     this.balloonGroup.position.set(0, 2.66, -2.55);
     this.balloonGroup.add(bMesh);
-    this.busGroup.add(this.balloonGroup);
+    this.busExteriorGroup.add(this.balloonGroup);
+    this.busGroup.add(this.busExteriorGroup);
+
+    // Dedicated 3D cabin interior (visible ONLY in `window_left` / `window_right` camera modes!)
+    this.busCabinGroup = buildBusCabinInterior(lit);
+    this.busGroup.add(this.busCabinGroup);
     this.root.add(this.busGroup);
     this.disposables.push(busGeo, busPaint, wrapGeo, roofTex, roofMat, roofBoxGeo, roofBoxMat, signGeo, bGeo);
+    this.busCabinGroup.traverse((obj) => {
+      if (obj instanceof THREE.Mesh) this.disposables.push(obj.geometry);
+    });
 
     // 2. Build Pasar Kuliner Booth (Bu Rina) & Mall Festival Kuliner Booth (Kak Rani)
     const pasarGeo = buildKulinerBoothGeo(0xf06543, 0xfff3df, 0xffd43b, PASAR_BOOTH.x, PASAR_BOOTH.z, PASAR_BOOTH.yaw);
@@ -550,20 +642,36 @@ export class CityBusTour {
     const isTouch = typeof window !== 'undefined' && (window.matchMedia?.('(pointer: coarse)').matches || 'ontouchstart' in window);
     this.rideBarEl = document.createElement('div');
     this.rideBarEl.style.cssText =
-      'position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:20;display:none;flex-direction:column;align-items:center;gap:6px;max-width:min(64vw,420px);pointer-events:none;';
+      'position:fixed;bottom:max(10px,env(safe-area-inset-bottom));left:50%;transform:translateX(-50%);z-index:20;display:none;flex-direction:column;align-items:center;gap:6px;max-width:min(72vw,440px);pointer-events:none;';
     this.rideCaptionEl = document.createElement('div');
     this.rideCaptionEl.style.cssText =
       'background:rgba(14,24,44,0.68);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#ffffff;border:1px solid rgba(255,255,255,0.22);padding:4px 12px;border-radius:999px;font:700 clamp(11px,1.5vw,13px) "Arial Rounded MT Bold",system-ui,sans-serif;text-align:center;box-shadow:0 4px 12px rgba(0,0,0,0.20);line-height:1.3;transition:opacity 0.35s ease;opacity:0;';
+
+    const btnRow = document.createElement('div');
+    btnRow.style.cssText = 'display:flex;align-items:center;gap:8px;pointer-events:none;';
+
+    this.camBtn = document.createElement('button');
+    this.camBtn.type = 'button';
+    this.camBtn.textContent = CAM_LABEL[this.camMode];
+    this.camBtn.title = isTouch ? 'Ganti sudut kamera bus' : 'Ganti sudut kamera bus (C)';
+    this.camBtn.style.cssText =
+      'pointer-events:auto;cursor:pointer;background:rgba(20,42,78,0.84);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);color:#ffffff;border:2px solid rgba(116,192,252,0.85);padding:6px 13px;border-radius:999px;font:800 clamp(11px,1.55vw,13px) "Arial Rounded MT Bold",system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,0.24);white-space:nowrap;';
+    for (const ev of ['pointerdown', 'touchstart', 'mousedown']) {
+      this.camBtn.addEventListener(ev, (e) => e.stopPropagation());
+    }
+    this.camBtn.addEventListener('click', () => this.cycleCameraMode());
+
     this.dismountBtn = document.createElement('button');
     this.dismountBtn.type = 'button';
     this.dismountBtn.textContent = isTouch ? 'Turun Bus' : 'Turun Bus (E)';
     this.dismountBtn.style.cssText =
-      'pointer-events:auto;cursor:pointer;background:linear-gradient(180deg,#ff922b,#e8590c);color:#ffffff;border:2px solid rgba(255,243,191,0.88);padding:6px 15px;border-radius:999px;font:800 clamp(11px,1.6vw,13px) "Arial Rounded MT Bold",system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,0.24);';
+      'pointer-events:auto;cursor:pointer;background:linear-gradient(180deg,#ff922b,#e8590c);color:#ffffff;border:2px solid rgba(255,243,191,0.88);padding:6px 14px;border-radius:999px;font:800 clamp(11px,1.55vw,13px) "Arial Rounded MT Bold",system-ui,sans-serif;box-shadow:0 4px 12px rgba(0,0,0,0.24);white-space:nowrap;';
     for (const ev of ['pointerdown', 'touchstart', 'mousedown']) {
       this.dismountBtn.addEventListener(ev, (e) => e.stopPropagation());
     }
     this.dismountBtn.addEventListener('click', () => this.dismountBus(false));
-    this.rideBarEl.append(this.rideCaptionEl, this.dismountBtn);
+    btnRow.append(this.camBtn, this.dismountBtn);
+    this.rideBarEl.append(this.rideCaptionEl, btnRow);
     ctx.ui.appendChild(this.rideBarEl);
 
     this.onKeyDown = (e: KeyboardEvent) => {
@@ -571,6 +679,9 @@ export class CityBusTour {
       if (e.code === 'KeyE' || e.code === 'Escape') {
         e.preventDefault();
         this.dismountBus(false);
+      } else if (e.code === 'KeyC') {
+        e.preventDefault();
+        this.cycleCameraMode();
       }
     };
     window.addEventListener('keydown', this.onKeyDown);
@@ -584,6 +695,8 @@ export class CityBusTour {
         step: () => this.step,
         stop: () => this.stop,
         riding: () => this.riding,
+        cameraMode: () => this.camMode,
+        setCamera: (mode: BusCamMode) => this.setCameraMode(mode),
         busPos: () => ({ x: this.busX, y: this.busY, z: this.busZ, yaw: this.busYaw }),
         startLeg: (legId: TourLeg['id'], progress = 0) => this.debugJumpToLeg(legId, progress),
         setStep: (s: TourStep) => this.applyStep(s),
@@ -703,7 +816,7 @@ export class CityBusTour {
   private showRideCaption(text: string): void {
     this.rideCaptionEl.textContent = text;
     this.rideCaptionEl.style.opacity = '1';
-    this.captionTimer = 3.4;
+    this.captionTimer = 4.2;
   }
 
   // ---- Interactions ---------------------------------------------------------------------------------------------------------
@@ -850,6 +963,22 @@ export class CityBusTour {
 
   // ---- Bus Riding Engine ----------------------------------------------------------------------------------------------------
 
+  private cycleCameraMode(): void {
+    const idx = CAM_ORDER.indexOf(this.camMode);
+    this.setCameraMode(CAM_ORDER[(idx + 1) % CAM_ORDER.length]);
+    this.ctx.sfx.bling();
+  }
+
+  private setCameraMode(mode: BusCamMode): void {
+    this.camMode = mode;
+    this.camBtn.textContent = CAM_LABEL[mode];
+    const inCabin = this.riding && (mode === 'window_left' || mode === 'window_right');
+    this.busExteriorGroup.visible = !inCabin;
+    this.busCabinGroup.visible = inCabin;
+    this.camInit = false;
+    if (this.riding) this.updateChaseCamera(1);
+  }
+
   private boardBus(legId: TourLeg['id']): void {
     this.beforeBoard?.();
     const leg = LEGS[legId];
@@ -869,6 +998,10 @@ export class CityBusTour {
     this.legLastCommentIdx = -1;
     this.riding = true;
     this.camInit = false;
+    const inCabin = this.camMode === 'window_left' || this.camMode === 'window_right';
+    this.busExteriorGroup.visible = !inCabin;
+    this.busCabinGroup.visible = inCabin;
+    this.camBtn.textContent = CAM_LABEL[this.camMode];
 
     this.hideHud();
     this.ctx.game.setControlsEnabled(false);
@@ -881,14 +1014,15 @@ export class CityBusTour {
     this.rideBarEl.style.display = 'flex';
     this.showRideCaption(leg.points[0]?.comment ?? leg.label);
     this.sampleBusPose(0);
+    this.updateChaseCamera(1);
   }
 
   /** Test helper to jump smoothly onto a given tour leg & normalized progress (0..1) for screenshots. */
   private debugJumpToLeg(legId: TourLeg['id'], progress: number): void {
     this.boardBus(legId);
     this.legDist = Math.max(0, Math.min(1, progress)) * this.legTotalLen;
-    this.sampleBusPose(this.legDist);
     this.camInit = false;
+    this.sampleBusPose(this.legDist);
     this.updateChaseCamera(1);
   }
 
@@ -897,6 +1031,8 @@ export class CityBusTour {
     const leg = this.activeLeg;
     this.riding = false;
     this.activeLeg = null;
+    this.busExteriorGroup.visible = true;
+    this.busCabinGroup.visible = false;
     this.captionTimer = 0;
     this.rideCaptionEl.style.opacity = '0';
     this.rideBarEl.style.display = 'none';
@@ -958,7 +1094,7 @@ export class CityBusTour {
     let dy = (targetYaw - this.busYaw) % (Math.PI * 2);
     if (dy > Math.PI) dy -= Math.PI * 2;
     else if (dy < -Math.PI) dy += Math.PI * 2;
-    this.busYaw = this.camInit ? this.busYaw + dy * 0.16 : targetYaw;
+    this.busYaw = this.camInit ? this.busYaw + dy * 0.14 : targetYaw;
 
     this.busX = nx;
     this.busZ = nz;
@@ -985,31 +1121,94 @@ export class CityBusTour {
     }
   }
 
-  private updateChaseCamera(dt: number): void {
+  /** Transform a bus-local point (lx, ly, lz) into world space matching `busGroup.rotation('YXZ')`, zero allocations! */
+  private busLocalPoint(lx: number, ly: number, lz: number, out: THREE.Vector3): THREE.Vector3 {
     const sy = Math.sin(this.busYaw);
     const cy = Math.cos(this.busYaw);
-    const wantX = this.busX - sy * 11.2;
-    const wantY = this.busY + 4.8;
-    const wantZ = this.busZ - cy * 11.2;
+    const sp = Math.sin(this.busPitch);
+    const cp = Math.cos(this.busPitch);
+    const y1 = ly * cp - lz * sp;
+    const z1 = ly * sp + lz * cp;
+    return out.set(this.busX + lx * cy + z1 * sy, this.busY + y1, this.busZ - lx * sy + z1 * cy);
+  }
 
-    if (!this.camInit) {
+  private updateChaseCamera(dt: number): void {
+    const mode = this.camMode;
+    let wantX: number;
+    let wantY: number;
+    let wantZ: number;
+    let lookX: number;
+    let lookY: number;
+    let lookZ: number;
+
+    if (mode === 'window_left' || mode === 'window_right') {
+      // Inside-cabin Glen window seat view: warm sill at bottom, valance & yellow strap at top, crisp side pillars framing the city!
+      const side = mode === 'window_left' ? 1 : -1;
+      const swayY = Math.sin(this.t * 2.2) * 0.012;
+      this.busLocalPoint(-side * 0.18, 1.74 + swayY, -0.10, this.tmpVec);
+      wantX = this.tmpVec.x;
+      wantY = this.tmpVec.y;
+      wantZ = this.tmpVec.z;
+      this.busLocalPoint(side * 15.0, 1.66 + swayY, 2.6, this.tmpVec);
+      lookX = this.tmpVec.x;
+      lookY = this.tmpVec.y;
+      lookZ = this.tmpVec.z;
+      // Rigidly locked to cabin seat so window pillars & sill never jitter relative to the viewport!
       this.camX = wantX;
       this.camY = wantY;
       this.camZ = wantZ;
+      this.camLookX = lookX;
+      this.camLookY = lookY;
+      this.camLookZ = lookZ;
       this.camInit = true;
     } else {
-      const k = 1 - Math.exp(-5.5 * Math.min(dt, 0.1));
-      this.camX += (wantX - this.camX) * k;
-      this.camY += (wantY - this.camY) * k;
-      this.camZ += (wantZ - this.camZ) * k;
+      if (mode === 'panorama') {
+        // Elevated scenic three-quarter sightseeing angle showing bus roof, balloons, brand wrap & city skyline!
+        this.busLocalPoint(4.5, 5.2, -7.2, this.tmpVec);
+        wantX = this.tmpVec.x;
+        wantY = this.tmpVec.y;
+        wantZ = this.tmpVec.z;
+        this.busLocalPoint(-0.4, 1.9, 5.5, this.tmpVec);
+        lookX = this.tmpVec.x;
+        lookY = this.tmpVec.y;
+        lookZ = this.tmpVec.z;
+      } else {
+        // Classic scenic chase view behind & above Bus Wisata
+        const sy = Math.sin(this.busYaw);
+        const cy = Math.cos(this.busYaw);
+        wantX = this.busX - sy * 10.8;
+        wantY = this.busY + 4.6;
+        wantZ = this.busZ - cy * 10.8;
+        lookX = this.busX + sy * 6.5;
+        lookY = this.busY + 2.1;
+        lookZ = this.busZ + cy * 6.5;
+      }
+
+      if (!this.camInit) {
+        this.camX = wantX;
+        this.camY = wantY;
+        this.camZ = wantZ;
+        this.camLookX = lookX;
+        this.camLookY = lookY;
+        this.camLookZ = lookZ;
+        this.camInit = true;
+      } else {
+        const k = 1 - Math.exp(-5.0 * Math.min(dt, 0.1));
+        this.camX += (wantX - this.camX) * k;
+        this.camY += (wantY - this.camY) * k;
+        this.camZ += (wantZ - this.camZ) * k;
+        this.camLookX += (lookX - this.camLookX) * k;
+        this.camLookY += (lookY - this.camLookY) * k;
+        this.camLookZ += (lookZ - this.camLookZ) * k;
+      }
     }
 
     this.camPose[0] = this.camX;
     this.camPose[1] = this.camY;
     this.camPose[2] = this.camZ;
-    this.camPose[3] = this.busX + sy * 6.5;
-    this.camPose[4] = this.busY + 2.2;
-    this.camPose[5] = this.busZ + cy * 6.5;
+    this.camPose[3] = this.camLookX;
+    this.camPose[4] = this.camLookY;
+    this.camPose[5] = this.camLookZ;
     this.ctx.cameraRig.testPose = this.camPose;
   }
 
@@ -1040,9 +1239,13 @@ export class CityBusTour {
     this.balloonGroup.position.y = 2.66 + Math.sin(this.t * 2.6) * 0.08;
     this.balloonGroup.rotation.z = Math.sin(this.t * 1.9) * 0.08;
 
-    // Advance bus tour movement while riding
+    // Advance bus tour movement while riding at a calm, leisurely sightseeing pace (smooth start & stop easing!)
     if (this.riding && this.activeLeg) {
-      const speed = 11.8;
+      const rem = Math.max(0, this.legTotalLen - this.legDist);
+      const startEase = Math.min(1, this.legDist / 12);
+      const endEase = Math.min(1, rem / 14);
+      const cruise = 6.4;
+      const speed = Math.min(3.2 + (cruise - 3.2) * startEase, 2.8 + (cruise - 2.8) * endEase);
       const move = speed * step;
       this.legDist += move;
       this.busRoll += move;
